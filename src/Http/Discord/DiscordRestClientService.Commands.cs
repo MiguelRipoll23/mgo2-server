@@ -13,6 +13,161 @@ namespace Mgo2Server.Http.Discord;
 public sealed partial class DiscordRestClientService
 {
     /// <summary>
+    /// Registers the flash command with the notice, text-length and list-value
+    /// choices the ticker understands. Nothing about the packet is typed as a
+    /// number here: each choice is one value of the payload's own fields.
+    /// </summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether Discord accepted the command.</returns>
+    public async Task<bool> RegisterFlashCommandAsync(CancellationToken cancellationToken)
+    {
+        var applicationIdentifier = DiscordApplicationIdentifierUtils.FromBotToken(options.BotToken);
+        if (applicationIdentifier is null)
+        {
+            logger.LogWarning(
+                "The {Command} command is not registered; the bot token does not carry an application identifier",
+                DiscordOptions.FlashCommandName);
+            return false;
+        }
+
+        var command = new
+        {
+            name = DiscordOptions.FlashCommandName,
+            description = "Sends a ticker notice to every game lobby.",
+            options = new object[]
+            {
+                new
+                {
+                    type = StringOptionType,
+                    name = FlashNewsCommandOptionsService.MessageOptionName,
+                    description = "Text shown in the ticker. Required unless the notice clears the pending one.",
+                    required = false,
+                    max_length = MaximumMessageOptionLength,
+                },
+                new
+                {
+                    type = StringOptionType,
+                    name = FlashNewsCommandOptionsService.NoticeOptionName,
+                    description = "What the client does with the notice.",
+                    required = false,
+                    choices = new[]
+                    {
+                        new
+                        {
+                            name = "Ticker message",
+                            value = FlashNewsCommandOptionsService.TickMessageChoice,
+                        },
+                        new
+                        {
+                            name = "Add to the 128-slot value list",
+                            value = FlashNewsCommandOptionsService.ListValueChoice,
+                        },
+                        new
+                        {
+                            name = "Clear the pending notice",
+                            value = FlashNewsCommandOptionsService.ClearChoice,
+                        },
+                    },
+                },
+                new
+                {
+                    type = StringOptionType,
+                    name = FlashNewsCommandOptionsService.TextOptionName,
+                    description = "How much text the packet carries: long 256 bytes, short 64.",
+                    required = false,
+                    choices = new[]
+                    {
+                        new
+                        {
+                            name = "Long (256 bytes)",
+                            value = FlashNewsCommandOptionsService.LongTextChoice,
+                        },
+                        new
+                        {
+                            name = "Short (64 bytes)",
+                            value = FlashNewsCommandOptionsService.ShortTextChoice,
+                        },
+                        new
+                        {
+                            name = "None",
+                            value = FlashNewsCommandOptionsService.NoTextChoice,
+                        },
+                    },
+                },
+                new
+                {
+                    type = IntegerOptionType,
+                    name = FlashNewsCommandOptionsService.ListValueOptionName,
+                    description = "Value added to the client's list for that notice. 0 clears the pending notice.",
+                    required = false,
+                    min_value = 0,
+                    max_value = ushort.MaxValue,
+                },
+            },
+        };
+
+        return await SendAsync(
+            HttpMethod.Post,
+            CommandsPath(applicationIdentifier),
+            command,
+            "register the flash command",
+            cancellationToken) is not null;
+    }
+
+    /// <summary>
+    /// Registers the maintenance command. It is its own command because the
+    /// maintenance notice is a clock: the client renders its two arguments as
+    /// <c>%02d:%02d</c>, so the command asks for the two halves directly.
+    /// </summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether Discord accepted the command.</returns>
+    public async Task<bool> RegisterMaintenanceCommandAsync(CancellationToken cancellationToken)
+    {
+        var applicationIdentifier = DiscordApplicationIdentifierUtils.FromBotToken(options.BotToken);
+        if (applicationIdentifier is null)
+        {
+            logger.LogWarning(
+                "The {Command} command is not registered; the bot token does not carry an application identifier",
+                DiscordOptions.MaintenanceCommandName);
+            return false;
+        }
+
+        var command = new
+        {
+            name = DiscordOptions.MaintenanceCommandName,
+            description = "Announces a maintenance window in every game lobby.",
+            options = new object[]
+            {
+                new
+                {
+                    type = IntegerOptionType,
+                    name = FlashNewsCommandOptionsService.HoursOptionName,
+                    description = "Hours of the maintenance window the client shows as HH:MM.",
+                    required = true,
+                    min_value = 0,
+                    max_value = 99,
+                },
+                new
+                {
+                    type = IntegerOptionType,
+                    name = FlashNewsCommandOptionsService.MinutesOptionName,
+                    description = "Minutes of the maintenance window, 0 to 59.",
+                    required = true,
+                    min_value = 0,
+                    max_value = 59,
+                },
+            },
+        };
+
+        return await SendAsync(
+            HttpMethod.Post,
+            CommandsPath(applicationIdentifier),
+            command,
+            "register the maintenance command",
+            cancellationToken) is not null;
+    }
+
+    /// <summary>
     /// Registers the event scheduling command. Unlike the message commands it
     /// carries typed options rather than one block of text, because a schedule
     /// is a window and a field size rather than a sentence.

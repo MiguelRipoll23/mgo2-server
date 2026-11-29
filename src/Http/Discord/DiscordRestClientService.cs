@@ -95,23 +95,6 @@ public sealed partial class DiscordRestClientService(
     private readonly DiscordOptions options = options.Value;
 
     /// <summary>
-    /// Registers the flash command of the application. Discord only takes a
-    /// command over its REST API, so this is one of the setup calls the
-    /// WebSocket integration keeps.
-    /// </summary>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>Whether Discord accepted the command.</returns>
-    public Task<bool> RegisterFlashCommandAsync(CancellationToken cancellationToken) =>
-        RegisterCommandAsync(
-            DiscordOptions.FlashCommandName,
-            "Sends flash news to every game lobby.",
-            "Text shown in the ticker of every connected client.",
-            "message",
-            MaximumMessageOptionLength,
-            "register the flash command",
-            cancellationToken);
-
-    /// <summary>
     /// Registers the message command of the application. Discord only takes a
     /// command over its REST API, so this is one of the setup calls the
     /// WebSocket integration keeps.

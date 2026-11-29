@@ -1,118 +1,139 @@
 meta:
   id: mgo2_cmd_4a50_s2c
-  title: "MGO2 0x4A50 - server notice record, nine-way dispatch (server -> client)"
+  title: MGO2 0x4A50 pending notice (server to client)
   endian: be
+  encoding: ISO-8859-1
 doc: |
-  TOURNAMENT / SURVIVAL BLOCK, but **not the event record**. 0x4A50's id puts it in the 0x4Axx
-  range and its parser sits in that block, yet its destination is a general session slot, not
-  the 7296-byte event record - see below. Treat the 0x4A24 field names as NOT applying here.
+  ONE-AT-A-TIME PENDING NOTICE SLOT, server to client.
 
-  TIER. Post-launch content; no available client build exercises 0x4A50, so **everything here
-  is tier 1, read from MGO2.elf, and cannot be raised to tier 2.**
+  TIER. Tier 1, read from MGO2.ELF. No capture in the corpus carries 0x4A50.
 
-  WHAT IT IS: a **one-at-a-time pending notice slot**. The parser builds a 276-byte (0x114)
-  record on the stack at r1+112 (memset at 0xD50318-0xD5032C) and, after RD_END, memcpys it to
-  **session+0x16BC** (0xD503D4-0xD503E8, `li r5,276`). That slot has exactly two other
-  functions in the binary and they are the classic pair for a mailbox:
-    * **0xD346C8 - take the notice.** `if (*(u32*)(session+0x16BC) != 0) { if (out) memcpy(out,
-      session+0x16BC, 276); return that u32; } return 0;` - so a non-zero leading word means
-      "a notice is pending", and the caller gets the whole 276 bytes.
-    * **0xD341E0 - clear it.** `memset(session+0x16BC, 0, 276)`.
-  Both address it as `addis rX,rY,1` / displacement 5820, the same form the parser uses.
+  BUILD. The addresses this schema was first written with (0xD387C8 dispatcher,
+  0xD38804 compare tree, 0xD502C8 parser, 0xD5D018 reader) belong to a different
+  build: in this image 0xD387C8 is `fres`/`fnmsubs`, 0xD502C8 is a float op and
+  0xD5D018 is data, so none of them is the described code. The command **is**
+  handled here, and everything below was read from it directly:
+    * GAME dispatcher `dispatch_tcp_game_server_packet` at **0xF0494C**, a binary
+      search over full ids; `cmpwi r3,0x4A50` at **0xF05048**, `beq` to the case
+      body at **0xF05E08**.
+    * The case body calls **0xF200DC** with the frame and nothing else.
+    * Parser **0xF200DC** rejects a frame whose leading word is not 0x4A50
+      (returns 0xFFFFFFBA), zeroes a 276-byte (0x114) stack record
+      (`memset` at 0xF20140), reads the four fields below in order, then copies
+      the record into the session at **session+0x28EFC** with length 0x114.
 
-  AND THE PARSER DISPATCHES ON IT IMMEDIATELY. 0xD503F0-0xD50418 reloads the leading word,
-  computes `code - 19152`, requires the result `<= 8` unsigned, and uses it as an index into a
-  **nine-arm jump table** (`lwax` off the TOC anchor, then `bctr`), with `notice_flags`
-  (rec+0x04) preloaded in r11 for every arm. Out of range falls through to 0xD50448 and the
-  record is stored but not acted on. So the leading word is a **discriminator with nine legal
-  values, 19152..19160 = 0x4AD0..0x4AD8**, not a count and not a result code: it is never
-  sign-extended into `0xD32E70` and this command consumes no request slot.
+  NOT THE 0x4C STUB FAMILY. The eight `id & 0x1FF`-indexed stubs at 0xD39610,
+  0xD39988, 0xD39C70, 0xD3A008, 0xD3A3B8, 0xD3A790, 0xD3AB38 and 0xD3AEF0 are a
+  parameter/descriptor lookup — each scans its table in 0x20-byte steps for a key
+  equal to `id & 0x1FF` — and are not the command table. Their bound `0x4B` and
+  default at table+0x130 say nothing about 0x4A50; the dispatcher above does.
 
-  Evidence: GAME dispatcher 0xD387C8, compare tree at 0xD38804, entry stub 0xD39ABC,
-  parser 0xD502C8 (id compare `cmpwi 0x4A50` at 0xD50310).
-  269 bytes on the wire at most, no loop, no identity header. The 256-byte block at the end is
-  the largest single text field seen anywhere in Channel A, and it is **conditional** - see
-  `notice_flags`.
-  Read primitives (naming as in ../mgo2_cmd_4902.ksy): 0xD5CCD8 / 0xD5CC64 u32,
-  0xD5CC14 / 0xD5CBC4 u16, 0xD5CB8C u8, 0xD5D018 raw N (writes a NUL at dest+N but consumes
-  exactly N on the wire), 0xD5CE34 delimiter-terminated string, 0xD5CEB0 "cursor < payload length"
-  (the only length-aware call). All of them bound-check the 1023-byte receive buffer, not the
-  payload length, so a short packet desyncs rather than erroring - see mgo2_cmd_4902.ksy.
+  WIRE. Thirteen bytes, then a **fixed-width** text block whose width the flags
+  choose:
 
-  ADDRESS AND SEMANTICS CORRECTION (2026-07-26, read out of the primitive itself): the string
-  reader's entry point is **0xD5CE34**, not 0xD5CE3C — the previous function's `blr` is at
-  0xD5CE30 and 0xD5CE3C is two instructions into the body. It is **not** a NUL-terminated
-  string reader: the loop compares each byte against **r5, a caller-supplied delimiter**
-  (`cmpw cr7,r0,r5` at 0xD5CE78); NUL is only a secondary stop (`cmpwi cr6,r0,0` at 0xD5CE7C).
-  Callers that pass r5 = 0 get NUL termination as a special case. Either way the cursor is
-  advanced **past** the terminator (`addi r9,r9,1` at 0xD5CEA4 after `stw r11` at 0xD5CE94), so
-  the field consumes **len + 1** wire bytes, and the client writes its own NUL at dest+len
-  (0xD5CE9C).
+      code(4) | flags(1) | argument_a(4) | argument_b(4) | text(0, 64 or 256)
 
-  DISPATCHER ADDRESSING (corrected 2026-07-26). The address long cited as "the dispatcher" is
-  the head of its **compare tree**, not the function entry. GAME: function 0xD387C8, tree head
-  0xD38804. GATE: function 0xD361A4, tree head 0xD361E8. ACCOUNT: function 0xD37024, tree head
-  0xD37074. It is also not a "literal compare chain": each tree head is immediately followed by
-  a `bgt` (0xD3880C / 0xD361F0 / 0xD3707C) that splits the id space, i.e. a binary search, so
-  ids are not tested in listed order and a "chain position" carries no meaning.
-  **UI event dispatch, traced 2026-07-26.** This spec cites `0xD33CD8`. That helper is generic
-  ("command N arrived") and does two things on the net-session context: it calls a callback at
-  `netctx+0x11388 + 4*id` **immediately and synchronously inside the parse** if one is registered
-  (`0xD33D24`), and it bumps a saturating one-byte pending counter at `netctx+0x11468 + id`
-  (`0xD33D4C`), read and cleared by the poller `0xD33F8C`. Only ten ids are ever polled — `3`,
-  `0x1C`, `0x1D`, `0x1E`, `0x22`, `0x24`, `0x27`, `0x28`, `0x29`, `0x37` — so any other event
-  reaches the game **only** through the callback table. The value is handed to the callback and
-  otherwise dropped; nothing queues. Enumerating every `bl 0xD33CD8` gives 49 sites with 49
-  distinct ids, one per command parser, so the id says which command arrived and nothing about what
-  is rendered. Full mechanism and its consequences: `dev/docs/PROTOCOL.md` "UI events: how
-  0xD33CD8 dispatches".
+  So the packet is **13, 77 or 269 bytes**, never another size. The 276 bytes are
+  the in-memory record and never appear on the wire. The record's +0x05..+0x07
+  are stack padding, which is why `argument_a` starts at wire offset 5.
 
+  CODES. After the parse, 0xF200DC compares `notice_code` against 0x4A87, 0x4AD0,
+  0x4AD2, 0x4AD3, 0x4AD5, 0x4AD6, 0x4AD7, 0x4AD8 and 0x4B10 (0xF20240-0xF20294).
+  No comparison against 0x4AD1 or 0x4AD4 exists in the parser, so those two take
+  the default tail. The 0x4ADx arms reach 0xF20298, which ORs 0x02 into the
+  record's flags byte at record+0x04 before the tail, so the stored notice is
+  marked even though the wire flags did not carry the bit. Every value, matched
+  or not, ends at `0xEFFA0C(session, 0x40, code)` — one UI event carrying the
+  code. Two arms differ:
+    * **0x4A87**: keeps a 128-entry u32 set at session+0x29158 from
+      `argument_b`'s **high** sixteen bits (replace on hit, otherwise overwrite
+      the smallest entry, which fills the zero slots first and evicts the minimum
+      once full), and rewrites session+0x28F0A (argument_b) with its own low
+      sixteen bits as a u32. Nothing in this image reads the set back: the parser
+      is its only writer. The take path at 0xC5B5E8 special-cases 0x4A87 to
+      dispatch UI event 0x3D0015 instead of copying the packet text. It is a
+      client-side bag of numbers, not an audience, lobby or room selector.
+      0x3D0015 is a literal (`lis r4,0x3d; ori r4,r4,0x15` at 0xC5B7CC): its
+      only reference in the image is that call site, no listener is registered
+      against it, and the target is field 8 of the `ssp` singleton, whose binding
+      table exposes only that getter and state setters. The event can therefore
+      reach only wildcard listeners, and no native consumer of the set exists in
+      this image.
+    * **0x4B10**: fires event **0x44** instead of 0x40 and zeroes the stored
+      record.
+  The nine 0x4AD0..0x4AD8 arms share the event-0x40 tail in this image; which
+  ticker rendering each selects is [UNKNOWN] and needs the UI callback for event
+  0x40. The earlier claim that nothing outside the nine does anything is wrong in
+  one direction: any other code still fires event 0x40, so this server's
+  0x4A68/0x4A71 reach the client; they are simply not the discriminated set.
+
+  RENDERING. The UI takes the record with the take function **0xF003F8**
+  (`if (*(u32*)(session+0x28EFC)) { memcpy(out, session+0x28EFC, 0x114); return
+  code; }`), clears it with **0xEFFF28**, and renders it in **0xC59808**. That
+  function switches on `code - 0x4A68` through the 153-entry jump table that
+  begins at **0xC59920**, immediately after its `bctr`; every entry is a signed
+  offset from that same address. The cases are **0x4A68 -> 0xC5A318**, **0x4A70
+  -> 0xC59C30**, **0x4A71 -> 0xC59E60**, **0x4A87 -> 0xC59FB8**, and the default
+  **0xC59B88** for everything outside the table, 0x4B10 included.
+  The ticker case **0xC5A318** copies the record's text field:
+  `strncpy(dest, record+0x10, 0x101)`. The maintenance cases do not. 0x4A71
+  passes the record and the destination to a helper, and the clock is formatted
+  by **0xC08E48(dest, hours, minutes)** -> `sprintf(dest, "%02d:%02d", ...)`,
+  which refuses `minutes >= 60` and writes the clock over the destination. The
+  default case loads a localized message with **0x9745D0** and copies it with
+  **0xF9DCA0**. So the packet text is displayed **only by 0x4A68**; the
+  maintenance and list notices ignore it.
 seq:
   - id: notice_code
     type: u4
     doc: |
-      [ELF] read at 0xD50348 -> record+0x00. **The notice discriminator.** 0xD503F4-0xD50418
-      subtracts 19152 and, when the unsigned result is `<= 8`, jumps through a nine-entry table
-      to the handler for that code; anything else is stored and ignored. So the legal values
-      are **19152..19160 (0x4AD0..0x4AD8)** and nothing else does anything.
-      It doubles as the "slot occupied" marker: 0xD346DC treats a non-zero word here as "a
-      notice is pending", which is why 0 must never be sent.
-      **Not a result code and not a count** - it is neither sign-extended into 0xD32E70 nor
-      used as a loop bound; it is a jump-table index. Stated because the leading-integer
-      ambiguity has shipped a live bug in this project before.
-      [UNKNOWN] which of the nine codes means what: the arms are reached only through the table
-      and each would need tracing separately.
+      [ELF] read first at 0xF200DC, the 0x4A50 check against it at 0xF20120.
+      Compared against 0x4A87, 0x4AD0, 0x4AD2, 0x4AD3, 0x4AD5, 0x4AD6, 0x4AD7,
+      0x4AD8 and 0x4B10. **Any** value fires UI event 0x40 with itself; 0x4A87
+      updates the 128-entry table; 0x4B10 fires event 0x44 and clears the record.
+      0 must not be sent: the slot's take function treats a zero leading word as
+      "no notice pending".
   - id: notice_flags
     type: u1
     doc: |
-      [ELF] read at 0xD50360 -> record+0x04, and live in r11 across the `bctr`, so every one of
-      the nine handlers receives it.
-      **Bit 0 (value 1) decides whether `text` is on the wire at all**: 0xD503A0-0xD503A8
-      (`lbz r0,116(r1)` / `clrldi. r9,r0,63` / `beq`) skips the 256-byte read when the bit is
-      clear. **The packet is therefore 269 bytes or 13.**
-      **CORRECTED 2026-08-02**: `text` now carries `if: (notice_flags & 0x01) != 0`, confirmed
-      byte-exactly by a third independent ELF pass. Note the record is memset and memcpy'd at
-      276 bytes - the MEMORY size, which never appears on the wire; the earlier reading got the
-      269 right and simply walked through the `beq`. Superseded note: not changed here because
-      sizes are evidence and this batch may only rename
-      and document; flagged for a structural correction. A server that clears bit 0 and still
-      sends the text block leaves 256 bytes in the stream.
-      The other seven bits are [UNKNOWN].
+      [ELF] read second, into record+0x04. Chooses the text block after
+      `argument_b`: bit 0 set reads 256 bytes, bit 0 clear with bit 2 set reads
+      64, neither reads none. The other six bits are [UNKNOWN].
+      A server that clears both bits and still sends text leaves those bytes in
+      the stream; a server that sets bit 0 must send all 256.
   - id: notice_arg_a
     type: u4
-    doc: "[UNKNOWN] read at 0xD50378 -> record+0x08. Reaches the handlers only inside the 276-byte copy that 0xD346C8 hands out, so which arm consumes it depends on `notice_code`; no individual reader traced."
+    doc: |
+      [ELF] read third, into record+0x08. For the maintenance codes 0x4A70 and
+      0x4A71 the client's renderer (**0xC59808**, case body **0xC5A050**) formats
+      it as the **second** `%02d` of `%02d:%02d` — the **minutes** half of the
+      maintenance clock. The format string is at **0x00FF1A70**. For every other
+      code it is stored in the record and has no traced reader.
   - id: notice_arg_b
     type: u4
-    doc: "[UNKNOWN] read at 0xD50390 -> record+0x0C. Same as above. Note the record's last four bytes, +0x110..+0x113, are memset to zero and never written from the wire."
+    doc: |
+      [ELF] read fourth, into record+0x0C. For the maintenance codes 0x4A70 and
+      0x4A71 the renderer above formats it as the **first** `%02d` of
+      `%02d:%02d` — the **hours** half of the maintenance clock, rendered before
+      the minutes. The 0x4A87 arm instead takes the **high sixteen bits** as the
+      value maintained in the 128-entry table (`lhz r10,0x7C(r1)` at 0xF202AC,
+      compared and inserted at 0xF202E8-0xF20310) and writes the **low sixteen
+      bits** back over the argument in the record (0xF202CC); a zero high half
+      clears the notice instead (0xF202D8). For every other code it is stored
+      without a traced reader. The record's last four bytes, +0x110..+0x113, are
+      never written from the wire.
   - id: text
-    size: 256
     type: str
     encoding: ISO-8859-1
     pad-right: 0
-    if: (notice_flags & 0x01) != 0
+    size: (notice_flags & 0x01) != 0 ? 256 : 64
+    if: (notice_flags & 0x01) != 0 || (notice_flags & 0x04) != 0
     doc: |
-      [ELF] 256-byte raw read (0xD503B8, 0xD5D018 with len 256) into r1+128 = record+0x10, with
-      the reader's NUL at record+0x110. Width is certain. **Conditional on `notice_flags` bit
-      0.** "text" remains [INFERRED] - from the width, from 0xD5D018's NUL-terminating
-      behaviour, and from the fact that a presence bit gating exactly this field is what an
-      optional message body looks like. No renderer was traced.
+      [ELF] 256-byte raw read into record+0x10 when bit 0 is set, 64-byte read
+      when bit 2 is set and bit 0 is clear, no read otherwise. The reader
+      consumes exactly N and writes a NUL at dest+N, so the NUL after a 256-byte
+      read lands at record+0x110, inside the 0x114-byte record slot and not on
+      the wire. Only **0x4A68** displays these bytes: its case at 0xC5A318 copies
+      `record+0x10` with `strncpy(dest, ..., 0x101)`. The maintenance cases render
+      the hours:minutes clock instead, and 0x4A87 raises a UI event without
+      copying the text, so a text block on those codes is read and then unused.

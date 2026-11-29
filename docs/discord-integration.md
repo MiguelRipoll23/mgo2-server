@@ -82,8 +82,28 @@ its own rather than by convention.
 
 ### Flash news
 
-The Discord `/flash` command relays a server-message announcement to every
-connected lobby through `FlashNewsDispatcherService.Dispatch`.
+Two commands relay ticker notices through `FlashNewsDispatcherService.Dispatch`.
+They are separate because they ask different questions, the way the API's routes
+are separate: a flash is something to say, a maintenance window is a time.
+
+`/flash` takes the message and three choices rather than free numbers, because
+each one is a value of the client's own payload:
+
+| Option | Choices | What it selects |
+| --- | --- | --- |
+| `notice` | Ticker message, Add to the 128-slot value list, Clear the pending notice | the payload's notice code |
+| `text` | Long (256 bytes), Short (64 bytes), None | the fixed width of the text block |
+| `value` | 0 to 65535 | the value the list notice adds to the client's 128-slot table; 0 clears the pending notice |
+
+The message is required unless the notice is "Clear the pending notice". An
+empty text selection wins over the `text` choice, so a notice with nothing to say
+is 13 bytes rather than a block of padding.
+
+`/maintenance` takes `hours` (0 to 99) and `minutes` (0 to 59) as required
+options and nothing else. The client formats those two arguments as `%02d:%02d`
+and never displays the packet text for a maintenance notice, so there is no
+message or text-width option to offer. The values they map to live together in
+`FlashNewsCommandOptionsService`.
 
 There is no HTTP route for it. The API publishes no administrative surface at
 all — the only authenticated endpoint it ever had was the game login, and the
@@ -100,12 +120,13 @@ lobby holds 64 announcements.
 
 ### The staff commands
 
-Three commands are registered, all of them gated on the moderator or manager
+Four commands are registered, all of them gated on the moderator or manager
 role:
 
 | Command | What it does |
 | --- | --- |
-| `/flash <message>` | Relays a ticker announcement to every lobby. |
+| `/flash <message> [notice] [text] [value]` | Relays a ticker notice to every lobby. |
+| `/maintenance <hours> <minutes>` | Relays the maintenance clock to every lobby. |
 | `/official-message <body>` | Sends an official channel message. |
 | `/event <action> …` | Schedules, changes, lists or withdraws a Survival or Tournament event. |
 

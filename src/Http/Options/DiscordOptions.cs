@@ -15,6 +15,9 @@ public sealed class DiscordOptions
     /// <summary>Name of the command the moderators broadcast flash news with.</summary>
     public const string FlashCommandName = "flash";
 
+    /// <summary>Name of the command the moderators announce maintenance with.</summary>
+    public const string MaintenanceCommandName = "maintenance";
+
     /// <summary>Name of the command the moderators send an official message with.</summary>
     public const string MessageCommandName = "official-message";
 
@@ -38,6 +41,7 @@ public sealed class DiscordOptions
         new HashSet<string>(StringComparer.Ordinal)
         {
             FlashCommandName,
+            MaintenanceCommandName,
             MessageCommandName,
             ScheduleCommandName,
         };

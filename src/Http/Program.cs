@@ -126,6 +126,7 @@ builder.Services.AddSingleton<DiscordEventScheduleCommandService>();
 builder.Services.AddSingleton<DiscordGameEventService>();
 builder.Services.AddSingleton<IGameActivityObserver>(
     provider => provider.GetRequiredService<DiscordGameEventService>());
+builder.Services.AddSingleton<MaintenanceCommandService>();
 builder.Services.AddSingleton<DiscordCommandService>();
 builder.Services.AddSingleton<DiscordGatewayClientService>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<DiscordGatewayClientService>());

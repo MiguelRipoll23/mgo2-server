@@ -20,24 +20,30 @@ public sealed class FlashNewsDispatcherService(
     /// <returns>Number of lobbies the announcement was queued for.</returns>
     public int Dispatch(FlashNewsAnnouncement announcement)
     {
+        var notice = announcement.NoticeCode;
+        var isMaintenance = notice is FlashNewsNoticeCode.MaintenanceNotice
+            or FlashNewsNoticeCode.EmergencyMaintenance;
+
         var message = new HttpEvent
         {
             FlashNews = new FlashNewsBroadcast
             {
                 Message = announcement.Message,
-                Unknown1 = announcement.Unknown1,
-                Unknown2 = announcement.Unknown2,
-                Subcommand = announcement.Subcommand,
-                Unknown5 = announcement.Unknown5,
-                MaintenanceTime = announcement.MaintenanceTime,
+                NoticeCode = (uint)notice,
+                NoticeFlags = (uint)announcement.TextLength,
+                Minutes = isMaintenance ? announcement.ArgumentA : 0,
+                Hours = isMaintenance ? announcement.ArgumentB : 0,
+                ListValue = notice == FlashNewsNoticeCode.ListValue
+                    ? announcement.ArgumentB >> 16
+                    : 0,
             },
         };
 
         var recipients = registry.Broadcast(message);
 
         logger.LogInformation(
-            "Relayed a {Subcommand} flash news to {Recipients} lobbies",
-            announcement.Subcommand,
+            "Relayed a {NoticeCode} flash news to {Recipients} lobbies",
+            announcement.NoticeCode,
             recipients);
 
         return recipients;

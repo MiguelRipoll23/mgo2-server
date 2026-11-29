@@ -19,6 +19,11 @@ namespace Mgo2Server.Http.Discord;
 /// <param name="flashNewsDispatcher">Service every flash is relayed through.</param>
 /// <param name="options">Options of the integration.</param>
 /// <param name="logger">Logger of this service.</param>
+/// <param name="maintenanceCommands">
+/// Service that runs the maintenance command. It is optional for the same reason
+/// the schedule command is: a deployment that has not wired it up still answers
+/// the commands that do not write.
+/// </param>
 /// <param name="scheduleCommands">
 /// Service that runs the event scheduling command. It is last and optional
 /// because it is the only command that writes, and a deployment that has not
@@ -30,20 +35,19 @@ public sealed class DiscordCommandService(
     FlashNewsDispatcherService flashNewsDispatcher,
     IOptions<DiscordOptions> options,
     ILogger<DiscordCommandService> logger,
+    MaintenanceCommandService? maintenanceCommands = null,
     DiscordEventScheduleCommandService? scheduleCommands = null)
 {
     /// <summary>Interaction of a command a member used.</summary>
     private const int ApplicationCommandInteractionType = 2;
 
-    /// <summary>Name of the option that carries the text of a flash.</summary>
-    private const string MessageOptionName = "message";
-
     /// <summary>Name of the option that carries the text of an official message.</summary>
     private const string BodyOptionName = "body";
 
     /// <summary>
-    /// Longest message the ticker of the game client carries, which is the cap
-    /// the HTTP broadcast API enforces as well.
+    /// Longest message this command accepts, in characters. The service cuts the
+    /// encoded text to the ticker's own byte capacity
+    /// (<see cref="FlashNewsService.MaximumMessageBytes"/>).
     /// </summary>
     private const int MaximumFlashMessageLength = 255;
 
@@ -74,6 +78,11 @@ public sealed class DiscordCommandService(
         if (IsFlashCommand(interaction))
         {
             await HandleFlashCommandAsync(interaction, cancellationToken);
+        }
+        else if (maintenanceCommands is not null
+            && MaintenanceCommandService.IsMaintenanceCommand(interaction))
+        {
+            await maintenanceCommands.HandleAsync(interaction, cancellationToken);
         }
         else if (IsMessageCommand(interaction))
         {
@@ -117,13 +126,16 @@ public sealed class DiscordCommandService(
             return;
         }
 
-        var message = MessageOf(interaction, MessageOptionName);
-        if (string.IsNullOrWhiteSpace(message))
+        // The notice and the text length are choices, not free numbers: the
+        // command registers exactly the values the client's parser understands.
+        var selection = FlashNewsCommandOptionsService.Read(interaction);
+        var message = MessageOf(interaction, FlashNewsCommandOptionsService.MessageOptionName) ?? string.Empty;
+        if (message.Length == 0 && selection.Notice != FlashNewsNoticeCode.ClearPending)
         {
             await ReplyAsync(
                 interactionIdentifier,
                 interactionToken,
-                "The message option is required.",
+                "The message option is required unless the notice clears the pending one.",
                 cancellationToken);
             return;
         }
@@ -135,7 +147,8 @@ public sealed class DiscordCommandService(
             message = message[..MaximumFlashMessageLength];
         }
 
-        var recipients = flashNewsDispatcher.Dispatch(new FlashNewsAnnouncement(message));
+        var recipients = flashNewsDispatcher.Dispatch(
+            FlashNewsCommandOptionsService.ToAnnouncement(message, selection));
         logger.LogInformation(
             "The {Command} command relayed a flash news to {Recipients} lobbies",
             DiscordOptions.FlashCommandName,

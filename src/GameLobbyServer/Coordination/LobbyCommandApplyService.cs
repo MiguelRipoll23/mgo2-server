@@ -41,14 +41,26 @@ public sealed class LobbyCommandApplyService(
     {
         try
         {
+            var notice = (FlashNewsNoticeCode)broadcast.NoticeCode;
+            var isMaintenance = notice is FlashNewsNoticeCode.MaintenanceNotice
+                or FlashNewsNoticeCode.EmergencyMaintenance;
+
+            // The semantic fields are packed back into the two wire arguments
+            // here, where the protocol lives, not in the coordinator.
+            var argumentA = isMaintenance ? broadcast.Minutes : 0u;
+            var argumentB = isMaintenance
+                ? broadcast.Hours
+                : notice == FlashNewsNoticeCode.ListValue
+                    ? broadcast.ListValue << 16
+                    : 0u;
+
             var result = await flashNewsService.BroadcastAsync(
                 new FlashNewsAnnouncement(
                     broadcast.Message,
-                    (byte)broadcast.Unknown1,
-                    (byte)broadcast.Unknown2,
-                    (ushort)broadcast.Subcommand,
-                    (byte)broadcast.Unknown5,
-                    (byte)broadcast.MaintenanceTime),
+                    notice,
+                    (FlashNewsTextLength)(byte)broadcast.NoticeFlags,
+                    argumentA,
+                    argumentB),
                 cancellationToken);
 
             logger.LogInformation(

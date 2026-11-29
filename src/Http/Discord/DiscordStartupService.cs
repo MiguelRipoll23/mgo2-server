@@ -55,6 +55,7 @@ public sealed class DiscordStartupService(
         try
         {
             await restClient.RegisterFlashCommandAsync(cancellationToken);
+            await restClient.RegisterMaintenanceCommandAsync(cancellationToken);
             await restClient.RegisterMessageCommandAsync(cancellationToken);
             await restClient.RegisterEventScheduleCommandAsync(cancellationToken);
 

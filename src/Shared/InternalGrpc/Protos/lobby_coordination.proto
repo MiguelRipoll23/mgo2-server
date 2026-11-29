@@ -70,10 +70,32 @@ message HttpEvent {
 // are the ones the announcement is encoded with; the lobby builds the packet,
 // because the payload is the client protocol and stays where the protocol is.
 message FlashNewsBroadcast {
+  // Text of the notice. Only 0x4A68 displays it: the client copies record+0x10
+  // for the ticker. The maintenance notice formats a clock instead and the
+  // 0x4A87 notice raises a UI event, so both ignore this field.
   string message = 1;
-  uint32 unknown1 = 2;
-  uint32 unknown2 = 3;
-  uint32 subcommand = 4;
-  uint32 unknown5 = 5;
-  uint32 maintenance_time = 6;
+
+  // What the client does with the notice: 0x4A68 ticker text, 0x4A71
+  // emergency maintenance, 0x4A87 add to the client's 128-slot value list,
+  // 0x4B10 clear the pending notice. See FlashNewsNoticeCode.
+  uint32 notice_code = 2;
+
+  // How much text the packet carries, which is the flags byte itself: 0 none,
+  // 1 the 256-byte block, 4 the 64-byte block. See FlashNewsTextLength. Only
+  // 0x4A68 displays the block; the other notices read it and discard it.
+  uint32 notice_flags = 5;
+
+  // The maintenance clock. The client renders these as %02d:%02d, hours first,
+  // and refuses minutes of 60 or more. Only 0x4A70 and 0x4A71 read them; on the
+  // wire they are argument_a (minutes) and argument_b (hours).
+  uint32 minutes = 6;
+  uint32 hours = 7;
+
+  // The value for the 0x4A87 notice: the high sixteen bits of argument_b. The
+  // client stores it in a 128-entry set inside its own session and raises a UI
+  // event; it is not a lobby, room or audience selector. The low sixteen bits
+  // are overwritten by the parser and are not exposed here.
+  uint32 list_value = 8;
+
+  reserved 3, 4;
 }
