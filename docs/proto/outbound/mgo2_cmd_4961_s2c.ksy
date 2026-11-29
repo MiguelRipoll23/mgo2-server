@@ -59,6 +59,32 @@ doc: |
   is rendered. Full mechanism and its consequences: `dev/docs/PROTOCOL.md` "UI events: how
   0xD33CD8 dispatches".
 
+  **1.36 BUILD — 12 bytes, event 12, and a cached room (2026-11-29).** The 1.36 image carries the
+  same record with a wider tail and a different notification id. The GAME dispatcher (`0xF0494C`,
+  `cmpwi r7,r0,0x4961`) branches to `parse_team_game_assigned` (`0xF1B718`), which validates the same
+  6-byte team header (`read_team_notification_header` `0xF17340`: u32 == `team+0x000`, u16 ==
+  `team+0x2D0`) and reads a u32 into **`team+0x29C`** — the deployed-room word, the 1.36 team record
+  being the disc record shifted by `+0x34` — then reads **two more bytes and discards them** (both are
+  read into stack locals; the shared-record slots they sit beside are written as literal zeros). It
+  then sets the state byte at `team+0x004` to 5, walks the eight member slots (state 4 -> 6, anything
+  else -> 5), caches the room with its `0xE0`-byte detail block and appends an entry for it to a list
+  at `obj+0xB198` (`cache_and_list_game_join` `0xF18BC4`), and finally raises **UI event 12** with the
+  room word (`dispatch_ui_event` `0xEFFA0C`). Payload **12 bytes**: 6 header + u4 room + u1 + u1.
+
+  That cached room is the difference this record makes against `0x4A00`/`0x43F0`: the assigned-state
+  byte opens the event, this one puts the room in the team record.
+
+  **The event it raises has no consumer (checked 2026-11-29).** `register_ui_event_handler`
+  (`0xEFF810`) is the only writer of the callback table at `session+0x28B58+4*id`, and all 24 of its
+  call sites pass `0x20`, `0x3C`-`0x3F`, `0x41`, `0x43`-`0x45`, `0x4D` or `0x51` — none passes `0x0C`.
+  So `dispatch_ui_event(session, 0xC, room)` finds a null slot and only bumps the pending byte at
+  `session+0x28C78+id`. What the client acts on is the room word itself: the Survival screen step
+  `fetch_assigned_room_details` (`0x9ED6F0`) copies the 0x2F0-byte team record into the screen and
+  sends `0x4312` for `screen+0x30C`, which is that copy's `+0x29C` — the word this record writes.
+  The step and the single `0x4320` sender `send_join_game_request` (`0xF1203C`) are both reached
+  through function pointers whose tables are filled at load time, so the screen that owns the step
+  cannot be named from the static image.
+
 doc-ref: dev/docs/COMMANDS.md
 seq:
   - id: team_id

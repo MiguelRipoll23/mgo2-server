@@ -205,6 +205,54 @@ public static class EventAssignmentUtils
     }
 
     /// <summary>
+    /// Writes the game-assigned notification, the one that names the room the
+    /// recipient's match was given.
+    /// <para>
+    /// The room is a word in the team record the client keeps its deployed room
+    /// in (1.36 <c>team+0x29C</c>), and that word — not the event the parser
+    /// raises — is what the client acts on: no 1.36 screen registers a handler
+    /// for UI event 12, while the Survival screen copies the team record and
+    /// fetches the room it finds in that word. The parser also caches the room
+    /// and appends it to its list of rooms to enter.
+    /// </para>
+    /// <para>
+    /// The record opens with the team identity and serial every team
+    /// notification is validated against — a header that does not match the
+    /// session's own team record is dropped without a word — so the serial is the
+    /// one the team's snapshot carries. The two trailing bytes are read and
+    /// discarded — the parser zeroes the shared-record slots of its own — so they
+    /// are sent as zero.
+    /// </para>
+    /// </summary>
+    /// <param name="writer">Writer to append to.</param>
+    /// <param name="teamIdentifier">Identity of the recipient's own team record.</param>
+    /// <param name="teamSerial">Serial of that same team record.</param>
+    /// <param name="gameIdentifier">Room the match was given; never zero.</param>
+    public static void WriteGameAssigned(
+        PacketWriter writer,
+        int teamIdentifier,
+        int teamSerial,
+        int gameIdentifier)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        if (gameIdentifier == 0)
+        {
+            throw new ArgumentException(
+                "A game-assigned notification requires the room the match was given.",
+                nameof(gameIdentifier));
+        }
+
+        var start = writer.Size;
+        writer.WriteInt32(teamIdentifier);
+        writer.WriteUInt16(teamSerial);
+        writer.WriteInt32(gameIdentifier);
+        writer.WriteUInt8(0);
+        writer.WriteUInt8(0);
+
+        AssertSize(writer, start, EventConstants.GameAssignedWireSize, "game assigned");
+    }
+
+    /// <summary>
     /// Writes the event-game cache. The client clears the whole cache before
     /// reading this common two-team prefix, so it has to arrive before the
     /// name-bearing notification rather than after it.

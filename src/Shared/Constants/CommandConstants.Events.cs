@@ -286,6 +286,15 @@ public static partial class CommandConstants
     /// </summary>
     public const ushort EventAssignmentReady = 0x4915;
 
+    /// <summary>
+    /// Tells a team which room its match was given. The room is written into the
+    /// team record's deployed-room word (1.36 <c>team+0x29C</c>), which is the
+    /// word the Survival screen reads off its copy of that record to fetch the
+    /// room and enter it; the parser also caches the room and appends it to its
+    /// list of rooms to enter.
+    /// </summary>
+    public const ushort EventTeamGameAssigned = 0x4961;
+
     // Screens whose success body is unknown --------------------------------
 
     /// <summary>A directly reachable Survival screen whose body is unrecovered.</summary>

@@ -24,7 +24,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </summary>
 /// <param name="sessionDirectory">Lookup of the sessions this lobby is serving.</param>
 /// <param name="sessionHelper">Helper used to write the pushes.</param>
-public sealed class EventAssignmentPushService(
+public sealed partial class EventAssignmentPushService(
     EventSessionDirectoryService sessionDirectory,
     SessionHelper sessionHelper)
 {
@@ -372,6 +372,18 @@ public sealed class EventAssignmentPushService(
                     CommandConstants.EventMatchFound,
                     matchWriter.Build(),
                     cancellationToken);
+            }
+
+            // The room is the last thing a Survival pair is told, because it is
+            // the fact the client acts on: the opponent and the caches are in
+            // place, and what is left is where the two teams play. It is a
+            // record of its own rather than a field of the assigned state above
+            // — the state opens the event, this one names the room in the team
+            // record the client reads to enter — so a pair told only the state
+            // has nothing to enter.
+            if (assignment.LobbySubtype == EventConstants.SurvivalSelector)
+            {
+                await PushGameAssignedAsync(session, assignment, team, cancellationToken);
             }
 
             delivered++;

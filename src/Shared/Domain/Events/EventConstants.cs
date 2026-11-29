@@ -149,6 +149,13 @@ public static class EventConstants
     /// <summary>Size of a Survival state-update push.</summary>
     public const int StateUpdateWireSize = 15;
 
+    /// <summary>
+    /// Size of the game-assigned team notification (<c>0x4961</c>): the team
+    /// identity and serial every team notification is validated against, the
+    /// assigned room, and two trailing bytes the client reads and discards.
+    /// </summary>
+    public const int GameAssignedWireSize = 12;
+
     /// <summary>Size of the event-game initialize push.</summary>
     public const int EventGameInitializeWireSize = 78;
 
