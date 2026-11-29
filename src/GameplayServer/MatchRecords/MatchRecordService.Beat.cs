@@ -101,6 +101,26 @@ public sealed partial class MatchRecordService
                     generation.Operations);
             }
 
+            // **A briefing's stretch is not this beat's, and writing it is what
+            // loses the round behind it.** The set a round plays under is the
+            // peer's only while that round or its screens run
+            // (`MatchStartRunService.HoldsClockTick`): the stage end moves the peer
+            // to the closed round's sibling with the lobby-slot confirmation, and
+            // every record written under the played set after that goes
+            // unanswered. The reliable window keeps them, and the next round opens
+            // on that same set with its own records behind values the peer never
+            // took — `rounded-ended-by-reaching-tickets-limit` writes its last
+            // record on the played set 1.1 s *before* its confirmation (t+206.328,
+            // answered at t+206.337) and nothing after it. The live stage end of
+            // 2026-11-29 14:47 kept beating for the whole stage-end briefing, and
+            // round 3 opened with 42 unanswered records from `0x5c` in front of
+            // its run, which the client never read.
+            if (!roundState.IsOpen && !roundState.IsRoundEnding && !roundState.IsStageEnding)
+            {
+                await period.WaitForNextTickAsync();
+                continue;
+            }
+
             // The clock is read here, per frame, and not captured with the counters:
             // it is the round's remaining time, so a beat that spans a round gets
             // the new round's own clock rather than the one the old round opened

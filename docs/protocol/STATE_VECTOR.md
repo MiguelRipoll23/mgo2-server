@@ -43,7 +43,7 @@ Every record on the operations identifiers (`0x1254`, `0x1a54`, `0x9254`,
 | `0x09` | killer, victim | the kill feed |
 | `0x0b` | 7 bytes | the briefing countdown: seconds left and the room's reporting set (§4) |
 | `0x0e` | `[verdict]` | **round over**, with the verdict that ended it: `0` none; BASE's `1` clock and `2` all bases captured; the side judge's `4` clock and `5` ticket pool; `6`/`7` one of the two sides. The byte is a code, not a counter: the match code calls `P2P_PublishOpcode0E` with the literals `0`, `4`, `5`, `6` and `7` (`0x762F38`, `0x764228`, `0x7748B8`), and `0x7A58D0` with `1` and `2`. Both the sender and the queued handler (`0x75715C`) dispatch script event `0x160023` with it |
-| `0x0f` | 2 bytes | the short record the run carries |
+| `0x0f` | 2 bytes | the writer's **owner identifier**, low byte first: the client takes the word at `+0x128` of its own entry (`0x754710`'s only caller is `0x7A2F90`, and `0x2753C8` writes that word from record `+0x0C` to group the entries sharing an owner). Sent between the `00` state block and the two 24-byte per-slot tables |
 | `0x13` | array | per-player rating |
 | `0x1d`, `0x1f`, `0x22` | varies | the **joiner's own** operations; **[U]** |
 | `0x26` | 3 bytes | the host writes it; **[U]** |

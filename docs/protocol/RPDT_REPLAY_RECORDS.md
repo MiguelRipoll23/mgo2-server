@@ -281,7 +281,8 @@ as the opcode and interprets only the listed shapes. The opcodes are
 `OperationsOpcode` in `src/Shared/Types/OperationsOpcode.cs`; the writers use it
 rather than repeating the byte (`0x00` state block, `0x01` clock, `0x02` state
 write, `0x0b` briefing countdown, `0x1f` briefing ready, `0x09` kill feed, and
-the `0x0f` record the parser has no entry for).
+the `0x0f` owner identifier, which the parser still has no entry for — the
+client's builder `0x754710` writes the writer's own owner word's low byte).
 
 | Opcode | Payload mapping |
 |---:|---|

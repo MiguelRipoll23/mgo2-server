@@ -33,10 +33,15 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// precedes.
 /// </para>
 /// <para>
-/// <b>Two words are the recording's and are not explained.</b> <c>06 00</c> and
-/// <c>c4 09</c> (2 500) are the same in all eleven copies and move with nothing
-/// that measurement could see, so they are written as measured **[U]** rather
-/// than derived. A capture that moves either is what would name them.
+/// <b>Two words are this host's constants and are not explained.</b> <c>06 00</c>
+/// and <c>c4 09</c> (2 500) are the same in all eleven copies — and every one of
+/// those copies is this host's own, because no reference host writes this family
+/// at all: the sixteen records a tick publishes came from the working server's
+/// log, and no archived capture holds a <c>0x1306</c>, <c>0x1b06</c> or
+/// <c>0x9306</c> record anywhere (<c>docs/analysis/join-stall-after-mode2.md</c>
+/// §93). They are therefore constants **[U]** rather than measured values, and
+/// nothing in the image parses them — a record this host invented has no client
+/// reader whose field names could explain its bytes.
 /// </para>
 /// <para>
 /// This repository carried no record of the family before this measurement: it
@@ -70,20 +75,22 @@ public static class BriefingReadyStateBodiesUtils
     public const int RoundUnitsIndex = 3;
 
     /// <summary>
-    /// The word at offset 5, identical in all eleven measured copies. **[U]** what
-    /// it states.
+    /// The word at offset 5, <c>0x0006</c> in all eleven copies — all of them this
+    /// host's own, no reference host writing the family. **A constant [U]**: the
+    /// image has no reader for it.
     /// </summary>
-    public const ushort RecordedWord = 0x0006;
+    public const ushort ConstantWord5 = 0x0006;
 
     /// <summary>
-    /// The word at offset 7, identical in all eleven measured copies — 2 500.
-    /// **[U]** what it states.
+    /// The word at offset 7, <c>0x09c4</c> (2 500) in all eleven copies — again
+    /// this host's own. **A constant [U]**: the image has no reader for it, so a
+    /// capture of another host is what would name either word.
     /// </summary>
-    public const ushort RecordedTailWord = 0x09c4;
+    public const ushort ConstantWord7 = 0x09c4;
 
     /// <summary>
     /// The record one reporting player's publication carries: its slot, this
-    /// host's round clock and the recording's two unexplained words.
+    /// host's round clock and its two unexplained constants.
     /// </summary>
     /// <param name="slot">The player's own lobby slot, as its report carried it.</param>
     /// <param name="roundUnits">The round clock, in 125 ms units.</param>
@@ -95,9 +102,9 @@ public static class BriefingReadyStateBodiesUtils
         State,
         (byte)(roundUnits & 0xff),
         (byte)((roundUnits >> 8) & 0xff),
-        (byte)(RecordedWord & 0xff),
-        (byte)((RecordedWord >> 8) & 0xff),
-        (byte)(RecordedTailWord & 0xff),
-        (byte)((RecordedTailWord >> 8) & 0xff),
+        (byte)(ConstantWord5 & 0xff),
+        (byte)((ConstantWord5 >> 8) & 0xff),
+        (byte)(ConstantWord7 & 0xff),
+        (byte)((ConstantWord7 >> 8) & 0xff),
     ];
 }

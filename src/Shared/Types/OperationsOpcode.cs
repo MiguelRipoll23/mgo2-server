@@ -16,7 +16,7 @@ namespace Mgo2Server.Shared.Types;
 /// <b>Which of these this host writes, and which it only reads.</b> A dedicated host
 /// writes <see cref="StateBlock"/>, <see cref="RoundClock"/>, <see cref="StateWrite"/>,
 /// <see cref="RoundOver"/>, <see cref="BriefingCountdown"/> and
-/// <see cref="UnnamedShort"/>; a client writes <see cref="KillFeed"/> and
+/// <see cref="OwnerIdentifier"/>; a client writes <see cref="KillFeed"/> and
 /// <see cref="BriefingReady"/>. <see cref="ObjectiveFeed"/>, <see cref="SlotRecord"/>,
 /// <see cref="RaceGoal"/> and <see cref="Rating"/> are the parser's readings of
 /// records this host has no measured body for, so they are named here and written
@@ -111,10 +111,23 @@ public enum OperationsOpcode : byte
     RoundOver = 0x0e,
 
     /// <summary>
-    /// The two-byte body the match-start run carries. It is the one opcode the parser's
-    /// table has no entry for, so its byte stays the recorded one.
+    /// A two-byte record naming the writer's owner: the low byte of the four-byte
+    /// owner identifier the client keeps at slot-state offset <c>0x128</c>.
     /// </summary>
-    UnnamedShort = 0x0f,
+    /// <remarks>
+    /// <b>The builder and its only caller name the byte.</b>
+    /// <c>P2P_PublishOpcode0F</c> (<c>0x754710</c>) appends the opcode and one
+    /// single-byte argument; its only caller, <c>0x7A2F90</c>, passes the first
+    /// word at <c>+0x128</c> of the entry <c>0x27B9F8</c> returns — the writer's
+    /// own — truncated to that low byte. The word at <c>0x128</c> is the one
+    /// <c>P2P_PublishPlayerRecord</c> (<c>0x2753C8</c>) writes from record
+    /// <c>+0x0C</c> and compares across the room's entries to find the ones that
+    /// share an owner, so the byte groups a peer's slots. The caller publishes it
+    /// immediately before the two 24-byte per-slot tables on channels <c>0x85</c>
+    /// and <c>0x86</c>. The replay parser's table still has no entry for the
+    /// opcode, which is why its bodies stayed unnamed there.
+    /// </remarks>
+    OwnerIdentifier = 0x0f,
 
     /// <summary>
     /// A two-argument record, <c>11 a b</c>, built at <c>0x754570</c>; no capture carries one.

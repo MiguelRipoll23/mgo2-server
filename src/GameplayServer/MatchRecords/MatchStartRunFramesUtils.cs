@@ -300,15 +300,15 @@ public static partial class MatchStartRunFramesUtils
             }
             : []),
 
-        // The operations stream's state block and the short record behind it,
-        // ahead of the arrays: the order both captures write them in.
+        // The operations stream's state block and the owner-identifier record
+        // behind it, ahead of the arrays: the order both captures write them in.
         new(
             generation.Operations,
             MatchStateBodiesUtils.MatchStartStateBlock(
                 MatchRecordBodiesUtils.OperationsStateOpcode,
                 timeLimitUnits),
             operationsOrdinals[0]),
-        new(generation.Operations, MatchRecordBodiesUtils.OperationsShort(), operationsOrdinals[1]),
+        new(generation.Operations, MatchRecordBodiesUtils.OperationsOwnerIdentifier(), operationsOrdinals[1]),
 
         // The lobby-slot pair. Its two index bytes are the next two values of the
         // roster exchange's counter, which is what the replay parser tells a pair

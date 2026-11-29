@@ -191,14 +191,19 @@ public static class MatchRecordBodiesUtils
     public const int ClockUnitsPerMinute = 60_000 / ClockUnitMilliseconds;
 
     /// <summary>
-    /// Opcode of the two-byte operations record the match-start run carries. It
-    /// is the one opcode the replay parser's table does not name: it reads
-    /// <c>0x00</c> state, <c>0x01</c> clock, <c>0x02</c> state write, <c>0x04</c>
-    /// objective feed, <c>0x05</c> slot, <c>0x09</c> kill feed, <c>0x0e</c>
-    /// round-over, <c>0x12</c> race goal and <c>0x13</c> rating, and has no entry
-    /// for this one, so the byte stays the recorded one.
+    /// Opcode of the two-byte operations record the match-start run carries: the
+    /// writer's owner identifier, low byte first.
     /// </summary>
-    private const byte OperationsShortOpcode = (byte)OperationsOpcode.UnnamedShort;
+    /// <remarks>
+    /// The client's builder <c>P2P_PublishOpcode0F</c> (<c>0x754710</c>) writes
+    /// the opcode and one byte, and its only caller (<c>0x7A2F90</c>) draws that
+    /// byte from the writer's own owner word at entry <c>+0x128</c> — the same
+    /// word <c>P2P_PublishPlayerRecord</c> keeps at state <c>0x128</c> to group a
+    /// peer's slots (<see cref="OperationsOpcode.OwnerIdentifier"/>). The replay
+    /// parser's table has no entry for the opcode, so this host writes the
+    /// recorded <c>0x00</c> rather than an owner it does not have.
+    /// </remarks>
+    private const byte OperationsOwnerIdentifierOpcode = (byte)OperationsOpcode.OwnerIdentifier;
 
     /// <summary>Control byte of an early sparse-phase record.</summary>
     private static ReadOnlySpan<byte> ControlBodyEarly => [0x02];
@@ -256,12 +261,17 @@ public static class MatchRecordBodiesUtils
         [0x02, 0x34, 0xa4, 0x1f, 0x00, 0x00, 0x18, 0x6e, 0x01, 0x00, 0x00, 0x00];
 
     /// <summary>
-    /// The two-byte operations body the match-start run carries. The replay
-    /// parser's opcode table does not name <see cref="OperationsShortOpcode"/>,
-    /// so the bytes are the recorded ones.
+    /// The two-byte operations body the match-start run carries: the owner
+    /// identifier opcode and the writer's owner, low byte first.
     /// </summary>
+    /// <remarks>
+    /// The client draws the byte from its own entry's <c>+0x128</c>
+    /// (<see cref="OperationsOpcode.OwnerIdentifier"/>). This host holds no owner
+    /// word, so the byte is the recorded zero and the parser's table names neither
+    /// the opcode nor the byte.
+    /// </remarks>
     /// <returns>The record body.</returns>
-    public static byte[] OperationsShort() => [OperationsShortOpcode, 0x00];
+    public static byte[] OperationsOwnerIdentifier() => [OperationsOwnerIdentifierOpcode, 0x00];
 
     /// <summary>
     /// The operations stream's clock body — the opcode and a little-endian count

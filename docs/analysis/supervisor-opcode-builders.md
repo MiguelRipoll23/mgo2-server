@@ -48,7 +48,7 @@ the fields the body carries even where their meaning is still open.
 | `0x0b` | `0x755228` | `0x101f01e0` | the PS3 body is `0b` + a `u16` and a `u32`; the port appends two bytes | `0b 3c 00 00 00 00 00` |
 | `0x0c` | — | `0x101f0350` | `0c` + six single bytes; the same function builds `0x0d` and `0x1d` on other arms | — |
 | `0x0e` | — | `0x101f0510` | `0e` + one byte | — |
-| `0x0f` | `0x754710` | `0x101f0670` | `0f` + one byte | `0f 00` |
+| `0x0f` | `0x754710` | `0x101f0670` | `0f` + the writer's **owner identifier**, low byte first: the builder takes one byte, and its only caller (`0x7A2F90`) passes the word at `+0x128` of the entry `0x27B9F8` returns, the same word `0x2753C8` writes at state `0x128` from record `+0x0C` to group a peer's slots. Published between the `00` state block and the two 24-byte per-slot tables on channels `0x85`/`0x86` | `0f 00` |
 | `0x10` | — | `0x101f0720` | `10` + one byte, reached from the state block's builder when `0x100a1670()` is `0xA` | — |
 | `0x11` | `0x754570` | **absent** | `11` + two single bytes in the PS3 image; no function in the port writes `0x11` | none in the corpus |
 | `0x12` | — | `0x101ef340` | `12` + one byte, and the builder reads a pair back | — |

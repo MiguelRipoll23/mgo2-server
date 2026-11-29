@@ -3,6 +3,20 @@ meta:
   title: "MGO2 0x4A47 - Tournament/Survival entry-status ticker per lobby subtype (server -> client)"
   endian: be
 doc: |
+  BUILD. The addresses below (dispatcher 0xD387C8, stub 0xD399C0, reader
+  0xD382B0) do not disassemble to this code in the Ghidra image: 0xD387C8 is
+  `fres`/`fnmsubs` and 0xD399C0 is jump-table data, so the schema was written
+  against a different build of the same command set. This image's equivalents:
+  dispatcher `dispatch_tcp_game_server_packet` **0xF0494C**, binary search with
+  `cmpwi r3,0x4A47` at **0xF05040** and `beq` to **0xF05D0C**. The parse is inline
+  in the dispatcher in this build too: it re-checks the id itself, zeroes three
+  shorts (six bytes) at record+0x1034, reads a byte with a `cmplwi 0x0B` range
+  check into +0x1034, then two further reads, and finishes with
+  `0xEFFA0C(session, 0x2C, subtype)` - **event 44**, not the 35 recorded below.
+  The field meanings and the six-byte destination are from the other build's
+  reader and must be re-traced here (this build's read helpers 0xF2E134 and
+  0xF2E1BC are the candidates) before they are raised above tier 1.
+
   TOURNAMENT / SURVIVAL. **Every field of 0x4A47 is named, from a traced reader plus disc
   strings** - this is the best-evidenced command in the 0x4Axx block after 0x4A24. It is the
   little "how many have signed up, how long is left" ticker on the tournament / survival

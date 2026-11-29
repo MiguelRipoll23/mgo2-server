@@ -66,17 +66,42 @@ public static class AutomatchSettingsBlock
     /// <summary>Snake-defeat count of an automatch room.</summary>
     private const int AutomatchSnake = 3;
 
-    /// <summary>Offset of the first unexplained word.</summary>
-    private const int UnknownWord = 72;
+    /// <summary>
+    /// Offset of the settings block's unidentified word: block <c>+0x48</c>,
+    /// <c>0x4313</c>'s <c>unknown_72</c>.
+    /// </summary>
+    /// <remarks>
+    /// No meaning is established and none is guessed. The word is consumed, but
+    /// only into a namespace this host cannot see: <c>0x8CA460</c> copies the
+    /// first byte into a scratch that <c>0x8CA6E4</c> publishes as property-store
+    /// key 86, byte 1, and the ELF-side accessor <c>0x90786C</c> has no caller. No
+    /// create-game widget loads the word, so the value below is this template's
+    /// own rather than one a screen states (<c>docs/proto/outbound/
+    /// mgo2_cmd_4313_s2c.ksy</c>, <c>unknown_48</c>).
+    /// </remarks>
+    private const int SettingsBlockWord48 = 72;
 
-    /// <summary>Value of the first unexplained word.</summary>
-    private const int UnknownWordValue = 0x02000000;
+    /// <summary>Value of the unidentified word: <c>02 00 00 00</c>.</summary>
+    private const int SettingsBlockWord48Value = 0x02000000;
 
-    /// <summary>Offset of the unexplained byte.</summary>
-    private const int UnknownByte = 179;
+    /// <summary>
+    /// Offset of the low byte of the Common Settings flags word: block
+    /// <c>+0xB3</c>, <c>0x4313</c>'s <c>common_flags_lsb</c>, bits 0-7 of the
+    /// 32-bit word at <c>+0xB0</c>.
+    /// </summary>
+    /// <remarks>
+    /// The word is big-endian: <c>+0xB0</c> is bits 31-24, <c>+0xB1</c>
+    /// (<see cref="CommonA"/>) bits 23-16, <c>+0xB2</c> bits 15-8 and this byte
+    /// bits 0-7. All 117 flag-word sites in the image bit-test
+    /// only bits 8-23, and the only load of <c>+0xB3</c> anywhere is the dead
+    /// accessor <c>0x9072AC</c>, so no label exists for a bit this byte owns: the
+    /// value below is the switch this template sets, not a named toggle
+    /// (<c>docs/analysis/rotation-payload-corpus.md</c> §5a).
+    /// </remarks>
+    private const int CommonFlagsLsb = 179;
 
-    /// <summary>Value of the unexplained byte.</summary>
-    private const int UnknownByteValue = 0x20;
+    /// <summary>Value of the low flags byte: bit 5 of the word.</summary>
+    private const int CommonFlagsLsbValue = 0x20;
 
     /// <summary>Timer slot and count of each rule's entries.</summary>
     private static readonly Dictionary<int, int[]> RuleTimers = new()
@@ -153,8 +178,8 @@ public static class AutomatchSettingsBlock
         block[CommonA] = CommonAValue;
         WriteUInt16(block, TeamKillKick, TeamKillKickValue);
         block[Snake] = AutomatchSnake;
-        WriteUInt32(block, UnknownWord, UnknownWordValue);
-        block[UnknownByte] = UnknownByteValue;
+        WriteUInt32(block, SettingsBlockWord48, SettingsBlockWord48Value);
+        block[CommonFlagsLsb] = CommonFlagsLsbValue;
         return block;
     }
 
