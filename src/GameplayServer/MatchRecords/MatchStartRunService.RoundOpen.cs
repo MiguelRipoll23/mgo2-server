@@ -1,0 +1,102 @@
+using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.Shared.Types;
+
+namespace Mgo2Server.GameplayServer.MatchRecords;
+
+/// <summary>
+/// The opening sequence of a round, split out of
+/// <c>MatchStartRunService.Runs.cs</c> so that file stays inside the
+/// repository's size limit and so that a join can take its own path.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>It is the round's open and not a peer's arrival.</b> The score reset of the
+/// round that closed, the lobby-slot confirmation the briefing ends on, the
+/// release transfers and the state-0 transition are the records that put a client
+/// into a round the room is starting, and they are written once per peer that is
+/// there when the round opens — see <c>MatchStartRunService.Runs.cs</c> and the
+/// measurements behind <see cref="MatchStartRunService.ConfirmEntryAsync"/>.
+/// </para>
+/// <para>
+/// <b>A peer that joins a round already playing is answered by
+/// <see cref="MatchStartRunService.WriteJoinedRoundAsync"/> instead</b>: it has
+/// nothing to start and the room has already moved.
+/// </para>
+/// </remarks>
+public sealed partial class MatchStartRunService
+{
+    /// <summary>
+    /// Writes a round's opening sequence to a peer that was there when the round
+    /// opened.
+    /// </summary>
+    /// <param name="context">Context the open is written through.</param>
+    /// <param name="echoesHeard">
+    /// Lobby-slot echoes the peer had already sent when its watcher took the count,
+    /// which the run behind the open waits on.
+    /// </param>
+    private async Task WriteRoundOpenAsync(PeerContext context, int echoesHeard)
+    {
+        var round = roundState.RoundNumber;
+        var generation = roundState.Generation;
+
+        // The score of the round that closed is not this round's. The reset
+        // is queued by OpenRound and goes out before the run and before the
+        // beat, so the first kill's streak starts from zero rather than from
+        // the last round's number.
+        await scoreboard.PublishAsync(context);
+
+        // The briefing ends on the lobby-slot confirmation, which is
+        // written here and not at the entry (ConfirmEntryAsync). The pair it
+        // names is the one the client answers next, and that pair is written
+        // behind the open's transfers rather than in the same pass.
+        var nextPairSequence = await ConfirmEntryAsync(context);
+
+        // **The open is paced like the capture's** (`81 NN` t+97.610, transfers
+        // t+97.960, release t+98.330): one burst leaves the client on its screens.
+        await Task.Delay(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
+
+        // **The state goes out at the open and the run behind the client's
+        // echo.** Both captures write the state first (`briefing-then-solo-game`
+        // t+146.007, `rounded-ended-by-reaching-tickets-limit` t+96.482) and the
+        // run only once the pair is echoed (t+97.320 against t+97.516); the
+        // two state-0 transfers the reference writes ahead of the state ride in
+        // the same frame here.
+        await WriteRoundOpenTransfersAsync(context, round);
+
+        await Task.Delay(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
+
+        // **The open states the transition, not the round's start.** Both
+        // captures write field 0 at `1` in the frame that opens a round —
+        // `briefing-then-solo-game` t+146.007 and
+        // `rounded-ended-by-reaching-tickets-limit` t+96.482, the record
+        // behind the release transfer — and the round's own value (`4`, or
+        // `3` in a room of one) only appears later, in the phase tick.
+        await WriteRoomStateAsync(context, Rooms.RoomState.Transition);
+
+        // **The pair the client is to echo goes behind the release, not in
+        // front of it.** The reference confirms the sequence the client
+        // answered, holds the room on field 0 at `7`, releases it with `0`
+        // and `1`, and only then publishes `85 NN`/`86 NN` at the next
+        // sequence, which the client echoes
+        // (`rounded-ended-by-reaching-tickets-limit` t+97.610, 97.960,
+        // 98.330, 98.345 and the echo at 99.168). Written in the
+        // confirmation's own pass the pair reaches a client the hold has not
+        // released yet, and the echo this worker waits on is the one it must
+        // then still ask for.
+        if (nextPairSequence is { } nextPair)
+        {
+            await teamArrays.PublishNextPairAsync(context, nextPair);
+        }
+
+        await WaitForArrayEchoAsync(context, echoesHeard);
+
+        // The run waits for the client's answer to the pair the open
+        // published (echo t+97.320, run t+97.516), and then for the rest of
+        // the open-to-run gap; the echo alone is not enough (Spawn.cs).
+        await WriteRunAsync(context, generation);
+
+        // And the round places the peer in the map behind its run, whether
+        // or not the client asks to be placed (Placement.cs).
+        await PlacePeerInRoundAsync(context, round);
+    }
+}
