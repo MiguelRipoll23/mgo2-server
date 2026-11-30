@@ -39,6 +39,13 @@ public sealed partial class MatchStartRunService
         var round = roundState.RoundNumber;
         var generation = roundState.Generation;
 
+        // The room's round number runs on across a stage end, but the round that
+        // follows one is its stage's first. Opened as a round that follows another
+        // (field 13 at 1), the client took the stage-end briefing's round as a
+        // continuation and showed no weapon selection and no spawn
+        // (`spawnpoints-maps` t+127.090 opens it without field 13).
+        var stageRound = roundState.StageRoundsClosed + 1;
+
         // The score of the round that closed is not this round's. The reset
         // is queued by OpenRound and goes out before the run and before the
         // beat, so the first kill's streak starts from zero rather than from
@@ -61,7 +68,8 @@ public sealed partial class MatchStartRunService
         // run only once the pair is echoed (t+97.320 against t+97.516); the
         // two state-0 transfers the reference writes ahead of the state ride in
         // the same frame here.
-        await WriteRoundOpenTransfersAsync(context, round);
+        // Field 51 is the sequence the confirmation named (`81 03` then `07 04`).
+        await WriteRoundOpenTransfersAsync(context, stageRound, nextPairSequence ?? round);
 
         await Task.Delay(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
 

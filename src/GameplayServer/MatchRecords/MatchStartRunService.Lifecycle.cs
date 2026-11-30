@@ -321,11 +321,11 @@ public sealed partial class MatchStartRunService
                 return;
             }
 
-            // **A round keeps the set the round before it played under.** The reference
-            // runs `0x1250` through `0x00…0x17` and opens round 2 on `0x1250` again at
-            // t+97.960 (run `0x1254`); a round opened on the sibling is never read.
+            // **A round opens on the sibling of the set the last one played.** The reference
+            // plays round 1 on `0x1a5x` and round 2 on `0x125x` (report `0x12de` t+97.286); the
+            // client reports on the sibling alone, so a round kept on its set never starts.
             var opened = OpenRound(
-                roundState.Generation,
+                roundState.Generation.Sibling,
                 "the result screens finished and the room's post-screen reports followed them");
             if (!opened)
             {
