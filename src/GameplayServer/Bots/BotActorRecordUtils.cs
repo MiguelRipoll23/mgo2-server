@@ -53,8 +53,8 @@ public static class BotActorRecordUtils
     /// <summary>Attribute class of the actor's aim record.</summary>
     public const byte AimAttributeClass = 0x05;
 
-    /// <summary>Attribute class of the actor's single weapon byte.</summary>
-    public const byte WeaponAttributeClass = 0x06;
+    /// <summary>Attribute class of the actor's condition byte (<see cref="ActorConditionUtils"/>).</summary>
+    public const byte ConditionAttributeClass = 0x06;
 
     /// <summary>Attribute class of a hit, which is the damage record.</summary>
     public const byte DamageAttributeClass = 0x00;
@@ -224,7 +224,7 @@ public static class BotActorRecordUtils
             PositionAttributeClass,
             position));
         records.Add(new((ushort)(state + 4), 6, WeaponPairAttributeClass, BuildWeaponPair(body)));
-        records.Add(new((ushort)(state + 4), 2, WeaponAttributeClass, [0x00]));
+        records.Add(new((ushort)(state + 4), 2, ConditionAttributeClass, [ActorConditionUtils.Of(body.Sleeping, body.StunAnimation)]));
         records.Add(new((ushort)(state + 6), 7, AimAttributeClass, BuildAimBody(body)));
 
         if (vitals)

@@ -125,6 +125,27 @@ player's death body is the client's own record: this host relays it unchanged
 and does not decode it into `PlayerPosition`, which is the sixteen-byte living
 body.
 
+## Condition record
+
+The actor block's `+4` identifier carries a one-byte record of class `0x06`
+beside the weapon pair. It is the knock-out state every client reads, and the
+working host changes it only on the beat a knock-out starts and the beat the body
+stands again (`ActorConditionUtils`):
+
+| Byte | Meaning | Capture |
+| ---- | ------- | ------- |
+| `00` | on its feet | every capture |
+| `a1` | an emptied-bar stun, until stamina reaches 250 | `stun-by-knife` slot 1 t+76.68 to 92.55; `stun-by-hitting-and-kicking` 41.07 to 56.04, 64.44 to 79.41; `stun-by-throwing-to-ground` 59.22 to 73.94; each choke-out in `cqc` |
+| `53` | asleep | `sleep-by-sgmines` slot 2 t+119.06 to 145.26, slot 1 from t+133.46 |
+
+A blow that leaves stamina above zero does not touch it: the first ground throw
+in `stun-by-throwing-to-ground` lands and gets up with the byte at `00`. The low
+three bits are the kind and the rest a level — a sleeping client writes its own
+as `0x03 | level << 3` (`different-explosives-mines-grenades-on-me` slot 7 from
+t+83.29), sharing the host's `53` low bits. This host wrote `00` on every beat
+for every bot, so a stunned or sleeping bot was drawn down but never reported
+down. No capture here records another condition.
+
 ## State record, action byte
 
 The state record is class `0x01`, three bytes while standing and nine while
