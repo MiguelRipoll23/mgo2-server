@@ -126,7 +126,7 @@ public sealed partial class MatchStartRunService
                         UdpCommandConstants.RoomRecord,
                         Rooms.PeerRoundStateBodiesUtils.Body(
                             (byte)(member.SessionSlot + 1),
-                            roundState.RoundsClosed),
+                            roundState.StageRoundsClosed),
                         roster.TakeRunOrdinal());
                 }
                 catch (Exception exception)

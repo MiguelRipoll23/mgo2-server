@@ -187,11 +187,16 @@ public sealed partial class TeamArrayService(
     /// stale one it echoes back instead of advancing
     /// (<see cref="PublishNextPairAsync"/>).
     /// </param>
+    /// <param name="writeNextSequenceGroup">
+    /// Whether the next-sequence group follows; a stage end confirms alone
+    /// (<see cref="StageEndTransferBodiesUtils"/>).
+    /// </param>
     /// <returns>The sequence the pair is republished under, which the client answers next.</returns>
     public async Task<byte> ConfirmAsync(
         PeerContext context,
         byte answered,
-        bool writeAnsweredPair = true)
+        bool writeAnsweredPair = true,
+        bool writeNextSequenceGroup = true)
     {
         // The echo names the pair the client wants, and the pair is written under
         // that same sequence before anything advances it — except at a round's open,
@@ -213,7 +218,7 @@ public sealed partial class TeamArrayService(
         }
 
         var next = TeamArrayFramesUtils.NextSequence(answered);
-        var run = TakeConfirmationRun(context, answered, next);
+        var run = TakeConfirmationRun(context, answered, next, writeNextSequenceGroup);
 
         logger.LogDebug(
             "UDP {LocalPort}: confirming the lobby-slot arrays at sequence {Sequence:x2} to {RemoteAddress}",
@@ -288,21 +293,35 @@ public sealed partial class TeamArrayService(
     /// (<see cref="TeamArrayFramesUtils.BuildConfirmation"/>). A client sends its
     /// two answers for a sequence in one datagram, so this runs twice for the same
     /// sequence; the second pass repeats the first's records and ordinals, the way
-    /// every capture repeats them, rather than number a second group the client
-    /// has no place for.
+    /// every capture repeats them, rather than number a second group.
     /// </remarks>
     /// <param name="context">Context of the answer being confirmed.</param>
     /// <param name="answered">Sequence the client answered.</param>
     /// <param name="next">Sequence the pair is republished under.</param>
+    /// <param name="withGroup">Whether the group is taken; without it only the confirmation's ordinal is.</param>
     /// <returns>The confirmation and the group, in the order they are written.</returns>
-    private ConfirmationRun TakeConfirmationRun(PeerContext context, byte answered, byte next)
+    private ConfirmationRun TakeConfirmationRun(PeerContext context, byte answered, byte next, bool withGroup)
     {
         var key = context.Remote.ToString();
         lock (confirmationGate)
         {
-            if (confirmationRuns.TryGetValue(key, out var cached) && cached.Sequence == answered)
+            // Repeated only in the shape asked for: a stage end must not repeat a round open's group.
+            if (confirmationRuns.TryGetValue(key, out var cached)
+                && cached.Sequence == answered
+                && cached.Group.Length > 0 == withGroup)
             {
                 return cached;
+            }
+
+            if (!withGroup)
+            {
+                var confirmation = TeamArrayFramesUtils.BuildConfirmation(answered);
+                var alone = new ConfirmationRun(
+                    answered,
+                    new RosterRecord(UdpCommandConstants.RoomRecord, confirmation, roster.TakeRunOrdinal()),
+                    []);
+                confirmationRuns[key] = alone;
+                return alone;
             }
 
             var (announcement, firstCompanion, secondCompanion) =

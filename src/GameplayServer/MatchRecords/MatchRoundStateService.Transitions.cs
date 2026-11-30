@@ -8,11 +8,10 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// results it leaves, and the reset an emptied room takes.
 /// </summary>
 /// <remarks>
-/// It is split from <c>MatchRoundStateService.cs</c> for the size rule and
-/// because the members here answer a different question from the rest: the main
-/// file is the round now playing, and this is what the room does around it — the
-/// close and the results the writers that publish them read, and the reset when
-/// nobody is left in it (<see cref="MatchStartRunService.ResetWhenEmpty"/>).
+/// Split from <c>MatchRoundStateService.cs</c>: the main file is the round now
+/// playing, and this is what the room does around it — the close, the results the
+/// writers read, and the reset when nobody is left in it
+/// (<see cref="MatchStartRunService.ResetWhenEmpty"/>).
 /// </remarks>
 public sealed partial class MatchRoundStateService
 {
@@ -34,7 +33,6 @@ public sealed partial class MatchRoundStateService
     /// back to back and the room is never held on zero between them
     /// (<c>docs/protocol/MATCH_FLOW.md</c> §5). So the value is the round in front of
     /// the room for a room that has one, and zero for a room whose round is over
-    /// has one, and zero for a room whose round is over
     /// (<see cref="MatchStartRunService.BeginBriefing"/>).
     /// </remarks>
     private int briefingClockUnits;
@@ -175,6 +173,7 @@ public sealed partial class MatchRoundStateService
             stageEndVersion++;
             briefingClockUnits = 0;
             screensClockUnits = 0;
+            StartStageRoundCount();
             return true;
         }
     }
@@ -236,6 +235,7 @@ public sealed partial class MatchRoundStateService
             stageEndVersion++;
             ClearRoundScreens();
             roundsClosed = 0;
+            StartStageRoundCount();
             roundSettings = null;
             openedAt = null;
             clockStartsAt = 0;

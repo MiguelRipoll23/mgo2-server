@@ -71,6 +71,7 @@ public sealed partial class MatchStartRunService
     {
         var session = context.Session;
         var waitingOnStageOpening = 0;
+        var stageEchoAwaited = 0;
 
         while (MatchRecordPeerUtils.IsAlive(session) && !roundState.IsOpen)
         {
@@ -129,6 +130,21 @@ public sealed partial class MatchStartRunService
                 }
 
                 await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                continue;
+            }
+
+            // **A stage-end run waits for the echo of the pair its opening
+            // published.** The run carries that echo's answers
+            // (WithEntryAnswers); written ahead of the echo, the answers are held
+            // for a run that has already gone, the client re-sends its `82`/`84`
+            // and every record behind them, and it leaves thirty seconds later
+            // (live session of 2026-11-30 12:40:53). The reference writes the pair
+            // at t+208.389, takes the echo at t+211.080 and writes the run at
+            // t+211.359.
+            if (StageBriefingNumber > 0 && stageEchoAwaited != StageBriefingNumber)
+            {
+                stageEchoAwaited = StageBriefingNumber;
+                await WaitForStageOpeningEchoAsync(context);
                 continue;
             }
 

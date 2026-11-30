@@ -145,8 +145,9 @@ public sealed partial class MatchRecordService
         // (<see cref="MatchStartRunService.NoteStageOpeningPublished"/>). A peer
         // whose join-time writers are still waiting for this briefing's run is
         // served by them, but it is still owed the opening.
+        var echoesBefore = matchStart.ArrayEchoesHeard(context.Remote.ToString());
         await opening.PublishAsync(context);
-        matchStart.NoteStageOpeningPublished(context.Session);
+        matchStart.NoteStageOpeningPublished(context.Session, echoesBefore);
 
         lock (gate)
         {
