@@ -325,8 +325,10 @@ public sealed partial class GameplayServerService
                 // the room's bots be written where the player actually is
                 // (PlayerPositionService).
                 var firstPosition = false;
+                // A grabbing client's position is the same body with the held slot
+                // appended (`Bots.CqcGrabUtils`), and is still where the player stands.
                 if (message.Flags == PlayerPosition.AttributeClass &&
-                    message.Body.Length == PlayerPosition.BodyLength)
+                    message.Body.Length is PlayerPosition.BodyLength or Bots.CqcGrabUtils.GrabBodyLength)
                 {
                     firstPosition = !positions.TryGet(session.RemoteAddress, out _);
                     positions.Note(session.RemoteAddress, PlayerPosition.FromBody(message.Body));

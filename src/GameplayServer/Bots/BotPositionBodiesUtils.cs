@@ -61,6 +61,18 @@ public static class BotPositionBodiesUtils
             return BuildLying(body);
         }
 
+        // A body a client's grab holds is written in the pose the grab calls for —
+        // held, choked, knocked out in the hold or dragged (`CqcGrabUtils`) — which
+        // is the half of the grab the victim's host owes the grabber.
+        if (body.HeldHead != 0)
+        {
+            var held = new byte[BotActorRecordUtils.PositionBodyLength];
+            held[0] = body.HeldHead;
+            held[1] = body.HeldPose;
+            WriteCoordinates(held, body);
+            return held;
+        }
+
         // A CQC or knife knock-out draws the stun animation, not the sleep's lying
         // form and not the ordinary hit reaction.
         if (body.StunAnimation)
@@ -71,9 +83,14 @@ public static class BotPositionBodiesUtils
         // The head is the stance the capture writes for the same body: 0x21
         // standing, 0x41 walking, 0xC1 the hit reaction — and the second byte's
         // 0x81 says the actor is armed and acting rather than standing at ease.
-        // An actor holding an enemy writes the walking form whether or not it moves
-        // that beat (the working host's engaged bots are 0x41 0x81 on 60% to 75% of
-        // their beats).
+        // **A body that is not moving writes `21 00`, even while it aims and fires.**
+        // The console reads that head to choose its CQC: every hold in the CQC
+        // captures (`a1 1f`, `a1 23`, `c1 23`) is on a victim writing `21 00` — the
+        // `cqc.pcapng` host firing `46`/`47` at its grabber included — and every
+        // throw (`81 1f`, `81 23`) on one writing `41 00` or `41 81`, even at a
+        // standstill (`stun-by-throwing-to-ground` t+52.62, t+60.92). A bot that
+        // wrote the walking head for as long as it held an enemy could only be
+        // thrown.
         var stance = StanceOf(body);
         var acting = stance != ActorStance.Standing;
         var position = new byte[BotActorRecordUtils.PositionBodyLength];
@@ -85,8 +102,8 @@ public static class BotPositionBodiesUtils
 
     /// <summary>
     /// The stance a bot's body holds: the knocked-down form while it reacts to a
-    /// blow, lying while it sleeps, the walking form while it moves or holds an
-    /// enemy, and standing otherwise.
+    /// blow, lying while it sleeps, the walking form while it moves, and standing
+    /// otherwise — aiming or not.
     /// </summary>
     /// <param name="body">The body to read.</param>
     /// <returns>The stance its position record writes.</returns>
@@ -104,7 +121,7 @@ public static class BotPositionBodiesUtils
             return ActorStance.Lying;
         }
 
-        return body.Moving || body.TargetSlot != BotBodyState.NoTarget
+        return body.Moving
             ? ActorStance.Walking
             : ActorStance.Standing;
     }
@@ -122,12 +139,16 @@ public static class BotPositionBodiesUtils
     /// <returns>The sixteen-byte body.</returns>
     private static byte[] BuildStunned(BotBodyState body)
     {
+        // A body a throw knocked out lies on the floor as `01 1B` for the whole
+        // knock-out (`stun-by-throwing-to-ground` t+60.07), not the stun's `C1 1A`.
         var stunned = new byte[BotActorRecordUtils.PositionBodyLength];
-        stunned[0] = ActorPoseUtils.HeadOf(ActorStance.KnockedDown);
+        stunned[0] = body.ThrownDown
+            ? ActorPoseUtils.HeadOf(ActorStance.Lying)
+            : ActorPoseUtils.HeadOf(ActorStance.KnockedDown);
         stunned[1] = ActorPoseUtils.FlagsOf(
             armed: false,
             acting: false,
-            animation: ActorAnimation.Stun);
+            animation: body.ThrownDown ? ActorAnimation.GroundThrow : ActorAnimation.Stun);
         WriteCoordinates(stunned, body);
         return stunned;
     }
@@ -159,13 +180,45 @@ public static class BotPositionBodiesUtils
     /// <summary>Writes a living body's three coordinates and heading.</summary>
     /// <param name="position">Body to write into.</param>
     /// <param name="body">The body they belong to.</param>
+    /// <remarks>
+    /// <b>The height is the body's centre, not its feet.</b> The working server's
+    /// bots stand at <c>100</c> where the console, on the same floor, writes its own
+    /// <c>80</c> — in <c>cqc</c>, <c>stun-by-throwing-to-ground</c> and
+    /// <c>shooting-and-reloading</c> alike — and lie at <c>60</c>: the stun, the
+    /// ground throw and its landing. The console resolves a CQC grab against that
+    /// body; every hold it made was on a bot written this way, and a bot written at
+    /// the floor's own <c>80</c> was only ever thrown.
+    /// </remarks>
     private static void WriteCoordinates(byte[] position, BotBodyState body)
     {
+        var lying = IsLyingPose(position[0], position[1]);
+        var centre = BotActorRecordUtils.ToTenths(body.Y) + (lying ? -BodyCentreTenths : BodyCentreTenths);
         BotActorRecordUtils.WriteInt16(position, 6, BotActorRecordUtils.ToTenths(body.X));
-        BotActorRecordUtils.WriteInt16(position, 8, BotActorRecordUtils.ToTenths(body.Y));
+        BotActorRecordUtils.WriteInt16(position, 8, (short)centre);
         BotActorRecordUtils.WriteInt16(position, 10, BotActorRecordUtils.ToTenths(body.Z));
         BotActorRecordUtils.WriteInt16(position, 12, (short)body.Yaw);
     }
+
+    /// <summary>How far a body's centre is above the floor standing, or below it lying, in tenths.</summary>
+    private const int BodyCentreTenths = 20;
+
+    /// <summary>
+    /// Whether a pose lies on the floor: the stun <c>1A</c> and the ground throw's
+    /// <c>1B</c> off the hold's prone head, the sleep <c>1C</c>, and the landing
+    /// <c>81 03</c>, <c>01 04</c>, <c>81 01</c>.
+    /// </summary>
+    /// <param name="head">The head byte.</param>
+    /// <param name="pose">The pose byte.</param>
+    /// <returns><c>true</c> when the body is written below the floor's height.</returns>
+    private static bool IsLyingPose(byte head, byte pose) =>
+        (pose, head) switch
+        {
+            (0x1a, not 0x81) => true,
+            (0x1b or 0x1c, _) => true,
+            (0x03 or 0x04, _) => true,
+            (0x01, 0x81) => true,
+            _ => false,
+        };
 
     /// <summary>
     /// The thirty-two-byte body a corpse writes.

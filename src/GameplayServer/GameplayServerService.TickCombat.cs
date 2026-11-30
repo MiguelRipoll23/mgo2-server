@@ -69,6 +69,16 @@ public sealed partial class GameplayServerService
             }
         }
 
+        // A client's CQC grab rides its own position record: the sixteen-byte body
+        // with the held slot as a seventeenth byte, or `ff` for the release. The
+        // held bot's answer — its pose, place and the choke's drain — is this
+        // host's to write (`Bots.CqcGrabUtils`).
+        if (message.Flags == Bots.BotActorRecordUtils.PositionAttributeClass &&
+            Bots.CqcGrabUtils.Read(message.Body) is { } grab)
+        {
+            NoteGrab(grab, remoteAddress);
+        }
+
         // A client's CQC hold is its own state record and not a hit: the only thing
         // it names is the slot it holds. It is the nine-byte acting state under
         // class 0x01; the six-byte class-0x05 body `57 05 78 00 7d f9` is an aim
@@ -108,6 +118,33 @@ public sealed partial class GameplayServerService
                         matchSettings.SneakingDogTags);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Applies a client's position grab to the bot it names, or lets go of the
+    /// bots it held when the grab is a release.
+    /// </summary>
+    /// <param name="grab">The grab as read.</param>
+    /// <param name="remoteAddress">Endpoint of the peer that wrote it, which is the holder.</param>
+    private void NoteGrab(Bots.CqcGrab grab, string remoteAddress)
+    {
+        var holder = roster.Find(remoteAddress)?.SessionSlot ?? (byte)0;
+        if (holder == 0)
+        {
+            return;
+        }
+
+        if (grab.HeldSlot == Bots.BotBodyState.NoTarget)
+        {
+            botSimulation.ReleaseGrabsBy(holder);
+            return;
+        }
+
+        var outcome = botSimulation.GrabSlot(grab, holder, Environment.TickCount64);
+        if (outcome == Bots.BotGrabOutcome.KnockedOut && score.NoteKnockout(holder, grab.HeldSlot))
+        {
+            botActors.NoteScoreChanged();
         }
     }
 }

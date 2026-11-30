@@ -68,4 +68,42 @@ public static class BotEngagementUtils
         var deltaZ = actor.Z - body.Z;
         return MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ));
     }
+
+    /// <summary>
+    /// Half the angle a bot notices a new enemy in, either side of where it faces,
+    /// in degrees.
+    /// </summary>
+    public const float NoticeHalfAngle = 60f;
+
+    /// <summary>
+    /// Half the angle a bot keeps tracking the enemy it already holds in, in
+    /// degrees: wider than the one it notices in, so a target that sidesteps is
+    /// kept, and one that gets round behind it is lost.
+    /// </summary>
+    public const float TrackHalfAngle = 110f;
+
+    /// <summary>
+    /// Whether an actor is inside a bot's field of view: within a half angle either
+    /// side of the bot's heading.
+    /// </summary>
+    /// <remarks>
+    /// A bot that noticed every enemy in range, whichever way it faced, turned on a
+    /// player the moment one came near — which left no way to reach its back, and
+    /// the back is where a CQC hold on a walking body is taken from
+    /// (<c>cqc.pcapng</c> t+294.51, the grabber at 174 degrees from its victim's
+    /// facing).
+    /// </remarks>
+    /// <param name="body">The bot.</param>
+    /// <param name="actor">The actor it might see.</param>
+    /// <param name="halfAngle">Half the field of view, in degrees.</param>
+    /// <returns><c>true</c> when the actor is inside it.</returns>
+    public static bool InView(BotBodyState body, BotActorView actor, float halfAngle)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var bearing = BotLocomotionService.YawTowards(actor.X - body.X, actor.Z - body.Z);
+        var relative = ((bearing - body.Yaw + 0x18000) % 0x10000) - 0x8000;
+        return MathF.Abs(relative * 360f / 65536f) <= halfAngle;
+    }
 }

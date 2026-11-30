@@ -239,6 +239,49 @@ public sealed class BotBodyState
     /// </remarks>
     public byte HeldBySlot { get; set; } = BotBodyState.NoTarget;
 
+    /// <summary>
+    /// Head byte of the pose a client's position grab holds this body in, or zero
+    /// when no such grab holds it (<see cref="CqcGrabUtils"/>).
+    /// </summary>
+    public byte HeldHead { get; set; }
+
+    /// <summary>
+    /// Pose byte that goes with <see cref="HeldHead"/>: <c>37</c> held, <c>35</c>
+    /// choked, <c>1A</c> knocked out in the hold, <c>3A</c> dragged.
+    /// </summary>
+    public byte HeldPose { get; set; }
+
+    /// <summary>
+    /// Where a throw that holds this body puts it down, set on the throw's first
+    /// record and spent on its release (<see cref="CqcGrabUtils.LandingOf"/>);
+    /// <c>null</c> when no throw holds it.
+    /// </summary>
+    public (float X, float Z, ushort Yaw)? ThrowLanding { get; set; }
+
+    /// <summary>
+    /// When the landing of a throw that left the body standing began, in monotonic
+    /// milliseconds; zero when it is not landing.
+    /// </summary>
+    public long LandingStartedMilliseconds { get; set; }
+
+    /// <summary>
+    /// When a throw picked this body up, in monotonic milliseconds, until its
+    /// impact spends the stamina; zero otherwise.
+    /// </summary>
+    public long ThrowStartedMilliseconds { get; set; }
+
+    /// <summary>The head byte of the last grab record that held this body.</summary>
+    public byte LastGrabHead { get; set; }
+
+    /// <summary>The pose byte of the last grab record that held this body.</summary>
+    public byte LastGrabPose { get; set; }
+
+    /// <summary>
+    /// Whether the body's stun came from a throw to the ground, which lies as
+    /// <c>01 1B</c> rather than the stun's <c>C1 1A</c>.
+    /// </summary>
+    public bool ThrownDown { get; set; }
+
     /// <summary>Last time the body was advanced, in monotonic milliseconds.</summary>
     public long LastAdvanceMilliseconds { get; set; }
 
