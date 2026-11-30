@@ -176,6 +176,10 @@ clock, written 65 times in the sixty seconds after the report where
   from the base being per run. A run in which the client is closed and reopened
   would show whether it re-handshakes with a new base and whether it accepts the
   fresh counter space, or whether it expects the old session to be continued.
+  **Settled by a live rejoin on 2026-11-30:** the client re-handshakes with a new base
+  and expects the fresh counter space — streams continued from the old session left it
+  on its briefing, so an emptied room now forgets its record streams when no session
+  remains (`docs/analysis/stream-sequencing.md`, D5).
 * **The protocol's own answer to `0x8a5c`.** §3.2 holds because nothing captured
   answers it; a capture of a reference host receiving it alone would settle
   whether the two records this host writes are the recorded answer.

@@ -62,6 +62,15 @@ public sealed partial class GameplayServerService
         rosterAnswers.Reset();
         teamArrays.Reset();
 
+        // The record streams start over only when no session is left to read them:
+        // the client that left takes its reader with it, and the next one opens
+        // every stream at `0x00`. A live session keeps the count it is following
+        // (`MatchRecordSequenceService.Reset`).
+        if (!sessions.Snapshot().Any(other => other != session && other.Established && !other.Retired))
+        {
+            matchStart.ForgetRecordStreams();
+        }
+
         logger.LogInformation(
             "[{LogPrefix}] {RemoteAddress} was the room's last client; every in-memory room state was reset, "
             + "so the next player joins a fresh room",

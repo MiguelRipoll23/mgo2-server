@@ -241,11 +241,16 @@ public sealed class LobbyLoadoutService(
         loadouts.Add(new LobbyLoadout(slot, side, block, level, skills));
         logger.LogDebug(
             "Character {CharacterIdentifier} is announced in slot {Slot}, on side {Side}, at level {Level}, "
-            + "with {SkillCount} skill(s)",
+            + "with {SkillCount} skill(s): {Skills}",
             characterIdentifier,
             slot,
             side is null ? "none" : side,
             level is null ? "unknown" : level,
-            skills.Count);
+            skills.Count,
+            // Named, because a skill decides what the client can do: without CQC
+            // equipped, the console resolves every CQC grab as a throw.
+            string.Join(
+                ", ",
+                skills.Select(skill => $"{(Mgo2Server.Shared.Types.SkillIdentifier)skill.Identifier}/{skill.Level}")));
     }
 }

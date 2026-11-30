@@ -59,7 +59,11 @@ public static class BotStateBodiesUtils
             ];
         }
 
-        if (body.TargetSlot == BotBodyState.NoTarget && body.HeldBySlot == BotBodyState.NoTarget)
+        // A body a client's position grab holds stands on `00 ff 00`, which is what
+        // the working host drops its victim's state to on the grab's first beat
+        // (`cqc.pcapng` t+61.60, `CqcGrabUtils`).
+        if (body.HeldHead != 0
+            || (body.TargetSlot == BotBodyState.NoTarget && body.HeldBySlot == BotBodyState.NoTarget))
         {
             return
             [

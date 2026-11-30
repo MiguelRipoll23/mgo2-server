@@ -104,6 +104,10 @@ public sealed partial class BotSimulationService(
         var canShoot = !botsPaused && allowShooting;
         RecoverStamina(body, now);
 
+        // A hold whose records stopped coming lets go here, before the stun's early
+        // return, so a body choked out in a grab is not left in the hold's pose.
+        ReleaseExpiredGrab(body, now);
+
         if (body.IsDead)
         {
             if (now < body.RespawnMilliseconds)
@@ -135,6 +139,7 @@ public sealed partial class BotSimulationService(
             return new BotAdvance(body, false, null);
         }
         if (body.StunnedUntilMilliseconds != 0) { EndStun(body); }
+        if (AdvanceLanding(body, now)) { return new BotAdvance(body, false, null); }
 
         // A bot a client has grabbed stands where the grab put it: the hold is the
         // grabber's client's and the host's only part is to stop writing a body that
@@ -147,16 +152,15 @@ public sealed partial class BotSimulationService(
             body.TargetSlot = BotBodyState.NoTarget;
             body.ShotThisBeat = false;
             body.BurstRemaining = 0;
-            CqcHoldUtils.TurnTowardsHolder(body, actors);
-            return new BotAdvance(body, false, null);
-        }
 
-        // The grab has let go: the body keeps no holder, so its state record goes
-        // back to naming a target rather than the aim form's `0xff`.
-        if (body.HeldUntilMilliseconds != 0)
-        {
-            body.HeldUntilMilliseconds = 0;
-            body.HeldBySlot = BotBodyState.NoTarget;
+            // A position grab has already put the body on the grabber's heading in
+            // front of it (`GrabSlot`); turning it on the holder would undo that.
+            if (body.HeldHead == 0)
+            {
+                CqcHoldUtils.TurnTowardsHolder(body, actors);
+            }
+
+            return new BotAdvance(body, false, null);
         }
 
         if (body.HitReacting && now >= body.HitReactUntilMilliseconds)
@@ -336,9 +340,18 @@ public sealed partial class BotSimulationService(
             .Select(other => other.TargetSlot)
             .ToList();
 
+        // A bot sees what it faces: a new enemy only inside its notice angle, and the
+        // one it already holds while that one stays inside the wider tracking angle
+        // (`BotEngagementUtils.InView`).
         return actors
             .Where(actor => actor.SessionSlot != bot.SessionSlot && actor.Side != side
-                && BotEngagementUtils.Distance(body, actor) <= ShotRange)
+                && BotEngagementUtils.Distance(body, actor) <= ShotRange
+                && BotEngagementUtils.InView(
+                    body,
+                    actor,
+                    actor.SessionSlot == body.TargetSlot
+                        ? BotEngagementUtils.TrackHalfAngle
+                        : BotEngagementUtils.NoticeHalfAngle))
             .OrderBy(actor => claims.Count(claim => claim == actor.SessionSlot))
             .ThenBy(actor => BotEngagementUtils.Distance(body, actor))
             .ThenBy(actor => (actor.SessionSlot + 24 - bot.SessionSlot) % 24)
