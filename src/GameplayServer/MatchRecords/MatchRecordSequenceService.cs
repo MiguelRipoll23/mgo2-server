@@ -257,6 +257,36 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     /// </remarks>
     /// <param name="identifier">Identifier whose stream is opened.</param>
     /// <param name="value">Value its next record should take.</param>
+    /// <summary>
+    /// Forgets every stream, so the next room opens each one at <c>0x00</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Only for a room no session is reading any more.</b> A live reader must never
+    /// see a stream go backwards (<c>docs/analysis/stream-sequencing.md</c>, D5): the
+    /// reference counts straight on across a room that empties and fills under the
+    /// same session. A client that has left has no reader left to protect, and the
+    /// one that comes back is a new session that expects every stream from
+    /// <c>0x00</c>, the way its first join had it.
+    /// </para>
+    /// <para>
+    /// <b>Measured on a live rejoin, 2026-11-30 18:45–18:47.</b> The client left
+    /// (<c>0x0001</c>) mid-round and joined again with a new counter base; the room's
+    /// streams carried on at <c>0x09</c> and <c>0x12</c>, and the client sat on its
+    /// briefing for good, where the same streams opened at <c>0x00</c> on its first
+    /// join and the round ran.
+    /// </para>
+    /// </remarks>
+    public void Reset()
+    {
+        lock (gate)
+        {
+            nextOrdinals.Clear();
+        }
+
+        logger.LogDebug("Every record stream is forgotten; the next room opens each at 0x00");
+    }
+
     public void Seed(ushort identifier, byte value)
     {
         var stream = StreamOf(identifier);

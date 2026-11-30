@@ -87,8 +87,8 @@ public sealed partial class MatchStartRunService
         // finish and its `0x1a54` `00..11` across two round markers, with no backward
         // step in either. A cleared counter hands a live client bytes its reader has
         // already passed, and a strict-equality reader refuses those for the rest of the
-        // wrap; `myserver.pcapng` shows this host's `0x1254` going `05 -> 00` where the
-        // reference never goes back (`docs/analysis/stream-sequencing.md`, D5).
+        // wrap (`docs/analysis/stream-sequencing.md`, D5). A room no session is left in
+        // is the exception: `ResetEmptiedRoom` forgets its streams for the next session.
         lock (gate)
         {
             briefingDeparted.Clear();

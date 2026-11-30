@@ -112,6 +112,14 @@ series went on `0c → 0d → 0e`). `myserver.pcapng` shows this host doing the 
 `0x1254` goes `05 → 00` mid-session — which is the renumbering D5 describes. The clear has
 been removed from the room-reset path; the counters now run on as the reference's do.
 
+**Except when no session is left.** A live rejoin on 2026-11-30 (18:45–18:47) showed the
+other side of it: the client left mid-round (`0x0001`) and came back with a new counter
+base, the streams carried on at `0x09`/`0x12`, and the client sat on its briefing for good —
+where the same streams had opened at `0x00` on its first join. A new session reads every
+stream from `0x00`. So the emptied-room reset forgets the streams
+(`MatchRecordSequenceService.Reset`), but only when no established session remains; a live
+reader still never sees a stream go back.
+
 **D6 — the failure period is a property of the sequence space.** A byte-wide number
 with equality comparison means the worst case is 256 values of dead stream, and every
 hole has that price. Professional stacks use 16 bits or more precisely so that a

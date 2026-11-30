@@ -377,4 +377,10 @@ public sealed partial class MatchStartRunService(
             ForgetEntry(session);
         }
     }
+
+    /// <summary>
+    /// Forgets the room's record streams, for a room no session reads any more
+    /// (<see cref="MatchRecordSequenceService.Reset"/>).
+    /// </summary>
+    public void ForgetRecordStreams() => sequences.Reset();
 }
