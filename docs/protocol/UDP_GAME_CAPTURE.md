@@ -103,15 +103,24 @@ rule. Recorded as **[U]**.
 the first also reports the per-type vote, which is what shows the split is per-type rather
 than an artefact of one rule fitting one direction.
 
-### The frame header is a compression flag and a fifteen-bit counter [V]
+### The frame header is a sixteen-bit counter whose bit 15 a compressed frame toggles [V]
 
 The header is a little-endian `u16` at `[0..2)` of every datagram, and it is
-**not** a set of flags. It is one bit and one counter:
+**not** a set of flags. Inside one round it reads as one bit and one counter:
 
 ```
 bit 15      LZSS compression marker (§2's 5 111 compressed frames)
 bits 14-0   a monotonic per-peer frame counter
 ```
+
+**That reading only holds below `0x8000`.** The image's counter is sixteen bits
+(`build_p2p_frame`, `0x264c78`, increments `session + 0x40` with no mask) and a
+compressed frame *toggles* bit 15. The receiver (`decode_p2p_datagram`,
+`0x2666c8`) reads a frame as compressed when its header is `0x4000` or more
+ahead of the counter it expects, or more than `0x4000` behind. A host that
+wrapped at `0x7fff` sent `0` where the console expected `0x8000`; the console read
+every frame after it as a failed decompression and left with `no_connection`
+(2026-11-30, frame 32 768). See `FrameCounterUtility`.
 
 Measured over all 19 018 verified datagrams:
 

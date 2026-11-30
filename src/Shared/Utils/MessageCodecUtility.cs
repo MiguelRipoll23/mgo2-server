@@ -13,13 +13,18 @@ public static class MessageCodecUtility
 {
     /// <summary>Parses a fully decoded datagram into a frame.</summary>
     /// <param name="decoded">Datagram with the chain and scramble removed and the digest verified.</param>
-    public static UdpFrame DecodeFrame(byte[] decoded)
+    /// <param name="expectedCounter">
+    /// Counter the receiver expects next. Compression is bit 15 toggled relative to it
+    /// (<see cref="FrameCounterUtility.IsCompressed"/>), so a peer whose counter has passed
+    /// <c>0x8000</c> is not read as compressing every frame. Zero for a peer not yet heard.
+    /// </param>
+    public static UdpFrame DecodeFrame(byte[] decoded, ushort expectedCounter = 0)
     {
         var rawCounter = decoded.Length >= UdpCommandConstants.HeaderSize
             ? BinaryUtility.ReadUInt16LittleEndian(decoded, 0)
             : (ushort)0;
 
-        var compressed = (rawCounter & UdpCommandConstants.CompressionMarker) != 0;
+        var compressed = FrameCounterUtility.IsCompressed(rawCounter, expectedCounter);
         var contentEnd = Math.Max(UdpCommandConstants.HeaderSize, decoded.Length - UdpCommandConstants.TailSize);
         var content = decoded[UdpCommandConstants.HeaderSize..contentEnd];
 
@@ -32,7 +37,7 @@ public static class MessageCodecUtility
         }
 
         return new UdpFrame(
-            (ushort)(rawCounter & UdpCommandConstants.CounterMask),
+            FrameCounterUtility.Value(rawCounter, expectedCounter),
             compressed,
             content,
             ParseMessages(content),
@@ -169,9 +174,7 @@ public static class MessageCodecUtility
     public static byte[] FrameToLogBytes(UdpFrame frame)
     {
         var header = new byte[UdpCommandConstants.HeaderSize];
-        var counter = frame.Compressed
-            ? (ushort)(frame.Counter | UdpCommandConstants.CompressionMarker)
-            : frame.Counter;
+        var counter = FrameCounterUtility.Header(frame.Counter, frame.Compressed);
         BinaryUtility.WriteUInt16LittleEndian(header, 0, counter);
         return BinaryUtility.Concatenate(header, frame.Content);
     }

@@ -174,7 +174,7 @@ public sealed partial class GameplayServerService
         PeerSession session,
         IPEndPoint remote)
     {
-        var frame = MessageCodecUtility.DecodeFrame(decoded);
+        var frame = MessageCodecUtility.DecodeFrame(decoded, ExpectedCounter(session));
         session.LastSeenAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         session.Established = true;
         TrafficLogger.LogUdpInboundPacket(
@@ -381,7 +381,7 @@ public sealed partial class GameplayServerService
         // The frame counter is tracked as well as the records being
         // acknowledged: it is what the peer's own window is checked against, and
         // the acknowledgement above names a record sequence rather than it.
-        TrackInbound(session, counter);
+        TrackInbound(session, frame.Counter);
     }
 
 }

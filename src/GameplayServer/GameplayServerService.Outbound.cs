@@ -107,11 +107,11 @@ public sealed partial class GameplayServerService
     /// load balancer, and only the first is a socket the peer is reading.
     /// </summary>
     /// <remarks>
-    /// The counter is fifteen bits and the header's bit 15 is the compression
-    /// marker, so the increment wraps at <c>0x7fff</c> rather than at
-    /// <c>0xffff</c>. Wrapping at sixteen bits would let the counter reach
-    /// <c>0x8000</c> and mark a plaintext frame as compressed, which the peer
-    /// would then try to decompress.
+    /// The counter is sixteen bits and wraps at <c>0xffff</c>, as the image's own
+    /// send counter does. Compression is bit 15 toggled relative to the counter the
+    /// peer expects, so wrapping at <c>0x7fff</c> instead put a plain frame
+    /// <c>0x8000</c> away from that counter and the peer dropped every frame after
+    /// it as a failed decompression (<see cref="FrameCounterUtility"/>).
     /// </remarks>
     /// <param name="session">Session to write through.</param>
     /// <param name="messageType">Type of the message.</param>

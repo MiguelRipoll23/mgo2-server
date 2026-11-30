@@ -84,7 +84,7 @@ public static class PeerAcknowledgementUtils
     /// <remarks>
     /// It sits in the record identifier beside
     /// <see cref="PayloadClassBit"/>, not in the frame header: the header has
-    /// no flag but the fifteen-bit counter's compression marker.
+    /// no flag but the compression toggle of its sixteen-bit counter.
     /// </remarks>
     public const ushort AcknowledgementBit = 0x4000;
 

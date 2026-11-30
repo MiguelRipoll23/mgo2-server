@@ -17,7 +17,7 @@ public sealed partial class GameplayServerService
 {
     private async Task DispatchPreKeyedAsync(byte[] decoded, ushort counter, IPEndPoint remote, string remoteAddress)
     {
-        var frame = MessageCodecUtility.DecodeFrame(decoded);
+        var frame = MessageCodecUtility.DecodeFrame(decoded, ExpectedCounter(sessions.Get(remoteAddress)));
         var first = frame.Messages.Count > 0 ? frame.Messages[0] : null;
 
         // A handshake is the one frame a peer may open with, and it can arrive
@@ -91,7 +91,7 @@ public sealed partial class GameplayServerService
         // acknowledged; the first keyed acknowledgement covers them.
         if (!isHandshake)
         {
-            TrackInbound(session, counter);
+            TrackInbound(session, frame.Counter);
         }
     }
 
@@ -119,19 +119,28 @@ public sealed partial class GameplayServerService
     /// <remarks>
     /// The counter a frame travels under is not the sequence a peer's record is
     /// numbered by, and tracking it is what makes a stale or replayed frame
-    /// visible before its records reach their handlers.
+    /// visible before its records reach their handlers. It is also what the next
+    /// frame's compression is read against (<see cref="ExpectedCounter"/>).
     ///
     /// The comparison is wrap-aware. A plain <c>&gt;</c> would report every
-    /// frame as stale once the fifteen-bit counter had gone past 32 767.
+    /// frame as stale once the sixteen-bit counter had gone past 65 535.
     /// </remarks>
     /// <param name="session">Session to advance.</param>
-    /// <param name="counter">Counter of the frame that arrived.</param>
+    /// <param name="counter">Counter of the frame that arrived, with any compression toggle undone.</param>
     private static void TrackInbound(PeerSession session, ushort counter)
     {
-        var sequence = FrameCounterUtility.Value(counter);
-        if (FrameCounterUtility.IsNewer(sequence, session.LastInboundSequence))
+        if (FrameCounterUtility.IsNewer(counter, session.LastInboundSequence))
         {
-            session.LastInboundSequence = sequence;
+            session.LastInboundSequence = counter;
         }
     }
+
+    /// <summary>
+    /// The counter a peer's next frame should carry, which is what its header's bit 15 is
+    /// read against — <c>session + 0x42</c> in <c>decode_p2p_datagram</c> (<c>0x2666c8</c>).
+    /// </summary>
+    /// <param name="session">Session the frame belongs to, or <c>null</c> for a peer not yet held.</param>
+    /// <returns>The expected counter, or zero for a peer not yet heard.</returns>
+    private static ushort ExpectedCounter(PeerSession? session) =>
+        session is null ? (ushort)0 : FrameCounterUtility.Next(session.LastInboundSequence);
 }
