@@ -64,14 +64,15 @@ public static class RoundStateBodiesUtils
     public const int PlacementHoldValue = 7;
 
     /// <summary>
-    /// Field 19 at a round's open: <c>0x0200</c>, in the two-byte field's high
-    /// byte. The other two values the capture writes are <c>0x0100</c>, on the
-    /// frame that carries a score award (t+41.240 and t+148.899, each in the same
-    /// frame as the <c>0x26 &lt;slot&gt; &lt;points&gt;</c> record and the peers' slot
-    /// states), and <c>0x0000</c>, on the frame that closes the round (t+74.067,
-    /// t+163.096).
+    /// A side's tickets as its ticket field carries them: the count in the field's
+    /// first byte, which is the byte order the ticket record writes
+    /// (<see cref="MatchRecords.TeamTicketBodiesUtils"/>). The reference's
+    /// <c>02 00</c>, <c>01 00</c> and <c>00 00</c> in field 19 are team 0's two,
+    /// one and no tickets under its two-ticket limit, not a round state.
     /// </summary>
-    public const int RoundOpenStateValue = 0x0200;
+    /// <param name="tickets">The side's remaining tickets.</param>
+    /// <returns>The field's value, for <see cref="TransferBody"/>.</returns>
+    public static int TicketsValue(int tickets) => Math.Clamp(tickets, 0, byte.MaxValue) << 8;
 
     /// <summary>
     /// Field 0 at a round's result: <c>6</c>. Every result transfer of
@@ -123,13 +124,10 @@ public static class RoundStateBodiesUtils
         FirstTeamRoundsWon = 17,
 
         /// <summary>
-        /// Object <c>+0x5c</c>, <c>u16</c>, flags <c>0x0025</c>: a two-byte state
-        /// whose high byte the capture writes <c>2</c> at an open, <c>1</c> on a
-        /// score-award frame and <c>0</c> at the close. The schema names no field and
-        /// no call site of the setter passes its offset, so the name is the shape and
-        /// the values are what the capture shows.
+        /// Object <c>+0x5c</c>, <c>u16</c>, flags <c>0x0025</c>: raw team 0's
+        /// tickets, the field the ticket record's <c>0x08</c> map bit names.
         /// </summary>
-        RoundState = 19,
+        FirstTeamTickets = 19,
 
         /// <summary>
         /// Object <c>+0x5e</c>, <c>u8</c>, flags <c>0x0025</c>: raw team 1's rounds
@@ -140,6 +138,12 @@ public static class RoundStateBodiesUtils
         /// count whichever side won.
         /// </summary>
         SecondTeamRoundsWon = 20,
+
+        /// <summary>
+        /// Object <c>+0x60</c>, <c>u16</c>, flags <c>0x0025</c>: raw team 1's
+        /// tickets, the field the ticket record's <c>0x40</c> map bit names.
+        /// </summary>
+        SecondTeamTickets = 22,
 
         /// <summary>
         /// Object <c>+0xa1</c>, <c>u8</c>, flags <c>0x0025</c>: the rounds played
@@ -229,7 +233,8 @@ public static class RoundStateBodiesUtils
         RoundStateField.RoundsPlayedCompanion => 1,
         RoundStateField.Population => 1,
         RoundStateField.FollowsAnotherRound => 1,
-        RoundStateField.RoundState => 2,
+        RoundStateField.FirstTeamTickets => 2,
+        RoundStateField.SecondTeamTickets => 2,
         RoundStateField.FirstTeamRoundsWon => 1,
         RoundStateField.SecondTeamRoundsWon => 1,
         RoundStateField.RoundsPlayed => 1,
@@ -251,7 +256,13 @@ public static class RoundStateBodiesUtils
     /// field 0 at <see cref="PlacementHoldValue"/>, field 13 when the round follows
     /// another of its stage, and field 51 at the sequence the confirmation names
     /// next (<c>07 01 02</c>). The release is field 0 back at <c>0</c>, with field 19
-    /// at <see cref="RoundOpenStateValue"/> when the round follows another.
+    /// at <c>02 00</c>: team 0's tickets back at that room's two-ticket limit.
+    /// </para>
+    /// <para>
+    /// <b>The release puts both sides back on the round's limit.</b> The reference
+    /// restates only the side that spent tickets; this host states both, at its own
+    /// limit, because the client carries the last round's counts into the next
+    /// one. The stage's first round states them too, since it may follow a stage.
     /// </para>
     /// <para>
     /// <b>A stage's first round holds without field 13 and releases on the plain
@@ -265,10 +276,15 @@ public static class RoundStateBodiesUtils
     /// </remarks>
     /// <param name="stageRound">The round's place in its stage, the stage's first being 1.</param>
     /// <param name="nextSequence">Field 51's value: the sequence the round's confirmation names next.</param>
+    /// <param name="tickets">The round's ticket limit, which both sides start on.</param>
     /// <returns>The two record bodies, in the order the capture writes them.</returns>
-    public static IReadOnlyList<byte[]> RoundOpenTransfers(int stageRound, int nextSequence)
+    public static IReadOnlyList<byte[]> RoundOpenTransfers(int stageRound, int nextSequence, int tickets)
     {
         var sequence = Math.Clamp(nextSequence, 0, byte.MaxValue);
+        var release = TransferBody(
+            (RoundStateField.RoomState, (int)RoomState.NotReady),
+            (RoundStateField.FirstTeamTickets, TicketsValue(tickets)),
+            (RoundStateField.SecondTeamTickets, TicketsValue(tickets)));
         if (stageRound <= 1)
         {
             return
@@ -276,7 +292,7 @@ public static class RoundStateBodiesUtils
                 TransferBody(
                     (RoundStateField.RoomState, PlacementHoldValue),
                     (RoundStateField.RoundsPlayed, sequence)),
-                TransferBody((RoundStateField.RoomState, (int)RoomState.NotReady)),
+                release,
             ];
         }
 
@@ -286,39 +302,31 @@ public static class RoundStateBodiesUtils
                 (RoundStateField.RoomState, PlacementHoldValue),
                 (RoundStateField.FollowsAnotherRound, 1),
                 (RoundStateField.RoundsPlayed, sequence)),
-            TransferBody(
-                (RoundStateField.RoomState, (int)RoomState.NotReady),
-                (RoundStateField.RoundState, RoundOpenStateValue)),
+            release,
         ];
     }
 
     /// <summary>
-    /// The two state-0 transfers a round's close leaves behind it, in send order.
+    /// The state-0 transfer a round's result leaves behind it.
     /// </summary>
     /// <remarks>
-    /// <b>The first clears field 19, the second is the result's own.</b>
-    /// <c>rounded-ended-by-reaching-tickets-limit</c> writes field 19 at
-    /// <c>0x0000</c> in the frame that closes the round (t+74.067, t+163.096) and
-    /// then, beside the result write, field 0 at <see cref="RoundEndStateValue"/> and
-    /// the winning side's rounds won (t+74.571, t+163.597) — field 20, because
-    /// team 1 won there. The reference states only the side whose count moved;
-    /// this host states both, so a new game's first result also puts the other
-    /// side back on its own number. The open's pair is
-    /// <see cref="RoundOpenTransfers"/>, which states field 19 again at
-    /// <see cref="RoundOpenStateValue"/>; the <c>0x0100</c> the capture also writes
-    /// belongs to its score-award frames and not to this boundary.
+    /// <b>Field 0 at <see cref="RoundEndStateValue"/> and the rounds each side has
+    /// won.</b> <c>rounded-ended-by-reaching-tickets-limit</c> writes it beside the
+    /// result write (t+74.571, t+163.597), stating only the winner's field 20; this
+    /// host states both, so a new game's first result also puts the other side back
+    /// on its own number. The <c>00 00</c> in field 19 the capture writes just before
+    /// (t+74.067, t+163.096) is team 0's last ticket spent, the ticket record of the
+    /// death that ended the round, not a close of its own: written as one, it put
+    /// team 0 on zero whichever side had run out.
     /// </remarks>
     /// <param name="firstTeamRoundsWon">Rounds raw team 0 has won in its game.</param>
     /// <param name="secondTeamRoundsWon">Rounds raw team 1 has won in its game.</param>
-    /// <returns>The two record bodies, in the order the capture writes them.</returns>
-    public static IReadOnlyList<byte[]> RoundEndTransfers(int firstTeamRoundsWon, int secondTeamRoundsWon) =>
-    [
-        TransferBody((RoundStateField.RoundState, 0)),
+    /// <returns>The record body.</returns>
+    public static byte[] RoundEndTransfer(int firstTeamRoundsWon, int secondTeamRoundsWon) =>
         TransferBody(
             (RoundStateField.RoomState, RoundEndStateValue),
             (RoundStateField.FirstTeamRoundsWon, Math.Clamp(firstTeamRoundsWon, 0, byte.MaxValue)),
-            (RoundStateField.SecondTeamRoundsWon, Math.Clamp(secondTeamRoundsWon, 0, byte.MaxValue))),
-    ];
+            (RoundStateField.SecondTeamRoundsWon, Math.Clamp(secondTeamRoundsWon, 0, byte.MaxValue)));
 
     /// <summary>
     /// The state transfer a room's transition writes: state <c>0x00</c>, field
@@ -366,29 +374,14 @@ public static class RoundStateBodiesUtils
     /// (<c>docs/analysis/join-stall-after-mode2.md</c> §34).
     /// </para>
     /// <para>
-    /// <b>The value is the room's population, the host counted.</b> It is not the
-    /// answered peer's slot byte, which is what this record was first read as: the
-    /// same captures hand out slots far above the values they write here — `game1`
-    /// places a joiner at key <c>0x14</c>, and its join-time value is <c>03</c> —
-    /// while the corpus' values are <c>02</c> to <c>09</c> and not one is higher.
-    /// What the values track is the number of players: `started-on-briefing` writes
-    /// <c>02</c>, <c>03</c>, <c>04</c>, <c>05</c> and <c>06</c> as one player joins
-    /// after another, and `game1` alternates <c>03</c> and <c>04</c> as its room
-    /// loses and regains a player. The red-team capture settles it: its t+106.610
-    /// join publishes the entry for key <c>8</c> and the loadout <c>0b 09</c>, and
-    /// the transfer in the same datagram reads <c>07</c> — a population of seven
-    /// players in a room whose keys have already run to eight. **[I]** for the name:
-    /// the schema does not name the field, and no call site of <c>0x27E480</c> in the
-    /// image passes the field's offset, so the consumer that would name it is not
-    /// read; the count is the reading every captured value fits.
+    /// <b>The value is the room's population, the host counted</b>, not the answered
+    /// peer's slot byte: the corpus' values run <c>02</c> to <c>09</c> while its slots
+    /// run far higher, and `started-on-briefing` steps <c>02</c> to <c>06</c> as one
+    /// player joins after another. **[I]** for the name: no consumer names the field.
     /// </para>
     /// <para>
-    /// <b>The reference does not always write it.</b> 7 of the 9 reference gameplay
-    /// captures hold the record, and one join (`mgo2-game-failed-memoryviolation`)
-    /// writes only the field-0 variant — so its absence is not a stall on its own.
-    /// This host wrote none of it before this record existed, and writes it on every
-    /// join because its value is the room's and not the peer's: a burst that could
-    /// not name the answering peer can still count the room.
+    /// <b>The reference does not always write it</b> (7 of its 9 gameplay captures);
+    /// this host writes it on every join, because the value is the room's.
     /// </para>
     /// </remarks>
     /// <param name="playerCount">

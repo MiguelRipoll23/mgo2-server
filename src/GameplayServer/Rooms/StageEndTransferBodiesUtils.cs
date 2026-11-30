@@ -10,8 +10,15 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// end confirms <c>81 02</c> alone at t+205.601, then writes field 0 at
 /// <see cref="RoundStateBodiesUtils.PlacementHoldValue"/> with fields 9, 13 and 20
 /// at <c>0</c> and field 51 at <c>3</c> (t+205.952), then field 0 at <c>0</c> with
-/// field 19 at <see cref="RoundStateBodiesUtils.RoundOpenStateValue"/>
-/// (t+206.442), and only then field 0 at <c>1</c> and <c>2</c> (t+208.389).
+/// field 19 at <c>02 00</c> (t+206.442), and only then field 0 at <c>1</c> and
+/// <c>2</c> (t+208.389).
+/// </para>
+/// <para>
+/// <b>Field 19 is team 0's tickets, so the release leaves it out.</b> The
+/// capture's <c>02 00</c> is that room's two-ticket limit; written as a constant
+/// it put team 0 on two tickets in every room. The next stage's tickets are
+/// stated by its first round's open
+/// (<see cref="RoundStateBodiesUtils.RoundOpenTransfers"/>), which knows its limit.
 /// </para>
 /// <para>
 /// <b>The hold clears what the stage's last round left set.</b> A round that
@@ -82,8 +89,6 @@ public static class StageEndTransferBodiesUtils
             (RoundStateBodiesUtils.RoundStateField.FirstTeamRoundsWon, 0),
             (RoundStateBodiesUtils.RoundStateField.SecondTeamRoundsWon, 0),
             (RoundStateBodiesUtils.RoundStateField.RoundsPlayed, roundsPlayed)),
-        RoundStateBodiesUtils.TransferBody(
-            (RoundStateBodiesUtils.RoundStateField.RoomState, (int)RoomState.NotReady),
-            (RoundStateBodiesUtils.RoundStateField.RoundState, RoundStateBodiesUtils.RoundOpenStateValue)),
+        RoundStateBodiesUtils.RoomStateBody(RoomState.NotReady),
     ];
 }
