@@ -268,15 +268,18 @@ public sealed partial class MatchStartRunService
     /// <b>They follow the result write and are the same boundary's state.</b> The
     /// first clears field 19, the round's own state, which the capture writes with
     /// its round-over records (t+74.067, t+163.096); the second states field 0 at
-    /// <c>6</c> — the result screen's phase — and field 20 at the round, beside the
-    /// result write (t+74.571, t+163.597)
-    /// (<see cref="Rooms.RoundStateBodiesUtils.RoundEndTransfers"/>).
+    /// <c>6</c> — the result screen's phase — and each side's rounds won, fields 17
+    /// and 20, beside the result write (t+74.571, t+163.597)
+    /// (<see cref="Rooms.RoundStateBodiesUtils.RoundEndTransfers"/>). The counts are
+    /// the ones the result write's award took (<see cref="MatchResultService.TeamRoundsWon"/>).
     /// </remarks>
     /// <param name="context">Context the records are written through.</param>
-    /// <param name="roundNumber">The round that closed, which field 20 carries.</param>
-    private async Task WriteRoundEndTransfersAsync(PeerContext context, int roundNumber)
+    private async Task WriteRoundEndTransfersAsync(PeerContext context)
     {
-        foreach (var body in Rooms.RoundStateBodiesUtils.RoundEndTransfers(roundNumber))
+        var bodies = Rooms.RoundStateBodiesUtils.RoundEndTransfers(
+            results.TeamRoundsWon(0),
+            results.TeamRoundsWon(1));
+        foreach (var body in bodies)
         {
             try
             {

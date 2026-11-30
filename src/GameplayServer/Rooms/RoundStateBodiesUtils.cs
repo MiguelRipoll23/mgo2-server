@@ -116,6 +116,13 @@ public static class RoundStateBodiesUtils
         FollowsAnotherRound = 13,
 
         /// <summary>
+        /// Object <c>+0x5a</c>, <c>u8</c>, flags <c>0x0025</c>: raw team 0's rounds
+        /// won, the first byte of its four-byte entry in field 16 (two entries at
+        /// <c>+0x5a</c>, one per team), whose tickets are field 19.
+        /// </summary>
+        FirstTeamRoundsWon = 17,
+
+        /// <summary>
         /// Object <c>+0x5c</c>, <c>u16</c>, flags <c>0x0025</c>: a two-byte state
         /// whose high byte the capture writes <c>2</c> at an open, <c>1</c> on a
         /// score-award frame and <c>0</c> at the close. The schema names no field and
@@ -125,11 +132,14 @@ public static class RoundStateBodiesUtils
         RoundState = 19,
 
         /// <summary>
-        /// Object <c>+0x5e</c>, <c>u8</c>, flags <c>0x0025</c>: the round's own
-        /// number, written beside field 0 at a result (<c>06 01</c> behind round 1,
-        /// <c>06 02</c> behind round 2, t+74.571 and t+163.597).
+        /// Object <c>+0x5e</c>, <c>u8</c>, flags <c>0x0025</c>: raw team 1's rounds
+        /// won, the first byte of its field-16 entry, whose tickets are field 22.
+        /// Written beside field 0 at a result (<c>06 01</c> behind round 1,
+        /// <c>06 02</c> behind round 2, t+74.571 and t+163.597, where team 1 took
+        /// both), and not the round's number: the result screen draws it as blue's
+        /// count whichever side won.
         /// </summary>
-        RoundNumber = 20,
+        SecondTeamRoundsWon = 20,
 
         /// <summary>
         /// Object <c>+0xa1</c>, <c>u8</c>, flags <c>0x0025</c>: the rounds played
@@ -220,7 +230,8 @@ public static class RoundStateBodiesUtils
         RoundStateField.Population => 1,
         RoundStateField.FollowsAnotherRound => 1,
         RoundStateField.RoundState => 2,
-        RoundStateField.RoundNumber => 1,
+        RoundStateField.FirstTeamRoundsWon => 1,
+        RoundStateField.SecondTeamRoundsWon => 1,
         RoundStateField.RoundsPlayed => 1,
         _ => throw new ArgumentOutOfRangeException(
             nameof(field),
@@ -289,19 +300,24 @@ public static class RoundStateBodiesUtils
     /// <c>rounded-ended-by-reaching-tickets-limit</c> writes field 19 at
     /// <c>0x0000</c> in the frame that closes the round (t+74.067, t+163.096) and
     /// then, beside the result write, field 0 at <see cref="RoundEndStateValue"/> and
-    /// field 20 at the round (t+74.571, t+163.597). The open's pair is
+    /// the winning side's rounds won (t+74.571, t+163.597) — field 20, because
+    /// team 1 won there. The reference states only the side whose count moved;
+    /// this host states both, so a new game's first result also puts the other
+    /// side back on its own number. The open's pair is
     /// <see cref="RoundOpenTransfers"/>, which states field 19 again at
     /// <see cref="RoundOpenStateValue"/>; the <c>0x0100</c> the capture also writes
     /// belongs to its score-award frames and not to this boundary.
     /// </remarks>
-    /// <param name="roundNumber">The round that closed.</param>
+    /// <param name="firstTeamRoundsWon">Rounds raw team 0 has won in its game.</param>
+    /// <param name="secondTeamRoundsWon">Rounds raw team 1 has won in its game.</param>
     /// <returns>The two record bodies, in the order the capture writes them.</returns>
-    public static IReadOnlyList<byte[]> RoundEndTransfers(int roundNumber) =>
+    public static IReadOnlyList<byte[]> RoundEndTransfers(int firstTeamRoundsWon, int secondTeamRoundsWon) =>
     [
         TransferBody((RoundStateField.RoundState, 0)),
         TransferBody(
             (RoundStateField.RoomState, RoundEndStateValue),
-            (RoundStateField.RoundNumber, Math.Clamp(roundNumber, 0, byte.MaxValue))),
+            (RoundStateField.FirstTeamRoundsWon, Math.Clamp(firstTeamRoundsWon, 0, byte.MaxValue)),
+            (RoundStateField.SecondTeamRoundsWon, Math.Clamp(secondTeamRoundsWon, 0, byte.MaxValue))),
     ];
 
     /// <summary>
