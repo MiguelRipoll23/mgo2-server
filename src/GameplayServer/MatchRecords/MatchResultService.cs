@@ -170,6 +170,7 @@ public sealed partial class MatchResultService(
         awardedRound = 0;
         settledResult = null;
         stageResult = null;
+        teamRoundsWon = new Dictionary<short, int>();
     }
 
     /// <summary>
@@ -323,6 +324,7 @@ public sealed partial class MatchResultService(
                     credited);
             }
 
+            NoteTeamRoundsWon(await lobbySlots.ReadAsync(CancellationToken.None));
             settledResult = await DecideMatchResultAsync();
 
             // The stage's score is read from the rounds-won counters before the

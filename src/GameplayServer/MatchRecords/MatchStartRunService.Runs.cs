@@ -129,13 +129,13 @@ public sealed partial class MatchStartRunService
                 {
                     // The result, and the two state-0 transfers the capture writes
                     // behind it: field 19 cleared with the round-over records and
-                    // field 0 at the result screen's own value with field 20 at the
-                    // round (t+74.067 and t+74.571 in the ticket-limit capture).
+                    // field 0 at the result screen's own value with each side's
+                    // rounds won (t+74.067 and t+74.571 in the ticket-limit capture).
                     // The screens that follow are held by the stopped clock the
                     // phase tick's clock writer keeps re-stating
                     // (PublishRoundClockAsync).
                     await results.WriteResultAsync(context, generation);
-                    await WriteRoundEndTransfersAsync(context, round);
+                    await WriteRoundEndTransfersAsync(context);
                 }
             }
         }
