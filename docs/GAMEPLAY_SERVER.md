@@ -92,8 +92,8 @@ the address the datagram came from when the peer advertised it, and at its first
 valid pair otherwise, because behind a router the public pair is often the one
 that cannot be dialled back.
 
-From here the peer's traffic is keyed with the session key, carries a fifteen-bit
-outbound counter per session, and is marked compressed only when the records in
+From here the peer's traffic is keyed with the session key, carries a sixteen-bit
+outbound counter per session, and has its bit 15 toggled only when the records in
 it were compressed (`GameplayServerService.Outbound.cs`).
 
 **A peer that comes back starts a session, not a conversation.** A handshake

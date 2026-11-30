@@ -17,8 +17,8 @@ public static class FrameBuilderUtility
     /// <param name="counter">Frame counter.</param>
     /// <param name="messages">Messages to wrap.</param>
     /// <param name="compressed">
-    /// Whether the content region goes out as an LZSS stream with the
-    /// compression marker set in the header word. The recorded host marks the
+    /// Whether the content region goes out as an LZSS stream with bit 15 of the
+    /// header word toggled (<see cref="FrameCounterUtility.Header"/>). The recorded host marks the
     /// roster run, the roster repeat and the post-join burst and leaves the
     /// short records that close them unmarked, so this is per run rather than
     /// a property of the peer.
@@ -32,7 +32,7 @@ public static class FrameBuilderUtility
         BinaryUtility.WriteUInt16LittleEndian(
             header,
             0,
-            compressed ? (ushort)(counter | UdpCommandConstants.CompressionMarker) : counter);
+            FrameCounterUtility.Header(counter, compressed));
         var content = MessageCodecUtility.SerializeMessages(messages);
         return BinaryUtility.Concatenate(
             header,

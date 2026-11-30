@@ -151,8 +151,8 @@ public static class UdpCommandConstants
     /// <para>
     /// An acknowledgement is a one-byte record whose type is
     /// <c>0x1000 | (sequence &amp; 0x0fff)</c>. The frame header's own counter is
-    /// <b>fifteen</b> bits wide (<see cref="CounterMask"/> strips only the
-    /// compression bit), so the two widths do not agree and an acknowledgement
+    /// <b>sixteen</b> bits wide (<see cref="Mgo2Server.Shared.Utils.FrameCounterUtility"/>), so the two
+    /// widths do not agree and an acknowledgement
     /// cannot identify every frame: sequence <c>1</c> also names sequences 4 097,
     /// 8 193, 12 289 and 16 385.
     /// </para>
@@ -199,27 +199,27 @@ public static class UdpCommandConstants
     public const int MaximumContentSize = MaximumDatagramSize - FrameOverhead;
 
     /// <summary>
-    /// Header bit marking the content region as a raw LZSS stream.
+    /// Header bit a compressed frame toggles.
     /// </summary>
     /// <remarks>
-    /// Bit 15 is the only flag in the frame header. What is left is the frame
-    /// counter, fifteen bits wide and monotonic: measured over 19 018 live
-    /// datagrams it steps by one on 99.4% of consecutive server-to-client pairs
-    /// and 100% of client-to-server pairs, and it never wraps. Bits 12, 13 and 14
-    /// are counter bits, not class or reliability flags — reading them as flags
-    /// produces a field that looks uniformly random and is not. See
-    /// docs/protocol/UDP_GAME_CAPTURE.md §2.
+    /// <b>A toggle, not a flag beside a fifteen-bit counter.</b> The counter is sixteen
+    /// bits; <c>build_p2p_frame</c> (<c>0x264c78</c>) XORs this bit into the header of a
+    /// compressed frame, and <c>decode_p2p_datagram</c> (<c>0x2666c8</c>) reads it as set
+    /// only when the header is <c>0x4000</c> or more away from the counter it expects.
+    /// A round's counter stays below <c>0x8000</c>, which is why the capture reads as if
+    /// the bit were a fixed flag (docs/protocol/UDP_GAME_CAPTURE.md §2); a session
+    /// longer than 32 768 frames does not. See <see cref="Mgo2Server.Shared.Utils.FrameCounterUtility"/>.
     /// </remarks>
     public const ushort CompressionMarker = 0x8000;
 
     /// <summary>
-    /// Mask that strips the compression marker, leaving the frame counter.
+    /// The counter bits the frame cipher's keystream reads.
     /// </summary>
     /// <remarks>
-    /// This is the whole fifteen-bit counter. It is not a twelve-bit sequence:
-    /// masking to twelve bits collapses every 4 096 frames onto one value, which
-    /// is why an acknowledgement (<see cref="AcknowledgementIdentifierMask"/>)
-    /// is ambiguous once the counter passes 4 096.
+    /// Both the image's encoder and decoder seed the chain from
+    /// <c>(header &amp; 0x7fff) * 0x5d588b65 + 1</c>, so bit 15 never reaches the
+    /// keystream. It is not the counter's width: that is sixteen bits
+    /// (<see cref="Mgo2Server.Shared.Utils.FrameCounterUtility"/>).
     /// </remarks>
     public const ushort CounterMask = 0x7fff;
 

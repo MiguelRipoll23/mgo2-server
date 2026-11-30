@@ -30,8 +30,8 @@ public sealed class CompressedFrameTests
 
         var header = BinaryUtility.ReadUInt16LittleEndian(frame, 0);
 
-        Assert.Equal(counter | UdpCommandConstants.CompressionMarker, header);
-        Assert.NotEqual(0, header & UdpCommandConstants.CompressionMarker);
+        Assert.Equal(counter ^ UdpCommandConstants.CompressionMarker, header);
+        Assert.True(FrameCounterUtility.IsCompressed(header, counter));
 
         var rebuilt = LzssUtility.Decompress(
             frame[UdpCommandConstants.HeaderSize..^UdpCommandConstants.TailSize]);
@@ -49,7 +49,7 @@ public sealed class CompressedFrameTests
         var header = BinaryUtility.ReadUInt16LittleEndian(frame, 0);
 
         Assert.Equal(counter, header);
-        Assert.Equal(0, header & UdpCommandConstants.CompressionMarker);
+        Assert.False(FrameCounterUtility.IsCompressed(header, counter));
     }
 
     /// <summary>

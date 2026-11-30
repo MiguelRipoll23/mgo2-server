@@ -816,7 +816,7 @@ below, which is why they are kept separate rather than merged.
 
 1. ACK each newly observed inbound seq (`hdr & 0x7fff`) exactly once —
    type `0x1000 | seq`, len 1, flags2 1, body `[0]` — on the shared counter.
-   **But note the limit:** the header counter is fifteen bits (§6.2) and this
+   **But note the limit:** the header counter is sixteen bits (§6.2, `FrameCounterUtility`) and this
    type carries only twelve, so the acknowledgement is ambiguous for any
    sequence at or above `0x1000`. In a live round the counter passed 18 665 and
    sequence `1` named five different frames (1, 4097, 8193, 12289, 16385). The
