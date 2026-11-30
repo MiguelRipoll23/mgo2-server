@@ -32,6 +32,9 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// (<see cref="BotAppearanceUtils"/>), and never overwritten: a bot whose face was
 /// changed keeps it, which is the same rule the dedicated host's appearance row
 /// follows (<see cref="CharacterService.EnsureDedicatedHostAppearanceAsync"/>).
+/// The one exception is the head and chest colour, which every bot row is moved to
+/// (<see cref="BotAppearanceUtils.UnresolvedHeadChestColor"/>) because the stored
+/// colours crash the PS3 client at round start.
 /// </para>
 /// </remarks>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
@@ -142,6 +145,20 @@ public sealed class BotCharacterService(
         var present = await characters.GetAppearanceAsync(characterIdentifier, cancellationToken);
         if (present is not null)
         {
+            // A kept look still has its head and chest colours moved to the ones a
+            // bot must carry, because a stored row written before that rule would
+            // otherwise keep the colours that crash the PS3 client at round start.
+            if (!BotAppearanceUtils.HasUnresolvedHeadChestColors(present))
+            {
+                await characters.UpdateAppearanceAsync(
+                    characterIdentifier,
+                    BotAppearanceUtils.ApplyUnresolvedHeadChestColors,
+                    cancellationToken);
+                logger.LogDebug(
+                    "Bot character {CharacterIdentifier} had its head and chest colours cleared",
+                    characterIdentifier);
+            }
+
             return;
         }
 
