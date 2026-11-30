@@ -16,11 +16,16 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <para>
 /// <b>The hold clears what the stage's last round left set.</b> A round that
 /// follows another writes field 13 at <c>1</c> (t+96.112) and its result writes
-/// field 20 at its number (t+163.597). The client reads fields 51, 9 and 13 as one
+/// field 20, team 1's rounds won, at <c>2</c> (t+163.597). The client reads fields 51, 9 and 13 as one
 /// group (<c>P2P_TickRoundsPlayedGroupStateMachine</c>, MGO2.ELF
 /// <c>0x8ee668</c>–<c>0x8ee6b0</c>). Left at <c>1</c>, field 13 tells the client
 /// the briefing that follows is a round inside a stage: it shows the briefing
 /// camera and no briefing screen.
+/// </para>
+/// <para>
+/// <b>Both sides' rounds won start over.</b> The reference clears field 20 only
+/// because team 1 took both of its rounds and team 0's field 17 was still
+/// <c>0</c>; a stage that team 0 scored in leaves 17 set, so the hold clears both.
 /// </para>
 /// </remarks>
 public static class StageEndTransferBodiesUtils
@@ -74,7 +79,8 @@ public static class StageEndTransferBodiesUtils
             (RoundStateBodiesUtils.RoundStateField.RoomState, RoundStateBodiesUtils.PlacementHoldValue),
             (RoundStateBodiesUtils.RoundStateField.RoundsPlayedCompanion, 0),
             (RoundStateBodiesUtils.RoundStateField.FollowsAnotherRound, 0),
-            (RoundStateBodiesUtils.RoundStateField.RoundNumber, 0),
+            (RoundStateBodiesUtils.RoundStateField.FirstTeamRoundsWon, 0),
+            (RoundStateBodiesUtils.RoundStateField.SecondTeamRoundsWon, 0),
             (RoundStateBodiesUtils.RoundStateField.RoundsPlayed, roundsPlayed)),
         RoundStateBodiesUtils.TransferBody(
             (RoundStateBodiesUtils.RoundStateField.RoomState, (int)RoomState.NotReady),
