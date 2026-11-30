@@ -46,6 +46,12 @@ public sealed partial class MatchStartRunService
     /// </remarks>
     private readonly Dictionary<PeerSession, DateTimeOffset> stageOpeningPublished = [];
 
+    /// <summary>
+    /// Lobby-slot echoes each peer had sent before its stage-end opening began, so
+    /// the briefing's run can wait for the echo of the pair the opening published.
+    /// </summary>
+    private readonly Dictionary<PeerSession, int> stageOpeningEchoes = [];
+
     /// <summary>The stage-end briefing now armed, or zero before the first one.</summary>
     public int StageBriefingNumber
     {
@@ -95,12 +101,51 @@ public sealed partial class MatchStartRunService
     /// may open the round it precedes.
     /// </summary>
     /// <param name="session">Session the opening was written to.</param>
-    public void NoteStageOpeningPublished(PeerSession session)
+    /// <param name="echoesBefore">Lobby-slot echoes the peer had sent before the opening began.</param>
+    public void NoteStageOpeningPublished(PeerSession session, int echoesBefore)
     {
         lock (gate)
         {
             stageOpeningPublished[session] = DateTimeOffset.UtcNow;
+            stageOpeningEchoes[session] = echoesBefore;
         }
+    }
+
+    /// <summary>
+    /// Waits, for at most <see cref="ArrayEchoWaitMilliseconds"/>, for the peer to
+    /// echo the pair its stage-end opening published.
+    /// </summary>
+    /// <param name="context">Context of the peer being briefed.</param>
+    private async Task WaitForStageOpeningEchoAsync(PeerContext context)
+    {
+        int echoesBefore;
+        lock (gate)
+        {
+            if (!stageOpeningEchoes.TryGetValue(context.Session, out echoesBefore))
+            {
+                return;
+            }
+        }
+
+        var remote = context.Remote.ToString();
+        var waited = 0;
+        while (MatchRecordPeerUtils.IsAlive(context.Session)
+            && !roundState.IsOpen
+            && ArrayEchoesHeard(remote) <= echoesBefore
+            && waited < ArrayEchoWaitMilliseconds)
+        {
+            await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+            waited += MatchRoundStateService.BriefingRunPollMilliseconds;
+        }
+
+        logger.LogDebug(
+            "UDP {LocalPort}: the stage-end briefing's run to {RemoteAddress} "
+            + (ArrayEchoesHeard(remote) > echoesBefore
+                ? "follows the echo of its opening's pair after {Waited} ms"
+                : "goes without an echo of its opening's pair after {Waited} ms"),
+            context.LocalPort,
+            context.Remote,
+            waited);
     }
 
     /// <summary>
@@ -142,6 +187,7 @@ public sealed partial class MatchStartRunService
                 roundState.ClearRunWrites();
                 stageBriefingNumber++;
                 stageOpeningPublished.Clear();
+                stageOpeningEchoes.Clear();
             }
 
             stageBriefingArmed = afterStageScreens;
@@ -186,17 +232,17 @@ public sealed partial class MatchStartRunService
         // round's sibling, the set the client is already reading.
         if (afterStageScreens)
         {
-            // **The stage end continues the stream the client is reading.** The
-            // set is the closed round's sibling, which the client has been on for
-            // the whole round: its reader is past the sibling's opening values.
-            // Restarting that stream here rewinds the host to values the client
-            // has already consumed, so it refuses them, the reliable window fills
-            // with retries, and the stage-result screen never releases into the
-            // briefing (live session of 2026-11-28 03:49: the opening's state and
-            // count records repeated from ordinal 0x4b while the client's reader
-            // was at 0x74). A room's first briefing has no such reader and still
-            // opens the stream with `restartStreams: true`.
-            BeginBriefingClock(roundState.Generation.Sibling, restartStreams: false);
+            // **The stage end opens the sibling set's streams again at 0x00.** The
+            // stage end reloads the client's stage, and the reloaded stage reads
+            // the set on a fresh handle: the client's own `0x1a54` writes start
+            // over at ordinal 0 (live session of 2026-11-30 12:59:10), and the
+            // reference's stage-end countdown is `0x1a54` class `0x00` with its item
+            // boxes at `0x00` too (`rounded-ended-by-reaching-tickets-limit`
+            // t+205.952, t+208.389), though round 1 had taken that stream to `0x1a`.
+            // Continuing at the old count left the reloaded briefing without its
+            // countdown and state block: the camera with no briefing screen.
+            sequences.Forget(roundState.Generation.Sibling);
+            BeginBriefingClock(roundState.Generation.Sibling, restartStreams: true);
         }
 
         logger.LogDebug(

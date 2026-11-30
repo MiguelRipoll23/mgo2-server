@@ -8,8 +8,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
 /// Opens a stage-end briefing for a peer before that peer reports: the lobby-slot
-/// confirmation, the room's two state records and the peer's own settings header
-/// and loadout, and the held countdown.
+/// confirmation, the room's hold, release and state records, every player's stage
+/// reset, the next pair and the held countdown.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -30,8 +30,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </para>
 /// <para>
 /// <b>What it writes is the room's, read at the stage end.</b> The confirmation
-/// and the next-sequence group move the array exchange on; the peer's settings
-/// header and loadout name it in the client's player table; and the countdown is
+/// and the next pair move the array exchange on; no player's settings are written
+/// again, because the client keeps the join's; and the countdown is
 /// the briefing's own held record
 /// (<see cref="BriefingCountdownService.PublishStageOpeningAsync"/>). The
 /// publication that keeps the rules pair and the count running through the
@@ -44,15 +44,11 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </para>
 /// </remarks>
 /// <param name="teamArrays">The lobby-slot exchange, which confirms the peer's sequence.</param>
-/// <param name="loadouts">Reader of the players' appearances and skills.</param>
-/// <param name="burst">Builder of the loadout body the join uses.</param>
 /// <param name="roster">The room's roster, whose exchange numbers the records.</param>
 /// <param name="countdowns">The briefing's clock, which writes its held count.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BriefingOpeningPublishService(
     TeamArrayService teamArrays,
-    LobbyLoadoutService loadouts,
-    PlayerSettingsBurstService burst,
     RoomRosterService roster,
     BriefingCountdownService countdowns,
     ILogger<BriefingOpeningPublishService> logger)
@@ -73,17 +69,54 @@ public sealed class BriefingOpeningPublishService(
             // read and answered it, and a copy in front of the confirmation is a
             // sequence it answers again instead of advancing (TeamArrayService).
             var sequence = roster.PairSequenceOf(context.Remote.ToString());
-            var next = await teamArrays.ConfirmAsync(context, sequence, writeAnsweredPair: false);
+            // The confirmation goes out alone: the reference's stage end writes no
+            // next-sequence group, and that group's own hold and `1` would reach the
+            // client before the stage's hold below clears the round's fields.
+            var next = await teamArrays.ConfirmAsync(
+                context,
+                sequence,
+                writeAnsweredPair: false,
+                writeNextSequenceGroup: false);
             roster.NotePairSequence(context.Remote.ToString(), next);
 
+            // **The stage's hold and release, paced like the round open's.** The
+            // hold clears fields 9, 13 and 20, which the stage's last round left at
+            // "follows another round" and its own number; with field 13 still `1`
+            // the client treats the briefing as a round inside a stage and draws the
+            // briefing camera without the briefing screen
+            // (StageEndTransferBodiesUtils, live session of 2026-11-30 12:22).
+            var transfers = StageEndTransferBodiesUtils.Build(next);
+            await Task.Delay(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
+            await context.Send(UdpCommandConstants.RoomRecord, transfers[0], roster.TakeRunOrdinal());
+
+            // **Every player's stage is reset beside the hold.** The reference writes
+            // each player's kills, score, rounds-closed counters, last result and
+            // streak back to zero in the hold's own frame (t+205.952). Left at the
+            // stage's values, the rounds-closed fields told the reloaded stage two
+            // of its rounds had already closed (live session of 2026-11-30 12:48).
+            var resets = roster.Snapshot()
+                .OrderBy(member => member.SessionSlot)
+                .Select(member => new RosterRecord(
+                    UdpCommandConstants.RoomRecord,
+                    StageEndTransferBodiesUtils.PlayerResetBody((byte)member.SessionSlot),
+                    roster.TakeRunOrdinal()))
+                .ToList();
+            await RosterRunSendUtils.SendAsync(context, resets);
+            await Task.Delay(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
+            await context.Send(UdpCommandConstants.RoomRecord, transfers[1], roster.TakeRunOrdinal());
+
             // **The state pair waits for the pace the reference gives it.** The
-            // confirmation is at t+207.448 and the transfers that open the briefing
-            // at t+210.237; a client handed the whole stage-end opening in one
+            // confirmation is at t+205.601 and the transfers that open the briefing
+            // at t+208.389; a client handed the whole stage-end opening in one
             // instant answers none of it (live session of 2026-11-28 02:40, whose
             // last answer was the record before the confirmation). The count and the
             // room's publication are already running beside this wait, so the client
             // has the stage's own records to read while the screens cross.
-            await Task.Delay(MatchScreenTimingsUtils.StageOpeningStateGapMilliseconds);
+            await Task.Delay(Math.Max(
+                0,
+                MatchScreenTimingsUtils.StageOpeningStateGapMilliseconds
+                    - MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds
+                    - MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds));
 
             // **The room crosses the boundary and then states the briefing.** The
             // reference writes field 0 at `1` and then at `2` at t+210.237, the two
@@ -91,9 +124,7 @@ public sealed class BriefingOpeningPublishService(
             // ahead of the confirmation they reached a client still in its result
             // screen's exchange, which is the map that never faded (live session of
             // 2026-11-28 02:28). Field 51 is not one of these two: the capture's
-            // pair is ten bytes each, and the rounds-played value belongs to the
-            // round's own open behind the briefing
-            // (RoundStateBodiesUtils.RoundOpenTransfers).
+            // pair is ten bytes each, and field 51 rode the hold above.
             await context.Send(
                 UdpCommandConstants.RoomRecord,
                 RoundStateBodiesUtils.RoomStateBody(RoomState.Transition),
@@ -102,15 +133,6 @@ public sealed class BriefingOpeningPublishService(
                 UdpCommandConstants.RoomRecord,
                 RoundStateBodiesUtils.RoomStateBody(RoomState.Briefing),
                 roster.TakeRunOrdinal());
-
-            // **The stage end does not re-announce the peer as a new player.** The
-            // reference writes a nine-byte entry and the close here, not a second
-            // profile: a full profile is the join's record and carries the name, and
-            // the stage-end opening of 2026-11-28 02:40 wrote one and was answered by
-            // nothing. The client already has its own profile from the join; the
-            // header and loadout below are the stage end's own naming of it.
-            var peer = roster.Snapshot().FirstOrDefault(
-                member => member.RemoteAddress.ToString() == context.Remote.ToString());
 
             // The pair the confirmation named is the one the client answers next,
             // and the one the briefing's run names. It follows the state pair, which
@@ -123,47 +145,14 @@ public sealed class BriefingOpeningPublishService(
             // briefing's run is written.
             await countdowns.PublishStageOpeningAsync(context);
 
-            // **The stage end names the peer, and not the whole room again.** The
-            // reference's opening writes one entry and one loadout there, not the
-            // join's whole settings burst; the live stage end of 2026-11-28 02:28
-            // wrote sixteen headers and seventeen loadouts in one pass and the client
-            // stopped acknowledging at the tenth loadout, nine records short of the
-            // stream's head, so it never reported into the briefing.
-            if (peer is not null)
-            {
-                var records = new List<RosterRecord>(2)
-                {
-                    new(
-                        UdpCommandConstants.RoomRecord,
-                        SettingsHeaderBodiesUtils.Build((byte)(peer.SessionSlot + 1)),
-                        roster.TakeRunOrdinal()),
-                };
-
-                // The loadout is where a client reads an appearance from. A read that
-                // fails leaves the header on the wire, which is still a peer the
-                // briefing names.
-                try
-                {
-                    var room = await loadouts.ReadAsync();
-                    if (room.FirstOrDefault(loadout => loadout.Slot == peer.SessionSlot) is { } loadout)
-                    {
-                        records.Add(new(
-                            UdpCommandConstants.RoomRecord,
-                            burst.BuildLoadoutBody(loadout),
-                            roster.TakeRunOrdinal()));
-                    }
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning(
-                        exception,
-                        "The room's loadouts could not be read, so the stage-end briefing to {RemoteAddress} "
-                        + "names its player without the appearance",
-                        context.Remote);
-                }
-
-                await RosterRunSendUtils.SendAsync(context, records);
-            }
+            // **The stage end writes no player's settings again.** The reference's
+            // stage end writes no header or loadout for a player who stays in its
+            // slot: the client keeps the ones the join gave it, level and appearance
+            // included. Its one full record there is a bot it moves to another slot
+            // (`rounded-ended-by-reaching-tickets-limit` t+208.389, `07 38 … BOT-01`
+            // and `0b 04 02 …`). A loadout written here from its recorded template
+            // replaced the player's own and showed the wrong level on the briefing
+            // (live session of 2026-11-30 13:05).
 
             logger.LogInformation(
                 "UDP {LocalPort}: opened the stage-end briefing for {RemoteAddress}",

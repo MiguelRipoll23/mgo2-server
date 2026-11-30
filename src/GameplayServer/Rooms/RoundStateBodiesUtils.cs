@@ -97,6 +97,14 @@ public static class RoundStateBodiesUtils
         /// <summary>Object <c>+0x00</c>, <c>u8</c>, flags <c>0x0025</c>: the room's phase.</summary>
         RoomState = 0,
 
+        /// <summary>
+        /// Object <c>+0x52</c>, <c>u8</c>, flags <c>0x0064</c>: unnamed by the schema.
+        /// The client consumes it with fields 51 and 13 as one group
+        /// (<c>P2P_TickRoundsPlayedGroupStateMachine</c>, <c>P2P_TickJoinStateMachine</c>),
+        /// and the reference clears it to <c>0</c> at a stage end.
+        /// </summary>
+        RoundsPlayedCompanion = 9,
+
         /// <summary>Object <c>+0x53</c>, <c>u8</c>, flags <c>0x0025</c>: the room's population.</summary>
         Population = 10,
 
@@ -208,6 +216,7 @@ public static class RoundStateBodiesUtils
     private static int WidthOf(RoundStateField field) => field switch
     {
         RoundStateField.RoomState => 1,
+        RoundStateField.RoundsPlayedCompanion => 1,
         RoundStateField.Population => 1,
         RoundStateField.FollowsAnotherRound => 1,
         RoundStateField.RoundState => 2,
