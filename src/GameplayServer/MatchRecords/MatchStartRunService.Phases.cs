@@ -262,41 +262,28 @@ public sealed partial class MatchStartRunService
     }
 
     /// <summary>
-    /// Writes one peer the two state-0 transfers a round's close leaves behind it.
+    /// Writes one peer the state-0 transfer a round's result leaves behind it: field 0
+    /// at <c>6</c>, the result screen's phase, and each side's rounds won, fields 17
+    /// and 20 (<see cref="Rooms.RoundStateBodiesUtils.RoundEndTransfer"/>), at the
+    /// counts the result write's award took (<see cref="MatchResultService.TeamRoundsWon"/>).
     /// </summary>
-    /// <remarks>
-    /// <b>They follow the result write and are the same boundary's state.</b> The
-    /// first clears field 19, the round's own state, which the capture writes with
-    /// its round-over records (t+74.067, t+163.096); the second states field 0 at
-    /// <c>6</c> — the result screen's phase — and each side's rounds won, fields 17
-    /// and 20, beside the result write (t+74.571, t+163.597)
-    /// (<see cref="Rooms.RoundStateBodiesUtils.RoundEndTransfers"/>). The counts are
-    /// the ones the result write's award took (<see cref="MatchResultService.TeamRoundsWon"/>).
-    /// </remarks>
-    /// <param name="context">Context the records are written through.</param>
+    /// <param name="context">Context the record is written through.</param>
     private async Task WriteRoundEndTransfersAsync(PeerContext context)
     {
-        var bodies = Rooms.RoundStateBodiesUtils.RoundEndTransfers(
+        var body = Rooms.RoundStateBodiesUtils.RoundEndTransfer(
             results.TeamRoundsWon(0),
             results.TeamRoundsWon(1));
-        foreach (var body in bodies)
+        try
         {
-            try
-            {
-                await context.Send(
-                    UdpCommandConstants.RoomRecord,
-                    body,
-                    roster.TakeRunOrdinal());
-            }
-            catch (Exception exception)
-            {
-                logger.LogDebug(
-                    exception,
-                    "UDP {LocalPort}: a round-close state transfer to {RemoteAddress} was not sent",
-                    context.LocalPort,
-                    context.Remote);
-                return;
-            }
+            await context.Send(UdpCommandConstants.RoomRecord, body, roster.TakeRunOrdinal());
+        }
+        catch (Exception exception)
+        {
+            logger.LogDebug(
+                exception,
+                "UDP {LocalPort}: a round-close state transfer to {RemoteAddress} was not sent",
+                context.LocalPort,
+                context.Remote);
         }
     }
 
@@ -317,7 +304,10 @@ public sealed partial class MatchStartRunService
     /// <param name="nextSequence">The sequence the open's confirmation named, which field 51 carries.</param>
     private async Task WriteRoundOpenTransfersAsync(PeerContext context, int stageRound, int nextSequence)
     {
-        foreach (var body in Rooms.RoundStateBodiesUtils.RoundOpenTransfers(stageRound, nextSequence))
+        // Both sides start the round on its own limit, the one the room body states
+        // (RoomRotationPayloadUtils.TeamTickets), whatever the last round left them on.
+        var tickets = roundState.RoundSettings?.Tickets ?? Rooms.RoomStateBodyConstants.TicketLimit;
+        foreach (var body in Rooms.RoundStateBodiesUtils.RoundOpenTransfers(stageRound, nextSequence, tickets))
         {
             try
             {
