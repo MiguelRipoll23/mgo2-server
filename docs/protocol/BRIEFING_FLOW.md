@@ -338,13 +338,16 @@ t+147.650  OUT 0x1a54  01 60 09               the round clock, under 03
 `0x1a54 02 0d 03 00 00 00`, t+530.066, so the offset and the values are the
 host's own state and not a constant of the record.)
 
-**The two `0b 00 01` records are ten bytes each, and a room's first round holds no
-field 51.** They are `0b 00 01 00 00 00 00 00 00 00` and `0b 00 01 00 00 00 00 00
-00 01` — one field, the room's own, at the not-ready value and then at the
-transition — because that room has played no round yet. A round that follows one
-opens with the hold instead: `0b 00 01 20 00 00 00 00 08 07 01 02`, field 0 at `7`,
-field 13 at `1` and field 51 at the rounds played
-(`rounded-ended-by-reaching-tickets-limit` t+96.112).
+**A stage's first round holds without field 13.** The two `0b 00 01` records above
+are the release `0b 00 01 00 00 00 00 00 00 00` and the transition `… 00 01`; the
+hold in front of them is `0b 00 01 00 00 00 00 00 08 07 8d` at t+145.639, field 0
+at `7` and field 51 at the sequence the confirmation `81 8c` names next. A round
+that follows another of its stage adds field 13 at `1` and releases with field 19:
+`0b 00 01 20 00 00 00 00 08 07 01 02` (`rounded-ended-by-reaching-tickets-limit`
+t+96.112). The first round after a stage end is a stage's first again:
+`spawnpoints-maps` confirms `81 03` and holds `0b 00 01 00 00 00 00 00 08 07 04`
+(t+127.090), then releases plain. Field 51 counts the stage end's own
+confirmation (`81 02`, field 51 `03`), so it is not the room's round number.
 
 **The four fields are the unclaimed holders and clocks. [V]** A write's offset
 counts from the state base, two bytes before the block's own vector: the port's

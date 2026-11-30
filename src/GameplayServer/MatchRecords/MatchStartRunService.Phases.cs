@@ -310,10 +310,11 @@ public sealed partial class MatchStartRunService
     /// (<see cref="Rooms.RoundStateBodiesUtils.RoundOpenTransfers"/>).
     /// </remarks>
     /// <param name="context">Context the records are written through.</param>
-    /// <param name="roundNumber">The round the open is writing, which field 51 carries.</param>
-    private async Task WriteRoundOpenTransfersAsync(PeerContext context, int roundNumber)
+    /// <param name="stageRound">The round's place in its stage, which picks the first-round form.</param>
+    /// <param name="nextSequence">The sequence the open's confirmation named, which field 51 carries.</param>
+    private async Task WriteRoundOpenTransfersAsync(PeerContext context, int stageRound, int nextSequence)
     {
-        foreach (var body in Rooms.RoundStateBodiesUtils.RoundOpenTransfers(roundNumber))
+        foreach (var body in Rooms.RoundStateBodiesUtils.RoundOpenTransfers(stageRound, nextSequence))
         {
             try
             {

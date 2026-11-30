@@ -234,48 +234,47 @@ public static class RoundStateBodiesUtils
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Both are measured on the round's own stream.</b>
-    /// <c>rounded-ended-by-reaching-tickets-limit</c> writes them at t+96.112 and
-    /// t+96.482, between the lobby-slot confirmation (<c>81 01</c>, t+95.763) and
-    /// the pair the client answers (<c>85 02</c>/<c>86 02</c>, t+96.497); the
-    /// round's room state (<c>0b 00 01 00 … 01</c>) closes the same frame as the
-    /// second.
+    /// <b>Measured between the lobby-slot confirmation and the pair the client
+    /// answers</b> (<c>rounded-ended-by-reaching-tickets-limit</c>: <c>81 01</c>
+    /// t+95.763, transfers t+96.112 and t+96.482, <c>85 02</c> t+96.497). The hold is
+    /// field 0 at <see cref="PlacementHoldValue"/>, field 13 when the round follows
+    /// another of its stage, and field 51 at the sequence the confirmation names
+    /// next (<c>07 01 02</c>). The release is field 0 back at <c>0</c>, with field 19
+    /// at <see cref="RoundOpenStateValue"/> when the round follows another.
     /// </para>
     /// <para>
-    /// The first is the hold: field 0 at <see cref="PlacementHoldValue"/>, field 13
-    /// when the round follows another of its stage, and field 51 at the rounds
-    /// played — a round that follows another opens as the twelve-byte <c>07 01 02</c>.
-    /// The second is the release: field 0 back at <c>0</c> and field 19 at
-    /// <see cref="RoundOpenStateValue"/>, which is the twelve bytes <c>00 02 00</c>
-    /// after the map. The room state behind it then states the phase the round
-    /// plays on.
-    /// </para>
-    /// <para>
-    /// <b>A room's first round opens on the plain phase value and no hold.</b>
-    /// <c>briefing-then-solo-game.pcapng</c> opens its round at t+146.007 with
-    /// <c>0b 00 01 00 00 00 00 00 00 00</c> — field 0 at
-    /// <see cref="RoomState.NotReady"/>, ten bytes and no field 51, because that
-    /// room has played nothing — and the room's own state record behind it states
-    /// <see cref="RoomState.Transition"/>. The hold pair belongs to the rounds behind
-    /// it, which is where the capture's <c>07 01 02</c> is read from.
+    /// <b>A stage's first round holds without field 13 and releases on the plain
+    /// value.</b> <c>briefing-then-solo-game</c>: <c>81 8c</c>, <c>07 8d</c> t+145.639,
+    /// <c>0b 00 01 00 00 00 00 00 00 00</c> t+146.007. <c>spawnpoints-maps</c> does
+    /// the same for its first round (<c>81 00</c>, <c>07 01</c>) and the first after
+    /// its stage end (<c>81 03</c>, <c>07 04</c>, t+127.090), whose field 13 the stage
+    /// end cleared (<see cref="StageEndTransferBodiesUtils"/>). Field 51 counts the
+    /// stage end's own confirmation, so it is not the room's round number.
     /// </para>
     /// </remarks>
-    /// <param name="roundNumber">The round the open is writing, its stage's first being 1.</param>
+    /// <param name="stageRound">The round's place in its stage, the stage's first being 1.</param>
+    /// <param name="nextSequence">Field 51's value: the sequence the round's confirmation names next.</param>
     /// <returns>The two record bodies, in the order the capture writes them.</returns>
-    public static IReadOnlyList<byte[]> RoundOpenTransfers(int roundNumber)
+    public static IReadOnlyList<byte[]> RoundOpenTransfers(int stageRound, int nextSequence)
     {
-        if (roundNumber <= 1)
+        var sequence = Math.Clamp(nextSequence, 0, byte.MaxValue);
+        if (stageRound <= 1)
         {
-            return [TransferBody((RoundStateField.RoomState, (int)RoomState.NotReady))];
+            return
+            [
+                TransferBody(
+                    (RoundStateField.RoomState, PlacementHoldValue),
+                    (RoundStateField.RoundsPlayed, sequence)),
+                TransferBody((RoundStateField.RoomState, (int)RoomState.NotReady)),
+            ];
         }
 
-        var played = Math.Clamp(roundNumber, 0, byte.MaxValue);
         return
         [
             TransferBody(
                 (RoundStateField.RoomState, PlacementHoldValue),
                 (RoundStateField.FollowsAnotherRound, 1),
-                (RoundStateField.RoundsPlayed, played)),
+                (RoundStateField.RoundsPlayed, sequence)),
             TransferBody(
                 (RoundStateField.RoomState, (int)RoomState.NotReady),
                 (RoundStateField.RoundState, RoundOpenStateValue)),
