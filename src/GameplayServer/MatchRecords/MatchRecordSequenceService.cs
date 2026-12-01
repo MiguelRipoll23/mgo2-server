@@ -64,6 +64,21 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
 
     private readonly Lock gate = new();
     private readonly Dictionary<ushort, byte> nextOrdinals = [];
+    private readonly Dictionary<ushort, int> epochs = [];
+
+    /// <summary>
+    /// How many times a stream has been forgotten, so a session numbering the stream
+    /// for itself knows when the room restarted it.
+    /// </summary>
+    /// <param name="identifier">Identifier the stream's records travel under.</param>
+    /// <returns>The stream's restart count.</returns>
+    public int EpochOf(ushort identifier)
+    {
+        lock (gate)
+        {
+            return epochs.GetValueOrDefault(StreamOf(identifier));
+        }
+    }
 
     /// <summary>
     /// The stream an identifier's records are numbered on: its low twelve bits.
@@ -235,6 +250,7 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
         lock (gate)
         {
             nextOrdinals.Remove(stream);
+            epochs[stream] = epochs.GetValueOrDefault(stream) + 1;
         }
 
         logger.LogDebug(
@@ -282,6 +298,10 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
         lock (gate)
         {
             nextOrdinals.Clear();
+            foreach (var stream in epochs.Keys.ToList())
+            {
+                epochs[stream]++;
+            }
         }
 
         logger.LogDebug("Every record stream is forgotten; the next room opens each at 0x00");

@@ -10,6 +10,34 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </remarks>
 public sealed partial class RoomRosterService
 {
+    private readonly List<VacatedSeat> vacatedSeats = [];
+
+    /// <summary>
+    /// Notes the seat of a bot that has just left the roster, so the clients that
+    /// still hold it are told with the next join's announcement.
+    /// </summary>
+    /// <param name="sessionSlot">The bot's key in the room's player table.</param>
+    /// <param name="spawnIndex">The index its spawn entry holds in the round's run.</param>
+    public void NoteVacatedSeat(byte sessionSlot, byte spawnIndex)
+    {
+        lock (gate)
+        {
+            vacatedSeats.Add(new VacatedSeat(sessionSlot, spawnIndex));
+        }
+    }
+
+    /// <summary>Takes the seats given up since the last call.</summary>
+    /// <returns>The seats, oldest first.</returns>
+    public List<VacatedSeat> TakeVacatedSeats()
+    {
+        lock (gate)
+        {
+            var seats = vacatedSeats.ToList();
+            vacatedSeats.Clear();
+            return seats;
+        }
+    }
+
     /// <summary>
     /// The member filed under an endpoint, when the roster has one.
     /// </summary>

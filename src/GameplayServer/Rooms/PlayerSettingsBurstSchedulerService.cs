@@ -14,8 +14,11 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <para>
 /// The capture holds exactly one burst in the whole round — t+4.9929, outbound
 /// counter 5, six records — and the peers that join at t+154, t+385 and t+493 do
-/// not each get one. So it is scheduled on the first roster answer and never again
-/// (<c>docs/protocol/UDP_GAME_CAPTURE.md</c> §4).
+/// not each send the captured client one. That is the captured client's own join
+/// and not a room's: a burst is the only place a joiner is told which rounds the
+/// room plays, so every peer is sent its own, once, on its first roster answer
+/// (<c>docs/protocol/UDP_GAME_CAPTURE.md</c> §4). A single burst per room left a
+/// second player without the rotation and stalled its join (2026-12-01).
 /// </para>
 /// <para>
 /// <b>The reference's 2.52 s pause is not reproduced.</b> Those seconds are the
@@ -57,8 +60,8 @@ public sealed class PlayerSettingsBurstSchedulerService(
     RoomRosterService roster,
     ILogger<PlayerSettingsBurstSchedulerService> logger)
 {
-    /// <summary>Set once the burst has been scheduled, so it leaves one time.</summary>
-    private int scheduled;
+    /// <summary>The peers a burst has been scheduled for, so each is sent one.</summary>
+    private readonly HashSet<string> scheduledPeers = [];
 
     /// <summary>
     /// The rotation body the join burst wrote, whose two live rule counts a republish
@@ -68,12 +71,18 @@ public sealed class PlayerSettingsBurstSchedulerService(
 
     /// <summary>
     /// Schedules the burst for the peer the roster was just sent to, once per
-    /// host.
+    /// peer.
     /// </summary>
     /// <param name="context">Context the roster was answered through.</param>
     public void Schedule(PeerContext context)
     {
-        if (Interlocked.Exchange(ref scheduled, 1) != 0)
+        bool first;
+        lock (scheduledPeers)
+        {
+            first = scheduledPeers.Add(context.Remote.ToString());
+        }
+
+        if (!first)
         {
             logger.LogDebug(
                 "UDP {LocalPort}: settings burst already scheduled; not scheduling another for {RemoteAddress}",
@@ -90,7 +99,13 @@ public sealed class PlayerSettingsBurstSchedulerService(
     }
 
     /// <summary>Allows the next room to send its one settings burst.</summary>
-    public void Reset() => Interlocked.Exchange(ref scheduled, 0);
+    public void Reset()
+    {
+        lock (scheduledPeers)
+        {
+            scheduledPeers.Clear();
+        }
+    }
 
     /// <summary>
     /// Rewrites the two live rule counts in the room's settings body and sends it to

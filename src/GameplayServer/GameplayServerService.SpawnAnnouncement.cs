@@ -44,6 +44,14 @@ public sealed partial class GameplayServerService
             return;
         }
 
+        // A member the round's placement answer already named has its entry on every
+        // client that asked: a second one is a second home for the same player.
+        if (spawned.SpawnEntryWritten)
+        {
+            return;
+        }
+
+        spawned.SpawnEntryWritten = true;
         var spawn = await roomMembers.BuildSpawnAsync(spawned);
         foreach (var record in spawn)
         {

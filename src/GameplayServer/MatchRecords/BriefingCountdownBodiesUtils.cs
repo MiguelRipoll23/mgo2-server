@@ -115,8 +115,11 @@ public static class BriefingCountdownBodiesUtils
     /// </summary>
     /// <param name="body">Body of a briefing countdown record.</param>
     /// <returns>The ready set, little-endian over two bytes.</returns>
-    public static ushort ReadySetOf(ReadOnlySpan<byte> body) =>
-        (ushort)((body[ReadySetIndex] | (body[ReadySetIndex + 1] << 8)) & 0xffff);
+    public static uint ReadySetOf(ReadOnlySpan<byte> body) =>
+        (uint)(body[ReadySetIndex]
+            | (body[ReadySetIndex + 1] << 8)
+            | (body[ReadySetIndex + 2] << 16)
+            | (body[ReadySetIndex + 3] << 24));
 
     /// <summary>
     /// The countdown's value at a point in a briefing: the seconds of briefing
@@ -161,17 +164,21 @@ public static class BriefingCountdownBodiesUtils
     /// <param name="seconds">Seconds of briefing the room has left.</param>
     /// <param name="readySet">
     /// The room's readied players as a bit set, one bit per player at the slot its
-    /// ready record named (<see cref="Rooms.BriefingStateService.ReadyMask"/>).
+    /// ready record named (<see cref="Rooms.BriefingStateService.ReadyMask"/>). The set
+    /// is four bytes and not two: `mgo2-started-on-game-round1` answers a ready for slot
+    /// 17 (`1f 11 01`) with `0b 22 00 00 08 02 00`, bit 1 of the sixth byte, so a player
+    /// past slot 15 — the human of a room that fills fifteen seats with bots — is named
+    /// there.
     /// </param>
     /// <returns>The record body.</returns>
-    public static byte[] CountdownBody(int seconds, ushort readySet) =>
+    public static byte[] CountdownBody(int seconds, uint readySet) =>
     [
         CountdownOpcode,
         (byte)Math.Clamp(seconds, 0, MaxCountSeconds),
         0x00,
         (byte)(readySet & 0xff),
-        (byte)(readySet >> 8),
-        0x00,
-        0x00,
+        (byte)((readySet >> 8) & 0xff),
+        (byte)((readySet >> 16) & 0xff),
+        (byte)((readySet >> 24) & 0xff),
     ];
 }

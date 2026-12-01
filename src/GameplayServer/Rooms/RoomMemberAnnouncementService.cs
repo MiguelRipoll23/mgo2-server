@@ -88,6 +88,7 @@ public sealed class RoomMemberAnnouncementService(
                 && member.RemoteAddress != answering
                 && member.RemoteAddress != dialBack)
             .ToList();
+        var vacated = roster.TakeVacatedSeats();
         if (otherPeers.Count == 0)
         {
             logger.LogDebug(
@@ -98,8 +99,33 @@ public sealed class RoomMemberAnnouncementService(
             return;
         }
 
-        var records = new List<RosterRecord>(4)
+        // **A bot that gave up its seat for this member is taken out of the peers that
+        // still hold it, ahead of the member's own entry**, as the working host's late
+        // joins do (`RoomSeatVacatedBodiesUtils`). The spawn entry exists only once a
+        // round has written them.
+        var records = new List<RosterRecord>(4 + (vacated.Count * 3));
+        foreach (var seat in vacated)
         {
+            if (roundState.IsOpen)
+            {
+                records.Add(new(
+                    UdpCommandConstants.RoomRecord,
+                    RoomSeatVacatedBodiesUtils.SpawnEntry(seat),
+                    roster.TakeRunOrdinal()));
+            }
+
+            records.Add(new(
+                UdpCommandConstants.RoomRecord,
+                RoomSeatVacatedBodiesUtils.RosterEntry(seat),
+                roster.TakeRunOrdinal()));
+            records.Add(new(
+                UdpCommandConstants.RoomRecord,
+                RoomSeatVacatedBodiesUtils.Close(seat),
+                roster.TakeRunOrdinal()));
+        }
+
+        records.AddRange(
+        [
             new(
                 UdpCommandConstants.RoomRecord,
                 member.BuildRecord(includeEndpointPairs),
@@ -112,7 +138,7 @@ public sealed class RoomMemberAnnouncementService(
                 UdpCommandConstants.RoomRecord,
                 RoundStateBodiesUtils.JoinPlayerCountBody((byte)(roster.JoinerCount + 1)),
                 roster.TakeRunOrdinal()),
-        };
+        ]);
 
         // The loadout is the only place a client reads a player's appearance from
         // (docs/protocol/UDP_SETTINGS_PAYLOAD.md). A read that fails still leaves

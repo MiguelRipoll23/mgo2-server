@@ -29,6 +29,7 @@ public sealed class PeerSession
     /// identifier's low twelve bits.
     /// </summary>
     private readonly Dictionary<ushort, byte> streamOrdinals = [];
+    private readonly Dictionary<ushort, int> streamEpochs = [];
 
     /// <summary>
     /// Takes the fourth byte a record of a numbered stream travels with, and advances
@@ -45,8 +46,19 @@ public sealed class PeerSession
     /// </remarks>
     /// <param name="stream">Identifier's low twelve bits.</param>
     /// <returns>The byte the record travels with.</returns>
-    public byte TakeStreamOrdinal(ushort stream)
+    /// <param name="epoch">
+    /// How many times the room has restarted the stream. A restart opens the stream at
+    /// zero for every session at once, so a session that last numbered it under an
+    /// earlier restart starts again from zero.
+    /// </param>
+    public byte TakeStreamOrdinal(ushort stream, int epoch = 0)
     {
+        if (streamEpochs.GetValueOrDefault(stream) != epoch)
+        {
+            streamEpochs[stream] = epoch;
+            streamOrdinals.Remove(stream);
+        }
+
         streamOrdinals.TryGetValue(stream, out var ordinal);
         streamOrdinals[stream] = (byte)(ordinal + 1);
         return ordinal;
