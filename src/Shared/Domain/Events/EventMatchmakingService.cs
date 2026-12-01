@@ -49,13 +49,15 @@ public readonly record struct MatchmakingResult(
 /// <param name="assignmentService">Service that assigns a host to a new pairing.</param>
 /// <param name="pushService">Service that tells the team its lifecycle state changed.</param>
 /// <param name="assignmentPushService">Service that announces a pairing to both teams.</param>
+/// <param name="botTeamService">Service that forms the bot team a lone team falls back to.</param>
 public sealed partial class EventMatchmakingService(
     EventMatchService matchService,
     EventTeamService teamService,
     EventTeamStateService teamStateService,
     EventAssignmentService assignmentService,
     EventTeamPushService pushService,
-    EventAssignmentPushService assignmentPushService)
+    EventAssignmentPushService assignmentPushService,
+    EventBotTeamService botTeamService)
 {
     private readonly Lock gate = new();
     private readonly Dictionary<(int Lobby, int MatchType), Queue<int>> waiting = [];
@@ -243,6 +245,7 @@ public sealed partial class EventMatchmakingService(
             waiting.Clear();
             pairing.Clear();
             pairedByTeam.Clear();
+            loneTeams.Clear();
         }
     }
 
@@ -260,6 +263,7 @@ public sealed partial class EventMatchmakingService(
 
     private bool RemoveWaitingLocked(int teamIdentifier)
     {
+        loneTeams.Remove(teamIdentifier);
         var removed = pairing.Remove(teamIdentifier);
         foreach (var key in waiting.Keys.ToList())
         {

@@ -75,7 +75,10 @@ public sealed class CreateCharacterHandler(
             return;
         }
 
-        if (ReservedPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
+        // The bot prefix is refused in any case: every BOT- name belongs to the
+        // bots' account, which is what lets a bot's row be taken by name alone.
+        if (ReservedPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal))
+            || name.StartsWith(CharacterService.BotNamePrefix, StringComparison.OrdinalIgnoreCase))
         {
             await sessionHelper.SendErrorAsync(session, 0x3102, ErrorCodeConstants.ErrorCharacterNamePrefix, cancellationToken);
             return;

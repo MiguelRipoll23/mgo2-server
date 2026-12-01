@@ -9,10 +9,13 @@ internal static class EventTeamTextUtils
     /// <summary>
     /// Retail accepts three to sixteen encoded bytes. A shorter or longer string
     /// is refused rather than padded, because the slot is the client's own field
-    /// and padding would change what was typed.
+    /// and padding would change what was typed. The bot teams' prefix is refused
+    /// in any case, so every <c>BOTS-</c> team is one the server formed.
     /// </summary>
     /// <param name="value">Text to test.</param>
-    public static bool IsValidTeamName(string value) => IsValidText(value, 3, 16);
+    public static bool IsValidTeamName(string value) =>
+        IsValidText(value, 3, 16)
+        && !value.StartsWith(EventBotTeamService.TeamNamePrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Validates the password of a protected team.</summary>
     /// <param name="flagBits">Option bits of the team.</param>

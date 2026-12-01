@@ -9,23 +9,13 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// Owns the formed event teams: their creation and the projection of a team into
 /// the active-game snapshot the client caches.
 /// <para>
-/// A team is either a row or a simulated one held in memory. Every query merges
-/// the two, so a caller — the matchmaker included — reads one store and never has
-/// to know where a team came from. A row is authoritative for everything the
-/// client can see; a simulated team is a test's own, and it is gone when the
-/// process is.
-/// </para>
-/// <para>
-/// Every operation reads or writes its half, so a restart frees nothing that was
+/// Every operation reads or writes the rows, so a restart frees nothing that was
 /// persisted and a second process sees the same rows. The snapshot is built at
 /// send time; it is never the storage.
 /// </para>
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
-/// <param name="memoryService">Store that owns the simulated teams and members.</param>
-public sealed class EventTeamService(
-    IDbContextFactory<Mgo2DatabaseContext> contextFactory,
-    EventTeamMemoryService memoryService)
+public sealed class EventTeamService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
     : DomainService(contextFactory)
 {
     /// <summary>Option bit marking a password-protected team.</summary>
@@ -88,40 +78,16 @@ public sealed class EventTeamService(
         return team;
     }
 
-    /// <summary>
-    /// Creates a simulated team whose whole roster is simulated. It is never
-    /// written to the database and it disappears when the process does, which is
-    /// what makes it usable as an opponent without touching real state.
-    /// </summary>
-    /// <param name="name">Display name of the team.</param>
-    /// <param name="matchType">Match type, which is the lobby selector.</param>
-    /// <param name="lobbyIdentifier">Lobby the team belongs to.</param>
-    /// <param name="eventIdentifier">Event the team is filed under.</param>
-    /// <param name="roster">Test characters the roster is filled from.</param>
-    public EventTeam CreateInMemory(
-        string name,
-        int matchType,
-        int lobbyIdentifier,
-        int eventIdentifier,
-        IReadOnlyList<Character> roster) =>
-        memoryService.CreateTeam(name, matchType, lobbyIdentifier, eventIdentifier, roster);
-
-    /// <summary>Finds one team with its roster, real or simulated.</summary>
+    /// <summary>Finds one team with its roster.</summary>
     /// <param name="teamIdentifier">Team to find.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task<EventTeam?> FindAsync(int teamIdentifier, CancellationToken cancellationToken = default)
     {
-        if (memoryService.FindTeam(teamIdentifier) is { } memoryTeam)
-        {
-            return memoryTeam;
-        }
-
         await using var context = await CreateContextAsync(cancellationToken);
-        var team = await context.EventTeams
+        return await context.EventTeams
             .AsNoTracking()
             .Include(candidate => candidate.Members)
             .FirstOrDefaultAsync(candidate => candidate.Identifier == teamIdentifier, cancellationToken);
-        return AttachSimulatedMembers(team);
     }
 
     /// <summary>
@@ -143,19 +109,16 @@ public sealed class EventTeamService(
         }
 
         await using var context = await CreateContextAsync(cancellationToken);
-        var team = await context.EventTeams
+        return await context.EventTeams
             .AsNoTracking()
             .Include(candidate => candidate.Members)
             .FirstOrDefaultAsync(
                 candidate => candidate.OwnerCharacterIdentifier == ownerCharacterIdentifier
                     && candidate.LobbyIdentifier == lobbyIdentifier,
                 cancellationToken);
-
-        return AttachSimulatedMembers(team)
-            ?? memoryService.FindOwnedInLobby(ownerCharacterIdentifier, lobbyIdentifier);
     }
 
-    /// <summary>Lists the joinable teams of a lobby, real and simulated.</summary>
+    /// <summary>Lists the joinable teams of a lobby.</summary>
     /// <param name="lobbyIdentifier">Lobby to list.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task<List<EventTeam>> FindJoinableAsync(
@@ -163,16 +126,13 @@ public sealed class EventTeamService(
         CancellationToken cancellationToken = default)
     {
         await using var context = await CreateContextAsync(cancellationToken);
-        var teams = await context.EventTeams
+        return await context.EventTeams
             .AsNoTracking()
             .Include(candidate => candidate.Members)
             .Where(candidate => candidate.LobbyIdentifier == lobbyIdentifier
                 && candidate.State == EventConstants.TeamJoinableState)
             .OrderBy(candidate => candidate.Identifier)
             .ToListAsync(cancellationToken);
-
-        teams.AddRange(memoryService.FindJoinable(lobbyIdentifier));
-        return teams;
     }
 
     /// <summary>
@@ -189,21 +149,13 @@ public sealed class EventTeamService(
         CancellationToken cancellationToken = default)
     {
         await using var context = await CreateContextAsync(cancellationToken);
-        var teams = await context.EventTeams
+        return await context.EventTeams
             .AsNoTracking()
             .Include(candidate => candidate.Members)
             .Where(candidate => candidate.LobbyIdentifier == lobbyIdentifier
                 && candidate.EventIdentifier == eventIdentifier)
             .OrderBy(candidate => candidate.Identifier)
             .ToListAsync(cancellationToken);
-
-        foreach (var team in teams)
-        {
-            AttachSimulatedMembers(team);
-        }
-
-        teams.AddRange(memoryService.FindByLobbyAndEvent(lobbyIdentifier, eventIdentifier));
-        return teams;
     }
 
     /// <summary>
@@ -253,26 +205,5 @@ public sealed class EventTeamService(
 
         snapshot.PrimaryEquipmentType = 0;
         return snapshot;
-    }
-
-    /// <summary>
-    /// Merges the simulated members a real team carries into its roster. The
-    /// entity is detached, so a member that exists only in memory cannot be
-    /// written back by accident.
-    /// </summary>
-    /// <param name="team">Team to merge into, when there is one.</param>
-    private EventTeam? AttachSimulatedMembers(EventTeam? team)
-    {
-        if (team is null)
-        {
-            return null;
-        }
-
-        foreach (var member in memoryService.MembersFor(team.Identifier))
-        {
-            team.Members.Add(member);
-        }
-
-        return team;
     }
 }

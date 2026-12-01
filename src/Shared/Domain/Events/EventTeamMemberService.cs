@@ -1,7 +1,6 @@
 using Mgo2Server.Shared.Domain;
 using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Persistence.Entities;
-using Mgo2Server.Shared.Utils;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mgo2Server.Shared.Domain.Events;
@@ -44,40 +43,15 @@ public enum EventLeaveOutcome
 /// <para>
 /// It is a service of its own rather than another set of methods on
 /// <see cref="EventTeamService"/> because a team's identity changes with its
-/// roster, and because the roster is the one part that is mixed: a real row's
-/// roster is a table, while the players a test pads it with are held in memory.
-/// Every operation therefore routes on the team's identifier and the character's:
-/// a simulated team or character is served from <see cref="EventTeamMemoryService"/>,
-/// and a real one from the row.
+/// roster.
 /// </para>
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
-/// <param name="memoryService">Store that owns the simulated teams and members.</param>
 public sealed class EventTeamMemberService(
-    IDbContextFactory<Mgo2DatabaseContext> contextFactory,
-    EventTeamMemoryService memoryService)
+    IDbContextFactory<Mgo2DatabaseContext> contextFactory)
     : DomainService(contextFactory)
 {
-    /// <summary>
-    /// Adds a simulated member to a team without touching the database. It is the
-    /// write a test makes on a real team, so the team the client is looking at
-    /// gains a roster row that exists only in this process.
-    /// </summary>
-    /// <param name="teamIdentifier">Team to pad.</param>
-    /// <param name="slot">Roster slot to fill.</param>
-    /// <param name="character">Test character filling the slot.</param>
-    /// <returns>The added member, pending like a player who has not decided.</returns>
-    public EventTeamMember AddSimulatedMember(
-        int teamIdentifier,
-        int slot,
-        Character character) =>
-        memoryService.AddMember(
-            teamIdentifier,
-            slot,
-            character,
-            EventConstants.ParticipantPendingState);
-
-    /// <summary>Adds a character to a team, real or simulated.</summary>
+    /// <summary>Adds a character to a team.</summary>
     /// <param name="teamIdentifier">Team to join.</param>
     /// <param name="lobbyIdentifier">Lobby the caller is in.</param>
     /// <param name="characterIdentifier">Character joining.</param>
@@ -94,11 +68,6 @@ public sealed class EventTeamMemberService(
         string password,
         CancellationToken cancellationToken = default)
     {
-        if (memoryService.FindTeam(teamIdentifier) is { } memoryTeam)
-        {
-            return JoinMemoryTeam(memoryTeam, characterIdentifier, characterName, experience, password);
-        }
-
         await using var context = await CreateContextAsync(cancellationToken);
         var team = await context.EventTeams
             .Include(candidate => candidate.Members)
@@ -164,28 +133,6 @@ public sealed class EventTeamMemberService(
         int characterIdentifier,
         CancellationToken cancellationToken = default)
     {
-        if (memoryService.FindTeam(teamIdentifier) is { } memoryTeam)
-        {
-            if (memoryTeam.OwnerCharacterIdentifier == characterIdentifier)
-            {
-                memoryService.RemoveTeam(teamIdentifier);
-                return EventLeaveOutcome.TeamDisbanded;
-            }
-
-            return memoryService.RemoveMember(teamIdentifier, characterIdentifier)
-                ? EventLeaveOutcome.MemberLeft
-                : EventLeaveOutcome.NotAMember;
-        }
-
-        // A test player is never in the table, so a test character is served
-        // from memory even when the team itself is a row.
-        if (TestIdentifierUtils.IsTest(characterIdentifier))
-        {
-            return memoryService.RemoveMember(teamIdentifier, characterIdentifier)
-                ? EventLeaveOutcome.MemberLeft
-                : EventLeaveOutcome.NotAMember;
-        }
-
         await using var context = await CreateContextAsync(cancellationToken);
         var team = await context.EventTeams
             .Include(candidate => candidate.Members)
@@ -218,7 +165,7 @@ public sealed class EventTeamMemberService(
         return EventLeaveOutcome.MemberLeft;
     }
 
-    /// <summary>Sets one member's entry decision, real or simulated.</summary>
+    /// <summary>Sets one member's entry decision.</summary>
     /// <param name="teamIdentifier">Team to change.</param>
     /// <param name="characterIdentifier">Character whose decision changed.</param>
     /// <param name="decision">One to ready the member, zero to hold them.</param>
@@ -233,11 +180,6 @@ public sealed class EventTeamMemberService(
         var state = decision == 1
             ? EventConstants.ParticipantReadyState
             : EventConstants.ParticipantPendingState;
-
-        if (memoryService.Holds(teamIdentifier) || TestIdentifierUtils.IsTest(characterIdentifier))
-        {
-            return memoryService.SetMemberState(teamIdentifier, characterIdentifier, state) ?? -1;
-        }
 
         await using var context = await CreateContextAsync(cancellationToken);
         var team = await context.EventTeams
@@ -254,47 +196,6 @@ public sealed class EventTeamMemberService(
         team.UpdatedAt = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(cancellationToken);
         return member.Slot;
-    }
-
-    private static (EventJoinOutcome Outcome, EventTeam? Team) JoinMemoryTeam(
-        EventTeam team,
-        int characterIdentifier,
-        string characterName,
-        int experience,
-        string password)
-    {
-        if (team.Members.Any(member => member.CharacterIdentifier == characterIdentifier))
-        {
-            return (EventJoinOutcome.AlreadyMember, team);
-        }
-
-        if ((team.FlagBits & EventTeamService.PasswordProtectedFlag) != 0
-            && !string.Equals(team.Password, password ?? string.Empty, StringComparison.Ordinal))
-        {
-            return (EventJoinOutcome.WrongPassword, team);
-        }
-
-        if (team.Members.Count >= EventConstants.TeamMemberLimit)
-        {
-            return (EventJoinOutcome.TeamFull, team);
-        }
-
-        var slot = NextFreeSlot(team);
-        if (slot < 0)
-        {
-            return (EventJoinOutcome.TeamFull, team);
-        }
-
-        team.Members.Add(new EventTeamMember
-        {
-            Slot = slot,
-            CharacterIdentifier = characterIdentifier,
-            Name = characterName,
-            State = EventConstants.ParticipantPendingState,
-            Experience = Math.Max(0, experience),
-        });
-
-        return (EventJoinOutcome.Joined, team);
     }
 
     private static int NextFreeSlot(EventTeam team)

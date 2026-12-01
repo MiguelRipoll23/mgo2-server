@@ -1,4 +1,3 @@
-using Mgo2Server.GameLobbyServer.Coordination;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Interfaces;
 using Mgo2Server.Shared.Types;
@@ -12,10 +11,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Chat;
 /// <remarks>
 /// <para>
 /// <b>The list is the lobby's, not one handler's.</b> The public-address line is
-/// always available, the bot commands are available in a room, and the Survival
-/// self-test exists only in the Survival lobby. A help line that named a command
-/// this lobby cannot run would send a player after a refusal, so the mode is read
-/// before the survival line is added.
+/// always available and the bot commands are available in a room.
 /// </para>
 /// <para>
 /// The answer is the sender's own line and is split by
@@ -23,11 +19,8 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Chat;
 /// client's chat row.
 /// </para>
 /// </remarks>
-/// <param name="lobbyIdentity">Service that knows this lobby's own game type.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
-public sealed class ChatCommandHelpService(
-    LobbyIdentityService lobbyIdentity,
-    SessionHelper sessionHelper)
+public sealed class ChatCommandHelpService(SessionHelper sessionHelper)
 {
     /// <summary>Text that asks for the lobby's commands.</summary>
     public const string CommandText = "/help";
@@ -51,15 +44,6 @@ public sealed class ChatCommandHelpService(
             characterIdentifier,
             "Commands: /help, /ip, /bots pause, /bots resume, /bots help.",
             cancellationToken);
-
-        if (await lobbyIdentity.ResolveModeAsync(cancellationToken) == LobbySubtypeConstants.Survival)
-        {
-            await ReplyAsync(
-                session,
-                characterIdentifier,
-                "Survival: /test.",
-                cancellationToken);
-        }
 
         await ReplyAsync(
             session,
