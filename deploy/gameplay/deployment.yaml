@@ -60,6 +60,9 @@ spec:
         # team and an enemy rather than a room of enemies. No BOT_COUNT: under
         # FILL a count of zero is every seat the players are not in, which is the
         # room's own size (`BotOptions`, `scripts/run-gameplay-local.sh`).
+        # Teammates can hurt one another (the room's Friendly Fire switch).
+        - name: GAMEPLAY_SERVER_FRIENDLY_FIRE
+          value: 'true'
         - name: BOT_POPULATION_MODE
           value: FILL
         - name: BOT_TEAM

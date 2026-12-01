@@ -66,6 +66,11 @@ internal static class RoomStateFieldUtils
             ? RoomStateBodyConstants.RoomSettingsSwitches | RoomCommonSettingsFlag.AutoAssignTeams
             : RoomStateBodyConstants.RoomSettingsSwitches;
 
+        if (settings.FriendlyFire)
+        {
+            switches |= RoomCommonSettingsFlag.FriendlyFire;
+        }
+
         if (levelLimit.Enabled)
         {
             switches |= RoomCommonSettingsFlag.LevelLimitEnabled;

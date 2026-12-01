@@ -34,6 +34,11 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="HostFlag2">Unnamed host flag 2, body <c>0x99</c>.</param>
 /// <param name="DeathmatchTickets">DM ticket count when no bank states one, body <c>0x94</c>.</param>
 /// <param name="RoomTailWord">The room's tail word, body <c>0x9e</c>–<c>0x9f</c>.</param>
+/// <param name="FriendlyFire">
+/// Whether teammates can hurt one another: the Friendly Fire pair in the settings switches
+/// word at body <c>0x4f</c> (<see cref="RoomCommonSettingsFlag.FriendlyFire"/>). Clear in
+/// <see cref="Defaults"/>, which is the working capture.
+/// </param>
 public sealed record RoomBodySettings(
     int MaximumCharacters,
     int BriefingMinutes,
@@ -49,7 +54,8 @@ public sealed record RoomBodySettings(
     bool HostFlag0,
     bool HostFlag2,
     int DeathmatchTickets,
-    ushort RoomTailWord)
+    ushort RoomTailWord,
+    bool FriendlyFire = false)
 {
     /// <summary>
     /// The defaults: every field the working capture states, before a room

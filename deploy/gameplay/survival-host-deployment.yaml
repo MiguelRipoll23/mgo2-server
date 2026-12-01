@@ -43,6 +43,8 @@ spec:
       - env:
         - name: GAMEPLAY_SERVER_PORT
           value: '60190'
+        - name: GAMEPLAY_SERVER_FRIENDLY_FIRE
+          value: 'true'
         - name: GAMEPLAY_SERVER_LOBBY_NAME
           value: Survival Hosts
         # Names this host's room Survival instead of the default server-{port}.
