@@ -135,6 +135,13 @@ public sealed record DamageHit(
     byte? ShooterSlot = null,
     byte Subtype = 0)
 {
+    /// <summary>
+    /// Where the blow landed, in stage units: the record's impact words at
+    /// <c>+5</c>, <c>+7</c> and <c>+9</c>, which are wire tenths. Only the
+    /// fifteen-byte and blast forms carry one.
+    /// </summary>
+    public (float X, float Y, float Z)? Impact { get; init; }
+
     /// <summary>Where the blow landed.</summary>
     public HitZone Zone => Kind switch
     {

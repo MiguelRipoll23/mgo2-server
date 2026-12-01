@@ -192,6 +192,38 @@ The capture evidence, in timeline order:
   other two `D4`/`D6`. `Throw` was the old name for `0A`, which read a placement
   as a throw.
 
+
+### A client's firing beat
+
+A client's own shots do not carry the bits a host bot's do. On the 1 076 firing
+beats of `shooting-and-reloading` and
+`switching-standing-crouching-prone-while-aiming-and-shooting` the client writes
+`04`, `06` and `07` **without** the `0x40` acting bit, the target byte `FF` and the
+firing byte `00`. Its aim point is where the crosshair's ray met the stage, not a
+point near a target: the client standing at `(20750, 800, -23750)` aims at
+`(18470, 1580, -24030)`, a wall 2 297 units off, and later at
+`(6000, 1590, -26550)`, 15 000 off — both 790 over its written height, which is the
+eye the reference's pitch states. `BotIncomingFireUtils` reads it.
+
+**A client fires from the `C1` head, which is not only a knock-down.** In
+`pcapng1` and `pcapng2` the capturing player's `C1 81` and `C1 01` beats fall on
+its own trigger (`04`), fire (`07`, `06`), reload (`0B`) and grenade (`14`, `16`)
+actions, and 92% of them come more than half a second after any hit on it: about
+two in three of its rounds are fired from `C1`, the rest from `21 00`. The
+reference host's bots write the same head for a hit reaction, so the head alone
+does not say which; the bots here keep `C1` for the hit reaction only.
+
+### Heights against the floor
+
+Measured on Blood Bath against the floor extracted from the stage's collision
+(`src/GameplayServer/Bots/Data/n007a.botnav`): a client writes its standing,
+walking, knocked-down and recovering body (`21`, `41`, `C1`, `E1`) 800 over the
+floor, with the tenth and ninetieth percentiles within ten units, and its
+crouched (`61`), prone (`81`) and crawling (`A1`) body 400 over it. A spawn
+placement (`20`) is 800 over the floor too. A damage record's impact sits 500–800
+over the victim's written height for a headshot (`0x12`) and 0–490 for a body hit
+(`0x11`), for the reference host's records and the client's alike.
+
 ## Reload cycle
 
 Measured on `shooting-and-reloading.pcapng`, slot 8, weapon `0x17`:

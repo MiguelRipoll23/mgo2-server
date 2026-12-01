@@ -5,18 +5,11 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// path.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b><see cref="Unsupported"/> is the honest answer while no map's navigation
-/// data exists.</b> A provider that cannot route a request says so and returns no
-/// path; it does not return a straight line to the destination dressed as a route,
-/// because a bot that walks through a wall is worse than a bot that stands still
-/// and says it cannot move.
-/// </para>
-/// <para>
-/// <see cref="Unavailable"/> is the same refusal for a different reason: there is
-/// nothing to route over yet — no data provider, no origin — rather than a
-/// provider that does not support the request.
-/// </para>
+/// <b>A refusal is never a path.</b> A provider that cannot route a request says
+/// why and returns no path; it does not return a straight line to the destination
+/// dressed as a route, because a bot that walks through a wall is worse than a bot
+/// that stands still. <see cref="Unavailable"/> is a map this build has no data
+/// for; <see cref="Failed"/> is a request the data cannot join.
 /// </remarks>
 public enum BotNavigationStatus
 {
@@ -40,14 +33,10 @@ public enum BotNavigationStatus
 /// A point on a map, in the game's own coordinates.
 /// </summary>
 /// <remarks>
-/// It is a value the operations stream carries for a player's position (the
-/// position records the client sends), not a coordinate this server invents. No
-/// point is produced anywhere in the bot system yet, because no source here
-/// states one for a bot.
+/// A body's point is at body height, <see cref="BotPathfindingService.BodyAboveFloor"/>
+/// over its floor, which is the height its position record carries; a stage's own
+/// placements are stated on the floor.
 /// </remarks>
-/// <param name="X">First coordinate.</param>
-/// <param name="Y">Second coordinate.</param>
-/// <param name="Z">Third coordinate.</param>
 public sealed record BotPosition(float X, float Y, float Z);
 
 /// <summary>

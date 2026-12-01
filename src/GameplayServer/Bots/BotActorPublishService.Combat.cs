@@ -254,7 +254,9 @@ public sealed partial class BotActorPublishService
                 continue;
             }
 
-            views.Add(new BotActorView(bot.SessionSlot, bot.Team ?? 0, body.X, body.Y, body.Z, IsBot: true)
+            // At its written height, the scale a player's own record carries.
+            var y = body.Y + BotPositionBodiesUtils.WireHeightOffset;
+            views.Add(new BotActorView(bot.SessionSlot, bot.Team ?? 0, body.X, y, body.Z, IsBot: true)
             {
                 Stance = BotPositionBodiesUtils.StanceOf(body),
             });

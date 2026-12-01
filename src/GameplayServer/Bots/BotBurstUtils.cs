@@ -1,45 +1,18 @@
 namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
-/// How a bot's trigger spends its rounds: three at a time a fifth of a second
-/// apart, then the pause the recorded hit rate leaves.
+/// How a bot's trigger spends its rounds: bursts as long and as far apart as a
+/// real player's, with its weapon's own rate between the rounds.
 /// </summary>
 /// <remarks>
-/// <b>The working host's bots fire bursts, and this host fired single rounds.</b>
-/// <c>game-with-bots-workingserver</c> writes hits on one victim in runs of up to
-/// seven with 0.19–0.25 s between them — slot 2 takes eight from t+81.69 to
-/// t+83.03, and its 303 gaps have a tenth percentile of 0.232 s — where
-/// <c>bots1.pcapng</c> writes one hit per victim every five seconds and never two
-/// within three hundred milliseconds. The rate itself is the recorded one: the
-/// same <see cref="BotSimulationService.ShotIntervalMilliseconds"/> a hit, spent
-/// three rounds at a time, so a burst is followed by three of those intervals.
+/// <b>Measured on players, not bots.</b> The capturing player's AK102 in
+/// <c>.pcapngs/pcapng1</c> and <c>pcapng2</c> fires bursts of one to fifteen
+/// rounds 92–156 ms apart, with 0.43–2.17 s between bursts of one fight, and a
+/// semi-automatic weapon in <c>pcapng3</c> fires single rounds about a second apart
+/// (<see cref="BotMarksmanshipUtils"/>). A burst never outlasts the magazine.
 /// </remarks>
 public static class BotBurstUtils
 {
-    /// <summary>
-    /// Rounds one burst holds.
-    /// </summary>
-    /// <remarks>
-    /// <b>The capture's own shares are 134 single hits, 29 pairs and 8 triples</b>
-    /// of 173 runs in <c>working-server-v2</c>, which the first cut of this wrote
-    /// as 0.78 / 0.17 / 0.05. A bot that mostly fires one round reads as a bot that
-    /// cannot shoot, so the shares are raised to 0.45 / 0.35 / 0.20 at the
-    /// operator's call: the ceiling is still the capture's three, and the long
-    /// silence behind a burst is still <see cref="BotSimulationService.ShotIntervalMilliseconds"/>.
-    /// </remarks>
-    /// <returns>One, two or three.</returns>
-    public static int RollRounds()
-    {
-        var roll = Random.Shared.NextDouble();
-        return roll < 0.45 ? 1 : roll < 0.80 ? 2 : 3;
-    }
-
-    /// <summary>
-    /// Interval between two rounds of one burst, in milliseconds: the capture's
-    /// short gaps sit at 0.19–0.25 s, and a fifth of a second is inside them.
-    /// </summary>
-    public const int RoundIntervalMilliseconds = 200;
-
     /// <summary>
     /// Rounds a magazine holds: the <c>0x0F</c> the weapon pair starts at in
     /// <c>shooting-and-reloading.pcapng</c> and returns to after every reload.
@@ -77,8 +50,8 @@ public static class BotBurstUtils
     /// The rounds left ride in <see cref="BotBodyState.BurstRemaining"/> and the
     /// next time the trigger may be pulled in
     /// <see cref="BotBodyState.NextShotMilliseconds"/>, so a bot that loses its
-    /// enemy drops the rest of the burst and one that keeps it fires again two
-    /// hundred milliseconds later.
+    /// enemy drops the rest of the burst and one that keeps it fires the next round
+    /// at its weapon's rate.
     /// </remarks>
     /// <param name="body">The body whose trigger this is.</param>
     /// <param name="firing">Whether it has an enemy in range this beat.</param>
@@ -105,14 +78,14 @@ public static class BotBurstUtils
         }
         else
         {
-            body.BurstSize = RollRounds();
+            body.BurstSize = Math.Clamp(BotMarksmanshipUtils.BurstRounds(body.Weapon), 1, Math.Max(1, body.MagazineRounds));
             body.BurstRemaining = body.BurstSize - 1;
         }
 
         body.NextShotMilliseconds = now
             + (body.BurstRemaining > 0
-                ? RoundIntervalMilliseconds
-                : body.BurstSize * BotSimulationService.ShotIntervalMilliseconds);
+                ? BotMarksmanshipUtils.RoundIntervalMilliseconds()
+                : BotMarksmanshipUtils.BurstPauseMilliseconds(body.Weapon));
         return true;
     }
 }

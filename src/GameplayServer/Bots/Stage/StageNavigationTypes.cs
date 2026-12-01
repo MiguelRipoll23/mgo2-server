@@ -77,35 +77,3 @@ public enum StageSpawnFamily
 /// <param name="Family">Which family.</param>
 /// <param name="Placements">The points, in the stage's order.</param>
 public sealed record StageSpawnSet(StageSpawnFamily Family, IReadOnlyList<BotPosition> Placements);
-
-/// <summary>
-/// One stage's navigation data: where its bounds are, what it offers each mode, and
-/// the cells a route runs over.
-/// </summary>
-/// <remarks>
-/// <para>
-/// <b>It is the extracted data and not the stage.</b> The generator reads a stage's
-/// GEOM once, keeps the three things navigation needs — the box the stage states,
-/// the placements its modes name, and the cells its own spatial division makes —
-/// and writes them to one file the server ships. A run therefore needs no client
-/// install, and a map whose data is absent is refused rather than guessed at.
-/// </para>
-/// </remarks>
-/// <param name="Stage">The stage's name, such as <c>n001a</c>.</param>
-/// <param name="Bounds">The box the stage states.</param>
-/// <param name="CellSize">The size of one grid cell, in stage units.</param>
-/// <param name="Spawns">The placements, by family.</param>
-/// <param name="Cells">The cell centres a route may use.</param>
-public sealed record StageNavigationMap(
-    string Stage,
-    StageBounds Bounds,
-    float CellSize,
-    IReadOnlyList<StageSpawnSet> Spawns,
-    IReadOnlyList<BotPosition> Cells)
-{
-    /// <summary>The placements of one family, or an empty list.</summary>
-    /// <param name="family">The family.</param>
-    /// <returns>The points, empty when the stage states none.</returns>
-    public IReadOnlyList<BotPosition> Placements(StageSpawnFamily family) =>
-        Spawns.FirstOrDefault(set => set.Family == family)?.Placements ?? [];
-}

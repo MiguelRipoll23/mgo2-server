@@ -140,3 +140,30 @@ public sealed record StageGeomFile(
             Math.Max(first.Z, second.Z));
     }
 }
+
+/// <summary>A point in stage units.</summary>
+/// <param name="X">First coordinate.</param>
+/// <param name="Y">Height.</param>
+/// <param name="Z">Third coordinate.</param>
+public readonly record struct StageVector(float X, float Y, float Z)
+{
+    /// <summary>Whether every coordinate is a finite number.</summary>
+    public bool IsFinite => float.IsFinite(X) && float.IsFinite(Y) && float.IsFinite(Z);
+}
+
+/// <summary>
+/// One collision triangle of a stage, with the attribute word of its primitive
+/// (<c>GeoCollisionAttributes</c> in Haven: floor <c>0x4</c>, player
+/// <c>0x10</c>, bullet <c>0x40</c>, …) and the polygon's own attribute.
+/// </summary>
+/// <param name="A">First corner.</param>
+/// <param name="B">Second corner.</param>
+/// <param name="C">Third corner.</param>
+/// <param name="Attribute">The primitive's collision attribute.</param>
+/// <param name="PolygonAttribute">The polygon's own attribute half-word.</param>
+public readonly record struct StageTriangle(
+    StageVector A,
+    StageVector B,
+    StageVector C,
+    ulong Attribute,
+    ushort PolygonAttribute);
