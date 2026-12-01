@@ -21,6 +21,8 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// copy. A candidate that is no longer eligible is dropped; one that is still
 /// eligible goes back to the front of its queue, so a field holding a single
 /// ready team keeps it for the next team that enters rather than discarding it.
+/// A team that stays alone is paired with a bot team instead (the bot half of
+/// this class).
 /// </para>
 /// </summary>
 public sealed partial class EventMatchmakingService
@@ -43,6 +45,7 @@ public sealed partial class EventMatchmakingService
         CancellationToken cancellationToken = default)
     {
         var matches = new List<EventMatch>();
+        await RemoveIdleBotTeamsAsync(lobbyIdentifier, cancellationToken);
 
         foreach (var key in QueueKeys(lobbyIdentifier))
         {
@@ -86,6 +89,13 @@ public sealed partial class EventMatchmakingService
 
                 Return(firstIdentifier, first, key);
                 Return(secondIdentifier, second, key);
+            }
+
+            // Every human pairing this queue allowed has been made, so a team
+            // still alone falls back to bots.
+            if (await TryPairWithBotsAsync(key, cancellationToken) is { } botMatch)
+            {
+                matches.Add(botMatch);
             }
         }
 
@@ -140,6 +150,8 @@ public sealed partial class EventMatchmakingService
 
             firstIdentifier = queue.Dequeue();
             secondIdentifier = queue.Dequeue();
+            loneTeams.Remove(firstIdentifier);
+            loneTeams.Remove(secondIdentifier);
             pairing.Add(firstIdentifier);
             pairing.Add(secondIdentifier);
             if (queue.Count == 0)
@@ -234,6 +246,7 @@ public sealed partial class EventMatchmakingService
             pairing.Remove(teamIdentifier);
             if (team is null)
             {
+                loneTeams.Remove(teamIdentifier);
                 return;
             }
 

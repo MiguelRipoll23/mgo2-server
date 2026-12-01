@@ -17,7 +17,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="matchService">Service that owns the pairings.</param>
-/// <param name="teamService">Service that owns the paired teams, real and simulated.</param>
+/// <param name="teamService">Service that owns the paired teams.</param>
 /// <param name="rewardService">Service that pays a completed match.</param>
 /// <param name="roomPool">The rooms a host is chosen from.</param>
 /// <param name="gameService">Service that owns the rooms, which carry the assignment lock.</param>

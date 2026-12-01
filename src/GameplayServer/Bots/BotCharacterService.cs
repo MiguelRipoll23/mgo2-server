@@ -1,7 +1,4 @@
-using System.Security.Cryptography;
 using Mgo2Server.Shared.Domain.Characters;
-using Mgo2Server.Shared.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Bots;
@@ -22,10 +19,10 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// made last time rather than a second set.
 /// </para>
 /// <para>
-/// <b>The characters hang off one account of their own.</b> A character row needs
-/// an owner, and attaching bots to the gameplay host's account would put them in
-/// that account's character list. The account here is never signed into; its
-/// password is a random digest no client can reproduce.
+/// <b>The rows are the characters domain's.</b> The bots' account and the
+/// get-or-create of a bot's row live in
+/// <see cref="CharacterService.EnsureBotAsync"/>, which the lobby also uses when it
+/// forms a bot team, so both name the same characters.
 /// </para>
 /// <para>
 /// The appearance is written once, from the captured looks
@@ -37,24 +34,12 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// colours crash the PS3 client at round start.
 /// </para>
 /// </remarks>
-/// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="characters">The characters domain's service.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BotCharacterService(
-    IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     CharacterService characters,
     ILogger<BotCharacterService> logger)
 {
-    /// <summary>Account every bot character belongs to.</summary>
-    public const string AccountName = "mgo2-bots";
-
-    /// <summary>Comment written on a bot's character row.</summary>
-    public const string CharacterComment = "Bot";
-
-    /// <summary>Password of the bots' account, which no client knows.</summary>
-    private static readonly string AccountPassword =
-        Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
-
     /// <summary>
     /// The identifier of the character a bot plays as, created when the name holds
     /// none yet.
@@ -67,11 +52,10 @@ public sealed class BotCharacterService(
         ArgumentNullException.ThrowIfNull(identity);
 
         var existing = await characters.FindByNameAsync(identity.Name, cancellationToken);
-        var characterIdentifier = existing?.Identifier ?? 0;
+        var characterIdentifier = await characters.EnsureBotAsync(identity.Name, cancellationToken);
 
-        if (characterIdentifier == 0)
+        if (existing is null)
         {
-            characterIdentifier = await CreateAsync(identity.Name, cancellationToken);
             logger.LogInformation(
                 "Bot {BotName} was given character {CharacterIdentifier}",
                 identity.Name,
@@ -79,54 +63,6 @@ public sealed class BotCharacterService(
         }
 
         await EnsureAppearanceAsync(characterIdentifier, identity.Number, cancellationToken);
-        return characterIdentifier;
-    }
-
-    /// <summary>
-    /// Creates the character row under the bots' account, returning the identifier
-    /// of the row the name ended up holding.
-    /// </summary>
-    /// <remarks>
-    /// The insert is idempotent on both tables for the same reason the gameplay
-    /// host's own account is (<see cref="Identity.AccountService"/>): two passes
-    /// cannot seat one bot twice, but a name that already exists must resolve to
-    /// its row rather than fail the pass.
-    /// </remarks>
-    /// <param name="name">The bot's character name.</param>
-    /// <param name="cancellationToken">Token that cancels the writes.</param>
-    /// <returns>The character identifier.</returns>
-    private async Task<int> CreateAsync(string name, CancellationToken cancellationToken)
-    {
-        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        await context.Database.ExecuteSqlAsync(
-            $"""
-             INSERT INTO accounts (display_name, password)
-             VALUES ({AccountName}, {AccountPassword})
-             ON CONFLICT (display_name) DO NOTHING
-             """,
-            cancellationToken);
-
-        var accountIdentifier = await context.Accounts
-            .Where(account => account.DisplayName == AccountName)
-            .Select(account => account.Identifier)
-            .FirstAsync(cancellationToken);
-
-        await context.Database.ExecuteSqlAsync(
-            $"""
-             INSERT INTO characters (account_id, name, comment, created_at)
-             VALUES ({accountIdentifier}, {name}, {CharacterComment}, {DateTimeOffset.UtcNow})
-             ON CONFLICT (name) DO NOTHING
-             """,
-            cancellationToken);
-
-        var characterIdentifier = await context.Characters
-            .Where(character => character.Name == name)
-            .Select(character => character.Identifier)
-            .FirstAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
         return characterIdentifier;
     }
 

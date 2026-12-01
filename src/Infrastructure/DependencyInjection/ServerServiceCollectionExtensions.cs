@@ -239,7 +239,6 @@ public static class ServerServiceCollectionExtensions
         services.TryAddSingleton<ILobbyPresencePublisher, NullLobbyPresencePublisher>();
         services.AddSingleton<LobbyTrackerService>();
         services.AddSingleton<CharacterPresenceService>();
-        services.AddSingleton<CharacterMemoryService>();
         services.AddSingleton<CharacterService>();
         services.AddSingleton<CharacterStatisticsService>();
         services.AddSingleton<CharacterTitleService>();
@@ -252,8 +251,8 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<AutomatchService>();
         services.AddSingleton<AutomatchHooksService>();
         services.AddSingleton<EventInformationService>();
-        services.AddSingleton<EventTeamMemoryService>();
         services.AddSingleton<EventTeamService>();
+        services.AddSingleton<EventBotTeamService>();
         services.AddSingleton<EventTeamMemberService>();
         services.AddSingleton<EventHostRoomPoolService>();
         services.AddSingleton<EventTeamStateService>();
