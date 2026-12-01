@@ -133,11 +133,13 @@ public static class BotMarksmanshipUtils
         chance *= 0.80 + (0.20 * settle);
         chance *= shooterMoving ? 0.60 : 1.0;
         chance *= shooterCrouched ? 1.10 : 1.0;
-        chance *= targetSpeed >= RunningSpeed / 3f || targetStance == ActorStance.Walking ? 0.70 : 1.0;
+        // The head says nothing of movement — a body at a standstill writes `41 00` as
+        // readily as `21 00` — so the target's own speed is what decides.
+        chance *= targetSpeed >= RunningSpeed / 3f ? 0.70 : 1.0;
         chance *= targetStance switch
         {
-            ActorStance.Crouching => 0.80,
-            ActorStance.Prone or ActorStance.Crawling => 0.60,
+            ActorStance.Crouching or ActorStance.Lowering => 0.80,
+            ActorStance.Prone => 0.60,
             _ => 1.0,
         };
 

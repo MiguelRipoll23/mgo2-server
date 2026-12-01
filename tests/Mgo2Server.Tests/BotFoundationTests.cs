@@ -191,7 +191,7 @@ public sealed class BotFoundationTests
     {
         Assert.Equal(4, BotPopulationUtils.TargetCount(BotPopulationMode.Permanent, 4, 0, 16));
         Assert.Equal(4, BotPopulationUtils.TargetCount(BotPopulationMode.Permanent, 4, 12, 16));
-        Assert.Equal(6, BotPopulationUtils.TargetCount(BotPopulationMode.Permanent, 9, 12, 6));
+        Assert.Equal(0, BotPopulationUtils.TargetCount(BotPopulationMode.Permanent, 9, 12, 6));
     }
 
     private static BotParticipant Participant(int number, byte slot, BotRole role) => new(

@@ -141,7 +141,7 @@ public static class CqcGrabUtils
         return new CqcGrab(
             slot,
             body[0],
-            (byte)(body[1] & ~ActorPoseUtils.ArmedBit),
+            (byte)(body[1] & ~ActorPoseUtils.RunningBit),
             ReadInt16(body, 6),
             ReadInt16(body, 8),
             ReadInt16(body, 10),

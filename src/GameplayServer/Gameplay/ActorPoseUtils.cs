@@ -28,10 +28,10 @@ public static class ActorPoseUtils
     public const int StanceShift = 5;
 
     /// <summary>Bit of the pose byte that says the actor is armed.</summary>
-    public const byte ArmedBit = 0x80;
+    public const byte RunningBit = 0x80;
 
     /// <summary>Bit of the pose byte that says the actor is acting.</summary>
-    public const byte ActingBit = 0x01;
+    public const byte MovingBit = 0x01;
 
     /// <summary>Bits of the pose byte that carry the upper-body animation.</summary>
     public const byte AnimationMask = 0x7e;
@@ -54,8 +54,8 @@ public static class ActorPoseUtils
         return new ActorPose(
             (ActorStance)(body[0] >> StanceShift),
             (body[0] & ActiveBit) != 0,
-            (body[1] & ArmedBit) != 0,
-            (body[1] & ActingBit) != 0,
+            (body[1] & RunningBit) != 0,
+            (body[1] & MovingBit) != 0,
             (ActorAnimation)(body[1] & AnimationMask));
     }
 
@@ -69,7 +69,7 @@ public static class ActorPoseUtils
     /// <param name="stance">Stance to test.</param>
     /// <returns><c>true</c> for crouching, prone, crawling and lying.</returns>
     public static bool IsLowered(ActorStance stance) =>
-        stance is ActorStance.Crouching or ActorStance.Prone or ActorStance.Crawling
+        stance is ActorStance.Crouching or ActorStance.Prone or ActorStance.Lowering
             or ActorStance.Lying;
 
     /// <summary>Writes the head byte for a stance.</summary>
@@ -85,10 +85,10 @@ public static class ActorPoseUtils
     /// <param name="animation">The upper-body animation, masked to its bits.</param>
     /// <returns>The pose byte.</returns>
     public static byte FlagsOf(
-        bool armed,
-        bool acting,
+        bool running,
+        bool moving,
         ActorAnimation animation = ActorAnimation.None) =>
-        (byte)((armed ? ArmedBit : 0)
-            | (acting ? ActingBit : 0)
+        (byte)((running ? RunningBit : 0)
+            | (moving ? MovingBit : 0)
             | ((byte)animation & AnimationMask));
 }

@@ -31,13 +31,15 @@ public sealed partial class BotActorPublishService
     private readonly Queue<(long Due, UdpMessage Record)> damageEchoes = new();
 
     /// <summary>
-    /// How long a blast's echo waits: the reference writes it behind the record it
-    /// answers by about a fifth of a second — its client's t+160.68 blast is written
-    /// back at t+160.86 and its t+167.38 one at t+167.57 — where a bullet's echo rides
-    /// the next beat. The echo is the packet the victim's client plays the blast's hit
-    /// animation from, so a host that dropped it left the damage with nothing to draw.
+    /// How long a hit's echo waits: about a fifth of a second, for every kind of
+    /// blow. Measured over all nineteen `.pcapngs/actions` captures, every class-0
+    /// record a client wrote on another actor and the host wrote back came back
+    /// 171–231 ms later (median ~0.18 s) — bullets (`0x11`, `0x12`, `0x13`), CQC
+    /// (`0x21`, `0x24`), knife (`0x2d`), sleep (`0x40`) and blasts alike — and none
+    /// on the next beat. The echo is the packet the victim's client plays the hit
+    /// from, so a host that dropped it left the damage with nothing to draw.
     /// </summary>
-    private const int BlastEchoDelayMilliseconds = 180;
+    private const int EchoDelayMilliseconds = 180;
     private readonly Lock combatGate = new();
     private long nextSideRead;
 
@@ -352,7 +354,7 @@ public sealed partial class BotActorPublishService
             }
 
             damageEchoes.Enqueue((
-                Environment.TickCount64 + (blast ? BlastEchoDelayMilliseconds : 0),
+                Environment.TickCount64 + EchoDelayMilliseconds,
                 new UdpMessage(
                     identifier,
                     (byte)(body.Length + 1),

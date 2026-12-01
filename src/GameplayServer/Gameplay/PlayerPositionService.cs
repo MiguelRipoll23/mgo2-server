@@ -20,7 +20,7 @@ public sealed record PlayerPosition(short X, short Y, short Z, short Heading)
     public ActorStance Stance { get; init; } = ActorStance.Standing;
 
     /// <summary>Whether the client's pose byte says the player is armed.</summary>
-    public bool Armed { get; init; }
+    public bool Moving { get; init; }
     /// <summary>Attribute class the position record carries, which is also its kind.</summary>
     public const byte AttributeClass = 2;
 
@@ -48,7 +48,7 @@ public sealed record PlayerPosition(short X, short Y, short Z, short Heading)
             ReadInt16(body, 12))
         {
             Stance = pose?.Stance ?? ActorStance.Standing,
-            Armed = pose?.Armed ?? false,
+            Moving = pose?.Moving ?? false,
         };
     }
 

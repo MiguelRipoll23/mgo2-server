@@ -18,16 +18,26 @@ header, a counter at `+4`, and its coordinates as `f32` instead.
 | ---- | ------ | ------- |
 | `01` | `Lying` | on the floor with no power of its own: a sleep, a stun's first beat |
 | `20` | `Standing`, inactive | a spawn placement, before the body is in play |
-| `21` | `Standing` | on its feet and still |
-| `41` | `Walking` | on its feet and moving |
-| `61` | `Crouching` | squatting |
+| `21` | `Standing` | on its feet and at ease |
+| `41` | `Ready` | on its feet and ready: the head a body walks and runs on (`41 81`), and stands on too (`41 00`) |
+| `61` | `Crouching` | crouched, 40 tenths lower than standing |
 | `81` | `Prone` | flat, moving or aiming; the forward roll |
-| `A1` | `Crawling` | dragging itself along, or the cardboard box |
+| `A1` | `Lowering` | going down to the floor; the cardboard box is worn on it |
 | `C1` | `KnockedDown` | the hit reaction, the short stun, a back-step or side flip |
 | `E1` | `Recovering` | getting back up |
 
 The head is `stance << 5` with bit zero set on a body in play. That is why a
 spawn is `20`: it is `Standing` before the bit is set.
+
+**The head is the posture, not the movement.** Every head is written still and
+moving alike; whether the body goes anywhere is the pose byte's bit zero (next
+section). `switching-standing-crouching-prone` is the measurement: the player
+stands on `21 00`, then writes `41 00` for 1.3 s (t+44.96 to 46.26) with its
+coordinates not moving at all, so `41` is not "walking". Its stance cycle
+also places the lowered heads by height. The body's height falls from 80 to 40
+tenths during `A1` (t+46.29 to 47.09), stays at 40 through `61` and `81`, and
+climbs back to 80 on `E1` (t+49.26) before `21` again. An earlier reading of
+this table named `41` walking and `A1` crawling; neither survives that capture.
 
 **The head does not say whether a blow landed.** `backward-step-facing-forward`
 and `left-and-right-side-flip` write `C1 01` for one beat and then `C1 81` for
@@ -39,24 +49,35 @@ damage record is the record that decides, and the stance alone is not.
 
 | Bit | Meaning |
 | --- | ------- |
-| `0x80` | armed |
+| `0x80` | the full gait: set with `0x01` on a body walking or running |
 | `0x40`–`0x02` | the upper-body animation, `ActorAnimation` |
-| `0x01` | acting |
+| `0x01` | moving |
 
-A body at ease writes `00`; an armed, acting body writes `81`. The animation is
-its own field: `A1 A8` is the crawl animation `0x28` with the armed bit, not a
-separate box id, which is why the box has no animation of its own.
+A body that is not going anywhere writes `00`, and a body moving at its full gait
+writes `81`. Measured over every capture in `.pcapngs/actions/`, comparing each
+record's coordinates with the one before it:
 
-Measured pairs: standing `21 00`, walking `41 81`, crouching `61 00`, prone
-`81 02`, crawling `A1 28`, boxed crawling `A1 A8`, knocked down `C1 81`,
-recovering `E1 00`, lying `01 1C`.
+| Pose | Beats moving | Speed (tenths/s) | Heads |
+| ---- | ------------ | ---------------- | ----- |
+| `xx 81` | 94–100% | 221–511 | `41`, `61`, `C1`, `E1`, `81` |
+| `xx 01` | 99% | 145–256 | `41`, `61`, `C1`, `01` |
+| `xx 00` | 0–12% | 0–9 | `21`, `41`, `61` |
+
+The bits say nothing about a weapon. A body aims and fires on `21 00`, and an
+earlier reading of `0x80` as "armed" and `0x01` as "acting" did not survive the
+comparison. The animation is its own field: `A1 A8` is the animation `0x28` with
+the gait bit, the boxed body moving at walking speed (379 tenths a second).
+
+Measured pairs: at ease `21 00`, ready `41 00`, walking `41 81`, crouched `61 00`,
+crouch-walking `61 81`, prone and aiming `81 02`, prone and moving `81 81`, lowering
+`A1 00`, boxed `A1 A8`, knocked down `C1 81`, recovering `E1 00`, lying `01 1C`.
 
 ### Animation values
 
 | Animation | Pose bytes | Drawn for | Capture |
 | --------- | ---------- | --------- | ------- |
-| `00` | `21 00`, `41 81`, `81 81`, `C1 81` | nothing; at ease, walking, the roll's own nine beats, a knockdown | every capture |
-| `02` | `41 02`, `81 02`, `A1 02`, `21 02` | aiming while walking, prone or crawling | `shooting-and-reloading`, `switching-standing-crouching-prone-while-aiming-and-shooting` |
+| `00` | `21 00`, `41 81`, `81 81`, `C1 81` | nothing: at ease, walking, the roll's own nine beats, a knockdown | every capture |
+| `02` | `41 02`, `81 02`, `A1 02`, `21 02` | aiming: on its feet, prone or lowering | `shooting-and-reloading`, `switching-standing-crouching-prone-while-aiming-and-shooting` |
 | `03` | `81 03` | the first landing beat of a ground throw | `stun-by-throwing-to-ground` t+54.62 |
 | `04` | `01 04` | the lying beat behind it | same t+55.07; `cqc`, `stun-by-hitting-and-kicking` |
 | `12` | `21 12`, `01 12` | changing weapon | `switching-between-weapons` t+40.42, `hiding-and-moving-wearing-box` |
@@ -67,7 +88,7 @@ recovering `E1 00`, lying `01 1C`.
 | `1C` | `01 1C` | the sleep device's lying body | `sleep-by-sgmines` |
 | `1E` | `01 1E` | a knife blow's lying animation | `stun-by-knife` |
 | `1F` | `21 1F`, `41 1F` | a punch or kick | `stun-by-hitting-and-kicking` (239 standing, 306 walking) |
-| `28` | `A1 28`, `81 28`, `A1 A8` | a crawl, and the armed crawl of the box | `hiding-and-moving-wearing-box` |
+| `28` | `A1 28`, `81 28`, `A1 A8` | the box worn on the lowering head, and the same body moving (`A8`) | `hiding-and-moving-wearing-box` |
 | `30` | `41 30`, `A1 30`, `E1 30` | caught by a magazine set on the floor: drawn to it, crouched over it, getting up | `magazine-to-teammate` slot 3 t+24.68, 27.84, 35.86 |
 | `33` | `21 33` | the thrower's CQC ground-throw wind-up | `stun-by-throwing-to-ground` from t+54.02 and 58.67 |
 | `35` | `01 35`, `61 35`, `E1 35` | the choke in a strangle | `stun-by-cqc-holding-strangling` |
@@ -85,9 +106,9 @@ The five-byte pair is `[flag, weapon, 0, 0, ammo]`. The first byte is normally
 `00`; `hiding-and-moving-wearing-box` writes `09 14 00 00 00` while the box is
 worn and `00 14 00 00 0F` after it is put away. The flag is
 `WeaponPairUtils.CardboardBoxFlag`; the box's item id is `176` (`C BOX A`).
-There is no box action and no box animation: the armed crawl `A1 A8` is the
-ordinary crawl animation `0x28` with the armed bit, and putting the box away is
-the flag returning to `00`.
+There is no box action and no box animation of its own: `A1 A8` is the animation
+`0x28` on the lowering head with the gait bit, and putting the box away is the
+flag returning to `00`.
 
 The other captures that put their action in a record rather than a pose — chat
 macros, weapon switches, rolls/flips and device use — are
@@ -111,7 +132,7 @@ the down body:
 | ------ | ------ | ------- | ------- |
 | `22 1A 0X 0B` | `0` | a death, with the inactive standing frame | slot 20 t+20.96, slot 10 t+58.07, slot 9 t+326.43 |
 | `21 1A 0X 0B` | `0` | a death, with the active standing frame | slot 2 t+12.37, slot 15 t+49.96, slot 1 t+60.25 |
-| `A1 18 0X 0B` | 81–196 | a living knock-out, crawling | slot 22 t+18.21, slot 16 t+31.98, slot 3 t+54.85 |
+| `A1 18 0X 0B` | 81–196 | a living knock-out, on the lowering head | slot 22 t+18.21, slot 16 t+31.98, slot 3 t+54.85 |
 
 The second byte is the animation: `1A` is the stun (`ActorAnimation.Stun`) and
 `18` the melee blow (`ActorAnimation.MeleeBlow`). The third byte varies `00`–`04`.
@@ -219,7 +240,7 @@ Measured on Blood Bath against the floor extracted from the stage's collision
 (`src/GameplayServer/Bots/Data/n007a.botnav`): a client writes its standing,
 walking, knocked-down and recovering body (`21`, `41`, `C1`, `E1`) 800 over the
 floor, with the tenth and ninetieth percentiles within ten units, and its
-crouched (`61`), prone (`81`) and crawling (`A1`) body 400 over it. A spawn
+crouched (`61`), prone (`81`) and lowering (`A1`) body 400 over it. A spawn
 placement (`20`) is 800 over the floor too. A damage record's impact sits 500–800
 over the victim's written height for a headshot (`0x12`) and 0–490 for a body hit
 (`0x11`), for the reference host's records and the client's alike.

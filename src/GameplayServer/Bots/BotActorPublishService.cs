@@ -127,8 +127,8 @@ public sealed partial class BotActorPublishService(
                 // The closed round's feeds are not this round's. A death that waited
                 // out the result screens would otherwise be announced in the round
                 // that follows them, and every client's kill count would step once
-                // more for a kill it already read.
-                ResetRoundFeeds();
+                // more for a kill it already read. Once for the room, not per writer.
+                ResetRoundFeedsOnce(roundState.RoundNumber, combat: true);
 
                 // The round's own identity is held for the screens that follow it:
                 // the state moves to the next briefing as soon as the round closes,
@@ -177,12 +177,12 @@ public sealed partial class BotActorPublishService(
                     if (!open && !closed)
                     {
                         closed = true;
-                        ResetRoundFeeds();
+                        ResetRoundFeedsOnce(roundNumber, combat: false);
                     }
 
                     try
                     {
-                        await PublishAsync(context, roundGeneration, map, rule, allowCombat: open);
+                        await PublishAsync(context, roundGeneration, roundNumber, map, rule, allowCombat: open);
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException)
                     {
@@ -207,7 +207,7 @@ public sealed partial class BotActorPublishService(
 
                 // A writer that leaves through the peer's idle window still owes
                 // the closing round its queue no feed; the next round starts clean.
-                ResetRoundFeeds();
+                ResetRoundFeedsOnce(roundNumber, combat: false);
             }
         }
         catch (Exception exception)
@@ -227,6 +227,8 @@ public sealed partial class BotActorPublishService(
             {
                 writing.Remove(session);
             }
+
+            ForgetBeatCursor(session);
         }
     }
 
@@ -269,6 +271,7 @@ public sealed partial class BotActorPublishService(
     private async Task PublishAsync(
         PeerContext context,
         MatchRecordGenerationUtils generation,
+        int roundNumber,
         int map,
         int rule,
         bool allowCombat)
@@ -276,12 +279,14 @@ public sealed partial class BotActorPublishService(
         // Every bot is advanced before its block is built: the body the simulation
         // leaves is what the position, aim, state and vitals records carry, and a
         // hit it lands this tick is written under its victim's damage identifier.
-        var records = await BuildActorRecordsAsync(
+        // The beat is the room's, built once and written to every peer
+        // (`BotActorPublishService.Beats.cs`).
+        var (records, built) = await TakeBeatAsync(
             context,
+            generation,
+            roundNumber,
             map,
             rule,
-            generation,
-            Environment.TickCount64,
             allowCombat);
 
         if (records.Count > 0)
@@ -312,7 +317,9 @@ public sealed partial class BotActorPublishService(
         // The scoreboard rides behind the frame the death was announced in: the
         // capture writes the feed first and the side's ticket, the victim's delta
         // and the killer's behind it (`BotActorPublishService.Kills.cs`).
-        if (scoreboardDue)
+        // The scoreboard publisher writes to the whole room itself, so it runs
+        // once, behind the beat that carried the feed, and not once per writer.
+        if (built && scoreboardDue)
         {
             scoreboardDue = false;
             await scoreboard.PublishAsync(context);
