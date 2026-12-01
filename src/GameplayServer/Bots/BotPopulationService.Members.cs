@@ -258,7 +258,16 @@ public sealed partial class BotPopulationService
     /// <param name="reason">Why it is being removed.</param>
     private void Remove(BotParticipant bot, string reason)
     {
-        roster.Remove(bot.RosterKey);
+        var spawnIndex = roster.Snapshot()
+            .OrderBy(member => member.RosterIndex)
+            .Select((member, index) => (member, index))
+            .FirstOrDefault(entry => entry.member.RemoteAddress == bot.RosterKey)
+            .index;
+        if (roster.Remove(bot.RosterKey))
+        {
+            roster.NoteVacatedSeat(bot.SessionSlot, (byte)spawnIndex);
+        }
+
         briefings.Forget(bot.RosterKey);
         identities.Release(bot.Name);
         play.Forget(bot.Name);

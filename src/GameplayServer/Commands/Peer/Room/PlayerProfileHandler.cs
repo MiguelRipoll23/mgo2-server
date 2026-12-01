@@ -186,14 +186,6 @@ public sealed partial class PlayerProfileHandler(
             return;
         }
 
-        // A profile from an endpoint the roster does not hold is a join; a re-sent
-        // profile is the same member still waiting for its answer. Only the former
-        // is announced to the room. The comparison is exact because the roster's
-        // lookup falls back to the host address, which two players behind one NAT
-        // share.
-        var knownMember = roster.Snapshot()
-            .Any(member => member.RemoteAddress == context.Remote.ToString());
-
         // The room's bots are seated before this player is filed, so the run that
         // answers it names them first: the game-with-bots capture writes `BOT-01`…
         // `BOT-07` at ordinals 1–7 in the table's slots 1–7 and the player at 8. The
@@ -256,7 +248,7 @@ public sealed partial class PlayerProfileHandler(
         // copy (`RosterAnswerService`). The first copy is therefore held, and a
         // client that does not re-send is answered when the hold's deadline
         // passes rather than never.
-        var answer = () => SendRosterAsync(context, member, !knownMember);
+        var answer = () => SendRosterAsync(context, member);
 
         if (rosterAnswers.AnswerNowOrHold(context.Remote.ToString(), context, answer))
         {
@@ -287,7 +279,7 @@ public sealed partial class PlayerProfileHandler(
     /// is — and the run is built with the peer the answer is addressed to.
     /// </remarks>
     /// <param name="context">Context of the profile this roster answers.</param>
-    private async Task SendRosterAsync(PeerContext context, RosterMember member, bool newMember)
+    private async Task SendRosterAsync(PeerContext context, RosterMember member)
     {
         var answeringSlot = (byte)(member.SessionSlot + 1);
 
@@ -369,8 +361,9 @@ public sealed partial class PlayerProfileHandler(
         matchStart.Start(context);
         matchRecords.Start(context);
 
-        if (newMember)
+        if (!member.JoinAnnounced)
         {
+            member.JoinAnnounced = true;
             await announcements.AnnounceAsync(context, member, includeEndpointPairs);
         }
     }

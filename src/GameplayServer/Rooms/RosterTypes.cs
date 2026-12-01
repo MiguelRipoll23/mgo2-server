@@ -166,6 +166,23 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     /// </remarks>
     public bool IsBot { get; init; }
 
+    /// <summary>
+    /// Whether the room's other peers have been told this member joined. The first
+    /// copy of a profile is held for the one the client re-sends, and the copy that
+    /// is answered is the re-sent one, so the join is announced once per member and
+    /// not once per copy.
+    /// </summary>
+    public bool JoinAnnounced { get; set; }
+
+    /// <summary>
+    /// Whether the member's spawn entry has been written to the room: in the round's
+    /// placement answer, which names every member the roster holds when it is
+    /// written, or on the member's first position when it joined after. A second
+    /// copy is a second home for one player, which the client refuses
+    /// (<c>repress_home.cc: double home</c>).
+    /// </summary>
+    public bool SpawnEntryWritten { get; set; }
+
     /// <summary>Builds the player-profile record that puts this player on a peer's roster.</summary>
     /// <remarks>
     /// <b>A bot's record carries the recorded hosts' own family at <c>0x08</c>.</b>

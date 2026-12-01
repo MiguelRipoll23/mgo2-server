@@ -171,6 +171,7 @@ public sealed partial class TeamArrayService
             foreach (var player in players)
             {
                 var side = slots.Find(slot => slot.Slot == player.SessionSlot);
+                player.SpawnEntryWritten = true;
                 run.Add(
                     new(UdpCommandConstants.RoomRecord,
                         RoomPlayerEntryBodiesUtils.Build(

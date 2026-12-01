@@ -152,26 +152,26 @@ public sealed partial class BriefingStateService(
     /// The reports are a different set and a narrower one:
     /// <see cref="JoinedMask"/> over the same room is <c>2a</c> — slots 1, 3 and 5,
     /// the clients that sent a report — because a bot the host adds is ready without
-    /// ever reporting. Sixteen bits is the width the countdown record has, so a slot
-    /// above 15 has no bit to set; the reference's rooms hold at most fourteen.
+    /// ever reporting. The countdown record carries it in four bytes, so a human seated
+    /// after fifteen bots at slot 16 has a bit of its own (<see cref="MatchRecords.BriefingCountdownBodiesUtils.CountdownBody"/>).
     /// </para>
     /// </remarks>
-    public ushort ReadyMask
+    public uint ReadyMask
     {
         get
         {
             lock (gate)
             {
-                var mask = 0;
+                var mask = 0u;
                 foreach (var ready in readies.Values)
                 {
-                    if (IsReady(ready) && ready.Slot is >= 1 and <= 15)
+                    if (IsReady(ready) && ready.Slot is >= 1 and <= 31)
                     {
-                        mask |= 1 << ready.Slot;
+                        mask |= 1u << ready.Slot;
                     }
                 }
 
-                return (ushort)mask;
+                return mask;
             }
         }
     }
