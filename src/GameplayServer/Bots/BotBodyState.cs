@@ -150,10 +150,10 @@ public sealed class BotBodyState
     public long NextStateMilliseconds { get; set; }
 
     /// <summary>
-    /// How many patrol points the bot has taken so far, which is the phase of its
-    /// tour of the stage.
+    /// The fight and the walk the bot is in: who it saw, its reaction, its patrol
+    /// point, its side-step and its crouch (<see cref="BotTacticsState"/>).
     /// </summary>
-    public int PatrolIndex { get; set; }
+    public BotTacticsState Tactics { get; } = new();
 
     /// <summary>Route it is following, if any.</summary>
     public IReadOnlyList<BotPosition> Route { get; set; } = [];

@@ -18,7 +18,10 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// of it and read as bodies wading.
 /// </para>
 /// <para>
-/// <b>The height is the body's and not the route's</b> — see <see cref="Step"/>.
+/// <b>The height is the floor's.</b> The route runs over the floor levels
+/// extracted from the stage's body collision, and a step takes the height of the
+/// level under the body's new point (<see cref="Step"/>), so a bot walks up a
+/// ramp and stands on a bridge rather than gliding at its spawn's height.
 /// </para>
 /// <para>
 /// <b>The heading is the direction of travel.</b> The capture's walking bots face
@@ -122,7 +125,7 @@ public sealed class BotLocomotionService(
         body.SleepUntilMilliseconds = 0;
         body.LastStaminaRecoveryMilliseconds = 0;
         body.StaminaRecoveryCredit = 0;
-        body.PatrolIndex = 0;
+        body.Tactics.Reset();
     }
 
     /// <summary>
@@ -200,9 +203,11 @@ public sealed class BotLocomotionService(
             return;
         }
 
-        var key = $"{destination.X:0}:{destination.Z:0}";
-        var exhausted = body.RouteIndex >= body.Route.Count;
-        if (key == body.RouteKey && !exhausted && now < body.NextRouteMilliseconds)
+        // The same destination is planned once per refresh, whether the route is
+        // still being walked, has been walked, or could not be found: a refused
+        // route asked again on every beat is a search a beat for nothing.
+        var key = RouteKeyOf(destination);
+        if (key == body.RouteKey && now < body.NextRouteMilliseconds)
         {
             return;
         }
@@ -222,11 +227,22 @@ public sealed class BotLocomotionService(
     }
 
     /// <summary>
+    /// The key a route to a destination is planned under: the destination to the
+    /// nearest four hundred units, so an enemy who shifts a step does not make
+    /// every bot that holds it plan again on every beat.
+    /// </summary>
+    /// <param name="destination">The destination.</param>
+    /// <returns>The key.</returns>
+    public static string RouteKeyOf(BotPosition destination) =>
+        $"{MathF.Round(destination.X / 400f):0}:{MathF.Round(destination.Z / 400f):0}";
+
+    /// <summary>
     /// Walks the body along its route for the time since the last tick.
     /// </summary>
     /// <param name="body">Its body.</param>
+    /// <param name="map">The round's map, whose floors the body walks on.</param>
     /// <param name="now">Monotonic milliseconds.</param>
-    public void Step(BotBodyState body, long now)
+    public void Step(BotBodyState body, int map, long now)
     {
         var elapsed = body.LastAdvanceMilliseconds == 0
             ? 0f
@@ -249,18 +265,17 @@ public sealed class BotLocomotionService(
             }
 
             var step = MathF.Min(remaining, distance);
+            var fraction = step / distance;
+            body.X += deltaX * fraction;
+            body.Z += deltaZ * fraction;
 
-            // The height stays the body's own, and no cell's is adopted. The
-            // extracted cells are a lattice sampled over the stage's bounding box
-            // (`tools/stage-navigation`: `bounds.MinY + (y + 0.5) * step`), so their
-            // Y is where the box was divided and not where the floor is: Blood Bath's
-            // cells state -1000 while its recorded ground is 800. Taking the cell's Y
-            // put every bot of the capture of 2026-11-10 20:49 a thousand units under
-            // the map and popped it back to 800 at each respawn — the teleporting the
-            // same report names. A route therefore moves a body across the stage and
-            // never up or down it, which is the honest reading of this data.
-            body.X += deltaX / distance * step;
-            body.Z += deltaZ / distance * step;
+            // The height is the floor's under the new point, found near the floor
+            // the body stood on, so a ramp is climbed and a bridge is crossed at the
+            // bridge's height and not the river's. Where the column has no level
+            // near it — a smoothed corner — the height eases towards the
+            // waypoint's, which is itself a floor's (`BotPathfindingService`).
+            body.Y = destinations.BodyHeightAt(map, body.X, body.Z, body.Y)
+                ?? body.Y + ((waypoint.Y - body.Y) * fraction);
             body.Yaw = YawTowards(deltaX, deltaZ);
             body.Moving = true;
             remaining -= step;
@@ -314,8 +329,10 @@ public sealed class BotLocomotionService(
         var spawn = spawns.SpawnOf(side);
         var facing = spawns.FacingOf(side);
 
+        // The spawn's height is the one its record writes, which a client puts 800
+        // over the floor; the body is simulated that offset lower.
         body.X = spawn.Along;
-        body.Y = facing.First;
+        body.Y = facing.First - BotPositionBodiesUtils.WireHeightOffset;
         body.Z = facing.Along;
         body.Yaw = (ushort)spawn.First;
         AimForward(body);

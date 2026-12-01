@@ -1,14 +1,17 @@
+using System.Diagnostics;
 using Mgo2Server.GameplayServer.Bots;
 
-// Extracts what navigation needs from the client's stages: the box each stage
-// states, the placements its modes name, and the centres of its own spatial cells.
-// The output is one file the gameplay server embeds, so a run needs no stage files.
+// Extracts what bots need from the client's stages and writes one binary file per
+// stage: the placements its modes name, the ground a body can walk (from the
+// stage's body collision) and what stops a bullet (from its bullet collision).
+// The server embeds the files, so a run needs no stage files, and no triangle of
+// a stage is ever written.
 
 var stageDirectory = args.ElementAtOrDefault(0)
     ?? "/Users/miguel/Documents/Metal Gear Online 2/game/stage";
 var dictionaryPath = args.ElementAtOrDefault(1) ?? ".gametools/Haven/dictionary.txt";
-var outputPath = args.ElementAtOrDefault(2)
-    ?? "src/GameplayServer/Bots/Stage/Data/stage-navigation.bin";
+var outputDirectory = args.ElementAtOrDefault(2) ?? "src/GameplayServer/Bots/Data";
+var only = args.Skip(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
 if (!Directory.Exists(stageDirectory))
 {
@@ -18,47 +21,68 @@ if (!Directory.Exists(stageDirectory))
 
 var names = LoadNames(dictionaryPath);
 Console.WriteLine($"Read {names.Count} name(s) from '{dictionaryPath}'.");
+Directory.CreateDirectory(outputDirectory);
 
-var stages = new List<StageNavigationMap>();
+var written = 0;
 foreach (var directory in Directory.EnumerateDirectories(stageDirectory).Order(StringComparer.Ordinal))
 {
     var stage = Path.GetFileName(directory);
+    // A stage's GEOM is named after it, except where the directory holds one GEOM
+    // under another name (sm_dd keeps n021a.geom, sm_ll n019a.geom).
     var path = Path.Combine(directory, stage + ".geom");
-    if (!File.Exists(path))
+    if (!File.Exists(path) && Directory.GetFiles(directory, "*.geom") is [var single])
+    {
+        path = single;
+    }
+
+    if (!File.Exists(path) || (only.Count > 0 && !only.Contains(stage)))
     {
         continue;
     }
 
     try
     {
-        var geometry = StageGeomFileUtils.Read(path);
-        var map = Extract(stage, geometry, names);
-        if (map.Cells.Count == 0)
+        var clock = Stopwatch.StartNew();
+        var bytes = File.ReadAllBytes(path);
+        var geometry = StageGeomFileUtils.Read(bytes, path);
+        var triangles = StageCollisionFileUtils.Read(bytes, path);
+        var spawns = Families(geometry, names);
+        var anchors = spawns.SelectMany(set => set.Placements).ToList();
+        if (anchors.Count == 0)
         {
-            Console.WriteLine($"{stage}: skipped, the stage states no spatial cell.");
+            Console.WriteLine($"{stage}: skipped, the stage names no placement to walk from.");
             continue;
         }
 
-        stages.Add(map);
+        var bounds = Bounds(geometry, anchors, triangles);
+        var walk = StageWalkGridBuilderUtils.BuildWalk(bounds, triangles, anchors);
+        if (walk.NodeCount == 0)
+        {
+            Console.WriteLine($"{stage}: skipped, no placement stands on walkable ground.");
+            continue;
+        }
+
+        var sight = StageWalkGridBuilderUtils.BuildSight(bounds, triangles);
+        var map = new BotNavigationMap(stage, bounds, spawns, walk, sight);
+        var output = Path.Combine(outputDirectory, stage + BotNavigationFileUtils.Extension);
+        using (var stream = File.Create(output))
+        {
+            BotNavigationFileUtils.Write(stream, map);
+        }
+
+        written++;
         Console.WriteLine(
-            $"{stage}: {map.Cells.Count} cell(s), cell size {map.CellSize}, "
-            + $"placements {string.Join(", ", map.Spawns.Select(set => $"{set.Family}={set.Placements.Count}"))}");
+            $"{stage}: {triangles.Count} triangle(s) -> {walk.NodeCount} floor level(s) over "
+            + $"{walk.Width}x{walk.Depth} columns, {sight.Bottoms.Length} sight span(s), "
+            + $"{new FileInfo(output).Length} bytes, {clock.ElapsedMilliseconds} ms");
     }
-    catch (Exception exception) when (exception is IOException or InvalidDataException)
+    catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException)
     {
         Console.WriteLine($"{stage}: skipped ({exception.GetType().Name}: {exception.Message})");
     }
 }
 
-var fullPath = Path.GetFullPath(outputPath);
-Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-using (var stream = File.Create(fullPath))
-{
-    StageNavigationFileUtils.Write(stream, stages);
-}
-
-Console.WriteLine(
-    $"Wrote {stages.Count} stage(s) to '{fullPath}' ({new FileInfo(fullPath).Length} bytes).");
+Console.WriteLine($"Wrote {written} stage(s) to '{Path.GetFullPath(outputDirectory)}'.");
 return 0;
 
 static Dictionary<uint, string> LoadNames(string path)
@@ -67,8 +91,7 @@ static Dictionary<uint, string> LoadNames(string path)
     if (!File.Exists(path))
     {
         Console.Error.WriteLine(
-            $"The dictionary '{path}' does not exist; placements are written by family from the "
-            + "names the stages hash, and nothing else changes.");
+            $"The dictionary '{path}' does not exist; no placement can be named, so no stage can be anchored.");
         return names;
     }
 
@@ -84,96 +107,37 @@ static Dictionary<uint, string> LoadNames(string path)
     return names;
 }
 
-static StageNavigationMap Extract(
-    string stage,
-    StageGeomFile geometry,
-    IReadOnlyDictionary<uint, string> names)
+// The box the grids cover: the stage's own bounds markers joined with every
+// placement it names, with a margin, and never wider than its collision reaches.
+static StageBounds Bounds(StageGeomFile geometry, List<BotPosition> anchors, List<StageTriangle> triangles)
 {
-    var bounds = Bounds(geometry);
-    var (cells, cellSize) = Cells(geometry, bounds);
-    var spawns = Families(geometry, names);
-    return new StageNavigationMap(stage, bounds, cellSize, spawns, cells);
-}
-
-// The stage's own bounds markers state x and z, and its groups state every axis:
-// the union is the box a bot can be placed in, which is what the lattice is cut
-// from.
-static StageBounds Bounds(StageGeomFile geometry)
-{
-    var declared = geometry.DeclaredBounds();
-    var groups = geometry.Bounds;
-
-    if (declared is null && groups is null)
+    const float margin = 4000f;
+    var minX = anchors.Min(point => point.X) - margin;
+    var maxX = anchors.Max(point => point.X) + margin;
+    var minZ = anchors.Min(point => point.Z) - margin;
+    var maxZ = anchors.Max(point => point.Z) + margin;
+    if (geometry.DeclaredBounds() is { } declared)
     {
-        return new StageBounds(0f, 0f, 0f, 0f, 0f, 0f);
+        minX = MathF.Min(minX, declared.MinX);
+        maxX = MathF.Max(maxX, declared.MaxX);
+        minZ = MathF.Min(minZ, declared.MinZ);
+        maxZ = MathF.Max(maxZ, declared.MaxZ);
     }
 
-    if (declared is null)
+    var body = triangles.Where(triangle => (triangle.Attribute & StageWalkGridBuilderUtils.PlayerBit) != 0)
+        .SelectMany(triangle => new[] { triangle.A, triangle.B, triangle.C })
+        .ToList();
+    if (body.Count > 0)
     {
-        return groups!;
+        minX = MathF.Max(minX, body.Min(point => point.X));
+        maxX = MathF.Min(maxX, body.Max(point => point.X));
+        minZ = MathF.Max(minZ, body.Min(point => point.Z));
+        maxZ = MathF.Min(maxZ, body.Max(point => point.Z));
     }
 
-    if (groups is null)
-    {
-        return declared;
-    }
-
-    return new StageBounds(
-        Math.Min(declared.MinX, groups.MinX),
-        Math.Min(declared.MinY, groups.MinY),
-        Math.Min(declared.MinZ, groups.MinZ),
-        Math.Max(declared.MaxX, groups.MaxX),
-        Math.Max(declared.MaxY, groups.MaxY),
-        Math.Max(declared.MaxZ, groups.MaxZ));
-}
-
-// A lattice over the stage's box, keeping the points that fall inside one of its
-// spatial groups: the boxes are the space the stage states it occupies, so a point
-// inside one is ground the stage itself describes. The step is the coarsest that
-// still fits the data, which keeps every stage's graph one piece.
-static (List<BotPosition> Cells, float Step) Cells(StageGeomFile geometry, StageBounds bounds)
-{
-    // The cap keeps the shipped file small: a stage's lattice is coarsened until it
-    // fits, and a route over a coarser lattice is still a route over the stage.
-    const int maximumCells = 8000;
-    var boxes = geometry.Groups.Select(group => group.Bounds).ToList();
-    if (boxes.Count == 0)
-    {
-        return ([], 1000f);
-    }
-
-    foreach (var step in new[] { 500f, 750f, 1000f, 1500f, 2000f, 3000f, 4000f, 6000f, 12000f })
-    {
-        var cells = new List<BotPosition>();
-        var countX = (int)MathF.Ceiling((bounds.MaxX - bounds.MinX) / step);
-        var countY = (int)MathF.Ceiling((bounds.MaxY - bounds.MinY) / step);
-        var countZ = (int)MathF.Ceiling((bounds.MaxZ - bounds.MinZ) / step);
-
-        for (var x = 0; x < countX && cells.Count <= maximumCells; x++)
-        {
-            for (var y = 0; y < countY && cells.Count <= maximumCells; y++)
-            {
-                for (var z = 0; z < countZ && cells.Count <= maximumCells; z++)
-                {
-                    var point = new BotPosition(
-                        bounds.MinX + ((x + 0.5f) * step),
-                        bounds.MinY + ((y + 0.5f) * step),
-                        bounds.MinZ + ((z + 0.5f) * step));
-                    if (boxes.Any(box => box.Contains(point)))
-                    {
-                        cells.Add(point);
-                    }
-                }
-            }
-        }
-
-        if (cells.Count <= maximumCells)
-        {
-            return (cells, step);
-        }
-    }
-
-    return ([], 12000f);
+    var minY = body.Count > 0 ? body.Min(point => point.Y) : anchors.Min(point => point.Y);
+    var maxY = body.Count > 0 ? body.Max(point => point.Y) : anchors.Max(point => point.Y);
+    return new StageBounds(minX, minY, minZ, maxX, maxY, maxZ);
 }
 
 static List<StageSpawnSet> Families(

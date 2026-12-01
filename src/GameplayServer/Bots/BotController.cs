@@ -92,12 +92,13 @@ public sealed class BotController(
         }
 
         var outcome = combat.Evaluate(context);
-        var destination = destinations.Choose(map, bot.SessionSlot, rule);
-        var route = destination.Position is { } target
-            ? navigation.Navigate(
-                bot.Name,
-                new BotNavigationRequest(map, From: null, To: target, Rule: rule))
-            : BotNavigationResult.Unsupported(destination.Reason);
+        // The route reported is the one the bot's body last walked
+        // (`BotLocomotionService.PlanRoute`); asking for another here would search
+        // the stage again on every decision for nothing but this log line.
+        var route = navigation.LastResult(bot.Name)
+            ?? (destinations.Choose(map, bot.SessionSlot, rule) is { Position: null } destination
+                ? BotNavigationResult.Unsupported(destination.Reason)
+                : new BotNavigationResult(BotNavigationStatus.InProgress, null, "No route has been planned yet."));
 
         logger.LogDebug(
             "Bot {BotName} in slot {BotSlot}: {State} after {Action} ({Reason}); may engage: {CanEngage}; "

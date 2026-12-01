@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The stage navigation generator. It reads the client's own stage files and
-    Haven's name table once, extracts the three things navigation needs, and writes
-    one data file the gameplay server embeds, so the server never needs a client
-    install, a mounted directory or the stage files themselves.
+    The bot navigation generator. It reads the client's own stage files and Haven's
+    name table once, reduces each stage's collision to a walk grid and a sight grid,
+    and writes one .botnav file per stage that the gameplay server embeds, so the
+    server never needs a client install or the stage files themselves.
 
-    Usage: dotnet run project tools/stage-navigation, then three arguments:
-    the stage directory, the dictionary, and the output file. See README.md.
+    Usage: dotnet run project tools/stage-navigation, then the stage directory, the
+    dictionary, the output directory and, optionally, the stages to build. See README.md.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -21,8 +21,9 @@
     <Compile Include="Program.cs" />
     <Compile Include="Stage/*.cs" />
     <Compile Include="../../src/GameplayServer/Bots/Stage/StageNavigationTypes.cs" />
-    <Compile Include="../../src/GameplayServer/Bots/Stage/StageNavigationFileUtils.cs" />
     <Compile Include="../../src/GameplayServer/Bots/Navigation/BotNavigationTypes.cs" />
+    <Compile Include="../../src/GameplayServer/Bots/Navigation/BotWalkGrid.cs" />
+    <Compile Include="../../src/GameplayServer/Bots/Navigation/BotNavigationFileUtils.cs" />
   </ItemGroup>
 
 </Project>

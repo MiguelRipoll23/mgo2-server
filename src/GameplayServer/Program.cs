@@ -95,12 +95,11 @@ builder.Services.AddSingleton<BotDecisionService>();
 builder.Services.AddSingleton<BotWeaponCatalogService>();
 builder.Services.AddSingleton<BotTargetSelectorService>();
 builder.Services.AddSingleton<BotCombatService>();
-builder.Services.AddSingleton<StageNavigationCatalogService>();
-builder.Services.AddSingleton<StageBotNavigationProvider>();
+builder.Services.AddSingleton<BotNavigationCatalogService>();
+builder.Services.AddSingleton<BotPathfindingService>();
+builder.Services.AddSingleton<BotGridNavigationService>();
 builder.Services.AddSingleton<IBotNavigationProvider>(
-    provider => provider.GetRequiredService<StageBotNavigationProvider>());
-builder.Services.AddSingleton<IBotMapNavigationDataProvider>(
-    provider => provider.GetRequiredService<StageBotNavigationProvider>());
+    provider => provider.GetRequiredService<BotGridNavigationService>());
 builder.Services.AddSingleton<BotNavigationAgent>();
 builder.Services.AddSingleton<BotMovementDestinationService>();
 builder.Services.AddSingleton<BotTeamCoordinationService>();

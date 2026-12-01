@@ -1,0 +1,84 @@
+namespace Mgo2Server.GameplayServer.Bots;
+
+/// <summary>
+/// What a bot remembers between beats about the fight it is in and the walk it
+/// is on: who it last saw and where, when its reaction lets it fire, how long it
+/// has held its aim, the side-step it is taking and whether it is keeping its
+/// head down.
+/// </summary>
+/// <remarks>
+/// It is the body's and not the decision layer's, because every value here is
+/// read and written on the beat the body moves and fires, and it is cleared on
+/// a respawn with the rest of the body (<see cref="Reset"/>).
+/// </remarks>
+public sealed class BotTacticsState
+{
+    /// <summary>When the crouch a near miss put the bot in ends.</summary>
+    public long CrouchUntilMilliseconds { get; set; }
+
+    /// <summary>Whether the bot is crouched on this beat.</summary>
+    public bool Crouched { get; set; }
+
+    /// <summary>The enemy the bot's reaction and aim are timed against.</summary>
+    public byte AcquiredSlot { get; set; } = BotBodyState.NoTarget;
+
+    /// <summary>When the bot's reaction to <see cref="AcquiredSlot"/> lets it fire.</summary>
+    public long ReactionUntilMilliseconds { get; set; }
+
+    /// <summary>When the bot first held its aim on <see cref="AcquiredSlot"/>.</summary>
+    public long OnTargetSinceMilliseconds { get; set; }
+
+    /// <summary>The enemy the bot last saw, or <see cref="BotBodyState.NoTarget"/>.</summary>
+    public byte LastSeenSlot { get; set; } = BotBodyState.NoTarget;
+
+    /// <summary>Where it last saw that enemy, at body height.</summary>
+    public BotPosition? LastSeenPosition { get; set; }
+
+    /// <summary>When it last saw that enemy.</summary>
+    public long LastSeenMilliseconds { get; set; }
+
+    /// <summary>The enemy that last shot at the bot, which it turns to face.</summary>
+    public byte ThreatSlot { get; set; } = BotBodyState.NoTarget;
+
+    /// <summary>When the bot stops turning to that enemy.</summary>
+    public long ThreatUntilMilliseconds { get; set; }
+
+    /// <summary>The point of the patrol the bot is walking to.</summary>
+    public BotPosition? PatrolTarget { get; set; }
+
+    /// <summary>When the bot gives up on a patrol point it has not reached.</summary>
+    public long PatrolGiveUpMilliseconds { get; set; }
+
+    /// <summary>The side-step the bot is taking while it fights.</summary>
+    public BotPosition? StrafeTarget { get; set; }
+
+    /// <summary>When the bot may choose its next side-step.</summary>
+    public long NextStrafeMilliseconds { get; set; }
+
+    /// <summary>The target's position on the beat its speed was last measured.</summary>
+    public (float X, float Z, long Milliseconds)? TargetTrack { get; set; }
+
+    /// <summary>The target's measured speed over the ground, in stage units a second.</summary>
+    public float TargetSpeed { get; set; }
+
+    /// <summary>Forgets the fight and the walk, because the body has respawned.</summary>
+    public void Reset()
+    {
+        CrouchUntilMilliseconds = 0;
+        Crouched = false;
+        AcquiredSlot = BotBodyState.NoTarget;
+        ReactionUntilMilliseconds = 0;
+        OnTargetSinceMilliseconds = 0;
+        LastSeenSlot = BotBodyState.NoTarget;
+        LastSeenPosition = null;
+        LastSeenMilliseconds = 0;
+        ThreatSlot = BotBodyState.NoTarget;
+        ThreatUntilMilliseconds = 0;
+        PatrolTarget = null;
+        PatrolGiveUpMilliseconds = 0;
+        StrafeTarget = null;
+        NextStrafeMilliseconds = 0;
+        TargetTrack = null;
+        TargetSpeed = 0f;
+    }
+}

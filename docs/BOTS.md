@@ -27,12 +27,14 @@ opponent — a bot perceives, decides and changes state, and sends nothing.
 | **A CQC grab belongs to the grabber's client; the host's part is to stop writing the held actor as one that aims, fires or walks** | `.pcapngs/actions/actions.pcapng` writes `59 0f 00 33 01 61 00 c6 07` under its own state identifier from t+392.19 for about two seconds: the held actor's slot is at `+1` and the action is in the first byte's low six bits (`0x57`/`0x58`/`0x59` — 23/24/25 with the `0x40` acting bit, the same family the same client writes around t+157 and t+313), where the standing form puts `0xff` there. The host answers nothing, and its own records for the reference's actors stand. Our host kept simulating the grabbed bot — aiming at the player holding it, firing and walking out of the hold — so the grab never settled and the client refused it — `CqcHoldUtils`, `BotSimulationService.HoldSlot`; `HeldMilliseconds` is the one inferred number, the beat gap the hold has to survive |
 | A hit that does not kill writes the **`c1 81` position head** for six or seven beats, about 200 ms | slot 6 at t+258.745–258.910 and every bot of the room at t+289.012–289.144, in `game-with-bots-workingserver`; `0xc1` is `0x41` with the `0x80` bit — `BotLocomotionService.NoteHit` |
 | A bot **holding a target writes `0x44` on most beats and `0x47` on the shot's**, and the `41 81` head while engaged | `game-with-bots-workingserver`: slot 2 writes 292 `0x44`, 138 `0x47`, 70 `0x46` and 20 `0x48` over its round, and every one of its engaged position records is `41 81`; this host wrote `0x44` on every engaging beat and never a `0x47`, which is a bot that aims and never appears to shoot — `BotActorRecordUtils.BuildStateBody` |
-| A bot fires a **burst of three rounds a fifth of a second apart**, and the pause behind it is three of the recorded five seconds a hit | `game-with-bots-workingserver` writes hits on one victim in runs of up to seven, 0.19–0.25 s apart — slot 2 takes eight from t+81.69 to t+83.03 and its 303 gaps have a tenth percentile of 0.232 s — where `bots1.pcapng` writes one hit per victim every five seconds, its longest run two, and never two inside 300 ms; the rate is kept, so a burst of three is followed by fifteen seconds — `BotBurstUtils` |
-| Bots **patrol the whole map** between engagements, each slot on its own track | `game-with-bots-workingserver` slot 1 runs `x 20750..25160` and `z -23750..-14960` in 21.5 s in bursts of about 200 units, and every slot's range is its own; the room of 2026-11-11 stood on its spawns — `BotSimulationService.Patrol`, `BotMovementDestinationService.ChoosePatrol` |
+| A bot **shoots like a real player**: bursts of 1–15 rounds (median 4–6) at its weapon's ~120 ms, 0.4–2.2 s between bursts, a semi-automatic's single rounds about a second apart, and each round lands on a chance that falls with range | Measured on the non-bot actors only: the capturing player's AK102 in `pcapng1` (Eastern Europe, 486 s) and `pcapng2` (Virtuous Vista, 726 s), and the all-human `pcapng3` (Hazard House). Rounds are the weapon pair's magazine stepping down (fifteen to a magazine), hits the client's own damage records carrying weapon `25`: 92 of 250 rounds land, 0.42 a round inside 6 000 falling to 0.23 by 20 000 and 0.10 past it, a fifth of hits are headshots, hits land at 4 200–36 000 units, and 2 of 260 rounds were fired walking. The bots, duelling a standing player on Blood Bath, land 0.41 / 0.35 / 0.31 a round at 5 000 / 10 000 / 15 000 with a headshot share of 0.18–0.25 and median burst 4 — `BotMarksmanshipUtils`, `BotBurstUtils`, `BotSimulationService.Firing`, `ShotRange` 20 000 |
+| Bots **patrol the whole map** between engagements, each on its own tour | `game-with-bots-workingserver` slot 1 runs `x 20750..25160` and `z -23750..-14960` in 21.5 s in bursts of about 200 units, and every slot's range is its own. A patrol point is a placement or a floor level of the bot's own connected ground at least 6 000 units away, walked over the stage's walk grid — `BotMovementDestinationService.ChoosePatrol`, `BotSimulationService.Targeting.Wander` |
 | The beat's vitals record rides the peer's **own actor identifier** in this room, so `fa fa` written there every 33 ms overwrites every hit | `bots1.pcapng` slot 9 falls `250 → 217 → 184 → 151 → 118` in 30 ms and is back at `250` 30 ms after — `MatchRecordService.HeldVitalsBody`, `PlayerVitalsService.NoteDamage` |
 | A bot **holds its enemy at about 1 400 units and holds its trigger from up to 6 000** | `game-with-bots-workingserver` writes the firing byte on 70% of a bot's acting beats, at 282–6 043 units from the enemy it holds (median 1 414), and keeps that enemy at 1 233–1 525 (median 1 414); the room of 2026-11-10 21:00 fired once or twice a minute from 336 units and stood at 200 — `BotSimulationService.ShotRange`/`EngagementDistance` |
-| A bot's **height is the recorded stance and never a navigation cell's** | `bots-out-of-bounds.pcapng` (2026-11-10 20:49) writes every bot at `y = -1000` after its first step, 1800 under the spawn's `800`, and back to `800` at each respawn; `game-with-bots-workingserver.pcapng` keeps its bots at `980`–`1320`. The extracted cells are a lattice over the stage's box (`tools/stage-navigation`), so their `Y` is not a floor — `BotLocomotionService.Step` keeps the body's own height and a route moves a body across the stage only |
+| A bot's **written height is its floor's plus 800, and plus 400 crouched** | A client writes its own standing and walking body 800 over the floor the stage's collision puts under it — median of 3 485 records on Blood Bath, tenth and ninetieth percentiles within ten units — and its crouched body (`61`) 400 over it, 713 records (`switching-standing-crouching-prone`, `shooting-and-reloading`, against the extracted floor). The reference host's own bots float higher, 940–978, and the old cells were a lattice whose `Y` was no floor (`bots-out-of-bounds.pcapng` put every bot at `y = -1000`). A body is simulated 600 over its floor and its record adds 200, less 400 when crouched — `BotPathfindingService.BodyAboveFloor`, `BotPositionBodiesUtils.WireHeightOffset`, `BotLocomotionService.Step` |
 | A bot **walks at the working host's rate**: 150 stage units on each 33 ms beat | `game-with-bots-workingserver.pcapng` t+262.2–262.9 moves a bot fifteen wire units a beat without a gap, four and a half thousand stage units a second; `bots-out-of-bounds.pcapng` moved ten stage units a beat, a tenth of it, which reads as wading — `BotLocomotionService.WalkUnitsPerSecond` |
+| A bot **fires only at what it can see**, after a player's reaction, stands to shoot, and turns on whoever shot it | A line from its eye to the enemy's chest or head must clear the stage's bullet collision (`BotLineOfSightUtils`). The measured player opens fire 0.9–3 s after its target comes into continuous line of sight (16 engagements, against the extracted sight grid), so a bot waits 0.9–2.4 s; it holds still through a burst and side-steps only in a pause, closing in only past 12 000. A hit or a near miss names the shooter as a threat it sees whichever way it faces, and an enemy that breaks sight is hunted at its last-seen spot for six seconds — `BotSimulationService.Targeting`, `BotSimulationService.Movement` |
+| A bot **on its feet crouches when shots pass near its head** | Over every capture in `.pcapngs`, a headshot's impact (`0x12`) lands 500–800 over the victim's written height and a body hit's (`0x11`) 0–490, from the reference host and the client alike, and every impact sits the same −1000/−1000 off the victim on the ground. A client's firing beat is `04`/`06`/`07` **without** the acting bit, target `ff` and firing byte zero on all 1 076 of `shooting-and-reloading` and `switching-…-while-aiming-and-shooting`, and its aim point is where the crosshair's ray met the stage (a wall 2 297 away, or one 15 000 away). So a bot crouches (`61 00`, written 400 lower) when a client's impact on it is 500 or more over its written height or a head hit, when a client's shot line — eye 790 over its written height to that aim point — passes within 350 of the bot's head (650 over its written height), or when a bot's round misses high; it stays down 2.2–2.8 s after the last, neither walks nor strafes, aims from a lower eye and is a smaller target — `BotSimulationService.Crouch`, `BotIncomingFireUtils` |
 | A roster entry names its player by the room's **table slot**, at `0x04`, `0x05`, `0x07` and in the bot's `0x7f` character id | `game-with-bots-workingserver.pcapng`: `BOT-01`…`BOT-07` carry `01`…`07` at all four and the player `08`; `pcapng1`/`pcapng2` write the slot at `0x05`/`0x07` and a per-player id of their own at `0x04`; the host of 2026-11-10 wrote `0xe2`+roster index there and answered the bots as a second run — `RosterMember.BuildRecord` passes `SessionSlot` at all four |
 | Bot roster entries are the short layout with `0x10` zero | `src/Shared/Utils/PlayerProfileRecordLayout.cs`: `0x00` on the 51 `BOT-01`…`BOT-11` entries and the ten name-less records |
 | The recorded bots are named `BOT-01` … `BOT-11` | the same reading; this server writes the same shape, zero-padded to two digits |
@@ -60,9 +62,9 @@ opponent — a bot perceives, decides and changes state, and sends nothing.
 | `BOT_COUNT` | `0` | bots the room keeps, capacity permitting; under `FILL` the size of the fill in players, so a joining player takes a bot's seat |
 | `BOT_POPULATION_INTERVAL_SECONDS` | `5` | interval between population passes |
 
-The stage navigation data is built, not configured: `tools/stage-navigation`
-writes `src/GameplayServer/Bots/Stage/Data/stage-navigation.bin`, which the
-server embeds (`stage-navigation.bin`). `scripts/run-gameplay-local.sh` turns the
+The bot navigation data is built, not configured: `tools/stage-navigation`
+writes one `src/GameplayServer/Bots/Data/<stage>.botnav` per stage, which the
+server embeds (`botnav/<stage>`). `scripts/run-gameplay-local.sh` turns the
 room into a bot room — `BOT_TEAM=BOTH`, `BOT_POPULATION_MODE=FILL`, and no
 `BOT_COUNT`, so the fill is the room's own size — and needs no stage directory at
 all.
@@ -104,6 +106,8 @@ BotController               one tick for one bot
   BotStateMachineUtils      action → body state
   BotCombatService          weapon profile + target, and why it does not fire
   BotNavigationAgent        route request, or the provider's refusal
+  BotGridNavigationService  A* over the stage's walk grid (BotPathfindingService)
+  BotNavigationCatalogService  the embedded .botnav of each stage, loaded on first use
 ```
 
 Roles are weights over the same actions (`BotRoleCatalogUtils`), so a role changes
@@ -111,20 +115,33 @@ what a bot leans towards and never becomes a second implementation.
 
 ## What is not implemented, and why
 
-* **Movement.** A route runs over the stage the map is played on, and the stage's
-  files are **not** a runtime dependency. `tools/stage-navigation` reads each
-  stage's GEOM once (Haven's layout, `Formats/Geo`), resolves its `PRP_*` names
-  through Haven's `dictionary.txt`, and writes one embedded file holding the box
-  each stage states, its placements by mode family, and the centre of each of its
-  own spatial cells. `StageBotNavigationProvider` routes with A* over those cells
-  and `BotMovementDestinationService` takes a spawn placement of the round's
-  family, so a host needs a build and nothing else — no install, no mounted
-  directory.
+* **Movement.** A route runs over the floors of the stage the map is played on,
+  and the stage's files are **not** a runtime dependency. `tools/stage-navigation`
+  reads each stage's GEOM once (Haven's layout, `Formats/Geo`) and reduces its
+  collision to two grids; no triangle of a stage is shipped.
 
-  The route's height is coarse and that is stated rather than hidden: a cell is a
-  box, so a route runs over space the stage occupies rather than along a floor
-  anything sampled. A map the build carries no data for is `Unavailable` with the
-  stage named, and never a straight line dressed as a route.
+  - **The walk grid** (250-unit columns) comes from the triangles the GEOM flags
+    as colliding with bodies (`Player`, `0x10`, as in `0x20A000834`). A floor
+    level is an upward surface at a column's centre with nothing of that mesh
+    between a step (300) and a standing body (1 600) above it; levels of
+    neighbouring columns within a step of each other are linked, a diagonal
+    only when both columns beside it are open; and only ground a placement
+    stands on is kept, so roofs and the stage's outer shell are dropped.
+  - **The sight grid** (200-unit columns) comes from the triangles flagged as
+    stopping bullets (`Bullet`, `0x40`, as in `0x100840DC2`), less those bullets
+    pass through (`0x8000`): each column holds the merged vertical spans that
+    mesh fills there.
+
+  The GEOM's primitive word is little-endian in these files — its low byte holds
+  the primitive type and its high byte the count — which Haven names in
+  big-endian order, so Haven's little-endian mode reads every polygon as a line
+  (`StageCollisionFileUtils`). `BotGridNavigationService` routes with A* over the
+  walk grid and pulls the chain straight to its corners
+  (`BotPathfindingService`), a step onto a level beside a wall or a drop costs
+  more so a route keeps to the middle of a corridor, and a patrol never sets out
+  for ground its own connected piece does not reach (`BotWalkGrid.ComponentOf`).
+  A map the build carries no data for is `Unavailable` with the stage named, and
+  never a straight line dressed as a route.
 
 * **Where a bot's position comes from.** It is simulated. `BotLocomotionService`
   owns the body, starts it at the side's spawn and walks it along a route at the

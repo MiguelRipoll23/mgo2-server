@@ -1,30 +1,40 @@
 namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
-/// Chooses where a bot walks to, from the placements this build extracted for the
-/// map and the round's mode.
+/// Chooses where a bot walks to: its mode's placement, the next point of a
+/// patrol, or a side-step that keeps a fight open.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>A destination is a placement a stage states, extracted and shipped.</b> The
-/// stages name their spawns per mode — <c>PRP_RES_TEAM_DEATHMATCH_A01</c> and its
-/// siblings — so the round's rule picks a family and the bot takes one of that
-/// family's points by its slot. The room's bots spread over the placements the map
-/// offers and the same bot keeps the same one while it lives.
+/// <b>Every point it returns is on ground the bot can reach.</b> A patrol point
+/// is a placement or a floor level of the same connected piece of ground as the
+/// bot's own (<see cref="BotWalkGrid.ComponentOf"/>), so a bot never sets out for
+/// a rooftop only a ladder reaches, and a side-step is a straight walk the grid
+/// links the whole way.
 /// </para>
 /// <para>
-/// A map this build has no data for, or a stage that states none of the round's
-/// placements, leaves the bot with no destination and a sentence saying so. That is
-/// the honest half of the seam: the provider can route what it is asked, and
-/// nothing is asked that no stage stated.
+/// <b>A patrol crosses the map.</b> The working host's bots walk the whole stage
+/// between fights (slot 1 of <c>game-with-bots-workingserver</c> runs
+/// <c>x 20750 → 25160</c> in twenty-one seconds), so a patrol point is at least
+/// <see cref="MinimumPatrolLeg"/> away; half the time it is one of the stage's
+/// own placements, which are where its modes put players, and otherwise any
+/// floor of the same ground, so two bots rarely walk the same tour.
+/// </para>
+/// <para>
+/// Points are returned at body height (<see cref="BotPathfindingService.BodyAboveFloor"/>
+/// over the floor); a stage's placements are stated on the floor itself.
 /// </para>
 /// </remarks>
-/// <param name="catalog">The build's stage navigation data.</param>
-public sealed class BotMovementDestinationService(StageNavigationCatalogService catalog)
+/// <param name="catalog">The build's navigation data.</param>
+public sealed class BotMovementDestinationService(BotNavigationCatalogService catalog)
 {
-    /// <summary>
-    /// Where a bot in a slot would move to on a map.
-    /// </summary>
+    /// <summary>Shortest distance to a new patrol point, in stage units.</summary>
+    public const float MinimumPatrolLeg = 6000f;
+
+    /// <summary>Longest distance to a new patrol point, in stage units.</summary>
+    public const float MaximumPatrolLeg = 30000f;
+
+    /// <summary>Where a bot in a slot would move to on a map: its mode's placement.</summary>
     /// <param name="map">The round's map, in the replay decoder's numbering.</param>
     /// <param name="sessionSlot">The slot the bot holds, which picks its placement.</param>
     /// <param name="rule">The round's rule, which picks the placement family.</param>
@@ -46,76 +56,138 @@ public sealed class BotMovementDestinationService(StageNavigationCatalogService 
 
         var index = sessionSlot % placements.Count;
         return new BotMovementDestination(
-            placements[index],
+            Lift(placements[index]),
             $"Slot {sessionSlot} takes placement {index} of the {placements.Count} stage {data.Stage} "
             + $"states for rule {rule}.");
     }
 
-    /// <summary>
-    /// The next point of a bot's patrol, which is what it walks to while it holds
-    /// no enemy.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>A bot patrols the stage's own points rather than standing on one.</b>
-    /// The working host's bots cross the whole map between engagements: slot 1 of
-    /// <c>game-with-bots-workingserver</c> runs from <c>x 20750</c> to
-    /// <c>25160</c> and <c>z -23750</c> to <c>-14960</c> in twenty-one seconds, in
-    /// bursts of about two hundred units, and every slot's range is its own. A bot
-    /// that walks to one placement and waits there is the room of 2026-11-10, whose
-    /// bots stood where they spawned until a player came within range.
-    /// </para>
-    /// <para>
-    /// <b>The phase is the slot's and the cursor's, so two bots do not walk the
-    /// same tour.</b> The placement families the stage states are used first; a
-    /// stage that states fewer than two falls back to its own cell centres, which
-    /// is the lattice the router runs over. Two strides coprime with the list
-    /// length keep a tour from repeating a short cycle.
-    /// </para>
-    /// </remarks>
-    /// <param name="map">The round's map, in the replay decoder's numbering.</param>
-    /// <param name="sessionSlot">The slot the bot holds, which is its phase.</param>
-    /// <param name="cursor">How many patrol points it has taken so far.</param>
+    /// <summary>The next point of a bot's patrol, on the ground it stands on.</summary>
+    /// <param name="map">The round's map.</param>
+    /// <param name="from">Where the bot is, at body height.</param>
     /// <returns>A point to walk to, or no position and why.</returns>
-    public BotMovementDestination ChoosePatrol(int map, byte sessionSlot, int cursor)
+    public BotMovementDestination ChoosePatrol(int map, BotPosition from)
     {
+        ArgumentNullException.ThrowIfNull(from);
+
         if (!catalog.TryRead(map, out var data, out var reason))
         {
             return new BotMovementDestination(null, reason);
         }
 
-        // The track the working host's bots walked comes first, one per slot: it
-        // is a path somebody actually walked, and no two slots share one. A slot
-        // with no track falls back to the stage's own points below.
-        if (BotPatrolRouteUtils.RouteOf(map, sessionSlot) is { Count: > 0 } track)
+        var grid = data.Walk;
+        var start = BotPathfindingService.NodeAt(grid, from);
+        if (start < 0)
         {
-            var point = track[(int)(((long)cursor % track.Count + track.Count) % track.Count)];
-            return new BotMovementDestination(
-                point,
-                $"Patrol point {cursor} of slot {sessionSlot} is point {cursor % track.Count} of its "
-                + $"{track.Count}-point recorded track.");
+            return new BotMovementDestination(null, $"The bot stands on no ground stage {data.Stage}'s data knows.");
         }
 
-        var points = data.Spawns
-            .SelectMany(set => set.Placements)
-            .Distinct()
-            .ToList();
-        if (points.Count < 2 && data.Cells.Count >= 2)
+        var component = grid.ComponentOf(start);
+        var placements = data.Spawns.SelectMany(set => set.Placements).ToList();
+        for (var attempt = 0; attempt < 48; attempt++)
         {
-            points = [.. data.Cells];
+            var candidate = attempt % 2 == 0 && placements.Count > 0
+                ? BotPathfindingService.NodeAt(grid, Lift(placements[Random.Shared.Next(placements.Count)]), radius: 2)
+                : Random.Shared.Next(grid.NodeCount);
+            if (candidate < 0 || grid.ComponentOf(candidate) != component
+                || (grid.Flags[candidate] & BotWalkGrid.EdgeFlag) != 0)
+            {
+                continue;
+            }
+
+            var point = grid.PositionOf(candidate);
+            var distance = Distance(point, from);
+            if (distance is >= MinimumPatrolLeg and <= MaximumPatrolLeg)
+            {
+                return new BotMovementDestination(
+                    Lift(point),
+                    $"A patrol point {distance:0} units away on stage {data.Stage}'s ground.");
+            }
         }
 
-        if (points.Count == 0)
+        return new BotMovementDestination(null, $"No patrol point of stage {data.Stage} lies on the bot's ground.");
+    }
+
+    /// <summary>
+    /// A point beside a bot, across its line to the enemy, that it can walk to in a
+    /// straight line and still see the enemy from.
+    /// </summary>
+    /// <param name="map">The round's map.</param>
+    /// <param name="from">Where the bot is, at body height.</param>
+    /// <param name="enemy">The point it keeps in sight.</param>
+    /// <param name="eyeHeight">Its eye's height over its body position.</param>
+    /// <returns>The point, or <c>null</c> when no side has room.</returns>
+    public BotPosition? ChooseStrafe(int map, BotPosition from, BotPosition enemy, float eyeHeight)
+    {
+        if (!catalog.TryRead(map, out var data, out _))
         {
-            return new BotMovementDestination(
-                null,
-                $"Stage {data.Stage} states no placement and no cell, so it has no patrol point.");
+            return null;
         }
 
-        var index = (int)(((long)cursor % points.Count + points.Count) % points.Count);
-        return new BotMovementDestination(
-            points[index],
-            $"Patrol point {cursor} of slot {sessionSlot} is point {index} of the {points.Count} "
-            + $"stage {data.Stage} states.");
+        var grid = data.Walk;
+        var start = BotPathfindingService.NodeAt(grid, from, radius: 2);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        var deltaX = enemy.X - from.X;
+        var deltaZ = enemy.Z - from.Z;
+        var length = MathF.Max(1f, MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ)));
+        var side = Random.Shared.Next(2) == 0 ? 1f : -1f;
+        for (var attempt = 0; attempt < 4; attempt++, side = -side)
+        {
+            var reach = 500f + (Random.Shared.NextSingle() * 700f);
+            var x = from.X + (-deltaZ / length * reach * side);
+            var z = from.Z + (deltaX / length * reach * side);
+            var arrival = BotPathfindingService.WalkStraight(grid, start, x, z);
+            if (arrival < 0)
+            {
+                continue;
+            }
+
+            var point = new BotPosition(x, grid.Heights[arrival] + BotPathfindingService.BodyAboveFloor, z);
+            if (BotLineOfSightUtils.IsClear(data.Sight, point with { Y = point.Y + eyeHeight }, enemy))
+            {
+                return point;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether nothing that stops a bullet lies between two points on a map. A map
+    /// with no data answers <c>true</c>, so a bot on it still fights.
+    /// </summary>
+    /// <param name="map">The round's map.</param>
+    /// <param name="from">Where the line starts.</param>
+    /// <param name="to">Where it ends.</param>
+    /// <returns><c>true</c> when the line is clear.</returns>
+    public bool CanSee(int map, BotPosition from, BotPosition to) =>
+        !catalog.TryRead(map, out var data, out _) || BotLineOfSightUtils.IsClear(data.Sight, from, to);
+
+    /// <summary>
+    /// The floor a body walking at a point stands on, near the floor it stood on
+    /// last, or <c>null</c> when the map has no data or the column no level there.
+    /// </summary>
+    /// <param name="map">The round's map.</param>
+    /// <param name="x">Stage <c>x</c>.</param>
+    /// <param name="z">Stage <c>z</c>.</param>
+    /// <param name="bodyHeight">The body's height before the step.</param>
+    /// <returns>The body height at that point.</returns>
+    public float? BodyHeightAt(int map, float x, float z, float bodyHeight) =>
+        catalog.TryRead(map, out var data, out _)
+            && BotPathfindingService.FloorAt(data.Walk, x, z, bodyHeight - BotPathfindingService.BodyAboveFloor) is { } floor
+            ? floor + BotPathfindingService.BodyAboveFloor
+            : null;
+
+    /// <summary>A floor point lifted to body height.</summary>
+    private static BotPosition Lift(BotPosition floor) => floor with { Y = floor.Y + BotPathfindingService.BodyAboveFloor };
+
+    private static float Distance(BotPosition left, BotPosition right)
+    {
+        var x = left.X - right.X;
+        var z = left.Z - right.Z;
+        return MathF.Sqrt((x * x) + (z * z));
     }
 }

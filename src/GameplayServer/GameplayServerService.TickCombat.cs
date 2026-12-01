@@ -89,6 +89,24 @@ public sealed partial class GameplayServerService
             botSimulation.NoteWeaponPair(placer, message.Body, standing);
         }
 
+        // A client's firing beat is the nine-byte state with the point its shot's
+        // ray met the stage at `+3`, in wire tenths. A shot whose line from the
+        // shooter's eye to that point passes near a bot's head puts that bot into a
+        // crouch (`Bots.BotSimulationService.NoteIncomingFire`); the record is
+        // still relayed.
+        if (message.Flags == Bots.BotActorRecordUtils.StateAttributeClass
+            && Bots.BotIncomingFireUtils.AimOf(message.Body) is { } aim)
+        {
+            var eye = positions.TryGet(remoteAddress, out var shooter)
+                ? Bots.BotIncomingFireUtils.EyeOf(shooter)
+                : null;
+            botSimulation.NoteIncomingFire(
+                roster.Find(remoteAddress)?.SessionSlot,
+                eye,
+                aim,
+                Environment.TickCount64);
+        }
+
         // A client's CQC hold is its own state record and not a hit: the only thing
         // it names is the slot it holds. It is the nine-byte acting state under
         // class 0x01; the six-byte class-0x05 body `57 05 78 00 7d f9` is an aim

@@ -65,7 +65,24 @@ public static class BotShotUtils
     /// the reference writes puts it 79 wire tenths up (a pitch of 126 over 1 840 tenths
     /// from a shooter at 100 to an impact at 157).
     /// </summary>
-    private const float EyeHeight = 790f;
+    private const float EyeHeight = 790f + BotPositionBodiesUtils.WireHeightOffset;
+
+    /// <summary>
+    /// Height of a crouched shooter's eye above its simulated position: a crouched
+    /// body is written 400 lower than a standing one, and its eye drops with it.
+    /// </summary>
+    private const float CrouchedEyeHeight = EyeHeight - 400f;
+
+    /// <summary>
+    /// Height of a bot's eye above its simulated position, from whether it is
+    /// crouched: the reference's eye is 79 tenths over the position its record
+    /// writes, which is <see cref="BotPositionBodiesUtils.WireHeightOffset"/> over
+    /// the simulated one.
+    /// </summary>
+    /// <param name="body">The bot's body.</param>
+    /// <returns>The height, in stage units.</returns>
+    public static float EyeHeightOf(BotBodyState body) =>
+        body.Tactics.Crouched ? CrouchedEyeHeight : EyeHeight;
 
     /// <summary>
     /// The height a hit lands at above the victim, from the stance its own
@@ -80,7 +97,7 @@ public static class BotShotUtils
     /// <param name="stance">The victim's stance.</param>
     /// <param name="headshot">Whether the hit is a headshot.</param>
     /// <returns>The height above the victim's position, in stage units.</returns>
-    private static float ImpactHeightOf(ActorStance stance, bool headshot) => stance switch
+    public static float ImpactHeightOf(ActorStance stance, bool headshot) => stance switch
     {
         ActorStance.Crouching => headshot ? 550f : CrouchedBodyHeight,
         ActorStance.Prone or ActorStance.Crawling => headshot ? 300f : LoweredBodyHeight,
@@ -127,7 +144,7 @@ public static class BotShotUtils
         var deltaX = impactX - body.X;
         var deltaZ = impactZ - body.Z;
         var distance = MathF.Max(1f, MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ)));
-        var drop = body.Y + EyeHeight - impactY;
+        var drop = body.Y + EyeHeightOf(body) - impactY;
         var pitch = (short)MathF.Round(MathF.Atan2(drop, distance) / (2f * MathF.PI) * 65536f);
 
         return new BotShot(

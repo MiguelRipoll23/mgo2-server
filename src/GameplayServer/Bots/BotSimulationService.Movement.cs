@@ -6,16 +6,35 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 public sealed partial class BotSimulationService
 {
+    /// <summary>Shortest wait between two side-steps in a fight, in milliseconds.</summary>
+    private const int StrafeMinimumMilliseconds = 1_300;
+
+    /// <summary>Longest wait between two side-steps in a fight, in milliseconds.</summary>
+    private const int StrafeMaximumMilliseconds = 2_600;
+
     /// <summary>
-    /// Walks a bot towards its objective, or holds it still while the room's
-    /// bots are paused, and turns it towards the enemy it holds.
+    /// Walks a bot for this beat: towards the enemy it holds, sideways while it
+    /// fights one, to where it last saw one, or along its patrol — or holds it
+    /// still while it crouches or the room's bots are paused.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// <b>A bot stands to shoot, as a player does.</b> It holds still through each
+    /// burst; in the pause behind one it now and then takes a short side-step across
+    /// its line to the enemy, to a point it can walk to in a straight line and still
+    /// see the enemy from (<see cref="BotMovementDestinationService.ChooseStrafe"/>),
+    /// and it closes in only on an enemy past <see cref="AdvanceDistance"/>.
+    /// </para>
+    /// <para>
+    /// <b>An enemy that breaks line of sight is hunted.</b> For
+    /// <see cref="ChaseMilliseconds"/> the bot walks to the spot it last saw it,
+    /// and only then goes back to its patrol.
+    /// </para>
+    /// <para>
     /// <b>A paused bot plans no route and takes no step.</b> It keeps its aim and
     /// its target, so a player can still be seen and a hit still lands on it, but
-    /// it stands where the pause found it. The route key and deadline are cleared
-    /// so the first tick after a resume plans again instead of waiting out a
-    /// schedule from before the pause.
+    /// it stands where the pause found it.
+    /// </para>
     /// </remarks>
     /// <param name="bot">The bot being moved.</param>
     /// <param name="body">Its body, which the step changes.</param>
@@ -37,42 +56,81 @@ public sealed partial class BotSimulationService
         bool botsPaused,
         long now)
     {
-        if (botsPaused)
+        var tactics = body.Tactics;
+        if (botsPaused || tactics.Crouched)
         {
             body.Route = [];
             body.RouteIndex = 0;
             body.RouteKey = string.Empty;
             body.NextRouteMilliseconds = 0;
             body.Moving = false;
+            body.LastAdvanceMilliseconds = now;
         }
         else
         {
-            BotPosition? destination = null;
-            if (target is not null && BotEngagementUtils.Distance(body, target) <= EngagementDistance)
-            {
-                // Close enough to shoot: stand, face it, and keep a route out of it.
-                body.Route = [];
-                body.Moving = false;
-                body.Yaw = BotLocomotionService.YawTowards(target.X - body.X, target.Z - body.Z);
-            }
-            else
-            {
-                destination = target is null
-                    ? Patrol(bot, body, map, rule)
-                    : BotEngagementUtils.Standoff(body, target);
-            }
+            var destination = target is null
+                ? Wander(bot, body, map, rule, now)
+                : Fight(body, map, target, now);
 
             locomotion.PlanRoute(bot, body, map, rule, destination, now);
-            locomotion.Step(body, now);
+            locomotion.Step(body, map, now);
         }
 
         // A bot that holds its trigger faces its enemy, whichever way it walks: the
         // heading its position record carries is the one its hits name (BotShotUtils).
-        // A paused bot still turns towards the enemy it sees, so it responds to a
-        // player without moving or firing.
-        if (target is not null && (firing || botsPaused))
+        // A paused or crouched bot still turns towards the enemy it sees.
+        if (target is not null && (firing || botsPaused || tactics.Crouched || !body.Moving))
         {
             body.Yaw = shot?.Bearing ?? BotEngagementUtils.Bearing(body, target);
         }
+        else if (target is null && !body.Moving && now < tactics.ThreatUntilMilliseconds
+            && tactics.LastSeenPosition is { } seen)
+        {
+            body.Yaw = BotLocomotionService.YawTowards(seen.X - body.X, seen.Z - body.Z);
+        }
+    }
+
+    /// <summary>
+    /// Where a bot walks while it holds an enemy: closer while it is out of reach,
+    /// and a side-step now and then once it is in it.
+    /// </summary>
+    /// <param name="body">The bot's body.</param>
+    /// <param name="map">The round's map.</param>
+    /// <param name="target">The enemy it holds.</param>
+    /// <param name="now">Monotonic milliseconds.</param>
+    /// <returns>The point it walks to, or <c>null</c> to stand.</returns>
+    private BotPosition? Fight(BotBodyState body, int map, BotActorView target, long now)
+    {
+        // A real player stands to shoot: 2 of the 260 rounds measured in pcapng1
+        // and pcapng2 were fired walking. A bot holds still through a burst and
+        // moves, if at all, in the pause behind it.
+        var tactics = body.Tactics;
+        if (body.BurstRemaining > 0)
+        {
+            tactics.StrafeTarget = null;
+            return null;
+        }
+
+        if (BotEngagementUtils.Distance(body, target) > AdvanceDistance)
+        {
+            tactics.StrafeTarget = null;
+            return BotEngagementUtils.Standoff(body, target);
+        }
+
+        if (now >= tactics.NextStrafeMilliseconds)
+        {
+            var chest = new BotPosition(target.X, target.Y + BotShotUtils.ImpactHeightOf(target.Stance, false), target.Z);
+            tactics.StrafeTarget = Random.Shared.NextDouble() < 0.3
+                ? destinations.ChooseStrafe(map, new BotPosition(body.X, body.Y, body.Z), chest, BotShotUtils.EyeHeightOf(body))
+                : null;
+            tactics.NextStrafeMilliseconds = now + Random.Shared.Next(StrafeMinimumMilliseconds, StrafeMaximumMilliseconds);
+        }
+
+        if (tactics.StrafeTarget is { } strafe && Reached(body, strafe, within: 200f))
+        {
+            tactics.StrafeTarget = null;
+        }
+
+        return tactics.StrafeTarget;
     }
 }

@@ -46,7 +46,7 @@ public static class StageSpawnRuleUtils
     /// <param name="map">The map's navigation data.</param>
     /// <param name="rule">The round's rule.</param>
     /// <returns>The placements, empty when the stage states none.</returns>
-    public static IReadOnlyList<BotPosition> Select(StageNavigationMap map, int rule)
+    public static IReadOnlyList<BotPosition> Select(BotNavigationMap map, int rule)
     {
         ArgumentNullException.ThrowIfNull(map);
 

@@ -50,6 +50,10 @@ public sealed partial class BotSimulationService
         }
 
         var now = Environment.TickCount64;
+
+        // A blow at the head the body survives puts it into a crouch, and any blow
+        // turns it on the player who landed it (`BotSimulationService.Crouch`).
+        NoteImpact(body, hit, shooterSlot, now);
         if (hit.IsKnockout)
         {
             // **The knock-out family is not one behaviour.** A tranquilliser sleeps

@@ -168,7 +168,12 @@ public static class DamageRecordUtils
             Math.Max(damage, 1),
             body[4],
             shooter is > 0 and < 24 ? shooter : null,
-            body[0]);
+            body[0])
+        {
+            Impact = body.Length >= BodyLength
+                ? (Tenths(body, 5), Tenths(body, 7), Tenths(body, 9))
+                : null,
+        };
     }
 
     /// <summary>
@@ -232,4 +237,8 @@ public static class DamageRecordUtils
 
         return body[1] == 0 ? DamageKind.StunStab : DamageKind.CriticalMelee;
     }
+
+    /// <summary>One signed little-endian word of wire tenths, in stage units.</summary>
+    private static float Tenths(ReadOnlySpan<byte> body, int offset) =>
+        (short)(body[offset] | (body[offset + 1] << 8)) * 10f;
 }

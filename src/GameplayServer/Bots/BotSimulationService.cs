@@ -7,11 +7,16 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// records report.
 /// </summary>
 /// <remarks>
-/// <b>Every rate here is the working-server capture's.</b> A bot walks a recorded
-/// track while no enemy is in range, stands and faces the enemy it takes, and
-/// writes a <c>0x47</c> fire beat about 1.3 times a second while engaged; a hit's
-/// damage word is a hundred-and-twenty-eighth of a health point. The walking
-/// belongs to <see cref="BotLocomotionService"/>.
+/// <b>A bot patrols the stage's floors, fights what it can see and ducks what is
+/// fired at its head.</b> It walks the extracted walk grid while it holds no
+/// enemy (<c>BotSimulationService.Targeting</c>), takes an enemy only when a line
+/// from its eye clears the stage's bullet collision, fires short bursts whose
+/// rounds land on a chance (<c>BotSimulationService.Firing</c>), side-steps while
+/// it fights (<c>BotSimulationService.Movement</c>) and crouches when shots pass
+/// near its head (<c>BotSimulationService.Crouch</c>). The <c>0x47</c> fire beat
+/// keeps the capture's 1.3 a second while engaged, and a hit's damage word is a
+/// hundred-and-twenty-eighth of a health point. The walking belongs to
+/// <see cref="BotLocomotionService"/>.
 /// </remarks>
 /// <param name="locomotion">Walks and places the bots.</param>
 /// <param name="destinations">Chooses the point a bot without an enemy patrols to.</param>
@@ -24,33 +29,25 @@ public sealed partial class BotSimulationService(
     ILogger<BotSimulationService> logger)
 {
     /// <summary>
-    /// Interval between one bot's hits, counted from the beat the last one landed
-    /// on: five seconds, which is the capture's rate once its bots' engagement is
-    /// taken out.
-    /// </summary>
-    /// <remarks>
-    /// <b>Measured, not copied.</b> The working capture writes 374 host-written hits
-    /// across its 640 s, one every 13.7 s for each of its eight bots; a room of
-    /// 2026-11-11 wrote 26 in 123 s, one every 33 s for each of its seven, because a
-    /// bot only lands a hit while an enemy is inside
-    /// <see cref="ShotRange"/> and that is a little over a third of its round. The
-    /// interval that lands at the recorded rate is therefore 13.7 s times that
-    /// fraction, five seconds — the twelve this host waited until now was a bot
-    /// firing a third as often as the working host's.
-    /// </remarks>
-    public const int ShotIntervalMilliseconds = 5_000;
-
-    /// <summary>
     /// Health points one bot hit takes: the capture's <c>0x11</c> hits mean a
     /// damage word of 6 400, which is 50 of an actor's 250.
     /// </summary>
     public const int ShotDamage = 50;
 
     /// <summary>
-    /// Distance a bot holds its trigger within: the capture's bots fire at 282 to
-    /// 6 043 units.
+    /// Distance a bot takes and fires on an enemy within. The working host's bots
+    /// fired at 282 to 6 043 units; a real player fires much further — the
+    /// capturing player's hits in <c>pcapng1</c> and <c>pcapng2</c> land at 4 200 to
+    /// 36 000, median 7 400 and 14 800 — so the reach is the player's, and the
+    /// chance a round lands falls with it (<see cref="BotMarksmanshipUtils.HitChance"/>).
     /// </summary>
-    public const float ShotRange = 6000f;
+    public const float ShotRange = 20000f;
+
+    /// <summary>
+    /// Distance beyond which a bot closes in on its enemy between bursts: past it a
+    /// round lands about one time in four or less.
+    /// </summary>
+    public const float AdvanceDistance = 12000f;
 
     /// <summary>
     /// Distance a bot keeps from its enemy: the capture's bots sit between 1 233 and
@@ -64,8 +61,6 @@ public sealed partial class BotSimulationService(
     /// </summary>
     public const int RespawnMilliseconds = 8000;
 
-    /// <summary>Interval between <c>0x47</c> fire beats while engaged: 1.3 a second.</summary>
-    public const int FireBeatIntervalMilliseconds = 750;
 
     /// <summary>Deaths the room owes the client a kill-feed record for.</summary>
     private readonly Queue<BotKill> kills = new();
@@ -197,76 +192,30 @@ public sealed partial class BotSimulationService(
             return new BotAdvance(body, false, null);
         }
 
-        // A bot's first shot is its own beat of the twelve seconds. A room that
-        // arms eight triggers on the same millisecond fires as one volley, which
-        // reads as the room shooting once and then nothing; the capture's bots fire
-        // apart.
+        // A room that arms every trigger on the same millisecond fires as one
+        // volley; the capture's bots fire apart, so each slot's first burst is
+        // offset by a little.
         if (body.NextShotMilliseconds == 0)
         {
-            body.NextShotMilliseconds = now + (bot.SessionSlot * 900L);
+            body.NextShotMilliseconds = now + (bot.SessionSlot * 150L);
         }
 
-        var target = ChooseTarget(bot, body, actors);
+        // A bot that took fire near its head keeps it down (`BotSimulationService.Crouch`).
+        UpdateCrouch(body, now);
+
+        // The enemy is one the bot can see (`BotSimulationService.Targeting`), and the
+        // rounds it fires land on a chance (`BotSimulationService.Firing`).
+        var target = ChooseTarget(bot, body, map, actors, now);
         BotShot? shot = null;
         var firing = false;
         if (target is null)
         {
             body.TargetSlot = BotBodyState.NoTarget;
+            body.Tactics.AcquiredSlot = BotBodyState.NoTarget;
         }
         else
         {
-            body.TargetSlot = target.SessionSlot;
-            // The state record names the point the hit lands on (BotShotUtils).
-            // The aim point wanders: a bot that wrote the same coordinates every beat
-            // was the perfect shot no capture shows (BotAimJitterUtils).
-            body.AimX = target.X - BotShotUtils.ImpactOffset + BotAimJitterUtils.Horizontal();
-            body.AimY = target.Y + BotShotUtils.BodyHeight + BotAimJitterUtils.Vertical();
-            body.AimZ = target.Z - BotShotUtils.ImpactOffset + BotAimJitterUtils.Horizontal();
-
-            // The trigger, not the hit: the capture holds the firing byte on seven
-            // beats in ten while an enemy is in range and lands hits far less often.
-            firing = canShoot
-                && BotEngagementUtils.Distance(body, target) <= ShotRange;
-
-            if (firing && now >= body.NextFireBeatMilliseconds)
-            {
-                body.ShotThisBeat = true;
-                body.NextFireBeatMilliseconds = now + FireBeatIntervalMilliseconds;
-            }
-
-            if (canShoot && BotBurstUtils.Ready(body, firing, now))
-            {
-                // Every round of a burst rides its own fire beat, which is what the
-                // recorded `0x47` records beside a run of hits are.
-                body.ShotThisBeat = true;
-
-                // The weapon's kind decides the record and the effect: a bullet or a
-                // dart can be a headshot, while a blade writes its own subtype.
-                var weaponKind = BotWeaponUseUtils.KindOf(body.Weapon);
-                var headshot = BotWeaponUseUtils.CanHeadshot(weaponKind)
-                    && BotShotUtils.RollHeadshot();
-                var damage = BotWeaponUseUtils.DamageOf(weaponKind, headshot);
-                var victim = target.IsBot
-                    ? Bodies().FirstOrDefault(other => other.SessionSlot == target.SessionSlot)
-                    : null;
-
-                // A blow a body can take, or a shot at one already down. The second is
-                // not a hit and is not written as one: the reference's records all name
-                // a living actor, and one written on a zero slot revives the body on the
-                // client, which then shoots an actor this host drops every bullet on
-                // (`BotShot.Landed`).
-                var landed = !target.IsBot || victim is { IsDead: false };
-                if (landed && victim is not null)
-                {
-                    ApplyBotShot(body, victim, weaponKind, damage, headshot, now);
-                }
-
-                shot = BotShotUtils.Build(body, target, damage, (byte)body.Weapon, headshot) with
-                {
-                    Kind = weaponKind,
-                    Landed = landed,
-                };
-            }
+            (firing, shot) = Engage(body, target, canShoot, now);
         }
 
         // A fire beat spends a round of the magazine the weapon pair reports.
@@ -311,87 +260,4 @@ public sealed partial class BotSimulationService(
     /// <summary>Forgets a bot's body, because the bot has left the room.</summary>
     /// <param name="botName">The bot that left.</param>
     public void Forget(string botName) => locomotion.Forget(botName);
-
-    /// <summary>
-    /// The enemy this bot holds: each of the capture's eight bots names four or
-    /// five different slots over its round, so its target is not one fixed index.
-    /// </summary>
-    /// <param name="bot">The bot choosing.</param>
-    /// <param name="body">Its body, which the distance is measured from.</param>
-    /// <param name="actors">Every actor in the room.</param>
-    /// <returns>The actor it holds, or <c>null</c> when the room holds no enemy.</returns>
-    /// <remarks>
-    /// <b>The enemy the fewest bots already hold comes first</b> — slot 2 of the
-    /// capture holds <c>8</c> for 190 records, <c>5</c> for 133 and <c>1</c> for
-    /// 69 — and only an enemy within <see cref="ShotRange"/> is taken at all.
-    /// </remarks>
-    private BotActorView? ChooseTarget(
-        BotParticipant bot,
-        BotBodyState body,
-        IReadOnlyList<BotActorView> actors)
-    {
-        if (bot.Team is not { } side)
-        {
-            return null;
-        }
-
-        var claims = Bodies()
-            .Where(other => other.SessionSlot != bot.SessionSlot)
-            .Select(other => other.TargetSlot)
-            .ToList();
-
-        // A bot sees what it faces: a new enemy only inside its notice angle, and the
-        // one it already holds while that one stays inside the wider tracking angle
-        // (`BotEngagementUtils.InView`).
-        return actors
-            .Where(actor => actor.SessionSlot != bot.SessionSlot && actor.Side != side
-                && BotEngagementUtils.Distance(body, actor) <= ShotRange
-                && BotEngagementUtils.InView(
-                    body,
-                    actor,
-                    actor.SessionSlot == body.TargetSlot
-                        ? BotEngagementUtils.TrackHalfAngle
-                        : BotEngagementUtils.NoticeHalfAngle))
-            .OrderBy(actor => claims.Count(claim => claim == actor.SessionSlot))
-            .ThenBy(actor => BotEngagementUtils.Distance(body, actor))
-            .ThenBy(actor => (actor.SessionSlot + 24 - bot.SessionSlot) % 24)
-            .FirstOrDefault();
-    }
-
-    /// <summary>
-    /// The point a bot walks to while it holds no enemy: the next point of its
-    /// patrol, which it takes when it arrives at the last one.
-    /// </summary>
-    /// <remarks>
-    /// <b>It walks a recorded track rather than its spawn</b> — slot 1 of the
-    /// working capture crosses <c>x 20750 → 25160</c> in twenty-one seconds — see
-    /// <see cref="BotPatrolRouteUtils"/>.
-    /// </remarks>
-    /// <param name="bot">The bot walking.</param>
-    /// <param name="body">Its body.</param>
-    /// <param name="map">Map the round plays.</param>
-    /// <param name="rule">The round's rule.</param>
-    /// <returns>The point it walks to.</returns>
-    private BotPosition Patrol(BotParticipant bot, BotBodyState body, int map, int rule)
-    {
-        var chosen = destinations.ChoosePatrol(map, bot.SessionSlot, body.PatrolIndex);
-        if (chosen.Position is not { } point)
-        {
-            return locomotion.PlacementOf(bot, map, rule);
-        }
-
-        var deltaX = point.X - body.X;
-        var deltaZ = point.Z - body.Z;
-        if ((deltaX * deltaX) + (deltaZ * deltaZ) > PatrolArrivalDistance * PatrolArrivalDistance)
-        {
-            return point;
-        }
-
-        body.PatrolIndex++;
-        return destinations.ChoosePatrol(map, bot.SessionSlot, body.PatrolIndex).Position ?? point;
-    }
-
-    /// <summary>Distance at which a patrol point counts as reached, in stage units.</summary>
-    private const float PatrolArrivalDistance = 600f;
-
 }
