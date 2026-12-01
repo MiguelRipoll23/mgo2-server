@@ -189,6 +189,13 @@ public sealed partial class ServerOptions
     /// </summary>
     public bool GameplayServerAutoAssignTeams { get; set; } = true;
 
+    /// <summary>
+    /// Whether teammates can hurt one another. Set writes the room's <c>Friendly Fire</c>
+    /// switch (<c>friendly-fire-enabled.pcapng</c>: bits <c>0x01</c> and <c>0x10</c> of the
+    /// room-settings word); clear leaves it off. On by default.
+    /// </summary>
+    public bool GameplayServerFriendlyFire { get; set; } = true;
+
     /// <summary>Display name of the account the gameplay server logs in with.</summary>
     public string GameplayServerAccountName { get; set; } = "server";
 

@@ -119,6 +119,7 @@ public static class MatchSettingsUtils
             // row carries what the wire can hold.
             LevelLimitTolerance = (short)Math.Clamp(options.GameplayServerLevelLimitTolerance, 0, byte.MaxValue),
             AutoAssign = options.GameplayServerAutoAssignTeams,
+            FriendlyFire = options.GameplayServerFriendlyFire,
 
             // Every weapon is offered. The 16 bytes at block 0xd5 are one lock bit
             // per item (1 = locked), and byte 0 bit 0 is the master enable, so all

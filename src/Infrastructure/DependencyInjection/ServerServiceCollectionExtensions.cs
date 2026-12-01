@@ -94,6 +94,11 @@ public static class ServerServiceCollectionExtensions
             {
                 options.GameplayServerAutoAssignTeams = parsedAutoAssignTeams;
             }
+            var friendlyFire = configuration.ReadText("GAMEPLAY_SERVER_FRIENDLY_FIRE");
+            if (bool.TryParse(friendlyFire, out var parsedFriendlyFire))
+            {
+                options.GameplayServerFriendlyFire = parsedFriendlyFire;
+            }
             options.GameplayServerAccountName = configuration.ReadText("GAMEPLAY_SERVER_ACCOUNT_NAME")
                 ?? options.GameplayServerAccountName;
             options.GameplayServerAccountPassword = configuration.ReadText("GAMEPLAY_SERVER_ACCOUNT_PASSWORD")

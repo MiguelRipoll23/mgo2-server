@@ -158,7 +158,8 @@ public sealed class MatchSettingsService(
         options.GameplayServerHostFlag0,
         options.GameplayServerHostFlag2,
         options.GameplayServerDeathmatchTickets,
-        (ushort)options.GameplayServerRoomTailWord);
+        (ushort)options.GameplayServerRoomTailWord,
+        options.GameplayServerFriendlyFire);
 
     /// <summary>
     /// The room's current SNE dog-tag count, body <c>0x8e</c>: the number Snake must
