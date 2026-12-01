@@ -142,6 +142,8 @@ public sealed partial class BotSimulationService
             return;
         }
 
+        // A blow wakes a body out of a magazine's catch: the stun's pose is the one drawn.
+        EndMagazineTrap(body);
         body.Stamina = ActorStaminaUtils.Spend(body.Stamina, points);
         body.LastStaminaRecoveryMilliseconds = now;
         body.StaminaRecoveryCredit = 0;
@@ -313,6 +315,8 @@ public sealed partial class BotSimulationService
             return false;
         }
 
+        // A wound or a death is drawn in its own pose, not the magazine's catch.
+        EndMagazineTrap(body);
         var change = ActorHealthUtils.Apply(body.Health, damage, takesWholeBar);
         body.Health = change.Health;
         if (!change.Fatal)

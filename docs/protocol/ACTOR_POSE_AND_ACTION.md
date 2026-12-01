@@ -68,7 +68,7 @@ recovering `E1 00`, lying `01 1C`.
 | `1E` | `01 1E` | a knife blow's lying animation | `stun-by-knife` |
 | `1F` | `21 1F`, `41 1F` | a punch or kick | `stun-by-hitting-and-kicking` (239 standing, 306 walking) |
 | `28` | `A1 28`, `81 28`, `A1 A8` | a crawl, and the armed crawl of the box | `hiding-and-moving-wearing-box` |
-| `30` | `41 30`, `A1 30`, `E1 30` | handing a magazine to a teammate | `magazine-to-teammate` t+27.81, 35.81, 36.81 |
+| `30` | `41 30`, `A1 30`, `E1 30` | caught by a magazine set on the floor: drawn to it, crouched over it, getting up | `magazine-to-teammate` slot 3 t+24.68, 27.84, 35.86 |
 | `33` | `21 33` | the thrower's CQC ground-throw wind-up | `stun-by-throwing-to-ground` from t+54.02 and 58.67 |
 | `35` | `01 35`, `61 35`, `E1 35` | the choke in a strangle | `stun-by-cqc-holding-strangling` |
 | `36` | `01 36`, `21 36`, `61 36` | the hold behind it | same capture |
@@ -90,7 +90,7 @@ ordinary crawl animation `0x28` with the armed bit, and putting the box away is
 the flag returning to `00`.
 
 The other captures that put their action in a record rather than a pose — chat
-macros, weapon switches, magazine handover, rolls/flips and device use — are
+macros, weapon switches, rolls/flips and device use — are
 indexed in [ACTION_CAPTURE_INDEX.md](ACTION_CAPTURE_INDEX.md).
 
 The forward roll is `81 81` for nine records into `21 01` and then `41 81`

@@ -139,7 +139,7 @@ public sealed partial class BotSimulationService(
             return new BotAdvance(body, false, null);
         }
         if (body.StunnedUntilMilliseconds != 0) { EndStun(body); }
-        if (AdvanceLanding(body, now)) { return new BotAdvance(body, false, null); }
+        if (AdvanceLanding(body, now) || AdvanceMagazineTrap(body, now)) { return new BotAdvance(body, false, null); }
 
         // A bot a client has grabbed stands where the grab put it: the hold is the
         // grabber's client's and the host's only part is to stop writing a body that

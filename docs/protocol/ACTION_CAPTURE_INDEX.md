@@ -16,7 +16,7 @@ bot-shaped records are the ones a simulated actor can reproduce.
 | `sending-chat-macros` | `0x1a58`, four bytes `[kind, slot, macro, 0x02]`; client kind `0x01`, host kind `0x02`; macro `0x00` idle | **Chat macro.** The client sends `01 <slot> <macro> 02`; the host confirms the same slot and macro as `02 <slot> <macro> 02` to the sender and broadcasts it to the room. The third byte is the macro/phrase index (measured `0x05`, `0x10` and others), not a slot and not a kill. There is no actor pose or state action. The same identifier's **two-byte** body `00 <count>` is the room count; only the four-byte body is the chat macro. `ChatMacroHandler` performs the confirmation. |
 | `hiding-and-moving-wearing-box` | weapon pair `09 14 00 00 00` boxed, `00 14 00 00 0F` after; pose `A1 A8` boxed crawl, `A1 28` crawl; item `176` (`C BOX A`) | **Cardboard box.** The box is the weapon pair's first byte, `0x09` (`WeaponPairUtils.CardboardBoxFlag`), not a separate item-box body or animation. The pose is the ordinary armed crawl, so a boxed actor crawls with `A1 A8`; it walks normally once the flag returns to `0x00`. |
 | `switching-between-weapons` | pairs `00 34 00 00 03` grenade, `00 14 00 00 0F` P90, `00 07 00 00 08` Five-seveN, `00 18 00 00 0F` M4; pose `21 12` / `01 12` | **Weapon switch.** The pair's weapon and ammo change and the upper body plays animation `0x12`; there is no state-action byte for it. The actor is otherwise idle. |
-| `magazine-to-teammate` | pair `00 45 00 00 <0..3>`; pose `41 30`, `A1 30`, `E1 30` | **Magazine handover.** The handover is animation `0x30` on the giver; the carried item is the magazine object's `0x45`, with its count in the ammo byte. No state action. |
+| `magazine-to-teammate` | placer: pair `00 45 00 00 <3..0>`, seventeen-byte `c1 08 … 00` / `01 09 … 00`; victims: `41 30` 3.17 s → `a1 30` to 11.18 s → `e1 30` to 12.18 s | **Magazine trap.** The placer sets a magazine on the floor with the SG mine's set-down pose, and the only record that says so is its magazine count falling by one. The magazine lies about 66 tenths in front of the placer on its heading; an actor of either side within about 120 tenths turns to it and plays `0x30` for 12.18 s without moving, keeping its weapon pair and `00 ff 00`. A magazine catches again but never the same actor twice. No damage record. `Bots/MagazineTrapUtils.cs`. |
 | `forward-roll-and-also-forward-roll-to-crouching` | pose `81 81` for nine records, then `21 01`; crouched finish `A1 02` then `61 00` | **Forward roll.** Animation `0x00` on the prone head, then the standing/crouched head; no action byte and no damage record. |
 | `backward-step-facing-forward` | pose `C1 01` one beat, then `C1 81` about 1.4 s | **Back-step.** A knocked-down head with animation `0x00`, not the `0x1A` stun; no damage record. |
 | `left-and-right-side-flip` | same `C1 01` → `C1 81` | **Side flip.** Identical pose signature to the back-step, and likewise no damage record; the evasion is not a stun. |
@@ -35,15 +35,16 @@ bot-shaped records are the ones a simulated actor can reproduce.
 
 ## What the captures say about bot behaviour
 
-- **Implemented for bots:** reload (`0x0B`), post-attack recovery (`0x48`), the
+- **Implemented for bots:** the magazine trap (a bot is caught by a magazine a
+  client sets down), reload (`0x0B`), post-attack recovery (`0x48`), the
   short stun and sleep poses, the corpse down body, hit reaction, firing and
   spawn.
 - **Player-side only in these captures:** chat macros, the cardboard box,
-  weapon switching, magazine handover, rolls, back-steps, side flips and
+  weapon switching, rolls, back-steps, side flips and
   grenade/device use. Their records name the joiner's own action and no host
   bot repeats them, so they are identified here but not invented as bot
   behaviour.
-- **Not a separate action:** the box flag, the weapon-switch animation, the
-  handover animation and the evasion poses all live in the existing position
+- **Not a separate action:** the box flag, the weapon-switch animation and the
+  evasion poses all live in the existing position
   or weapon-pair records. Adding an action enum for them would invent a field
   the capture does not carry.

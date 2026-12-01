@@ -108,6 +108,18 @@ public sealed partial class MatchScoreService
                 return true;
             }
 
+            // A team kill is the victim's death and nothing of the killer's
+            // (`MatchScoreService.Sides.cs`).
+            if (AreTeammatesLocked(killerSlot, victimSlot))
+            {
+                logger.LogDebug(
+                    "Player in slot {KillerSlot} killed its teammate in slot {VictimSlot}; the death is counted "
+                    + "and the kill is not",
+                    killerSlot,
+                    victimSlot);
+                return true;
+            }
+
             var killer = RowOf(killerSlot);
             killer.Kills++;
             killer.KillsKnown = true;

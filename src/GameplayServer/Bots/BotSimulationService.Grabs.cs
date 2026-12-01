@@ -91,6 +91,8 @@ public sealed partial class BotSimulationService
             return BotGrabOutcome.None;
         }
 
+        // A grab takes a body out of a magazine's catch; the hold writes the pose.
+        EndMagazineTrap(body);
         var opening = body.HeldBySlot != holder || body.HeldHead == 0;
         if (opening)
         {
