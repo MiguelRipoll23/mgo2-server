@@ -56,7 +56,7 @@ public static class BotIncomingFireUtils
     {
         ArgumentNullException.ThrowIfNull(position);
 
-        var eye = position.Stance is ActorStance.Standing or ActorStance.Walking ? StandingEye : LoweredEye;
+        var eye = position.Stance is ActorStance.Standing or ActorStance.Ready ? StandingEye : LoweredEye;
         return new BotPosition(position.X * 10f, (position.Y * 10f) + eye, position.Z * 10f);
     }
 

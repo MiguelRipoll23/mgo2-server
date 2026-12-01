@@ -21,8 +21,14 @@ public sealed partial class GameplayServerService
     /// </summary>
     /// <param name="message">The record as it arrived.</param>
     /// <param name="remoteAddress">Endpoint of the peer that wrote it.</param>
-    private void NoteCombatTickRecord(UdpMessage message, string remoteAddress)
+    /// <returns>
+    /// <c>true</c> when the record is a hit, which reaches the room through its echo
+    /// and is not relayed.
+    /// </returns>
+    private bool NoteCombatTickRecord(UdpMessage message, string remoteAddress)
     {
+        var answered = false;
+
         // A client's hit is a class-0x00 damage record: the identifier names the
         // victim's slot and the subtype says what the blow is — a body hit, a
         // headshot, a stun, a knife, CQC or a grenade's blast (`Combat.DamageRecordUtils`). The
@@ -39,6 +45,12 @@ public sealed partial class GameplayServerService
             // echo was then dropped as a hit on a corpse, so every killing headshot
             // was drawn as a body death.
             botActors.NoteDamageEcho(message.Type, message.Body, hit.Kind);
+
+            // **The echo is the room's copy of the hit, and the only one.** The
+            // working host writes a client's hit back about 0.18 s later, to the
+            // client and the room alike, and writes it nowhere sooner; relaying the
+            // record as well put every hit in front of the victim twice.
+            answered = true;
 
             // The two halves of the hit. A bot's body is the simulation's, and a
             // player's health is the actor writer's — which is the half that was
@@ -147,6 +159,8 @@ public sealed partial class GameplayServerService
                 }
             }
         }
+
+        return answered;
     }
 
     /// <summary>

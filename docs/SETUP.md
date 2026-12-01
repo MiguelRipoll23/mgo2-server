@@ -234,9 +234,13 @@ more — mode 6's blob is zeroed on disc, so it requires a memory dump from a ru
 
 ## Gotchas
 
-- **One RPCS3 instance at a time.** The game binds UDP `5730`; a second instance, including a stale
-  one, silently takes the port and the port check fails. Check with
-  `netstat -ano | findstr :5730` on Windows.
+- **Several clients on one machine need the patcher.** The game binds its peer-to-peer port (UDP
+  `5730`, `savemgo.ini` `[net] port`) and a second copy that binds the same one fails the port check
+  silently. Started through `patcher.exe`, each client is handed its own port — the configured one or
+  the next free one, `[clients] p2p_port_span` wide — and the shared locks and files are separated
+  (`mgo2-patcher` README, *Several clients*). Open that whole range inbound, and log each client in
+  with its own character: the room treats the same character joining twice as a rejoin. Without the
+  patcher, check for a stale copy holding the port with `netstat -ano | findstr :5730` on Windows.
 - **`probe-stun` must use host networking**, not published ports. Docker's UDP proxy rewrites reply
   source ports, and the source port is the entire mechanism the client classifies on. Already set
   in `compose.yaml`; do not "fix" it into a ports mapping.

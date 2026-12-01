@@ -99,8 +99,8 @@ public static class BotShotUtils
     /// <returns>The height above the victim's position, in stage units.</returns>
     public static float ImpactHeightOf(ActorStance stance, bool headshot) => stance switch
     {
-        ActorStance.Crouching => headshot ? 550f : CrouchedBodyHeight,
-        ActorStance.Prone or ActorStance.Crawling => headshot ? 300f : LoweredBodyHeight,
+        ActorStance.Crouching or ActorStance.Lowering => headshot ? 550f : CrouchedBodyHeight,
+        ActorStance.Prone => headshot ? 300f : LoweredBodyHeight,
         ActorStance.Lying or ActorStance.KnockedDown => headshot ? 250f : LoweredBodyHeight,
         _ => headshot ? HeadHeight : BodyHeight,
     };

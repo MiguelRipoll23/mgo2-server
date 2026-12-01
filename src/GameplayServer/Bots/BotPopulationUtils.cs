@@ -59,6 +59,9 @@ public static class BotPopulationUtils
             return configured > 0 ? Math.Min(configured, free) : free;
         }
 
-        return Math.Min(configured, capacity);
+        // A permanent population keeps its count only as far as the players leave
+        // room for it: a seat a player takes is never a bot's, so a joining player
+        // always finds one free rather than a room the client calls full.
+        return Math.Min(configured, Math.Max(0, capacity - humanCount));
     }
 }

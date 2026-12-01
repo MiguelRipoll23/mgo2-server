@@ -79,19 +79,15 @@ public sealed partial class BotPopulationService
         {
             var mode = BotOptionsUtils.PopulationMode(botOptions);
 
-            // A round that is playing keeps its bots, because taking one now removes
-            // an actor from a round the client is already in: its block stops being
-            // written the moment the population stops holding it. A fill is the
-            // exception, since it holds every seat the players are not in and the room
-            // can therefore be full when a player asks to enter — and a room the client
-            // reads as full is one it refuses. The bots between that player and its
-            // seat go here, before the answer names the population, and the seat they
-            // leave is the one the player takes.
-            if (roundState.IsOpen && mode != BotPopulationMode.Fill)
+            // **A joining player always gets a seat, in every mode and whether or not
+            // a round is playing.** The bot between that player and its seat goes here,
+            // before the answer names the room's list and count, because a room the
+            // client reads as full is one it cancels its join from. A bot taken out
+            // mid-round stops being written; that is the price of the player getting in.
+            if (roundState.IsOpen)
             {
                 logger.LogDebug(
-                    "A round is playing, so no bot gives up its seat for a joining player yet");
-                return false;
+                    "A round is playing; a bot still gives up its seat for the joining player");
             }
 
             var members = roster.Snapshot();

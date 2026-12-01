@@ -2,8 +2,8 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 
 /// <summary>
 /// The upper-body animation an actor's pose byte carries in its bits
-/// <c>0x02</c> to <c>0x40</c>, beside <see cref="ActorPoseUtils.ArmedBit"/> and
-/// <see cref="ActorPoseUtils.ActingBit"/>.
+/// <c>0x02</c> to <c>0x40</c>, beside <see cref="ActorPoseUtils.RunningBit"/> and
+/// <see cref="ActorPoseUtils.MovingBit"/>.
 /// </summary>
 /// <remarks>
 /// <para>

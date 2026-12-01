@@ -352,9 +352,10 @@ public sealed partial class GameplayServerService
                     // A client's hit and the actor its CQC hold names are the two tick
                     // records this host acts on rather than relays; the relay below writes
                     // them on to the room either way (`GameplayServerService.TickCombat.cs`).
-                    NoteCombatTickRecord(message, session.RemoteAddress);
+                    // A hit goes to the room through its echo instead.
+                    var answeredByEcho = NoteCombatTickRecord(message, session.RemoteAddress);
 
-                    if (session.Established)
+                    if (session.Established && !answeredByEcho)
                     {
                         logger.LogTrace(
                             "[{LogPrefix}] IN {RemoteAddress} relayed tick record 0x{MessageType:x4} " +

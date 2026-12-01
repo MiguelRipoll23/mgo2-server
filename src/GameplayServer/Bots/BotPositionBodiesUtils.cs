@@ -80,9 +80,10 @@ public static class BotPositionBodiesUtils
             return BuildStunned(body);
         }
 
-        // The head is the stance the capture writes for the same body: 0x21
-        // standing, 0x41 walking, 0xC1 the hit reaction — and the second byte's
-        // 0x81 says the actor is armed and acting rather than standing at ease.
+        // The head is the stance the capture writes for the same body: 0x21 at
+        // ease, 0x41 ready, 0xC1 the hit reaction — and the second byte's 0x81 says
+        // the body is moving at its full gait; a body that stands writes 0x00 there
+        // (`ActorPose`).
         // **A body that is not moving writes `21 00`, even while it aims and fires.**
         // The console reads that head to choose its CQC: every hold in the CQC
         // captures (`a1 1f`, `a1 23`, `c1 23`) is on a victim writing `21 00` — the
@@ -94,10 +95,10 @@ public static class BotPositionBodiesUtils
         // A crouched body is `61 00` (`switching-standing-crouching-prone`), at
         // ease like the standing `21 00`: only the walking head carries `81`.
         var stance = StanceOf(body);
-        var acting = stance is not (ActorStance.Standing or ActorStance.Crouching);
+        var moving = stance is not (ActorStance.Standing or ActorStance.Crouching);
         var position = new byte[BotActorRecordUtils.PositionBodyLength];
         position[0] = ActorPoseUtils.HeadOf(stance);
-        position[1] = ActorPoseUtils.FlagsOf(armed: acting, acting: acting);
+        position[1] = ActorPoseUtils.FlagsOf(running: moving, moving: moving);
         WriteCoordinates(position, body);
         return position;
     }
@@ -131,7 +132,7 @@ public static class BotPositionBodiesUtils
         }
 
         return body.Moving
-            ? ActorStance.Walking
+            ? ActorStance.Ready
             : ActorStance.Standing;
     }
 
@@ -155,8 +156,8 @@ public static class BotPositionBodiesUtils
             ? ActorPoseUtils.HeadOf(ActorStance.Lying)
             : ActorPoseUtils.HeadOf(ActorStance.KnockedDown);
         stunned[1] = ActorPoseUtils.FlagsOf(
-            armed: false,
-            acting: false,
+            running: false,
+            moving: false,
             animation: body.ThrownDown ? ActorAnimation.GroundThrow : ActorAnimation.Stun);
         WriteCoordinates(stunned, body);
         return stunned;
@@ -179,8 +180,8 @@ public static class BotPositionBodiesUtils
         var lying = new byte[BotActorRecordUtils.PositionBodyLength];
         lying[0] = ActorPoseUtils.HeadOf(ActorStance.Lying);
         lying[1] = ActorPoseUtils.FlagsOf(
-            armed: false,
-            acting: false,
+            running: false,
+            moving: false,
             animation: ActorAnimation.Sleep);
         WriteCoordinates(lying, body);
         return lying;
