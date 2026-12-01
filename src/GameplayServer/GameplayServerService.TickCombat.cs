@@ -16,8 +16,8 @@ namespace Mgo2Server.GameplayServer;
 public sealed partial class GameplayServerService
 {
     /// <summary>
-    /// Applies the two tick records that are the host's own business: a client's
-    /// hit, and the actor a client's CQC hold names.
+    /// Applies the tick records that are the host's own business: a client's hit,
+    /// the actor a client's CQC hold names, and a magazine a client sets down.
     /// </summary>
     /// <param name="message">The record as it arrived.</param>
     /// <param name="remoteAddress">Endpoint of the peer that wrote it.</param>
@@ -77,6 +77,16 @@ public sealed partial class GameplayServerService
             Bots.CqcGrabUtils.Read(message.Body) is { } grab)
         {
             NoteGrab(grab, remoteAddress);
+        }
+
+        // A magazine set on the floor is the client's weapon pair counting one fewer
+        // magazine, and nothing else on the wire. Where it lies, and which bots it
+        // catches, is this host's to work out (`Bots.MagazineTrapUtils`).
+        if (message.Flags == Bots.BotActorRecordUtils.WeaponPairAttributeClass
+            && roster.Find(remoteAddress)?.SessionSlot is { } placer and > 0)
+        {
+            var standing = positions.TryGet(remoteAddress, out var position) ? position : null;
+            botSimulation.NoteWeaponPair(placer, message.Body, standing);
         }
 
         // A client's CQC hold is its own state record and not a hit: the only thing

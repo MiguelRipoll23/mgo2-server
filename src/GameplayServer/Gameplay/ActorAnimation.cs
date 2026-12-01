@@ -85,10 +85,11 @@ public enum ActorAnimation : byte
     Crawl = 0x28,
 
     /// <summary>
-    /// Handing a magazine over: <c>41 30</c> walking, <c>A1 30</c> crawling,
-    /// <c>E1 30</c> recovering.
+    /// Caught by a magazine set on the floor: <c>41 30</c> drawn to it,
+    /// <c>A1 30</c> crouched over it, <c>E1 30</c> getting up. It is the victim's
+    /// pose and not the placer's (<c>Bots.MagazineTrapUtils</c>).
     /// </summary>
-    MagazineHandover = 0x30,
+    MagazineTrap = 0x30,
 
     /// <summary>The CQC throw-to-ground wind-up on the thrower: <c>21 33</c>.</summary>
     ThrowWindup = 0x33,

@@ -20,6 +20,7 @@ public sealed partial class BotSimulationService
     public void BeginRound()
     {
         kills.Clear();
+        ClearMagazines();
         locomotion.Reset();
     }
 }

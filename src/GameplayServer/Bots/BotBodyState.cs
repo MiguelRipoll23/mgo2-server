@@ -270,6 +270,12 @@ public sealed class BotBodyState
     /// </summary>
     public long ThrowStartedMilliseconds { get; set; }
 
+    /// <summary>
+    /// When a magazine on the floor caught this body, in monotonic milliseconds;
+    /// zero when none holds it (<see cref="MagazineTrapUtils"/>).
+    /// </summary>
+    public long MagazineTrapStartedMilliseconds { get; set; }
+
     /// <summary>The head byte of the last grab record that held this body.</summary>
     public byte LastGrabHead { get; set; }
 

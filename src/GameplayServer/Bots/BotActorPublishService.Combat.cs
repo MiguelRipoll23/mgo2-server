@@ -108,6 +108,7 @@ public sealed partial class BotActorPublishService
     {
         var records = new List<UdpMessage>();
         var views = await ActorViewsAsync(context, map, now);
+        PublishSidesToScore(rule);
 
         // The feeds due this beat. Each one is written inside its victim's turn — the
         // victim's zero, the feed, then the victim's block — because that is the order

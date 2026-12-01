@@ -86,10 +86,17 @@ public sealed partial class MatchScoreService
             recentKnockouts[(attackerSlot, victimSlot)] = now;
             var attacker = RowOf(attackerSlot);
             var victim = RowOf(victimSlot);
-            attacker.KnockoutsDealt++;
             victim.KnockoutsReceived++;
-            QueueScore(attackerSlot, attacker);
             QueueScore(victimSlot, victim);
+
+            // A team stun is the victim's knock-out and nothing of the attacker's
+            // (`MatchScoreService.Sides.cs`).
+            if (!AreTeammatesLocked(attackerSlot, victimSlot))
+            {
+                attacker.KnockoutsDealt++;
+                QueueScore(attackerSlot, attacker);
+            }
+
             logger.LogDebug(
                 "Player in slot {AttackerSlot} knocked out the player in slot {VictimSlot}; "
                 + "{Dealt} knock-out(s) dealt, {Received} received",
