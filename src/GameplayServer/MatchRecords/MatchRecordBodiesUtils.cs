@@ -84,10 +84,10 @@ public static class MatchRecordBodiesUtils
     /// game's own team ids: <c>2</c> team 0, <c>3</c> team 2, <c>1</c> drawn and
     /// <c>6</c> no result.
     /// </summary>
-    public const byte StateResultTeamZero = 2;
+    public const byte StateResultTeamZero = (byte)RoundResultCode.TeamZero;
 
     /// <summary>Result code of a round raw team <c>1</c> took; see <see cref="StateResultTeamZero"/>.</summary>
-    public const byte StateResultTeamOne = 3;
+    public const byte StateResultTeamOne = (byte)RoundResultCode.TeamOne;
 
     /// <summary>
     /// Result code of a round the orange side took: <c>4</c>, the same <c>2 + side</c>
@@ -103,10 +103,10 @@ public static class MatchRecordBodiesUtils
     /// <c>1</c> and <c>6</c>, which is why the ladder is read from its base rather
     /// than as a count of sides.
     /// </remarks>
-    public const byte StateResultTeamTwo = 4;
+    public const byte StateResultTeamTwo = (byte)RoundResultCode.TeamTwo;
 
-    /// <summary>Result code of a round nobody won.</summary>
-    public const byte StateResultDrawn = 1;
+    /// <summary>Result code of a round nobody won (<see cref="RoundResultCode.Drawn"/>).</summary>
+    public const byte StateResultDrawn = (byte)RoundResultCode.Drawn;
 
     /// <summary>
     /// Offset of the round's outcome within the operations state block.
