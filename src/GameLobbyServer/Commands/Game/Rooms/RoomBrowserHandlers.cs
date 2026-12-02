@@ -57,8 +57,8 @@ public sealed class GetGameListHandler(
             var hostOptions = game.Password.Length > 0 ? HostPasswordBit : 0;
 
             // A dedicated host's own room hosts without playing, so its roster
-            // counts the host's seat and not a participant. Reporting that seat
-            // would read as a room somebody is already in.
+            // holds the host's seat, which is not a participant. Reporting that
+            // seat would read as a room somebody is already in.
             var playerCount = Math.Min(
                 GameRosterUtils.ReportedParticipants(
                     game,

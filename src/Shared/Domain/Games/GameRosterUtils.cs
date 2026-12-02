@@ -3,10 +3,10 @@ using Mgo2Server.Shared.Persistence.Entities;
 namespace Mgo2Server.Shared.Domain.Games;
 
 /// <summary>
-/// What a room reports as the players in it, including its host.
+/// What a room reports as the players in it, excluding a dedicated host's seat.
 /// <para>
-/// A dedicated host's roster row is its host seat. It still counts as the room's
-/// first player so an empty dedicated room is listed as "1/8", not "0/8".
+/// A dedicated host's roster row is its host seat. It is not a player, so it is left
+/// out of the count and an empty dedicated room is listed as "0/16", not "1/16".
 /// </para>
 /// <para>
 /// The rule is about the room, not the row: it applies to a room named for a
@@ -33,11 +33,11 @@ public static class GameRosterUtils
     }
 
     /// <summary>
-    /// How many players a room reports, including a dedicated host's own seat.
+    /// How many players a room reports, without a dedicated host's own seat.
     /// </summary>
     /// <param name="room">Room being reported on.</param>
     /// <param name="rosterCount">Rows in the room's roster.</param>
     /// <returns>The number of players in the room.</returns>
     public static int ReportedParticipants(Game room, int rosterCount) =>
-        IsDedicatedHostRoom(room) ? Math.Max(DedicatedHostRosterSlots, rosterCount) : rosterCount;
+        IsDedicatedHostRoom(room) ? Math.Max(0, rosterCount - DedicatedHostRosterSlots) : rosterCount;
 }
