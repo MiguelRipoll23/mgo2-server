@@ -35,7 +35,20 @@ public sealed record RosterRecord(ushort Type, byte[] Body, byte Ordinal = 0);
 /// none — a player in the third role, one the client reported as 0xFE, or one the
 /// room has a row for not at all.
 /// </param>
-public sealed record LobbyTeamSlot(byte Slot, short? Team);
+public sealed record LobbyTeamSlot(byte Slot, short? Team)
+{
+    /// <summary>
+    /// The player's role in the round, written in the role array (<c>0x86</c>):
+    /// <c>null</c> for an ordinary player (<c>0x07</c>), <c>0</c> for Sneaking's Snake.
+    /// </summary>
+    /// <remarks>
+    /// The host's team placement (ELF <c>0x7A3728</c>) stores each player's side and
+    /// role and publishes the two per-slot tables on channels <c>0x85</c> and
+    /// <c>0x86</c>; Sneaking's own check (<c>0x7A9038</c>) gives the Snake side
+    /// <c>2</c> and role <c>0</c>.
+    /// </remarks>
+    public byte? Role { get; init; }
+}
 
 /// <summary>
 /// One skill a player's loadout record carries: the identifier the replay

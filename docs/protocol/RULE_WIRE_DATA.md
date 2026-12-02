@@ -429,6 +429,12 @@ The server's current per-rule behavior is narrower than the protocol:
 | round end | clock or TDM/DM ticket | objectives not host-visible; clock uses score |
 | result | `state[2]`/`state[3]` | side/drawn/no-result only |
 
+**Superseded in part by [`RULE_HOST_OBJECTIVES.md`](RULE_HOST_OBJECTIVES.md):** the
+host now owns the carried targets (`00 <slot>` on operations `+2`/`+3`), writes the
+holder bytes, Capture's clocks and the `0x04` feed, steps Base's gauges, and ends
+CAP, RES, TSNE, BASE and BOMB rounds on their own judges. The rows above describe
+the host before that change.
+
 The server's run does carry the room's rotation and state; it does not need a new
 packet type to add a rule. It needs the rule's **values** and **optional records**,
 which is why the gaps above are data/behavior gaps rather than transport gaps.

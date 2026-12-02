@@ -31,12 +31,19 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="roster">The room's roster, which holds every player's slot.</param>
 /// <param name="match">This host's own room, whose rows name the sides.</param>
 /// <param name="gameService">The games domain's service, which owns those rows.</param>
+/// <param name="bots">The bots' sides.</param>
+/// <param name="matchSettings">The room's rotation, which names the round's rule.</param>
+/// <param name="roundState">The round being played, whose rule it is.</param>
+/// <param name="sneaking">Sneaking's rule, which seats the Snake on the third side.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbySlotService(
     RoomRosterService roster,
     MatchService match,
     GameService gameService,
     BotSideService bots,
+    Match.MatchSettingsService matchSettings,
+    MatchRecords.MatchRoundStateService roundState,
+    Rules.SneakingRuleService sneaking,
     ILogger<LobbySlotService> logger)
 {
     /// <summary>
@@ -82,6 +89,14 @@ public sealed class LobbySlotService(
         }
 
         slots.AddRange(bots.TeamSlots);
+
+        // Sneaking seats one player as Snake, on raw side 2 with role 0, in every
+        // table built from this read (Rules.SneakingRuleService).
+        var rule = roundState.RoundSettings?.Rule ?? matchSettings.CurrentRule;
+        slots = sneaking.Apply(
+            slots,
+            rule == Match.MatchRuleUtils.Sneaking,
+            [.. members.Where(member => !member.IsBot).Select(member => member.SessionSlot)]);
 
         logger.LogDebug(
             "Match {GameIdentifier}: the lobby-slot arrays name {PlayerCount} player(s) in slot(s) {Slots}; "

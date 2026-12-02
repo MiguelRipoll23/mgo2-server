@@ -31,6 +31,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="roundState">The room's round, which holds the result once it ends.</param>
 /// <param name="publisher">Writer of the scoreboard the winning side's step goes out on.</param>
 /// <param name="sequences">The streams the result writes take their fourth bytes from.</param>
+/// <param name="ruleVerdicts">The verdict the round's own rule gives its clock's end.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchResultService(
     MatchScoreService score,
@@ -39,6 +40,7 @@ public sealed partial class MatchResultService(
     MatchSettingsService matchSettings,
     ScoreboardPublishService publisher,
     MatchRecordSequenceService sequences,
+    Rules.RuleClockVerdictService ruleVerdicts,
     ILogger<MatchResultService> logger)
 {
     /// <summary>

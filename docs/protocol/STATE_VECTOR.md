@@ -266,7 +266,7 @@ reporting. The earlier reading as a set of the room's own objectives is cleared.
 | `state[40..41]` | the two objective holders; `0x3f` for a dropped objective, otherwise `value & 0x3f` is the slot and `& 0x40` a flag. The parser's table reads `0xff` as "nobody", and a live working server writes `ff ff ff ff` across `state[40..43]` (`working-server-log`, clock `0x03dd`); `briefing-then-solo-game` writes `0x1e`, which is **slot 30 of a 24-slot table** and so names nobody. This host wrote `0x1e` and now writes `0xff` |
 | `state[42..43]` | the two capture clocks, `0xff` in every non-Capture room and `0x1e` in `briefing-then-solo-game` — the same four bytes as the holders above, which is why this host writes one value at `state[40..43]`. **A wrong holder is the first thing to check when a client's score HUD stays empty**: `myserver` carried `1e 1e 1e 1e` through a whole 5-minute round while the live working server carried `ff ff ff ff` |
 | `state[44]` | `0x18` in five captures, `1` in the sixth — moves with the briefing seconds limit at `state[57..60]` |
-| `state[57..84]` | the briefing seconds limit is `0x3c` in five captures and `0x28` in the sixth; 4 bytes in five, 28 in the 30-minute room |
+| `state[57..84]` | the briefing seconds limit is `0x3c` in five captures and `0x28` in the sixth; 4 bytes in five, 28 in the 30-minute room. **Corrected:** vector 61–84 (write offsets 63–86) are Sneaking Capture's 24 per-player timers, 60 s each, and `mgo2-game2` is a Sneaking Capture round (`RULE_HOST_OBJECTIVES.md` §7.6) |
 | `state[87..88]` | the round clock, little-endian, 125 ms units |
 
 `state[87..88]` also carries a second, unrelated reading: an `0x02` write at

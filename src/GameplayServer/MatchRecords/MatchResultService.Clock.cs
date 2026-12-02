@@ -42,6 +42,18 @@ public sealed partial class MatchResultService
     /// <returns>The result code, or <c>null</c>.</returns>
     public async Task<byte?> ClockResultAsync(CancellationToken cancellationToken = default)
     {
+        // A rule with an objective decides its own time-up — Capture's clocks,
+        // Rescue's GA-KO, Base's holdings, a free-for-all's code 1 — and that is
+        // the verdict the client's own judge would have written (Rules.RuleJudgeUtils).
+        if (ruleVerdicts.For(roundState.RoundNumber) is { } ruled)
+        {
+            logger.LogInformation(
+                "The round's clock ran out and its rule decides it: {Description}; result {Result}",
+                ruled.Description,
+                ruled.ResultCode);
+            return ruled.ResultCode;
+        }
+
         var slots = await lobbySlots.ReadAsync(cancellationToken);
         if (roundState.RoundSettings is { Tickets: int tickets } && tickets > 0)
         {

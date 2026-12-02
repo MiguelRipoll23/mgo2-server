@@ -98,6 +98,20 @@ public static class PeerCommandHandlerRegistration
         {
             registry.Register<OperationsStreamHandler>(identifier);
         }
+
+        // A carried target's object: a peer's request to take it, or its release,
+        // which the round's rule answers (Rules.RuleEngineService).
+        foreach (var identifier in Rules.RuleRecordBodiesUtils.TargetIdentifiers)
+        {
+            registry.Register<TargetObjectHandler>(identifier);
+        }
+
+        // The placed-devices object, where a peer's record of Bomb's defuse travels;
+        // every record on it is still relayed as before.
+        foreach (var identifier in BombDeviceHandler.Identifiers)
+        {
+            registry.Register<BombDeviceHandler>(identifier);
+        }
     }
 
     /// <summary>
@@ -125,6 +139,8 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<ChatMacroHandler>();
         services.AddSingleton<PlayerVitalsHandler>();
         services.AddSingleton<OperationsStreamHandler>();
+        services.AddSingleton<TargetObjectHandler>();
+        services.AddSingleton<BombDeviceHandler>();
         return services;
     }
 }

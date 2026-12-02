@@ -115,6 +115,18 @@ builder.Services.AddSingleton<BotLocomotionService>();
 builder.Services.AddSingleton<BotPauseService>();
 builder.Services.AddSingleton<BotSimulationService>();
 builder.Services.AddSingleton<BotActorPublishService>();
+// The round's rule: the carried targets, Capture's clocks, Base's gauges and each
+// rule's judge. It ticks on the actor writer's room beat and its records ride it.
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleClockVerdictService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleParticipantService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.ObjectiveTargetService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseCaptureService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseDestabilizerService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RaceRuleService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingCaptureRuleService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BombRuleService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleEngineService>();
 builder.Services.AddSingleton<BotPauseGrpcService>();
 builder.Services.AddSingleton<PeerCommandRegistry>();
 // The peer command handlers are registered beside the types their messages are
