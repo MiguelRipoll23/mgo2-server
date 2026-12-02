@@ -101,6 +101,29 @@ public sealed partial class MatchRecordService
                     generation.Operations);
             }
 
+            // **A round's streams are this peer's only once its own run has opened
+            // them.** The room opens a round for everyone at once, but each peer's
+            // open — confirmation, transfers, state write, pair, echo, run — takes
+            // about three seconds of its own. The client builds the round's channel
+            // state, which expects `00`, only when it enters the round
+            // (`register_p2p_channel_record` 0x261ab0 → `P2P_ChannelStateInit`
+            // 0x26b178), and a record that reaches it before then is refused and
+            // its value lost. Beating the new set from the open put the class-bit
+            // clock at `0x9a54/00`, the clock at `0x1a54/01` and the item-box group
+            // ahead of the state write (`/02`) and the run (`/03`…) for both clients
+            // of the 2026-12-02 15:35:00 round 2. Whichever client had not entered
+            // yet refused them, read a hole in front of its run and never showed
+            // weapon selection. The reference writes nothing on a round's
+            // operations stream before its state write takes `00`, and round 1 here
+            // already waits for the run (MatchRecordService); so does every round
+            // after it. The frame index is not advanced, so the beat starts on the
+            // run exactly as the first round's does.
+            if (roundState.IsOpen && !roundState.HasRunWritten(session))
+            {
+                await period.WaitForNextTickAsync();
+                continue;
+            }
+
             // **A briefing's stretch is not this beat's, and writing it is what
             // loses the round behind it.** The set a round plays under is the
             // peer's only while that round or its screens run
