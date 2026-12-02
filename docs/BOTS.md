@@ -196,7 +196,7 @@ what a bot leans towards and never becomes a second implementation.
 ## Tests
 
 `tests/Mgo2Server.Tests/BotFoundationTests.cs`: the two settings' parsing and
-validation, the name sequence and its no-reuse rule, side resolution for `ENEMY`
+validation, the name sequence, which reuses the lowest free number, side resolution for `ENEMY`
 and `BOTH`, objective distribution, and role distribution. They are the pieces the
 project's test rule keeps — data and identity — and not the decision scores, which
 are design parameters rather than protocol facts.

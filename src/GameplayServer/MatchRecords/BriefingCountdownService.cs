@@ -61,6 +61,7 @@ public sealed partial class BriefingCountdownService(
     MatchRoundStateService roundState,
     Rooms.BriefingStateService briefingStates,
     Match.MatchSettingsService matchSettings,
+    Rooms.BotSeatAnnouncementService seats,
     MatchRecordSequenceService sequences,
     ILogger<BriefingCountdownService> logger)
 {
@@ -194,6 +195,10 @@ public sealed partial class BriefingCountdownService(
                 // The next round's objective points ride with the countdown, which
                 // is the one thing this host writes through a briefing.
                 await PublishCustomPointsAsync(context);
+
+                // A seat a player left and a bot took is named to this peer on the tick
+                // it changes hands, while the briefing is still on its screen.
+                await seats.AnnounceAsync(context);
             }
             catch (Exception exception)
             {

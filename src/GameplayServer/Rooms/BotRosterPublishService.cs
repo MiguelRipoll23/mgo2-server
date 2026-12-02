@@ -46,12 +46,18 @@ public sealed class BotRosterPublishService(
     /// </summary>
     /// <param name="added">The members the fill just seated, as the roster holds them.</param>
     /// <param name="cancellationToken">Token that cancels the loadout read.</param>
+    /// <param name="takeOrdinal">
+    /// Where each record's ordinal comes from; the room's exchange counter when omitted, and a
+    /// single peer's own stream when the records are written to that peer alone.
+    /// </param>
     /// <returns>The records in send order, each with the ordinal it takes.</returns>
     public async Task<List<RosterRecord>> BuildAsync(
         IReadOnlyList<RosterMember> added,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<byte>? takeOrdinal = null)
     {
         ArgumentNullException.ThrowIfNull(added);
+        takeOrdinal ??= roster.TakeRunOrdinal;
 
         var records = new List<RosterRecord>((added.Count * 2) + 2);
         foreach (var member in added.OrderBy(member => member.RosterIndex))
@@ -61,18 +67,18 @@ public sealed class BotRosterPublishService(
             records.Add(new RosterRecord(
                 UdpCommandConstants.RoomRecord,
                 member.BuildRecord(includeEndpointPairs: false),
-                roster.TakeRunOrdinal()));
+                takeOrdinal()));
         }
 
         records.Add(new RosterRecord(
             UdpCommandConstants.RoomRecord,
             PlayerProfileRecordUtility.BuildRosterClose(),
-            roster.TakeRunOrdinal()));
+            takeOrdinal()));
 
         records.Add(new RosterRecord(
             UdpCommandConstants.RoomRecord,
             RoundStateBodiesUtils.JoinPlayerCountBody((byte)(roster.JoinerCount + 1)),
-            roster.TakeRunOrdinal()));
+            takeOrdinal()));
 
         var seats = added.Select(member => member.SessionSlot).ToHashSet();
         var room = await loadouts.ReadAsync(cancellationToken);
@@ -81,7 +87,7 @@ public sealed class BotRosterPublishService(
             records.Add(new RosterRecord(
                 UdpCommandConstants.RoomRecord,
                 burst.BuildLoadoutBody(loadout),
-                roster.TakeRunOrdinal()));
+                takeOrdinal()));
 
             // The gear body behind the loadout, as the burst writes it for a player
             // seated at the join: a bot's loadout names its face, and this one
@@ -93,7 +99,7 @@ public sealed class BotRosterPublishService(
                     loadout.Appearance,
                     PlayerGearBodiesUtils.PlayerStats.None,
                     loadout.Level),
-                roster.TakeRunOrdinal()));
+                takeOrdinal()));
 
             // The per-slot settings header, which is the record that gives a client
             // a player at a slot: `0b <slot> 02 00 … 10 00 fe ff`, the twenty-five
@@ -107,7 +113,7 @@ public sealed class BotRosterPublishService(
             records.Add(new RosterRecord(
                 UdpCommandConstants.RoomRecord,
                 SettingsHeaderBodiesUtils.BuildJoin((byte)(loadout.Slot + 1)),
-                roster.TakeRunOrdinal()));
+                takeOrdinal()));
         }
 
         return records;

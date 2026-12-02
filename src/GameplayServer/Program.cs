@@ -87,6 +87,7 @@ builder.Services.AddSingleton<TeamArrayService>();
 builder.Services.AddSingleton<BotIdentityService>();
 builder.Services.AddSingleton<BotCharacterService>();
 builder.Services.AddSingleton<BotRosterPublishService>();
+builder.Services.AddSingleton<BotSeatAnnouncementService>();
 builder.Services.AddSingleton<BotTeamAssignmentService>();
 builder.Services.AddSingleton<BotRoleAssignmentService>();
 builder.Services.AddSingleton<BotObjectiveService>();

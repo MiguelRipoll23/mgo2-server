@@ -5,23 +5,18 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The counter only moves forward, until one byte runs out.</b> A released
-/// number is never handed out again, so two bots cannot hold one name however
-/// often the population changes:
-/// a re-used <c>BOT-01</c> is a name a client may still be showing for the bot
-/// that left, and a room whose roster says one thing and whose array says another
-/// is the same class of fault as a duplicated slot. The names therefore run
-/// <c>BOT-01</c>, <c>BOT-02</c>, … across the process's whole life, and a restart
-/// begins again at one because the room begins again too.
+/// <b>A name is the lowest number no active bot holds.</b> A seat a bot gave up is
+/// filled by the name it had: when a player takes <c>BOT-15</c>'s seat and later
+/// leaves, the bot that fills it is <c>BOT-15</c> again and not <c>BOT-16</c>. A
+/// client that still shows the old bot is told it is gone before the new one is
+/// named (<see cref="Rooms.BotSeatAnnouncementService"/>), so a reused name never
+/// meets its predecessor. A room that empties starts over at one.
 /// </para>
 /// <para>
-/// <b>The number is a wire byte, so the sequence stops at 255 and reuses free
-/// ones.</b> A bot's roster entry carries its number at <c>0x04</c>, <c>0x05</c>,
-/// <c>0x07</c> and in the low byte of its character id, and a number past
-/// <c>0xff</c> would truncate into those bytes — the entry would key on a bot it
-/// is not. Past 255 the sequence therefore takes the lowest number no active bot
-/// holds (<see cref="NextFreeNumber"/>), which a room that resets when it empties
-/// rarely reaches and which still never collides with a live bot.
+/// <b>The number is a wire byte, so the sequence stops at 255.</b> A bot's roster
+/// entry carries its number at <c>0x04</c>, <c>0x05</c>, <c>0x07</c> and in the low
+/// byte of its character id, and a number past <c>0xff</c> would truncate into
+/// those bytes — the entry would key on a bot it is not.
 /// </para>
 /// <para>
 /// <b>Uniqueness is still checked rather than assumed.</b> <see cref="Allocate"/>
@@ -42,7 +37,6 @@ public sealed class BotIdentityService
 
     private readonly Lock gate = new();
     private readonly HashSet<string> activeNames = [];
-    private int lastNumber;
 
     /// <summary>
     /// Names of the bots that currently hold one, in no order.
@@ -87,25 +81,17 @@ public sealed class BotIdentityService
                     $"The bot name '{name}' is already active; a name is handed out once.");
             }
 
-            lastNumber = number;
             return new BotIdentity(name, number);
         }
     }
 
     /// <summary>
-    /// The number the next bot takes: one past the last, or — once the sequence
-    /// has run past the byte a roster entry carries — the lowest number no active
-    /// bot holds.
+    /// The number the next bot takes: the lowest no active bot holds.
     /// </summary>
     /// <returns>A number from 1 to 255 that no active bot's name carries.</returns>
     /// <exception cref="InvalidOperationException">Every number of the byte is held.</exception>
     private int NextFreeNumber()
     {
-        if (lastNumber < byte.MaxValue)
-        {
-            return lastNumber + 1;
-        }
-
         for (var number = 1; number <= byte.MaxValue; number++)
         {
             if (!activeNames.Contains(NameForNumber(number)))
@@ -124,7 +110,6 @@ public sealed class BotIdentityService
         lock (gate)
         {
             activeNames.Clear();
-            lastNumber = 0;
         }
     }
 

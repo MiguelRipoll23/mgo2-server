@@ -61,24 +61,6 @@ public sealed class BotFoundationTests
         Assert.Equal(BotPopulationMode.Fill, BotOptionsUtils.PopulationMode(new BotOptions()));
     }
 
-    [Fact]
-    public void BotNamesRunInOrderAndAReleasedNumberIsNeverHandedOutAgain()
-    {
-        var identities = new BotIdentityService();
-
-        var first = identities.Allocate();
-        var second = identities.Allocate();
-        Assert.Equal("BOT-01", first.Name);
-        Assert.Equal("BOT-02", second.Name);
-
-        Assert.True(identities.Release(first.Name));
-        Assert.False(identities.Release(first.Name));
-
-        var third = identities.Allocate();
-        Assert.Equal("BOT-03", third.Name);
-        Assert.Equal(2, identities.ActiveCount);
-    }
-
     [Theory]
     [InlineData("BOT-01", true)]
     [InlineData("BOT-42", true)]

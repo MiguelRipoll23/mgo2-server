@@ -1,0 +1,140 @@
+using Mgo2Server.GameplayServer.MatchRecords;
+using Mgo2Server.Shared.Constants;
+using Mgo2Server.Shared.Types;
+using Microsoft.Extensions.Logging;
+
+namespace Mgo2Server.GameplayServer.Rooms;
+
+/// <summary>
+/// Tells a peer already in the room that a seat it knows by one name is now held by another:
+/// the player who left is taken out of its table and the bot that took the seat is named.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>A client reads a seat's name from the roster entry it was given and never again.</b> A
+/// player who leaves is not announced to the peers that stay, and the bot the fill seats in the
+/// freed slot between rounds is named only to a peer that reports afterwards
+/// (<c>JoinReportHandler.AnnounceBotsAsync</c>). A peer that was in the room throughout kept the
+/// leaver's entry at that slot, so the bot played under the leaver's character name.
+/// </para>
+/// <para>
+/// Each peer is told once per change, against what it was last told: its table is noted when its
+/// bot writer starts and again at each round it is served, and a slot whose occupant is no longer
+/// the one noted is vacated with the records the working host writes for a bot that gives a seat
+/// up (<see cref="RoomSeatVacatedBodiesUtils"/>) and, when a bot holds it now, named with the
+/// entry, close, count and loadout a fill appends (<see cref="BotRosterPublishService"/>).
+/// </para>
+/// </remarks>
+/// <param name="roster">The room's roster, which holds who sits where.</param>
+/// <param name="publication">Builder of the records that name bots.</param>
+/// <param name="sequences">Source of the ordinals a record to one peer takes.</param>
+/// <param name="logger">Logger of this service.</param>
+public sealed class BotSeatAnnouncementService(
+    RoomRosterService roster,
+    BotRosterPublishService publication,
+    MatchRecordSequenceService sequences,
+    ILogger<BotSeatAnnouncementService> logger)
+{
+    private readonly Lock gate = new();
+    private readonly Dictionary<PeerSession, Dictionary<byte, Occupant>> told = [];
+
+    /// <summary>Notes the table a peer holds now, without writing anything.</summary>
+    /// <param name="session">Session of the peer.</param>
+    public void Note(PeerSession session)
+    {
+        var table = Table();
+        lock (gate)
+        {
+            told[session] = table;
+        }
+    }
+
+    /// <summary>Forgets a peer that has gone.</summary>
+    /// <param name="session">Session of the peer.</param>
+    public void Forget(PeerSession session)
+    {
+        lock (gate)
+        {
+            told.Remove(session);
+        }
+    }
+
+    /// <summary>
+    /// Writes the seat changes a peer has not been told, then notes the table it now holds.
+    /// </summary>
+    /// <param name="context">Context the records are written through.</param>
+    public async Task AnnounceAsync(PeerContext context)
+    {
+        var current = Table();
+        Dictionary<byte, Occupant>? previous;
+        lock (gate)
+        {
+            told.TryGetValue(context.Session, out previous);
+            told[context.Session] = current;
+        }
+
+        if (previous is null)
+        {
+            return;
+        }
+
+        // A slot is vacated when the occupant this peer was told is gone and no player
+        // holds it now: a player who joined into it was announced by the join itself.
+        // A slot a bot holds that this peer was not told of is named, whether the seat
+        // was empty or held by the player who left.
+        var vacated = previous
+            .Where(seat => (!current.TryGetValue(seat.Key, out var now) || now != seat.Value)
+                && (!current.TryGetValue(seat.Key, out now) || now.IsBot))
+            .Select(seat => seat.Key)
+            .ToList();
+        var named = current
+            .Where(seat => seat.Value.IsBot
+                && (!previous.TryGetValue(seat.Key, out var was) || was != seat.Value))
+            .Select(seat => seat.Key)
+            .ToList();
+        var changed = vacated.Union(named).OrderBy(slot => slot).ToList();
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        var run = new List<RosterRecord>();
+        foreach (var slot in vacated.Order())
+        {
+            var seat = new VacatedSeat(slot, slot);
+            run.Add(Record(RoomSeatVacatedBodiesUtils.RosterEntry(seat)));
+            run.Add(Record(RoomSeatVacatedBodiesUtils.Close(seat)));
+        }
+
+        var seated = roster.Snapshot()
+            .Where(member => member.IsBot && named.Contains(member.SessionSlot))
+            .OrderBy(member => member.RosterIndex)
+            .ToList();
+        if (seated.Count > 0)
+        {
+            run.AddRange(await publication.BuildAsync(
+                seated,
+                CancellationToken.None,
+                () => sequences.Take(UdpCommandConstants.RoomRecord)));
+        }
+
+        await RosterRunSendUtils.SendAsync(context, run);
+        logger.LogInformation(
+            "UDP {LocalPort}: {RemoteAddress} is told slot(s) {Slots} changed hands, naming {BotCount} bot(s)",
+            context.LocalPort,
+            context.Remote,
+            string.Join(", ", changed),
+            seated.Count);
+    }
+
+    private RosterRecord Record(byte[] body) =>
+        new(UdpCommandConstants.RoomRecord, body, sequences.Take(UdpCommandConstants.RoomRecord));
+
+    private Dictionary<byte, Occupant> Table() =>
+        roster.Snapshot()
+            .Where(member => member.SessionSlot > 0)
+            .GroupBy(member => member.SessionSlot)
+            .ToDictionary(group => group.Key, group => new Occupant(group.First().Name, group.First().IsBot));
+
+    private sealed record Occupant(string Name, bool IsBot);
+}

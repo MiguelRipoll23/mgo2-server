@@ -54,6 +54,7 @@ public sealed partial class BotActorPublishService(
     MatchResultService results,
     MatchStartRunService matchStart,
     Rooms.TeamArrayService teamArrays,
+    Rooms.BotSeatAnnouncementService seats,
     MatchRecordSequenceService sequences,
     ILogger<BotActorPublishService> logger)
 {
@@ -81,6 +82,7 @@ public sealed partial class BotActorPublishService(
             "UDP {LocalPort}: writing the room's bot actors to {RemoteAddress} while its rounds play",
             context.LocalPort,
             context.Remote);
+        seats.Note(context.Session);
         _ = RunAsync(context);
     }
 
@@ -157,6 +159,7 @@ public sealed partial class BotActorPublishService(
                 // (`02 08 00 02`, `00 0f`); the one this host wrote — a two-byte
                 // `00 <slot>` per member, ordinal in the flags — took every player off
                 // the client's screen the moment the round opened.
+                await seats.AnnounceAsync(context);
                 await AnnounceRoundStateAsync(context);
 
                 using var period = new PeriodicTimer(TimeSpan.FromMilliseconds(TickMilliseconds));
@@ -229,6 +232,7 @@ public sealed partial class BotActorPublishService(
             }
 
             ForgetBeatCursor(session);
+            seats.Forget(session);
         }
     }
 
