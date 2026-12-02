@@ -56,6 +56,7 @@ public sealed partial class BotActorPublishService(
     Rooms.TeamArrayService teamArrays,
     Rooms.BotSeatAnnouncementService seats,
     MatchRecordSequenceService sequences,
+    Rules.RuleEngineService rules,
     ILogger<BotActorPublishService> logger)
 {
     /// <summary>Milliseconds between bot actor frames on the match beat.</summary>

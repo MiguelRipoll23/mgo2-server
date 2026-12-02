@@ -82,6 +82,16 @@ public sealed partial class BotActorPublishService
                 || now - lastBeatMilliseconds >= BeatSpacingMilliseconds)
             {
                 var records = await BuildActorRecordsAsync(context, map, rule, generation, now, allowCombat);
+
+                // The round's rule advances on the same beat and its records ride
+                // it, so every peer reads an objective's change in the same frame
+                // (Rules.RuleEngineService).
+                var (ruleRecords, ruleScore) = await rules.TickAsync(generation, map, rule, now, allowCombat);
+                records.AddRange(ruleRecords);
+                if (ruleScore)
+                {
+                    NoteScoreChanged();
+                }
                 beats.Add(new RoomBeat(++beatNumber, phase, records));
                 lastBeatMilliseconds = now;
                 built = true;

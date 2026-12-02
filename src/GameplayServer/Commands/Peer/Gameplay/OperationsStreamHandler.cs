@@ -56,6 +56,8 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// <param name="matchStart">The room's round, which a kill can end on its tickets.</param>
 /// <param name="results">The round's result, which the ticket end is read from.</param>
 /// <param name="roundState">The room's round, whose countdown a ready wakes.</param>
+/// <param name="roster">The room's members, which name a request's sender.</param>
+/// <param name="rules">The round's rule, which answers a destabilizer request.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class OperationsStreamHandler(
     BriefingStateService briefingStates,
@@ -64,6 +66,8 @@ public sealed class OperationsStreamHandler(
     MatchStartRunService matchStart,
     MatchResultService results,
     MatchRoundStateService roundState,
+    RoomRosterService roster,
+    Rules.RuleEngineService rules,
     ILogger<OperationsStreamHandler> logger) : IPeerCommandHandler
 {
     /// <summary>Opcode the operations stream uses for its kill feed.</summary>
@@ -169,6 +173,25 @@ public sealed class OperationsStreamHandler(
                 await publisher.PublishAsync(context);
             }
         }
+        else if (IsDestabilizerRequest(body))
+        {
+            // 1e <slot> <side>: a Base player asks to buy its side's SOP
+            // destabilizer (Base_RequestDestabilizer, ELF 0x7758D0). The host
+            // answers with the side's state byte to every peer and the request
+            // itself goes no further.
+            var member = roster.Find(context.Remote.ToString()) ?? roster.Find(context.Session.DialBack.ToString());
+            if (member is not null)
+            {
+                var answers = await rules.RequestDestabilizerAsync(roundState.Generation, member.SessionSlot, body[1], body[2]);
+                foreach (var answer in answers)
+                {
+                    await context.Send(answer.Type, answer.Body, answer.Flags);
+                    await context.Broadcast(answer.Type, answer.Body, answer.Flags);
+                }
+            }
+
+            return;
+        }
         else if (RaceGoalBodiesUtils.IsRaceGoal(body))
         {
             // 12 <flags> <goal> <spawn>: the team's target moved. The scorer is
@@ -202,6 +225,15 @@ public sealed class OperationsStreamHandler(
         var relay = context.Relay ?? context.Broadcast;
         await relay(context.Message.Type, body, context.Message.Flags);
     }
+
+    /// <summary>Whether a body is a destabilizer request: <c>1e &lt;slot&gt; &lt;side&gt;</c>.</summary>
+    /// <param name="body">Body of an inbound operations record.</param>
+    /// <returns><c>true</c> for a request.</returns>
+    private static bool IsDestabilizerRequest(ReadOnlySpan<byte> body) =>
+        body.Length == 3 && body[0] == DestabilizerRequestOpcode;
+
+    /// <summary>Opcode of a peer's destabilizer request (<c>P2P_PublishOpcode1E</c>, ELF <c>0x755390</c>).</summary>
+    private const byte DestabilizerRequestOpcode = 0x1e;
 
     /// <summary>
     /// Ends the round when the kill just recorded has taken a side to its rule's
