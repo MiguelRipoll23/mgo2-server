@@ -216,6 +216,17 @@ public static class LoadoutFramesUtils
             built[SkillRegionOffset + 1 + (index * 2) + 1] = loadout.Skills[index].Level;
         }
 
+        // The level is the byte twenty-four from the body's end, as in the gear body
+        // (`PlayerGearBodiesUtils.LevelByteFromEnd`), and the client shows twice it:
+        // the recorded bodies carry 0x05 (shown as 10) or 0x06 (12) there, so a body
+        // left as recorded showed every player at the template's level. A room that
+        // states no level keeps the recorded byte.
+        if (loadout.Level is { } level)
+        {
+            built[built.Length - PlayerGearBodiesUtils.LevelByteFromEnd] =
+                (byte)Math.Clamp(level / 2, 0, byte.MaxValue);
+        }
+
         loadout.Appearance.CopyTo(built, built.Length - AppearanceLength);
         body = built;
         return true;
