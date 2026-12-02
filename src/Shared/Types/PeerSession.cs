@@ -106,13 +106,6 @@ public sealed class PeerSession
     /// </summary>
     public ushort LastInboundSequence { get; set; }
 
-    /// <summary>
-    /// Inbound acknowledgement type identifiers already seen. The joining
-    /// client keeps re-sending its acknowledgement until it sees ours, so
-    /// duplicates are expected and must not re-trigger an acknowledgement.
-    /// </summary>
-    public HashSet<ushort> SeenAcknowledgements { get; } = [];
-
     private readonly HashSet<(ushort Type, byte Ordinal)> acknowledgedRecords = [];
 
     /// <summary>Records of ours this peer has acknowledged, each with its fourth byte.</summary>

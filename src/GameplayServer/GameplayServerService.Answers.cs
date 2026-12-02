@@ -24,8 +24,9 @@ public sealed partial class GameplayServerService
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Frame ACK entries are excluded by the utility, and a valid profile is the
-    /// exception because its roster response starts with the same 0x5001
+    /// Every numbered record without the answer bit is answered, a one-byte zero
+    /// <c>0x1001</c> included (<see cref="PeerAcknowledgementUtils.WaitsForAcknowledgement"/>),
+    /// and a valid profile is the exception because its roster response starts with the same 0x5001
     /// record-level answer.
     /// </para>
     /// <para>
@@ -68,7 +69,9 @@ public sealed partial class GameplayServerService
     /// answers here is what makes the entry's pass silent as every capture's is.
     /// They are held, though, and not dropped: the briefing's run opens on them,
     /// which is the 2.3 s behind the echo the captures put the answer at
-    /// (<see cref="MatchStartRunService.NoteEntryAnswers"/>).
+    /// (<see cref="MatchStartRunService.NoteEntryAnswers"/>). A pair no run will carry —
+    /// one a newer pair displaced, or one heard after the open round's run went out —
+    /// is answered in the pass that hears it.
     /// </para>
     /// </remarks>
     /// <param name="frame">Frame as it decoded.</param>
@@ -107,7 +110,19 @@ public sealed partial class GameplayServerService
             .ToList();
         if (entryAnswers.Count > 0)
         {
-            matchStart.NoteEntryAnswers(session, entryAnswers);
+            // What the hold gives back has no run left to carry it: a pair a newer one
+            // displaced, or a pair heard once the open round's run has gone out.
+            var answeredNow = matchStart.NoteEntryAnswers(session, entryAnswers);
+            if (answeredNow.Count > 0)
+            {
+                logger.LogDebug(
+                    "[{LogPrefix}] OUT {RemoteAddress} answering {AnswerCount} lobby-slot echo record(s) no run will carry: {MessageTypes}",
+                    LogPrefix,
+                    session.DialBack,
+                    answeredNow.Count,
+                    string.Join(", ", answeredNow.Select(message => $"0x{message.Type:x4}/{message.Flags:x2}")));
+                SendMessages(session, answeredNow);
+            }
         }
 
         // **Every other record is answered, including a re-sent profile or join

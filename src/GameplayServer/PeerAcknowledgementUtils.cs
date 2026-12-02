@@ -118,18 +118,6 @@ public static class PeerAcknowledgementUtils
         (ushort)(message.Type & ~PayloadClassBit) >= UdpCommandConstants.TickRecordThreshold;
 
     /// <summary>
-    /// Whether a message is a frame acknowledgement rather than a record that
-    /// needs a record-level answer.
-    /// </summary>
-    /// <param name="message">Decoded message to test.</param>
-    /// <returns><c>true</c> when this is a one-byte zero acknowledgement entry.</returns>
-    public static bool IsFrameAcknowledgement(UdpMessage message) =>
-        (message.Type & 0xf000) == UdpCommandConstants.AcknowledgementClass &&
-        message.Length == 1 &&
-        message.Body.Length == 1 &&
-        message.Body[0] == 0;
-
-    /// <summary>
     /// Whether a message is a record-level answer to one this host sent.
     /// </summary>
     /// <remarks>
@@ -151,19 +139,19 @@ public static class PeerAcknowledgementUtils
     /// </remarks>
     /// <param name="message">Decoded message to test.</param>
     /// <returns>
-    /// <c>true</c> for an answer naming a record, and <c>false</c> for a frame
-    /// acknowledgement or a keep-alive.
+    /// <c>true</c> for an answer naming a record, and <c>false</c> for a
+    /// keep-alive.
     /// </returns>
     public static bool IsRecordAcknowledgement(UdpMessage message) =>
         IsNumberedRecord(message) &&
         (message.Type & AcknowledgementBit) != 0 &&
-        message.Type != UdpCommandConstants.KeepAlive &&
-        !IsFrameAcknowledgement(message);
+        message.Type != UdpCommandConstants.KeepAlive;
 
     /// <summary>
     /// Whether a record waits for this host to answer it.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// <b>The handshake is not a session record and is never answered this way.</b> In the
     /// image it is the connect path's own message: it never reaches <c>P2P_SendRecord</c>
     /// (<c>0x26b778</c>) and has no place in a stream, so there is nothing for an answer to
@@ -171,6 +159,18 @@ public static class PeerAcknowledgementUtils
     /// tick for the whole session — <c>myserver.pcapng</c> carries 106 of them against the
     /// working host's one (<c>briefing-then-solo-game</c> t+0.84), because the peer answers
     /// a handshake by answering the connect, not by echoing a fourth byte.
+    /// </para>
+    /// <para>
+    /// <b>A one-byte zero body is a record like any other.</b> This test used to set aside a
+    /// <c>0x1xxx</c> record of one zero byte as a "frame acknowledgement" of the sequence in
+    /// its low twelve bits. The image has no such record: <c>decode_p2p_datagram</c>
+    /// (<c>0x2666c8</c>) tracks the frame sequence in the header bitmap at
+    /// <c>session[0x11]</c> and retires a sent record only on an inbound one carrying
+    /// <c>0x4000</c> and the same fourth byte. What that rule set aside was the client's own
+    /// <c>0x1001</c> of one zero byte, which it numbers and re-sends like every other: the
+    /// live round of 2026-12-02 re-sent ordinals 13 to 18 every three seconds, unanswered,
+    /// and its client raised <i>CONNECTION NOT STABLE</i> 32 s into the round.
+    /// </para>
     /// </remarks>
     /// <param name="message">Decoded record to test.</param>
     /// <returns>
@@ -180,8 +180,7 @@ public static class PeerAcknowledgementUtils
     public static bool WaitsForAcknowledgement(UdpMessage message) =>
         IsNumberedRecord(message) &&
         (message.Type & AcknowledgementBit) == 0 &&
-        message.Type != UdpCommandConstants.Handshake &&
-        !IsFrameAcknowledgement(message);
+        message.Type != UdpCommandConstants.Handshake;
 
     /// <summary>
     /// Builds the record that answers one of the peer's.

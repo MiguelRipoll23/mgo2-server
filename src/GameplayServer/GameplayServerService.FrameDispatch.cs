@@ -272,23 +272,6 @@ public sealed partial class GameplayServerService
                     break;
                 }
 
-                // A frame acknowledgement closes an outbound frame and must not
-                // itself receive a record-level answer.
-                if (PeerAcknowledgementUtils.IsFrameAcknowledgement(message))
-                {
-                    if (session.SeenAcknowledgements.Add(message.Type))
-                    {
-                        logger.LogDebug(
-                            "[{LogPrefix}] IN {RemoteAddress} acknowledgement naming sequence {Sequence} (flags={Flags})",
-                            LogPrefix,
-                            session.RemoteAddress,
-                            message.Type & UdpCommandConstants.AcknowledgementIdentifierMask,
-                            message.Flags);
-                    }
-
-                    continue;
-                }
-
                 // A record-level answer is the peer saying it has one of ours, and
                 // needs no reply. It used to reach the dispatcher as an unhandled
                 // record, so the one acknowledgement that says a roster was
