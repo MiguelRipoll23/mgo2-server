@@ -50,16 +50,54 @@ public sealed partial class MatchStartRunService
     /// opening pair, the answer arrives where every capture puts it — 2.3 s
     /// behind the entry — and names the records it answers.
     /// </para>
+    /// <para>
+    /// <b>A hold is only good while a run is still to come.</b> Two echoes are answered
+    /// at once rather than held. One is a pair already held when a newer pair arrives:
+    /// the run names one pair, so holding the newer one drops the older answers for good.
+    /// The other is any pair heard once the open round's run has gone to this peer, when no
+    /// run is left to carry it. The live round of 2026-12-02 shows both: the client echoed
+    /// <c>0x9001</c>/8 and <c>0x1001</c>/9 as its round opened and <c>0x1001</c>/10 and
+    /// 11 a second later, so the run answered 10 and 11. It then re-sent 8 and 9 every
+    /// three seconds into a hold no run would empty, and raised <i>CONNECTION NOT
+    /// STABLE</i> 32 s after the first copy.
+    /// </para>
     /// </remarks>
     /// <param name="session">Session the echo arrived on.</param>
     /// <param name="answers">The records its answer draws, in echo order.</param>
-    public void NoteEntryAnswers(PeerSession session, IReadOnlyList<UdpMessage> answers)
+    /// <returns>
+    /// The answers to write in this pass: the held pair this one displaced, or this pair
+    /// itself when no run is left to carry it. Empty when the pair is held for the run.
+    /// </returns>
+    public IReadOnlyList<UdpMessage> NoteEntryAnswers(PeerSession session, IReadOnlyList<UdpMessage> answers)
     {
+        // The open round's run has gone out, and the repeat behind it leaves the answers
+        // out (`MatchStartRunFramesUtils.RepeatOf`), so nothing would ever write a hold.
+        if (roundState.IsOpen && roundState.HasRunWritten(session))
+        {
+            return answers;
+        }
+
         lock (gate)
         {
+            // A re-sent copy of the pair already held changes nothing; a different pair
+            // displaces it, and the displaced answers go out now.
+            var displaced = entryAnswers.TryGetValue(session, out var held) && !SameRecords(held, answers)
+                ? held
+                : [];
             entryAnswers[session] = [.. answers];
+            return displaced;
         }
     }
+
+    /// <summary>
+    /// Whether two sets of answers name the same records, by identifier and fourth byte.
+    /// </summary>
+    /// <param name="first">One set.</param>
+    /// <param name="second">The other.</param>
+    /// <returns><c>true</c> when they answer the same records in the same order.</returns>
+    private static bool SameRecords(IReadOnlyList<UdpMessage> first, IReadOnlyList<UdpMessage> second) =>
+        first.Count == second.Count
+        && first.Zip(second).All(pair => pair.First.Type == pair.Second.Type && pair.First.Flags == pair.Second.Flags);
 
     /// <summary>
     /// The answers a peer's entry echo draws, in echo order; empty when the peer
