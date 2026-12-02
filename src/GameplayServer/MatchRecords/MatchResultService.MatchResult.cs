@@ -14,7 +14,7 @@ public sealed partial class MatchResultService
     /// <summary>
     /// The game's result when the round that just ended decided it: the side that
     /// took every round, the side with the higher total score when the rounds were
-    /// split, or <c>null</c> when no side can be named.
+    /// split, the draw when no side is ahead, or <c>null</c> when the game goes on.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -26,10 +26,11 @@ public sealed partial class MatchResultService
     /// side the result screen names is the side the scoreboard puts ahead.
     /// </para>
     /// <para>
-    /// <b>A level split names no side.</b> No capture or replay states which side
-    /// takes a game whose rounds and totals are both level, so offset 3 is left
-    /// unwritten there rather than invented; offset 2 alone still goes out with the
-    /// round's result.
+    /// <b>A game no side is ahead in is drawn.</b> A game whose rounds were all
+    /// drawn, or whose split rounds leave the totals level, names no side, and it is
+    /// written as <see cref="RoundResultCode.Drawn"/>: the game that ends with no
+    /// result in <c>mgo2-game1</c> writes <c>02 02 06 01</c>, its match byte the
+    /// draw, and no capture writes the round's byte without the match's.
     /// </para>
     /// </remarks>
     private async Task<byte?> DecideMatchResultAsync()
@@ -53,7 +54,8 @@ public sealed partial class MatchResultService
 
         if (holders.Count == 0)
         {
-            return null;
+            logger.LogInformation("No side took a round of the game, so the game is a draw");
+            return (byte)RoundResultCode.Drawn;
         }
 
         if (holders.Count > 2)
@@ -92,8 +94,7 @@ public sealed partial class MatchResultService
         }
 
         logger.LogInformation(
-            "The game's rounds went to both sides and their totals are level, so no match result is "
-            + "written for it");
-        return null;
+            "The game's rounds went to both sides and their totals are level, so the game is a draw");
+        return (byte)RoundResultCode.Drawn;
     }
 }

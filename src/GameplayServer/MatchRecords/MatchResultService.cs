@@ -136,34 +136,6 @@ public sealed partial class MatchResultService(
             MatchRecordBodiesUtils.ResultCode(winner.Team));
     }
 
-    /// <summary>
-    /// The result of a round that ended on its clock: the side with more kills,
-    /// the drawn code when the two are level, or <c>null</c> when this host has no
-    /// score to decide it with.
-    /// </summary>
-    /// <remarks>
-    /// It is this host's own reading and not a measured rule. The replay decoder's
-    /// own note is that kills do not decide a round in the modes it measured —
-    /// Capture is won on a target, not on a total — so a round decided by an
-    /// objective this host cannot see carries the code of the score it does have,
-    /// and <c>null</c> writes nothing rather than a winner it cannot name.
-    /// </remarks>
-    /// <param name="cancellationToken">Token that cancels the read of the room's sides.</param>
-    /// <returns>The result code, or <c>null</c>.</returns>
-    public async Task<byte?> ClockResultAsync(CancellationToken cancellationToken = default)
-    {
-        var teams = score.TeamLimits(await lobbySlots.ReadAsync(cancellationToken));
-        if (teams.Count < 2 || teams.All(team => team.Score == 0))
-        {
-            return null;
-        }
-
-        var ordered = teams.OrderByDescending(team => team.Score).ToList();
-        return ordered[0].Score == ordered[1].Score
-            ? MatchRecordBodiesUtils.StateResultDrawn
-            : MatchRecordBodiesUtils.ResultCode(ordered[0].Team);
-    }
-
     /// <summary>Drops the awarded round, because the room has emptied.</summary>
     public void Reset()
     {

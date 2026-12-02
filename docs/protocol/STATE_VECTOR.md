@@ -157,7 +157,24 @@ this channel names them, and this host has no better source than the captures.
 
 `state[2]` is the round's result and `state[3]` the match's, in the decoder's
 coding (`2` raw team 0, `3` raw team 2, `1` drawn, `6` no result). That much was
-already known. What the corpus adds:
+already known. The server names them `RoundResultCode`:
+
+| code | verdict | where the image produces or reads it |
+| --- | --- | --- |
+| `0xff` | undecided (the block's open) | — |
+| `1` | **draw** — "DRAW!" | `P2P_ResolveRoundOverDrawOrNoResult` (`0x7748B8`) returns it when no side is left ahead |
+| `2` | raw team 0 took it | `P2P_ResolveRoundOverVerdictBySideOrClock` (`0x762F38`) and `…Fallback` (`0x7749F8`): `3 - P2P_IsOperationStateSideSwapped()` |
+| `3` | raw team 1 took it | same |
+| `4` | raw team 2 took it | the next rung of the side ladder |
+| `6` | no result | `0x7748B8` and `0x7749F8` return it in place of the draw or the side when the room's event record flag is set |
+
+`P2P_PublishOpcode11ForRoundResult` (`0x781540`) tests the code against `1`, `2`
+and `3` by value, and the stage scripts read it through `P2P_GetStateField01Byte`
+to pick "RED TEAM WON!", "BLUE TEAM WON!" or "DRAW!". **The server writes `1` for a
+round whose clock runs out with both sides on the same number of tickets**
+(`MatchResultService.ClockResultAsync`), and for a game no side is ahead in
+(`02 02 06 01` in `mgo2-game1` is a game with no result whose match byte is the
+draw). A drawn round credits no side's rounds-won counter. What the corpus adds:
 
 * **`state[3]` is written in the same `0x02` write as `state[2]`.** The one
   capture that decides a match sends `02 02 02 02 02` — offset 2, count 2,
