@@ -7,19 +7,16 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// its field is paired with a bot team rather than left waiting.
 /// <para>
 /// A human opponent is always preferred. The fallback runs after the sweep has
-/// paired every team it could, and a lone team is first given one more sweep for
-/// another team to enter: only a team that was already alone at the previous
-/// sweep, and is still alone now, is paired with bots. The bot team is formed for
+/// paired every team it could, and only for a team that is the one team in its
+/// field and has waited the whole bot fallback since it entered: while any other
+/// team is waiting, even one too new to pair yet, the lone team waits for that
+/// human instead. The bot team is formed for
 /// that match alone — it never enters the queue, so it can never take the place
 /// of a human opponent — and it is removed by the sweep once its match is over.
 /// </para>
 /// </summary>
 public sealed partial class EventMatchmakingService
 {
-    // Teams the previous sweep found alone in their field. A team still alone at
-    // the next sweep is paired with bots.
-    private readonly HashSet<int> loneTeams = [];
-
     /// <summary>
     /// Removes the lobby's bot teams whose match is over, and forgets any pairing
     /// this process still held for them.
@@ -45,14 +42,16 @@ public sealed partial class EventMatchmakingService
     }
 
     /// <summary>
-    /// Pairs the one team left in a queue with a bot team, when it was already
-    /// alone at the previous sweep.
+    /// Pairs the one team left in a queue with a bot team, when it has waited the
+    /// whole bot fallback for a human opponent.
     /// </summary>
     /// <param name="key">Queue the sweep has finished pairing.</param>
+    /// <param name="enteredBy">Latest entry moment a team may have to fall back to bots.</param>
     /// <param name="cancellationToken">Token that cancels the sweep.</param>
     /// <returns>The match with the bot team, or <c>null</c> when none was made.</returns>
     private async Task<EventMatch?> TryPairWithBotsAsync(
         (int Lobby, int MatchType) key,
+        DateTimeOffset enteredBy,
         CancellationToken cancellationToken)
     {
         int teamIdentifier;
@@ -65,14 +64,13 @@ public sealed partial class EventMatchmakingService
 
             teamIdentifier = queue.Peek();
 
-            // The first sweep that finds a team alone only notes it, so another
-            // human team has until the next sweep to enter.
-            if (loneTeams.Add(teamIdentifier))
+            // A team is given the whole fallback for a human to enter before it
+            // is handed bots.
+            if (!IsReadyLocked(teamIdentifier, enteredBy))
             {
                 return null;
             }
 
-            loneTeams.Remove(teamIdentifier);
             queue.Dequeue();
             waiting.Remove(key);
             pairing.Add(teamIdentifier);

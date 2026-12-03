@@ -8,22 +8,16 @@ using Microsoft.Extensions.Options;
 namespace Mgo2Server.GameLobbyServer.Maintenance;
 
 /// <summary>
-/// Pairs the teams waiting in this lobby's field, two at a time, on its own
-/// interval.
+/// Pairs the teams waiting in this lobby's field.
 /// <para>
-/// Pairing is the first of the two matchmaking sweeps, and it is a sweep rather
-/// than work the entry request does: a team that enters is told it is waiting,
-/// and the two teams are made a match on this cadence. Matching the two also
-/// announces them to each other — the client's "opponent found" — in the pairing
-/// record, which names the pair and no room. The second sweep, the game search,
-/// finds the pair a room on its own, slower interval and re-writes that record
-/// with the room; keeping the announcement here is what puts "opponent found" on
-/// screen a sweep before "game found".
-/// </para>
-/// <para>
-/// The cadence is configuration rather than a literal, so a deployment can pace
-/// its field; the same interval is the delay the client spends on each of its
-/// two screens.
+/// Pairing is a sweep rather than work the entry request does: a team that
+/// enters is told it is waiting, and the sweep makes the match. The sweep runs
+/// every <see cref="EventOptions.MatchmakingSweepMilliseconds"/>, but a team is
+/// only paired once its "entered" screen has been up for
+/// <see cref="EventOptions.PhraseGapMilliseconds"/>, because the client drops a
+/// screen that is replaced faster. A human opponent is preferred; a team that is
+/// still alone after <see cref="EventOptions.BotFallbackMilliseconds"/> is paired
+/// with bots.
 /// </para>
 /// </summary>
 /// <param name="matchmakingService">Service that owns the queue and the pairing.</param>
@@ -70,8 +64,13 @@ public sealed class EventPairingTickerService(
             return;
         }
 
+        var timing = new EventMatchmakingTiming(
+            TimeSpan.FromMilliseconds(options.Value.PhraseGapMilliseconds),
+            TimeSpan.FromMilliseconds(options.Value.BotFallbackMilliseconds));
+
         foreach (EventMatch match in await matchmakingService.TryPairWaitingAsync(
             lobbyIdentifier,
+            timing,
             cancellationToken))
         {
             logger.LogInformation(
@@ -84,7 +83,7 @@ public sealed class EventPairingTickerService(
 
     private static TimeSpan Interval(IOptions<EventOptions> options) =>
         TimeSpan.FromMilliseconds(Math.Clamp(
-            options.Value.PairingIntervalMilliseconds,
+            options.Value.MatchmakingSweepMilliseconds,
             100,
-            600_000));
+            10_000));
 }

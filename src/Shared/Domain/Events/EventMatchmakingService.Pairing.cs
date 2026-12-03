@@ -7,22 +7,20 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// The pairing half of <see cref="EventMatchmakingService"/>: the sweep that
 /// turns the teams waiting in a lobby's field into matches.
 /// <para>
-/// Pairing is a sweep rather than work the entry request does, so a team's entry
-/// and its opponent are two separate moments. The request records the team as
-/// entered and tells it so; nothing pairs until a sweep runs, which is what keeps
-/// "looking for an opponent" on screen for a real interval instead of being
-/// overwritten by the pairing in the same breath. When the sweep does pair two
-/// teams it announces the pairing itself — the client's "opponent found" — and
-/// leaves the room to the game-search sweep.
+/// The sweep runs often, and what paces it is each team's own clock rather than
+/// the sweep's interval: a team becomes a candidate once its "entered" screen
+/// has been up for the phrase gap, because the client drops a screen that is
+/// replaced faster than that. Two candidates are paired as soon as both are
+/// ready, and the pairing is announced at once — the client's "opponent found" —
+/// leaving the room to the game-search sweep, which waits its own gap.
 /// </para>
 /// <para>
 /// Candidates are taken out of the queue before they are validated, so a
 /// reconcile that runs while the sweep is reading them cannot enqueue a second
 /// copy. A candidate that is no longer eligible is dropped; one that is still
-/// eligible goes back to the front of its queue, so a field holding a single
-/// ready team keeps it for the next team that enters rather than discarding it.
-/// A team that stays alone is paired with a bot team instead (the bot half of
-/// this class).
+/// eligible goes back to the front of its queue. A human opponent is always
+/// preferred: only a team that has been alone in its field for the bot fallback
+/// is paired with a bot team (the bot half of this class).
 /// </para>
 /// </summary>
 public sealed partial class EventMatchmakingService
@@ -38,10 +36,12 @@ public sealed partial class EventMatchmakingService
     /// </para>
     /// </summary>
     /// <param name="lobbyIdentifier">Lobby whose field is paired.</param>
+    /// <param name="timing">Phrase gap and bot fallback the sweep applies.</param>
     /// <param name="cancellationToken">Token that cancels the sweep.</param>
     /// <returns>The matches the sweep made.</returns>
     public async Task<List<EventMatch>> TryPairWaitingAsync(
         int lobbyIdentifier,
+        EventMatchmakingTiming timing,
         CancellationToken cancellationToken = default)
     {
         var matches = new List<EventMatch>();
@@ -49,7 +49,8 @@ public sealed partial class EventMatchmakingService
 
         foreach (var key in QueueKeys(lobbyIdentifier))
         {
-            while (TryReserve(key, out var firstIdentifier, out var secondIdentifier))
+            var readySince = DateTimeOffset.UtcNow - timing.PhraseGap;
+            while (TryReserve(key, readySince, out var firstIdentifier, out var secondIdentifier))
             {
                 var first = await PairableAsync(firstIdentifier, key.Lobby, cancellationToken);
                 var second = await PairableAsync(secondIdentifier, key.Lobby, cancellationToken);
@@ -93,7 +94,8 @@ public sealed partial class EventMatchmakingService
 
             // Every human pairing this queue allowed has been made, so a team
             // still alone falls back to bots.
-            if (await TryPairWithBotsAsync(key, cancellationToken) is { } botMatch)
+            if (await TryPairWithBotsAsync(key, DateTimeOffset.UtcNow - timing.BotFallback, cancellationToken)
+                is { } botMatch)
             {
                 matches.Add(botMatch);
             }
@@ -129,39 +131,60 @@ public sealed partial class EventMatchmakingService
         }
     }
 
-    /// <summary>Takes the next two candidates of a queue and reserves both.</summary>
+    /// <summary>
+    /// Takes the first two candidates of a queue whose "entered" screen has been
+    /// up for the phrase gap, and reserves both. Teams that entered too recently
+    /// keep their place in the queue.
+    /// </summary>
     /// <param name="key">Queue to take from.</param>
+    /// <param name="readySince">Latest entry moment a candidate may have.</param>
     /// <param name="firstIdentifier">Candidate taken first.</param>
     /// <param name="secondIdentifier">Candidate taken second.</param>
     /// <returns>Whether two candidates were available.</returns>
     private bool TryReserve(
         (int Lobby, int MatchType) key,
+        DateTimeOffset readySince,
         out int firstIdentifier,
         out int secondIdentifier)
     {
+        firstIdentifier = 0;
+        secondIdentifier = 0;
         lock (gate)
         {
-            if (!waiting.TryGetValue(key, out var queue) || queue.Count < 2)
+            if (!waiting.TryGetValue(key, out var queue))
             {
-                firstIdentifier = 0;
-                secondIdentifier = 0;
                 return false;
             }
 
-            firstIdentifier = queue.Dequeue();
-            secondIdentifier = queue.Dequeue();
-            loneTeams.Remove(firstIdentifier);
-            loneTeams.Remove(secondIdentifier);
-            pairing.Add(firstIdentifier);
-            pairing.Add(secondIdentifier);
-            if (queue.Count == 0)
+            var ready = queue.Where(identifier => IsReadyLocked(identifier, readySince)).Take(2).ToList();
+            if (ready.Count < 2)
+            {
+                return false;
+            }
+
+            firstIdentifier = ready[0];
+            secondIdentifier = ready[1];
+            var remaining = new Queue<int>(queue.Where(identifier => !ready.Contains(identifier)));
+            if (remaining.Count == 0)
             {
                 waiting.Remove(key);
             }
+            else
+            {
+                waiting[key] = remaining;
+            }
 
+            pairing.Add(firstIdentifier);
+            pairing.Add(secondIdentifier);
             return true;
         }
     }
+
+    /// <summary>Whether a waiting team's "entered" screen has been up long enough to replace.</summary>
+    /// <param name="teamIdentifier">Team to test.</param>
+    /// <param name="readySince">Latest entry moment the team may have.</param>
+    private bool IsReadyLocked(int teamIdentifier, DateTimeOffset readySince) =>
+        enteredAt.TryGetValue(teamIdentifier, out var entered) && entered <= readySince;
 
     /// <summary>
     /// Reads one reserved candidate and says whether it may still be paired. The
@@ -225,6 +248,8 @@ public sealed partial class EventMatchmakingService
         {
             pairing.Remove(first.Identifier);
             pairing.Remove(second.Identifier);
+            enteredAt.Remove(first.Identifier);
+            enteredAt.Remove(second.Identifier);
             pairedByTeam[first.Identifier] = (match.Identifier, second.Identifier);
             pairedByTeam[second.Identifier] = (match.Identifier, first.Identifier);
         }
@@ -246,7 +271,7 @@ public sealed partial class EventMatchmakingService
             pairing.Remove(teamIdentifier);
             if (team is null)
             {
-                loneTeams.Remove(teamIdentifier);
+                enteredAt.Remove(teamIdentifier);
                 return;
             }
 

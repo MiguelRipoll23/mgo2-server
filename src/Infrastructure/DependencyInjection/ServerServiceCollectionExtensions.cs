@@ -202,12 +202,18 @@ public static class ServerServiceCollectionExtensions
             options.OutcomeSweepMilliseconds = configuration.ReadNumber(
                 "EVENT_OUTCOME_SWEEP_MILLISECONDS",
                 options.OutcomeSweepMilliseconds);
-            options.PairingIntervalMilliseconds = configuration.ReadNumber(
-                "EVENT_PAIRING_INTERVAL_MILLISECONDS",
-                options.PairingIntervalMilliseconds);
-            options.GameSearchIntervalMilliseconds = configuration.ReadNumber(
-                "EVENT_GAME_SEARCH_INTERVAL_MILLISECONDS",
-                options.GameSearchIntervalMilliseconds);
+            options.PhraseGapMilliseconds = configuration.ReadNumber(
+                "EVENT_PHRASE_GAP_MILLISECONDS",
+                options.PhraseGapMilliseconds);
+            options.MatchmakingSweepMilliseconds = configuration.ReadNumber(
+                "EVENT_MATCHMAKING_SWEEP_MILLISECONDS",
+                options.MatchmakingSweepMilliseconds);
+            options.BotFallbackMilliseconds = configuration.ReadNumber(
+                "EVENT_BOT_FALLBACK_MILLISECONDS",
+                options.BotFallbackMilliseconds);
+            options.RoomJoinWindowMilliseconds = configuration.ReadNumber(
+                "EVENT_ROOM_JOIN_WINDOW_MILLISECONDS",
+                options.RoomJoinWindowMilliseconds);
             options.RequireHostSettingsMatch = configuration.ReadFlag(
                 "EVENT_REQUIRE_HOST_SETTINGS_MATCH",
                 options.RequireHostSettingsMatch);
