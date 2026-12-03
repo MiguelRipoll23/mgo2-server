@@ -55,6 +55,11 @@ spec:
           value: Survival
         - name: GAMEPLAY_SERVER_ACCOUNT_NAME
           value: server
+        # TDM on every map, the same restriction the Free Battle room has. Without
+        # it the host plays the default rotation, whose objective rules (BASE,
+        # BOMB, CAP, RACE, RES) leave a joining client's peer connection unformed.
+        - name: GAMEPLAY_SERVER_ROTATION
+          value: 'TDM@Midtown:DREBIN, TDM@Gronznyj Grad:DREBIN, TDM@Coppertown:DREBIN, TDM@Ambush Alley:DREBIN, TDM@Blood Bath:DREBIN, TDM@Urban Ultimatum:DREBIN, TDM@Virtuous Vista:DREBIN, TDM@Forest Firefight:DREBIN, TDM@Hazard House:DREBIN'
         # DEDICATED_ADVERTISED_ADDRESS overrides the address this host announces
         # as the rendezvous point, independently of ADVERTISED_ADDRESS. It exists
         # for a node whose clients bind their socket somewhere ADVERTISED_ADDRESS
