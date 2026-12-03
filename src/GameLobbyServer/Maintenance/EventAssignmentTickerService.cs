@@ -10,23 +10,28 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// Looks for a host for the matches that are waiting for one, and tells the two
 /// teams when it finds one.
 /// <para>
-/// This is the second of the two matchmaking sweeps: pairing named the two teams
-/// on its own, faster interval, and this one finds them a room. Running them at
-/// different intervals is what makes "opponent found" and "game found" two
-/// screens instead of one — a match sitting between the two sweeps is a pair the
-/// client has been told about but whose room has not been chosen.
+/// This is the second matchmaking step: pairing named the two teams, and this
+/// one finds them a room. It runs every
+/// <see cref="EventOptions.MatchmakingSweepMilliseconds"/>, and a match is offered
+/// a room only once it has been paired for
+/// <see cref="EventOptions.PhraseGapMilliseconds"/>, so "opponent found" and
+/// "game found" are two screens the client keeps. Survival and Tournament
+/// matches are both assigned here.
 /// </para>
 /// <para>
-/// The sweep is also what covers a host that a finished match has just released:
-/// the pool is read fresh on each run, so a room becomes available to the next
-/// waiting match without anything having to announce it.
+/// Each run first gives up the matches nobody reached the room of within
+/// <see cref="EventOptions.RoomJoinWindowMilliseconds"/>, so a failed join hands
+/// the host back to the next pair instead of holding it forever. The pool is
+/// then read fresh, so a released room is available on the same run.
 /// </para>
 /// </summary>
 /// <param name="assignmentService">Service that assigns and publishes a match.</param>
+/// <param name="matchmakingService">Service that gives up an abandoned match.</param>
 /// <param name="options">Event configuration, which sets the tick interval.</param>
 /// <param name="logger">Logger of the worker.</param>
 public sealed class EventAssignmentTickerService(
     EventAssignmentService assignmentService,
+    EventMatchmakingService matchmakingService,
     IOptions<EventOptions> options,
     ILogger<EventAssignmentTickerService> logger)
     : PeriodicWorker(Interval(options), logger, FailureBackoffCeiling)
@@ -66,8 +71,21 @@ public sealed class EventAssignmentTickerService(
             return;
         }
 
+        var joinWindow = TimeSpan.FromMilliseconds(options.Value.RoomJoinWindowMilliseconds);
+        foreach (var match in await assignmentService.FindAbandonedAsync(lobbyIdentifier, joinWindow, cancellationToken))
+        {
+            if (await matchmakingService.ReleaseAbandonedAsync(match, cancellationToken))
+            {
+                logger.LogWarning(
+                    "Event match {MatchIdentifier} released room {GameIdentifier}: nobody from either team reached it",
+                    match.Identifier,
+                    match.GameIdentifier);
+            }
+        }
+
         var assignments = await assignmentService.TryAssignWaitingAsync(
             lobbyIdentifier,
+            TimeSpan.FromMilliseconds(options.Value.PhraseGapMilliseconds),
             cancellationToken);
 
         foreach (var assignment in assignments)
@@ -81,7 +99,7 @@ public sealed class EventAssignmentTickerService(
 
     private static TimeSpan Interval(IOptions<EventOptions> options) =>
         TimeSpan.FromMilliseconds(Math.Clamp(
-            options.Value.GameSearchIntervalMilliseconds,
+            options.Value.MatchmakingSweepMilliseconds,
             100,
-            600_000));
+            10_000));
 }

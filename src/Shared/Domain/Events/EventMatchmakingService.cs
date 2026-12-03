@@ -69,6 +69,11 @@ public sealed partial class EventMatchmakingService(
 
     private readonly Dictionary<int, (int MatchIdentifier, int Opponent)> pairedByTeam = [];
 
+    // When each waiting team was last told it entered. Pairing and the bot
+    // fallback are both measured from here, so a team is never shown "opponent
+    // found" before its "entered" screen has been up for the phrase gap.
+    private readonly Dictionary<int, DateTimeOffset> enteredAt = [];
+
     /// <summary>
     /// Registers a team after an entry decision or a roster change, or removes it
     /// when it is no longer eligible. A team that registers is told it is waiting;
@@ -141,6 +146,7 @@ public sealed partial class EventMatchmakingService(
             }
 
             EnqueueLocked(team.LobbyIdentifier, team.MatchType, teamIdentifier);
+            enteredAt[teamIdentifier] = DateTimeOffset.UtcNow;
         }
 
         // Entering is the whole of this call: the team is marked and told it is
@@ -162,6 +168,16 @@ public sealed partial class EventMatchmakingService(
                 EventTeamService.BuildSnapshot(team),
                 EventTeamRegistrationUtils.EnteredState,
                 cancellationToken);
+        }
+
+        // The gap is measured from when the screen was sent, not from when the
+        // team was queued, so a slow write or push cannot eat into it.
+        lock (gate)
+        {
+            if (enteredAt.ContainsKey(teamIdentifier))
+            {
+                enteredAt[teamIdentifier] = DateTimeOffset.UtcNow;
+            }
         }
 
         return new MatchmakingResult(MatchmakingStatus.Waiting, 0, 0);
@@ -245,7 +261,7 @@ public sealed partial class EventMatchmakingService(
             waiting.Clear();
             pairing.Clear();
             pairedByTeam.Clear();
-            loneTeams.Clear();
+            enteredAt.Clear();
         }
     }
 
@@ -263,7 +279,7 @@ public sealed partial class EventMatchmakingService(
 
     private bool RemoveWaitingLocked(int teamIdentifier)
     {
-        loneTeams.Remove(teamIdentifier);
+        enteredAt.Remove(teamIdentifier);
         var removed = pairing.Remove(teamIdentifier);
         foreach (var key in waiting.Keys.ToList())
         {

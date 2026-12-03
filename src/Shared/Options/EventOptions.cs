@@ -93,21 +93,37 @@ public sealed class EventOptions
     public int OutcomeSweepMilliseconds { get; set; } = 1000;
 
     /// <summary>
-    /// How often the lobby pairs the teams waiting in its field. Pairing is a
-    /// sweep rather than work done on the entry request, so a team that enters
-    /// is told it is waiting and nothing more; the two teams are made a match on
-    /// this cadence, which is what separates "entered" from "opponent found".
+    /// Shortest time the client is given between two matchmaking screens. The
+    /// client drops a screen that replaces the previous one too quickly, so
+    /// "entered", "opponent found" and "game found" are each held on screen for at
+    /// least this long before the next one is sent. It cannot be configured below
+    /// <see cref="MinimumPhraseGapMilliseconds"/>.
     /// </summary>
-    public int PairingIntervalMilliseconds { get; set; } = 60_000;
+    public int PhraseGapMilliseconds { get; set; } = 6_000;
+
+    /// <summary>Floor of <see cref="PhraseGapMilliseconds"/>: the client ignores anything faster.</summary>
+    public const int MinimumPhraseGapMilliseconds = 5_000;
 
     /// <summary>
-    /// How often the lobby looks for a host for the matches its pairing has
-    /// made. It is a second, slower cadence than <see cref="PairingIntervalMilliseconds"/>,
-    /// so a pair is left on its own screen long enough to be read before the
-    /// room's screen arrives: "opponent found" and "game found" are two steps,
-    /// not one burst.
+    /// How often the lobby looks for opponents and for hosts. The sweep is fast
+    /// on purpose: what paces the screens is <see cref="PhraseGapMilliseconds"/>,
+    /// measured per team, so the sweep only decides how soon after that gap the
+    /// next screen arrives.
     /// </summary>
-    public int GameSearchIntervalMilliseconds { get; set; } = 120_000;
+    public int MatchmakingSweepMilliseconds { get; set; } = 1_000;
+
+    /// <summary>
+    /// How long a Survival team waits alone for a human opponent, counted from
+    /// its entry, before it is paired with a bot team instead.
+    /// </summary>
+    public int BotFallbackMilliseconds { get; set; } = 30_000;
+
+    /// <summary>
+    /// How long the players of an assigned match have to reach its room. A match
+    /// with nobody from either team in the room after this is given up and the
+    /// room goes back to the pool, so a failed join cannot hold the host forever.
+    /// </summary>
+    public int RoomJoinWindowMilliseconds { get; set; } = 180_000;
 
     /// <summary>
     /// Whether a room has to be running the event's own settings before it may
@@ -209,16 +225,28 @@ public sealed class EventOptions
                 $"EVENT_OUTCOME_SWEEP_MILLISECONDS must be 100..60000 (got {OutcomeSweepMilliseconds}).");
         }
 
-        if (PairingIntervalMilliseconds < 100 || PairingIntervalMilliseconds > 600_000)
+        if (PhraseGapMilliseconds < MinimumPhraseGapMilliseconds || PhraseGapMilliseconds > 60_000)
         {
             throw new InvalidOperationException(
-                $"EVENT_PAIRING_INTERVAL_MILLISECONDS must be 100..600000 (got {PairingIntervalMilliseconds}).");
+                $"EVENT_PHRASE_GAP_MILLISECONDS must be {MinimumPhraseGapMilliseconds}..60000 (got {PhraseGapMilliseconds}).");
         }
 
-        if (GameSearchIntervalMilliseconds < 100 || GameSearchIntervalMilliseconds > 600_000)
+        if (MatchmakingSweepMilliseconds < 100 || MatchmakingSweepMilliseconds > 10_000)
         {
             throw new InvalidOperationException(
-                $"EVENT_GAME_SEARCH_INTERVAL_MILLISECONDS must be 100..600000 (got {GameSearchIntervalMilliseconds}).");
+                $"EVENT_MATCHMAKING_SWEEP_MILLISECONDS must be 100..10000 (got {MatchmakingSweepMilliseconds}).");
+        }
+
+        if (BotFallbackMilliseconds < PhraseGapMilliseconds || BotFallbackMilliseconds > 600_000)
+        {
+            throw new InvalidOperationException(
+                $"EVENT_BOT_FALLBACK_MILLISECONDS must be {PhraseGapMilliseconds}..600000 (got {BotFallbackMilliseconds}).");
+        }
+
+        if (RoomJoinWindowMilliseconds < 30_000 || RoomJoinWindowMilliseconds > 1_800_000)
+        {
+            throw new InvalidOperationException(
+                $"EVENT_ROOM_JOIN_WINDOW_MILLISECONDS must be 30000..1800000 (got {RoomJoinWindowMilliseconds}).");
         }
 
         if (TournamentMaximumLevel != 0 && TournamentMaximumLevel < TournamentMinimumLevel)

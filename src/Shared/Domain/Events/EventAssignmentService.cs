@@ -44,21 +44,25 @@ public sealed partial class EventAssignmentService(
     /// game nobody is hosting.
     /// </para>
     /// <para>
-    /// This is the second of the two matchmaking sweeps: pairing named the two
-    /// teams on its own, slower interval, and this one finds them a room. Nothing
-    /// here reads the match's age, because the two steps are paced by the two
-    /// sweeps rather than by a wait measured from the pairing.
+    /// This is the second of the two matchmaking steps: pairing named the two
+    /// teams, and this one finds them a room. A match is offered a room only once
+    /// it has been paired for the phrase gap, so the client's "opponent found"
+    /// screen is never replaced by "game found" faster than it can show it. The
+    /// same rule holds for a Tournament fixture, whose pairing is the bracket's.
     /// </para>
     /// </summary>
     /// <param name="lobbyIdentifier">Lobby whose waiting matches are assigned.</param>
+    /// <param name="phraseGap">Shortest time a match stays paired before it is given a room.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>The assignments made.</returns>
     public async Task<List<EventAssignment>> TryAssignWaitingAsync(
         int lobbyIdentifier,
+        TimeSpan phraseGap,
         CancellationToken cancellationToken = default)
     {
+        var pairedBy = DateTimeOffset.UtcNow - phraseGap;
         var waiting = (await matchService.FindActiveByLobbyAsync(lobbyIdentifier, cancellationToken))
-            .Where(match => match.State == EventConstants.MatchPairedState)
+            .Where(match => match.State == EventConstants.MatchPairedState && match.CreatedAt <= pairedBy)
             .ToList();
         if (waiting.Count == 0)
         {
@@ -80,7 +84,13 @@ public sealed partial class EventAssignmentService(
             }
         }
 
-        var games = await roomPool.ListAsync(cancellationToken);
+        // A room a live match already names is not free, whatever its lock
+        // says: the lock is the room's password, which its host can overwrite.
+        // Offering it anyway is refused by the claim's unique index on every
+        // pass, and the waiting match never looks at any other room.
+        var games = (await roomPool.ListAsync(cancellationToken))
+            .Where(game => !liveRooms.Contains(game.Identifier))
+            .ToList();
         var assignments = new List<EventAssignment>();
 
         foreach (var match in waiting)
