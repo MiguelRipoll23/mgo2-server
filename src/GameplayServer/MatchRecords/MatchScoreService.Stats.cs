@@ -9,12 +9,20 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="Score">Score the player finished the round on.</param>
 /// <param name="HeadshotKills">Kills the round credited as headshots.</param>
 /// <param name="BestKillStreak">Longest consecutive kill run the player had.</param>
+/// <param name="KnockoutsDealt">Knock-outs (stuns) the player landed.</param>
+/// <param name="KnockoutsReceived">Knock-outs (stuns) the player took.</param>
 public sealed record PlayerRoundStats(
     int Kills,
     int Deaths,
     int Score,
     int HeadshotKills,
-    int BestKillStreak);
+    int BestKillStreak,
+    int KnockoutsDealt,
+    int KnockoutsReceived)
+{
+    /// <summary>A player the round has no counters for.</summary>
+    public static readonly PlayerRoundStats Empty = new(0, 0, 0, 0, 0, 0, 0);
+}
 
 public sealed partial class MatchScoreService
 {
@@ -24,7 +32,7 @@ public sealed partial class MatchScoreService
     /// </summary>
     /// <remarks>
     /// The client's report is a delta: the report builder (<c>0x27C7A8</c> in the
-    /// image Ghidra holds) subtracts the slot's baseline from its live counters and
+    /// 1.36 build) subtracts the slot's baseline from its live counters and
     /// writes the live counters back as the new baseline right after the send. A
     /// player that leaves mid-round is reported there and then, so a later report
     /// for the same slot — the player coming back, or a new player seated in it —
@@ -67,7 +75,7 @@ public sealed partial class MatchScoreService
         {
             if (!rows.TryGetValue(slot, out var row))
             {
-                return new PlayerRoundStats(0, 0, 0, 0, 0);
+                return PlayerRoundStats.Empty;
             }
 
             var report = SinceLastReportLocked(slot, row);
@@ -89,9 +97,18 @@ public sealed partial class MatchScoreService
             Math.Max(0, current.Deaths - baseline.Deaths),
             Math.Max(0, current.Score - baseline.Score),
             Math.Max(0, current.HeadshotKills - baseline.HeadshotKills),
-            current.BestKillStreak);
+            current.BestKillStreak,
+            Math.Max(0, current.KnockoutsDealt - baseline.KnockoutsDealt),
+            Math.Max(0, current.KnockoutsReceived - baseline.KnockoutsReceived));
     }
 
     private static PlayerRoundStats Absolute(Row row) =>
-        new(row.Kills, row.Deaths, row.Score, row.Headshots, row.BestKillStreak);
+        new(
+            row.Kills,
+            row.Deaths,
+            row.Score,
+            row.Headshots,
+            row.BestKillStreak,
+            row.KnockoutsDealt,
+            row.KnockoutsReceived);
 }

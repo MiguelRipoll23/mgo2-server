@@ -25,7 +25,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <para>
 /// The two moments are the client's own. A player-hosted room's host sends its
 /// <c>0x4390</c> report for every in-game player in the round-end step
-/// (<c>0x783790</c> in the image Ghidra holds), and for one player the moment that
+/// (<c>0x783790</c> in the 1.36 build), and for one player the moment that
 /// player's channel is torn down mid-round (<c>0x276078</c>, state <c>0x204</c>).
 /// This host writes at the same two moments: <see cref="RecordRoundAsync"/> and
 /// <see cref="RecordDepartureAsync"/>.
@@ -139,7 +139,7 @@ public sealed partial class MatchPersistenceService(
     /// The score, the roster and the rounds-won counters are copied before the
     /// first await, because the next round can open while the database is being
     /// reached and clear them. The winning side is the closing result's; a result
-    /// that names no side leaves the win counters as they were.
+    /// that names no side credits nobody with a win.
     /// </remarks>
     /// <param name="round">The rotation entry the round played.</param>
     /// <param name="roundResult">Result code the round closed on, or <c>null</c>.</param>
@@ -166,9 +166,6 @@ public sealed partial class MatchPersistenceService(
         }
 
         var stats = score.SnapshotRound();
-        var wins = members.ToDictionary(
-            member => member.SessionSlot,
-            member => score.RoundsWon(member.SessionSlot));
         var winningTeam = roundResult is { } result
             ? MatchRecordBodiesUtils.TeamOfResult(result)
             : null;
@@ -183,14 +180,12 @@ public sealed partial class MatchPersistenceService(
             {
                 var slot = member.SessionSlot;
                 stats.TryGetValue(slot, out var player);
-                player ??= new PlayerRoundStats(0, 0, 0, 0, 0);
+                player ??= PlayerRoundStats.Empty;
 
+                // The column is summed across a character's reports, so it is this
+                // round's win and not the game's running count of them.
                 var side = sides.GetValueOrDefault(slot);
-                var winsForPlayer = wins.GetValueOrDefault(slot);
-                if (winningTeam is not null && side == winningTeam)
-                {
-                    winsForPlayer++;
-                }
+                var winsForPlayer = winningTeam is not null && side == winningTeam ? 1 : 0;
 
                 await roundReports.InsertAsync(
                     BuildReport(
