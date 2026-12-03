@@ -51,8 +51,9 @@ public static class ItemBoxRecordBodiesUtils
     private const byte TailValue = 0x21;
 
     /// <summary>
-    /// The complete bodies of the two events the recorded round opens with, box
-    /// by box, in sub-type order.
+    /// The bodies of the two events a round opens with, box by box, in sub-type
+    /// order, with the position record left to the round
+    /// (<see cref="ItemBoxEvent"/>).
     /// </summary>
     /// <remarks>
     /// <para>
@@ -66,29 +67,31 @@ public static class ItemBoxRecordBodiesUtils
     /// filler and not the event never tells the client its boxes exist.
     /// </para>
     /// <para>
-    /// Each record is built from the field it states rather than written as a run
-    /// of bytes: the head bytes, the item ids and the two positions are the
-    /// capture's own, and the position reads as <c>x</c>, <c>y</c> and <c>z</c>
-    /// signed sixteens in the same tenths the position records use. The events the
-    /// capture writes later in the round (a box taken and dropped again, which
-    /// moves it) are not here — they are the live round's own play, and they
-    /// arrive irregularly.
+    /// The head, item and tail are the same on every stage the captures cover; the
+    /// position is the stage's and the round's, one of four candidates per box
+    /// (<see cref="Match.ItemBoxPlacementUtils"/>). A fixed position put Forest
+    /// Firefight's boxes on every stage. The events the capture writes later in the
+    /// round (a box taken and dropped again, which moves it) are not here — they are
+    /// the live round's own play, and they arrive irregularly.
     /// </para>
     /// </remarks>
-    private static readonly byte[][] OpeningEventBodies =
+    private static readonly byte[]?[] OpeningEventBodies =
     [
-        // Box 1: the ENVG, a small box, at (-1092, 1800, 1650).
+        // Box 1: the ENVG, a small box.
         HeadRecord(WorldObjectEvent.Placed, boxNumber: 1),
         ItemRecord(WorldObjectItem.Envg, boxNumber: 1),
-        PositionRecord(x: -1092, y: 1800, z: 1650),
+        null,
         TailRecord(),
 
-        // Box 2: the drum can, a large one, at (550, 130, -1700).
+        // Box 2: the drum can, a large one.
         HeadRecord(WorldObjectEvent.Placed, boxNumber: 2),
         ItemRecord(WorldObjectItem.DrumCan, boxNumber: 2),
-        PositionRecord(x: 550, y: 130, z: -1700),
+        null,
         TailRecord(),
     ];
+
+    /// <summary>Record type, within an event, of the position record.</summary>
+    private const int PositionRecordIndex = 2;
 
     /// <summary>
     /// Events the recorded round opens with, one per box. It is stated rather
@@ -110,11 +113,26 @@ public static class ItemBoxRecordBodiesUtils
     /// <summary>
     /// The body of one record of one opening event.
     /// </summary>
-    /// <param name="eventIndex">Event to read, from zero.</param>
+    /// <param name="eventIndex">Event to read, from zero: 0 the ENVG, 1 the drum can.</param>
     /// <param name="recordIndex">Record type within the event, 0 to 3.</param>
-    /// <returns>The record's body, as the capture carries it.</returns>
-    public static byte[] ItemBoxEvent(int eventIndex, int recordIndex) =>
-        OpeningEventBodies[(eventIndex * ItemBoxEventRecords) + recordIndex];
+    /// <param name="placement">The round's boxes, which the position record states.</param>
+    /// <returns>The record's body.</returns>
+    public static byte[] ItemBoxEvent(int eventIndex, int recordIndex, Match.ItemBoxPlacement placement) =>
+        recordIndex == PositionRecordIndex
+            ? PositionRecord(placement.Of(eventIndex))
+            : ItemBoxEventPreamble(eventIndex, recordIndex);
+
+    /// <summary>
+    /// The body of an opening event's record that does not depend on where the box
+    /// stands: its head, item or tail.
+    /// </summary>
+    /// <param name="eventIndex">Event to read, from zero.</param>
+    /// <param name="recordIndex">Record type within the event: 0, 1 or 3.</param>
+    /// <returns>The record's body.</returns>
+    public static byte[] ItemBoxEventPreamble(int eventIndex, int recordIndex) =>
+        OpeningEventBodies[(eventIndex * ItemBoxEventRecords) + recordIndex]
+            ?? throw new ArgumentOutOfRangeException(
+                nameof(recordIndex), "The position record is the round's; see ItemBoxEvent.");
 
     /// <summary>
     /// The event's head record: the record type, the event code, the box's number, and the
@@ -149,18 +167,16 @@ public static class ItemBoxRecordBodiesUtils
 
     /// <summary>
     /// The event's position record: its record type, the box's point as three
-    /// signed sixteens in wire tenths, and three zero bytes.
+    /// signed sixteens, and three zero bytes.
     /// </summary>
-    /// <param name="x">Coordinate along the axis the spawns separate on.</param>
-    /// <param name="y">Height above the stage's floor.</param>
-    /// <param name="z">The remaining horizontal coordinate.</param>
+    /// <param name="point">Where the box stands, in the record's own units.</param>
     /// <returns>The record body.</returns>
-    private static byte[] PositionRecord(short x, short y, short z) =>
+    private static byte[] PositionRecord(Match.ItemBoxPoint point) =>
     [
         (byte)WorldObjectRecordType.Position,
-        (byte)x, (byte)(x >> 8),
-        (byte)y, (byte)(y >> 8),
-        (byte)z, (byte)(z >> 8),
+        (byte)point.X, (byte)(point.X >> 8),
+        (byte)point.Y, (byte)(point.Y >> 8),
+        (byte)point.Z, (byte)(point.Z >> 8),
         0x00, 0x00, 0x00,
     ];
 

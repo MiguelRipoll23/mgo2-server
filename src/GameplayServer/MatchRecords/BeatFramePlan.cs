@@ -55,6 +55,10 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// (<see cref="CarriesItemBoxes"/>). A briefing's beat serves no round and
 /// writes none, because the filler is what keeps a client's boxes alive.
 /// </param>
+/// <param name="ItemBoxPlacement">
+/// Where the round's boxes stand, which the round's opening item-box events state;
+/// <c>null</c> on a stage that sets out none, whose groups carry the filler alone.
+/// </param>
 public sealed record BeatFramePlan(
     int FrameIndex,
     MatchRecordGenerationUtils Generation,
@@ -65,7 +69,8 @@ public sealed record BeatFramePlan(
     byte ItemBoxStateSequence,
     IReadOnlyList<Rooms.LobbyTeamSlot> Members,
     bool WritesItemBoxes,
-    byte[]? VitalsBody = null)
+    byte[]? VitalsBody = null,
+    Match.ItemBoxPlacement? ItemBoxPlacement = null)
 {
     /// <summary>
     /// Which insertion this frame carries, decided from its index alone.
@@ -222,7 +227,7 @@ public sealed record BeatFramePlan(
     /// carries none, which leaves the counter alone.
     /// </summary>
     public byte ItemBoxSequenceAfter => CarriesItemBoxes
-        ? (byte)(ItemBoxSequence + ItemBoxFramesUtils.ItemBoxRecordsFor(ItemBoxGroupIndex))
+        ? (byte)(ItemBoxSequence + ItemBoxFramesUtils.ItemBoxRecordsFor(ItemBoxGroupIndex, ItemBoxPlacement is not null))
         : ItemBoxSequence;
 
     /// <summary>
@@ -313,7 +318,8 @@ public sealed record BeatFramePlan(
                 Generation,
                 ItemBoxGroupIndex,
                 ItemBoxSequence,
-                ItemBoxStateSequence)
+                ItemBoxStateSequence,
+                ItemBoxPlacement)
             : null;
 
         return MatchRecordFramesUtils.BeatFrame(
