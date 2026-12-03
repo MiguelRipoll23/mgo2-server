@@ -181,8 +181,13 @@ public sealed record DamageHit(
     /// <summary>Whether the blow is a headshot, which the score counts.</summary>
     public bool IsHeadshot => Kind == DamageKind.Headshot;
 
-    /// <summary>Whether the blow ends the victim whatever health it holds.</summary>
-    public bool TakesWholeBar => Effect == DamageEffect.Critical;
+    /// <summary>
+    /// Whether the blow ends the victim whatever health it holds: a critical stab,
+    /// or a headshot from any weapon but a handgun whose headshot only takes its
+    /// points (<see cref="HeadshotDamageUtils"/>).
+    /// </summary>
+    public bool TakesWholeBar => Effect == DamageEffect.Critical
+        && (Kind != DamageKind.Headshot || HeadshotDamageUtils.TakesWholeBar(Weapon));
 
     /// <summary>Whether the damage record is an explosion.</summary>
     public bool IsExplosive => Kind is DamageKind.Explosion or DamageKind.SleepingExplosion;

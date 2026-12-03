@@ -74,7 +74,7 @@ blast, because it carries the victim's animation rather than a relay of damage
 | byte | blow | zone | effect | health | marker | weapon seen |
 |---|---|---|---|---|---|---|
 | `11` | body hit | body | wound | the points in the word (33–69 in the capture; five or six put a body down) | `01` | `0x18` |
-| `12` | **headshot** | head | critical | the whole bar (`10 7d` = 250.1) | `01` | `0x18` |
+| `12` | **headshot** | head | critical, but a wound from the OPERATOR and SIG GSR | the whole bar (`10 7d` = 250.1); 85–169 from those two handguns | `01` | `0x18`, `0x03`, `0x07` |
 | `41` | **stun** (Mk.2 dart, body) | body | sleep | **none** — 36 of the stun bar | `01` | `02` |
 | `42` | **stun** (Mk.2 dart, head) | head | sleep | **none** — the whole stun bar | `01` | `02` |
 | `40` | sleeping device | none | sleep | **none** | `00`/`01` | `41`/`43` |
@@ -89,6 +89,13 @@ Readings that matter to a host:
 
 - **`12` is a headshot, not "the blow that kills."** Twelve of twelve credited headshots
   end on `12`; none of the thirty-two other kills does — they end on an ordinary `11`.
+- **A handgun's headshot is not a whole bar.** Over the three reference matches the
+  OPERATOR (`0x03`) and SIG GSR (`0x07`) write 85–169 points on `12` and the victim
+  survives the first: `pcapng2` t+274.24/274.61 write 125 then 126 and the feed follows
+  the second; t+344.36/345.32 write 102 then 101 and only a third, at 348.46, is fed. The
+  M4, AK102, XM8 and every other weapon seen kill with one headshot, even on a word of
+  211–224 (`pcapng1` t+175.69, 224 on a victim at 250, fed on the same beat). No other
+  handgun's headshot is in the captures (`Combat.HeadshotDamageUtils`).
 - **The killing word is a whole bar.** The working host writes `7d 02` on a victim whose
   vitals read `68` a beat earlier, so the client's bar reaches zero whatever it held. A
   host that writes the tracked remainder leaves the client alive and then contradicts it

@@ -107,6 +107,7 @@ public sealed class BotLocomotionService(
         Place(body, bot, map);
         body.Health = BotBodyState.MaximumVitals;
         body.Stamina = BotBodyState.MaximumVitals;
+        body.PendingDeathAtMilliseconds = 0;
         body.TargetSlot = BotBodyState.NoTarget;
         body.Route = [];
         body.RouteIndex = 0;

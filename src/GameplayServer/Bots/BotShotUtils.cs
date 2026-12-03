@@ -69,7 +69,7 @@ public static class BotShotUtils
 
     /// <summary>
     /// Height of a crouched shooter's eye above its simulated position: a crouched
-    /// body is written 400 lower than a standing one, and its eye drops with it.
+    /// body is written at standing height, but the client draws its eye 400 lower.
     /// </summary>
     private const float CrouchedEyeHeight = EyeHeight - 400f;
 
