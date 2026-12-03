@@ -316,7 +316,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         teamArrays.Forget(session.RemoteAddress);
         teamArrays.Forget(session.DialBack.ToString());
 
-        ForgetPeerPendingState(session);
+        ForgetPeerPendingState(session, clientJoinsAgain);
 
         // The briefing state the peer reported goes with it. A ready state kept
         // for a player who has left would hold a round shut on somebody who is
