@@ -192,6 +192,20 @@ record streams, not separate UDP command IDs.
 | Indexed payload types `0x85` / `0x86`, length 26 | A team/occupancy array. The indexed record's fourth framing byte is retained as its index; the page does not decode a complete set of named fields from the 26-byte array. |
 | `vid=0x261` / `0xa61`, payload type `0x00` | Special rules-roster records; parsed by a separate compact roster grammar when recognized. |
 
+### Where a round's item boxes stand
+
+A round's two `Placed` events put box 1 (ENVG, `0x8c`) on one of its stage's four
+`PRP_ENVG01`–`04` props and box 2 (drum can, `0x71`) on one of its four
+`PRP_DRUM01`–`04` props, both under the `.geom`'s `ITEM` effect group. The position
+record is the prop's point as `(x / 10, y + 250, z / 10)`, truncated toward zero, a
+value within a hundredth of a whole number taking that number. All fifteen distinct
+box points in `.pcapngs/` (Blood Bath, Hazard House, Midtown, Virtuous Vista) and
+every `Placed` point in `tools/replays/` (Silo Sunset, Gronznyj Grad, Desert Duel,
+Blood Bath) match that rule exactly. The candidate changes from round to round on
+the same stage. The table and the per-round choice are `ItemBoxPlacementUtils`.
+Urban Ultimatum (`n003a`) and `n024a` have no ENVG or drum props, so a round there
+sets out no box and writes the filler alone.
+
 ### World-object events, as the code names them
 
 The two object streams carry *events*, not just records: one event is up to four

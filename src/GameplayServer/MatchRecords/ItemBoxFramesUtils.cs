@@ -113,9 +113,13 @@ public static class ItemBoxFramesUtils
     /// events carry, and the filler pair for every group after them.
     /// </summary>
     /// <param name="groupIndex">Group's ordinal within the round, from zero.</param>
+    /// <param name="setsOutBoxes">
+    /// Whether the round's stage sets out boxes; a stage that sets out none writes the
+    /// filler pair from its first group on.
+    /// </param>
     /// <returns>Records this group writes under that identifier.</returns>
-    public static int ItemBoxRecordsFor(int groupIndex) =>
-        groupIndex < OpeningEventGroups
+    public static int ItemBoxRecordsFor(int groupIndex, bool setsOutBoxes = true) =>
+        setsOutBoxes && groupIndex < OpeningEventGroups
             ? ItemBoxRecordBodiesUtils.ItemBoxEventRecords
             : ItemBoxRecords;
 
@@ -141,11 +145,17 @@ public static class ItemBoxFramesUtils
     /// <param name="itemBoxStateSequence">
     /// Fourth byte of the first record under <see cref="MatchRecordGenerationUtils.ItemBoxState"/>.
     /// </param>
+    /// <param name="setsOutBoxes">
+    /// Whether the round's stage sets out boxes. A stage that sets out none writes the
+    /// filler pair where the first box's head and item would be, the same two records
+    /// a briefing's run carries, so the counters advance as they do on every stage.
+    /// </param>
     /// <returns>The records of the run's tail, in the captured order.</returns>
     public static List<MatchRecordFramesUtils.RecordMessage> RunOpeningGroup(
         MatchRecordGenerationUtils generation,
         byte itemBoxSequence,
-        byte itemBoxStateSequence)
+        byte itemBoxStateSequence,
+        bool setsOutBoxes = true)
     {
         var records = new List<MatchRecordFramesUtils.RecordMessage>(4);
 
@@ -153,7 +163,9 @@ public static class ItemBoxFramesUtils
         {
             records.Add(new(
                 generation.ItemBox,
-                ItemBoxRecordBodiesUtils.ItemBoxEvent(0, index),
+                setsOutBoxes
+                    ? ItemBoxRecordBodiesUtils.ItemBoxEventPreamble(0, index)
+                    : ItemBoxRecordBodiesUtils.ItemBoxState((byte)index),
                 (byte)(itemBoxSequence + index)));
         }
 
@@ -231,18 +243,24 @@ public static class ItemBoxFramesUtils
     /// Fourth byte of the group's first <see cref="MatchRecordGenerationUtils.ItemBoxState"/>
     /// record; the second carries the next value.
     /// </param>
+    /// <param name="placement">
+    /// Where the round's boxes stand, which the opening events' position records
+    /// state; <c>null</c> when the group carries no event — a group past them, or any
+    /// group of a stage that sets out no box — and so the filler alone.
+    /// </param>
     /// <returns>The records of the group, in the captured order.</returns>
     public static List<MatchRecordFramesUtils.RecordMessage> ItemBoxGroup(
         MatchRecordGenerationUtils generation,
         int groupIndex,
         byte itemBoxSequence,
-        byte itemBoxStateSequence)
+        byte itemBoxStateSequence,
+        Match.ItemBoxPlacement? placement = null)
     {
-        var itemBoxRecords = ItemBoxRecordsFor(groupIndex);
+        var itemBoxRecords = ItemBoxRecordsFor(groupIndex, placement is not null);
         var records = new List<MatchRecordFramesUtils.RecordMessage>(
             itemBoxRecords + ItemBoxStateRecords);
 
-        var openingEvent = groupIndex < OpeningEventGroups
+        var openingEvent = placement is not null && groupIndex < OpeningEventGroups
             ? groupIndex
             : -1;
 
@@ -251,7 +269,7 @@ public static class ItemBoxFramesUtils
             records.Add(new(
                 generation.ItemBox,
                 openingEvent >= 0
-                    ? ItemBoxRecordBodiesUtils.ItemBoxEvent(openingEvent, index)
+                    ? ItemBoxRecordBodiesUtils.ItemBoxEvent(openingEvent, index, placement!.Value)
                     : ItemBoxRecordBodiesUtils.ItemBoxState((byte)index),
                 (byte)(itemBoxSequence + index)));
         }

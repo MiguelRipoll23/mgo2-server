@@ -130,13 +130,19 @@ public sealed partial class MatchStartRunService
         // included: the reference's ticket capture writes the same 0x1a50/0x1a5a
         // group, and a round sent no group keeps the stage's own RES props
         // standing. The pair is the generic ENVG (`0x8c`) and drum can (`0x71`),
-        // not an objective target (`BeatFramePlan.WritesItemBoxes`).
+        // not an objective target (`BeatFramePlan.WritesItemBoxes`). A stage that
+        // states no ENVG or drum prop sets out neither, and its run carries the
+        // filler pair in their place (`ItemBoxPlacementUtils.SetsOutBoxes`).
         var boxOrdinals = sequences.Take(
             generation.ItemBox, ItemBoxFramesUtils.OpeningEventRunRecords);
         var stateOrdinals = sequences.Take(
             generation.ItemBoxState, ItemBoxFramesUtils.ItemBoxStateRecords);
+        var map = roundState.RoundSettings?.Map ?? matchSettings.Map;
         run.AddRange(ItemBoxFramesUtils.RunOpeningGroup(
-            generation, boxOrdinals[0], stateOrdinals[0]));
+            generation,
+            boxOrdinals[0],
+            stateOrdinals[0],
+            Match.ItemBoxPlacementUtils.SetsOutBoxes(map)));
         return null;
     }
 

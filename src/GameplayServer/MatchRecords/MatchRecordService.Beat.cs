@@ -72,6 +72,19 @@ public sealed partial class MatchRecordService
         ];
     }
 
+    /// <summary>
+    /// Where the playing round's item boxes stand: one of its stage's candidates per
+    /// box, the same for every peer of the room (<see cref="Match.ItemBoxPlacementUtils"/>).
+    /// </summary>
+    /// <returns>
+    /// The round's boxes, on the default stage while no round's map is known, or
+    /// <c>null</c> on a stage that sets out none.
+    /// </returns>
+    private Match.ItemBoxPlacement? RoundItemBoxes() =>
+        Match.ItemBoxPlacementUtils.For(
+            roundState.RoundSettings?.Map ?? Match.ItemBoxPlacementUtils.DefaultMap,
+            roundState.RoundNumber);
+
     private async Task BeatAsync(PeerContext context)
     {
         var session = context.Session;
@@ -203,7 +216,8 @@ public sealed partial class MatchRecordService
                 beat.ItemBoxStateSequence,
                 LiveMembers(),
                 carriesItemBoxes,
-                beat.VitalsRepeats > 0 || beat.FrameIndex % VitalsPeriodFrames == 0 ? vitals : null);
+                beat.VitalsRepeats > 0 || beat.FrameIndex % VitalsPeriodFrames == 0 ? vitals : null,
+                RoundItemBoxes());
 
             // The insertions' fourth bytes are taken inside the plan, from the
             // stream of the identifier each record travels under; what advances
