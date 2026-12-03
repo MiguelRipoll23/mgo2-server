@@ -65,6 +65,13 @@ spec:
         # zero, so this host answers with peer id 0. See ServerOptions.
         - name: GAMEPLAY_SERVER_HANDSHAKE_PEER_ID
           value: '0'
+        # Bots fill the seats the players are not in, on both teams, as in the
+        # Free Battle room: FILL hands a bot's seat to a joining player and BOTH
+        # puts bots beside the players as well as against them.
+        - name: BOT_POPULATION_MODE
+          value: FILL
+        - name: BOT_TEAM
+          value: BOTH
         # DEDICATED_ADVERTISED_ADDRESS overrides the address this host announces
         # as the rendezvous point, independently of ADVERTISED_ADDRESS. It exists
         # for a node whose clients bind their socket somewhere ADVERTISED_ADDRESS
