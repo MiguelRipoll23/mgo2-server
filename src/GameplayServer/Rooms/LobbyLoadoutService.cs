@@ -1,7 +1,6 @@
 using Mgo2Server.GameplayServer.Identity;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.Shared.Domain.Characters;
-using Mgo2Server.Shared.Domain.Games;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Rooms;
@@ -42,8 +41,9 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </remarks>
 /// <param name="roster">The room's roster, which holds every player's key.</param>
 /// <param name="match">This host's own room, whose rows name the sides.</param>
+/// <param name="settings">The room's rotation, which names the rule and so whether it has sides.</param>
 /// <param name="hostIdentity">Identity of the character this host plays as.</param>
-/// <param name="gameService">The games domain's service, which owns the sides.</param>
+/// <param name="lobbySlots">The room's slots and sides, the read the lobby-slot arrays are written from.</param>
 /// <param name="characterService">The characters domain's service, which owns the appearances and skills.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyLoadoutService(
@@ -51,7 +51,7 @@ public sealed class LobbyLoadoutService(
     MatchService match,
     MatchSettingsService settings,
     HostIdentityService hostIdentity,
-    GameService gameService,
+    LobbySlotService lobbySlots,
     CharacterService characterService,
     ILogger<LobbyLoadoutService> logger)
 {
@@ -86,28 +86,30 @@ public sealed class LobbyLoadoutService(
             return [];
         }
 
-        var sides = await gameService.GetPlayerTeamsAsync(matchIdentifier, cancellationToken);
-
         // The rule decides whether the round has sides at all: Blood Bath is a map,
         // not a mode, so the same map is a free-for-all under Deathmatch and a
-        // two-sided round under Team Deathmatch.
+        // two-sided round under Team Deathmatch. A body written as side zero in a
+        // round that has none is one the client does not take, so such a round keeps
+        // the recorded unassigned byte for everyone.
         var rule = settings.CurrentRule;
         var hasTeams = MatchRuleUtils.HasTeams(rule);
 
-        // A side the room knows is a side a client reported, and nothing on this
-        // channel reports one: the team column is written by the lobby server's peer
-        // register, so a gameplay room's rows hold the value the column is created
-        // with. The room therefore states no side, whether its rule has two sides or
-        // none, and the loadouts keep the recorded unassigned byte
-        // (docs/protocol/UDP_SETTINGS_PAYLOAD.md, the side byte). A body written as
-        // side zero in a round that has none is one the client does not take.
+        // A round with sides names each player's own, from the same read the
+        // lobby-slot arrays are written from: the human's row the lobby stored and
+        // the side the population put each bot on. The recorded Survival host does
+        // exactly that — the five survival-match replays carry `00` and `02` per
+        // player, split as the replay's own red and blue teams — and a Survival
+        // client has no team-select screen to correct a burst that put it on a side
+        // the arrays then contradict, so it never picks a weapon and never spawns.
+        // A player the room holds on no side keeps the unassigned byte.
+        var sides = hasTeams ? await ReadSidesAsync(cancellationToken) : [];
         logger.LogDebug(
-            "Match {GameIdentifier}: rule {Rule} {Sides}, and the room's rows reported no side, so the "
-            + "loadouts carry the recorded unassigned byte",
+            "Match {GameIdentifier}: rule {Rule} {Sides}, so {SidedCount} loadout(s) carry the room's own side "
+            + "and the rest the recorded unassigned byte",
             matchIdentifier,
             MatchRuleUtils.Name(rule) ?? rule.ToString(),
-            hasTeams ? "has sides" : "has no sides");
-        sides = [];
+            hasTeams ? "has sides" : "has no sides",
+            sides.Count);
         var members = roster.Snapshot();
         var loadouts = new List<LobbyLoadout>(members.Count + 1);
 
@@ -118,7 +120,7 @@ public sealed class LobbyLoadoutService(
             loadouts,
             RoomRosterService.HostSessionSlot,
             (int)hostIdentity.PeerIdentifier,
-            sides,
+            null,
             [],
             isBot: false,
             cancellationToken);
@@ -129,7 +131,7 @@ public sealed class LobbyLoadoutService(
                 loadouts,
                 member.SessionSlot,
                 member.CharacterId,
-                sides,
+                sides.TryGetValue(member.SessionSlot, out var side) ? side : null,
                 member.AnnouncedAppearance,
                 member.IsBot,
                 cancellationToken);
@@ -142,6 +144,20 @@ public sealed class LobbyLoadoutService(
             loadouts.Count,
             members.Count + 1);
         return loadouts;
+    }
+
+    /// <summary>
+    /// The side each slot of the room holds, as the lobby-slot arrays name it.
+    /// </summary>
+    /// <param name="cancellationToken">Token that cancels the read.</param>
+    /// <returns>The side per slot, for the slots the room puts on one.</returns>
+    private async Task<Dictionary<byte, short>> ReadSidesAsync(CancellationToken cancellationToken)
+    {
+        var slots = await lobbySlots.ReadAsync(cancellationToken);
+        return slots
+            .Where(slot => RoomSideUtils.IsSide(slot.Team))
+            .GroupBy(slot => slot.Slot)
+            .ToDictionary(group => group.Key, group => group.First().Team!.Value);
     }
 
     /// <summary>
@@ -163,7 +179,7 @@ public sealed class LobbyLoadoutService(
     /// <param name="loadouts">List the loadout is added to.</param>
     /// <param name="slot">Key the player holds in the room's player table.</param>
     /// <param name="characterIdentifier">Character whose rows are read.</param>
-    /// <param name="sides">The room's side per character.</param>
+    /// <param name="side">The side the room puts the player on, or <c>null</c> for none.</param>
     /// <param name="announcedAppearance">
     /// The appearance block the player's own join request carried, or an empty array.
     /// </param>
@@ -176,7 +192,7 @@ public sealed class LobbyLoadoutService(
         List<LobbyLoadout> loadouts,
         byte slot,
         int characterIdentifier,
-        Dictionary<int, short> sides,
+        short? side,
         byte[] announcedAppearance,
         bool isBot,
         CancellationToken cancellationToken)
@@ -226,8 +242,6 @@ public sealed class LobbyLoadoutService(
                 slot);
             skills = [];
         }
-
-        var side = sides.TryGetValue(characterIdentifier, out var stored) ? stored : (short?)null;
 
         // The briefing table's LEVEL column is read from the settings body, which
         // carries the figure in halves (`PlayerGearBodiesUtils.LevelByteFromEnd`). A

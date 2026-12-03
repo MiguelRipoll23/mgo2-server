@@ -56,6 +56,13 @@ spec:
           value: Tournament
         - name: GAMEPLAY_SERVER_ACCOUNT_NAME
           value: server
+        # Bots fill the seats the players are not in, on both teams, as in the
+        # Free Battle room: FILL hands a bot's seat to a joining player and BOTH
+        # puts bots beside the players as well as against them.
+        - name: BOT_POPULATION_MODE
+          value: FILL
+        - name: BOT_TEAM
+          value: BOTH
         # DEDICATED_ADVERTISED_ADDRESS overrides the address this host announces
         # as the rendezvous point, independently of ADVERTISED_ADDRESS. It exists
         # for a node whose clients bind their socket somewhere ADVERTISED_ADDRESS

@@ -499,6 +499,18 @@ Deathmatch. A rule with no sides assigns none, so `LobbyLoadoutService` reads no
 sides and the bodies carry the recorded `02` — which is what a Blood Bath room
 was writing as `00` while its players were on the column's default slot.
 
+**A rule with sides writes each player's own.** The five survival-match replays
+(`tools/replays/replay_3608*.dat`) are a recorded host's burst, and their
+loadouts are not uniform: `replay_360827_5` writes `00` for slots `06 08 09 0f
+10 11` and `02` for `07 0a 0b 0c 0d 0e`, which is the replay's own six red and
+six blue players in order (**[V]**). A Survival client has no team-select screen
+to put it on a side after the burst, so a burst that wrote the unassigned `02`
+for everyone named the player blue while the lobby-slot arrays held it red,
+and the client never showed its weapon select or spawned (live, 2026-12-03).
+`LobbyLoadoutService` therefore takes each slot's side from the read the arrays
+are written from (`LobbySlotService`), and a player the room holds on no side
+keeps `02`.
+
 **Five shapes the captures hold, and two the captures do not.** The length rule
 above gives every pair count a body: no pair (`0b 01`, 50 B), one (52 B), two
 (54 B), three (56 B) and four (58 B). The captures hold the zero-, two- and
