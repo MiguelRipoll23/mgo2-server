@@ -48,7 +48,7 @@ public sealed class AcceptHandshakeHandler(
         context.Session.PeerHandshakeShape = shape;
         context.Session.PeerAddressData = HandshakeShapeUtils.AddressData(handshake, context.Remote);
 
-        var dialBack = HandshakeShapeUtils.DialBackEndpoint(handshake, context.Remote) ?? context.Remote;
+        var dialBack = HandshakeShapeUtils.DialBackEndpoint(handshake, context.Remote, hostIdentity.AdvertisedAddress, hostIdentity.PrivateAddress) ?? context.Remote;
         context.Session.DialBack = dialBack;
 
         // The capability byte and the mode are what tell a joiner from a host on

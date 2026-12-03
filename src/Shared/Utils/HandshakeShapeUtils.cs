@@ -49,17 +49,38 @@ public static class HandshakeShapeUtils
     /// </summary>
     /// <remarks>
     /// The recorded host answered the joiner's second advertised pair. A pair
-    /// equal to the endpoint the datagram came from is preferred, because that
-    /// endpoint is known to reach us; when no pair matches, the first valid
-    /// pair is used. A native handshake advertises none, so the caller falls
-    /// back to the observed endpoint.
+    /// on the host's own subnet is preferred above all when the datagram arrived
+    /// from the host's own public address: a peer that dialed that address from
+    /// inside the same LAN arrives with the router's source address, and
+    /// answering that address depends on the router
+    /// hairpinning the reply back in, which it often does not once the peer's
+    /// port mapping is gone. The peer's private pair reaches it directly. Failing
+    /// that, a pair equal to the endpoint the datagram came from is preferred,
+    /// because that endpoint is known to reach us; when no pair matches, the
+    /// first valid pair is used. A native handshake advertises none, so the
+    /// caller falls back to the observed endpoint. A peer on another network is
+    /// never sent to its private pair, which may be a subnet that merely looks
+    /// like this one.
     /// </remarks>
     /// <param name="handshake">The peer's handshake.</param>
     /// <param name="observed">Endpoint the handshake actually arrived from.</param>
+    /// <param name="hostPublicAddress">This host's advertised public address.</param>
+    /// <param name="hostPrivateAddress">This host's own LAN address, or <c>null</c> when it has none.</param>
     /// <returns>The endpoint to answer at, or <c>null</c> when none was advertised.</returns>
-    public static IPEndPoint? DialBackEndpoint(HandshakeBody handshake, IPEndPoint observed)
+    public static IPEndPoint? DialBackEndpoint(
+        HandshakeBody handshake,
+        IPEndPoint observed,
+        string? hostPublicAddress = null,
+        string? hostPrivateAddress = null)
     {
         IPEndPoint? first = null;
+        IPEndPoint? matchingObserved = null;
+        IPEndPoint? sameSubnet = null;
+        var hostAddress = IPAddress.TryParse(hostPrivateAddress, out var parsedHost) &&
+            IPAddress.TryParse(hostPublicAddress, out var parsedPublic) &&
+            parsedPublic.Equals(observed.Address)
+                ? parsedHost
+                : null;
 
         foreach (var pair in handshake.Pairs)
         {
@@ -69,15 +90,35 @@ public static class HandshakeShapeUtils
             }
 
             var endpoint = new IPEndPoint(address, pair.Port);
+            if (hostAddress is not null && IsOnSameSubnet(address, hostAddress))
+            {
+                sameSubnet ??= endpoint;
+            }
+
             if (endpoint.Equals(observed))
             {
-                return endpoint;
+                matchingObserved ??= endpoint;
             }
 
             first ??= endpoint;
         }
 
-        return first;
+        return sameSubnet ?? matchingObserved ?? first;
+    }
+
+    /// <summary>Whether two IPv4 addresses share a /24, the size of a home LAN.</summary>
+    private static bool IsOnSameSubnet(IPAddress left, IPAddress right)
+    {
+        if (left.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+            right.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+            IPAddress.IsLoopback(left))
+        {
+            return false;
+        }
+
+        var leftBytes = left.GetAddressBytes();
+        var rightBytes = right.GetAddressBytes();
+        return leftBytes[0] == rightBytes[0] && leftBytes[1] == rightBytes[1] && leftBytes[2] == rightBytes[2];
     }
 
     /// <summary>
