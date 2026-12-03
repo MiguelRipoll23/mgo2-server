@@ -54,6 +54,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     private readonly ServerOptions serverOptions;
     private readonly ILogger<BotPopulationService> logger;
     private readonly Dictionary<string, BotParticipant> bots = [];
+    private readonly Dictionary<string, long> incomingPlayers = [];
     private readonly Lock gate = new();
 
     /// <summary>
@@ -284,9 +285,16 @@ public sealed partial class BotPopulationService : PeriodicWorker
         // game-with-bots capture names them in the join answer — `BOT-01`…`BOT-07` at
         // ordinals 1–7, the player at 8, the close at 9 and the count at 10 — with
         // nothing added after it.
-        var waitingForPlayer = mode == BotPopulationMode.Fill && humans.Count == 0;
+        //
+        // A player the fill has just made room for is not on the roster until its
+        // profile is filed, so it is counted as on its way in until then: a pass that
+        // ran in that gap read an empty room, trimmed every bot the answer was about
+        // to name and seated them again seconds later, after the client had been told
+        // a room of one (live Survival join, 2026-12-03 16:12:56).
+        var incoming = IncomingPlayerCount(members);
+        var waitingForPlayer = mode == BotPopulationMode.Fill && humans.Count == 0 && incoming == 0;
 
-        var target = waitingForPlayer ? 0 : TargetFor(mode, members);
+        var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming);
 
         var rotation = MatchSettingsUtils.Rotation(serverOptions);
         var roundNumber = roundState.RoundNumber;
