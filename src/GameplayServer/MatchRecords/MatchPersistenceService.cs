@@ -41,6 +41,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="roundState">The room's round, read when a player leaves it mid-round.</param>
 /// <param name="titles">The characters domain's service that latches the titles a round earns.</param>
 /// <param name="hostIdentity">Identity the room is hosted under.</param>
+/// <param name="eventRooms">The sides of the event match the room hosts, if any.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchPersistenceService(
     GameService gameService,
@@ -53,6 +54,7 @@ public sealed partial class MatchPersistenceService(
     MatchRoundStateService roundState,
     CharacterTitleService titles,
     HostIdentityService hostIdentity,
+    EventRoomService eventRooms,
     ILogger<MatchPersistenceService> logger)
 {
     /// <summary>
@@ -83,6 +85,27 @@ public sealed partial class MatchPersistenceService(
                 gameIdentifier,
                 characterIdentifier,
                 cancellationToken);
+
+            // A member of an event match is seated on its team's side, and the row
+            // says so too, so the round's reports and the lobby read the side the
+            // host placed it on (EventRoomService).
+            var lineup = await eventRooms.FindAsync(gameIdentifier, cancellationToken);
+            if (lineup?.SideOf(characterIdentifier) is { } eventSide)
+            {
+                await gameService.SetPlayerTeamAsync(
+                    gameIdentifier,
+                    characterIdentifier,
+                    eventSide,
+                    cancellationToken);
+                logger.LogInformation(
+                    "Character {CharacterIdentifier} joined room {GameIdentifier} for event match "
+                    + "{MatchIdentifier}; its team holds side {Side}",
+                    characterIdentifier,
+                    gameIdentifier,
+                    lineup.MatchIdentifier,
+                    eventSide);
+                return;
+            }
 
             if (added)
             {

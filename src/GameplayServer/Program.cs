@@ -50,6 +50,7 @@ builder.Services.AddSingleton<MatchService>();
 builder.Services.AddSingleton<MatchSettingsService>();
 builder.Services.AddSingleton<RoomRosterService>();
 builder.Services.AddSingleton<LobbySlotService>();
+builder.Services.AddSingleton<EventRoomService>();
 
 // The roster entry's clan id is read through the characters domain's service, and
 // the handler that does it is resolved per datagram: a missing registration does

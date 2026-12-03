@@ -101,7 +101,8 @@ public sealed partial class BotPopulationService
             // nothing, so the second copy cannot trim a bot it has just admitted.
             var incoming = members.Any(
                 member => !member.IsBot && member.RemoteAddress == remoteAddress) ? 0 : 1;
-            var target = TargetFor(mode, members, incoming);
+            var lineup = await eventRooms.FindAsync(match.MatchIdentifier, cancellationToken);
+            var target = TargetFor(mode, members, incoming, lineup);
             Trim(target, mode, humans, waitingForPlayer: false);
             if (incoming > 0)
             {
@@ -119,7 +120,7 @@ public sealed partial class BotPopulationService
                     .Where(RoomSideUtils.IsSide)
                     .Select(side => side!.Value)
                     .ToList();
-                await SpawnAsync(target, policy, humanSides, cancellationToken);
+                await SpawnAsync(target, policy, humanSides, lineup?.BotSide, cancellationToken);
             }
 
             return Bots.Count != before;
@@ -174,7 +175,8 @@ public sealed partial class BotPopulationService
     /// <summary>Restates each bot's side from the room as it is now.</summary>
     /// <param name="policy">Which sides bots may hold.</param>
     /// <param name="humanSides">Sides the room's humans hold.</param>
-    private void ResolveSides(BotTeamPolicy policy, IReadOnlyList<short> humanSides)
+    /// <param name="eventSide">The side of the event match's bot team, which every bot holds, if any.</param>
+    private void ResolveSides(BotTeamPolicy policy, IReadOnlyList<short> humanSides, short? eventSide)
     {
         foreach (var bot in Bots)
         {
@@ -182,7 +184,7 @@ public sealed partial class BotPopulationService
                 .Where(other => other.Name != bot.Name && other.Team is not null)
                 .Select(other => other.Team!.Value)
                 .ToList();
-            var side = teamAssignment.ChooseTeam(policy, humanSides, others);
+            var side = eventSide ?? teamAssignment.ChooseTeam(policy, humanSides, others);
             if (side == bot.Team)
             {
                 continue;
@@ -214,11 +216,13 @@ public sealed partial class BotPopulationService
     /// <param name="target">Bots the room should hold.</param>
     /// <param name="policy">Which sides bots may hold.</param>
     /// <param name="humanSides">Sides the room's humans hold.</param>
+    /// <param name="eventSide">The side of the event match's bot team, which every bot holds, if any.</param>
     /// <param name="cancellationToken">Token that cancels the reads.</param>
     private async Task SpawnAsync(
         int target,
         BotTeamPolicy policy,
         IReadOnlyList<short> humanSides,
+        short? eventSide,
         CancellationToken cancellationToken)
     {
         while (Bots.Count < target)
@@ -227,7 +231,7 @@ public sealed partial class BotPopulationService
                 .Where(bot => bot.Team is not null)
                 .Select(bot => bot.Team!.Value)
                 .ToList();
-            var side = teamAssignment.ChooseTeam(policy, humanSides, botSides);
+            var side = eventSide ?? teamAssignment.ChooseTeam(policy, humanSides, botSides);
             if (side is null)
             {
                 logger.LogWarning(
