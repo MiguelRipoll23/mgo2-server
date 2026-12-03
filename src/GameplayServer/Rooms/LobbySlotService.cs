@@ -35,6 +35,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="matchSettings">The room's rotation, which names the round's rule.</param>
 /// <param name="roundState">The round being played, whose rule it is.</param>
 /// <param name="sneaking">Sneaking's rule, which seats the Snake on the third side.</param>
+/// <param name="eventRooms">The sides of the event match the room hosts, which outrank its rows.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbySlotService(
     RoomRosterService roster,
@@ -44,6 +45,7 @@ public sealed class LobbySlotService(
     Match.MatchSettingsService matchSettings,
     MatchRecords.MatchRoundStateService roundState,
     Rules.SneakingRuleService sneaking,
+    EventRoomService eventRooms,
     ILogger<LobbySlotService> logger)
 {
     /// <summary>
@@ -66,6 +68,11 @@ public sealed class LobbySlotService(
         }
 
         var teams = await gameService.GetPlayerTeamsAsync(matchIdentifier, cancellationToken);
+
+        // An event room's sides are its pairing's, whatever the rows hold: the
+        // lobby balances a joiner and the client's own team change lands there too,
+        // and neither is the side the event host seats it on (EventRoomService).
+        var lineup = await eventRooms.FindAsync(matchIdentifier, cancellationToken);
         var slots = new List<LobbyTeamSlot>(members.Count);
         var unknown = 0;
 
@@ -73,7 +80,8 @@ public sealed class LobbySlotService(
         // them; their roster rows hold no team, because a bot has no row there.
         foreach (var member in members.Where(member => !member.IsBot))
         {
-            var team = teams.TryGetValue(member.CharacterId, out var stored) ? stored : (short?)null;
+            var team = lineup?.SideOf(member.CharacterId)
+                ?? (teams.TryGetValue(member.CharacterId, out var stored) ? stored : (short?)null);
             if (!RoomSideUtils.IsSide(team))
             {
                 // A side the match does not have — including the 0xFE the client
