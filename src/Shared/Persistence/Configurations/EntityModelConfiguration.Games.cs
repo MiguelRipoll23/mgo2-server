@@ -33,6 +33,15 @@ internal static partial class EntityModelConfiguration
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<GameBot>(entity =>
+        {
+            entity.HasKey(bot => new { bot.GameIdentifier, bot.Name });
+            entity.HasOne(bot => bot.Game)
+                .WithMany()
+                .HasForeignKey(bot => bot.GameIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<GameRound>(entity =>
         {
             entity.HasKey(round => new { round.GameIdentifier, round.CharacterIdentifier });

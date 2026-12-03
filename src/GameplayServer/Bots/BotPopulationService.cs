@@ -257,6 +257,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         if (policy == BotTeamPolicy.None)
         {
             RemoveAll("BOT_TEAM is NONE");
+            await StoreSeatsAsync(match.MatchIdentifier, cancellationToken);
             return;
         }
 
@@ -316,6 +317,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         }
 
         ResolveSides(policy, humanSides);
+        await StoreSeatsAsync(matchIdentifier, cancellationToken);
 
         // A briefing begins with nobody ready, and a bot never sends the report that
         // would ready it, so its readiness is restated on every pass: the ready set

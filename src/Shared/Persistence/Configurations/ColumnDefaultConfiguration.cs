@@ -123,6 +123,8 @@ internal static class ColumnDefaultConfiguration
         ApplyDefault<GamePlayer>(modelBuilder, (short)0, nameof(GamePlayer.Team));
         ApplyDefault<GamePlayer>(modelBuilder, 0, nameof(GamePlayer.Ping));
         ApplyNow<GamePlayer>(modelBuilder, nameof(GamePlayer.JoinedAt));
+
+        ApplyNow<GameBot>(modelBuilder, nameof(GameBot.UpdatedAt));
     }
 
     private static void ConfigureMatchHistory(ModelBuilder modelBuilder)

@@ -1869,6 +1869,32 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.ToTable("games");
                 });
 
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.GameBot", b =>
+                {
+                    b.Property<int>("GameIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("game_id");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("name");
+
+                    b.Property<short?>("Team")
+                        .HasColumnType("smallint")
+                        .HasColumnName("team");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("GameIdentifier", "Name");
+
+                    b.ToTable("game_bots");
+                });
+
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.GameMasterMail", b =>
                 {
                     b.Property<int>("Identifier")
@@ -3063,6 +3089,17 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.Navigation("Host");
 
                     b.Navigation("Lobby");
+                });
+
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.GameBot", b =>
+                {
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.Game", "Game")
+                        .WithMany()
+                        .HasForeignKey("GameIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Game");
                 });
 
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.GameMasterMail", b =>

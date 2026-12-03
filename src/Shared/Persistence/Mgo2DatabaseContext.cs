@@ -39,6 +39,9 @@ public sealed class Mgo2DatabaseContext(DbContextOptions<Mgo2DatabaseContext> op
     /// <summary>Room rosters.</summary>
     public DbSet<GamePlayer> GamePlayers => Set<GamePlayer>();
 
+    /// <summary>Bots seated in gameplay-server rooms.</summary>
+    public DbSet<GameBot> GameBots => Set<GameBot>();
+
     /// <summary>Round-start roster snapshots.</summary>
     public DbSet<GameRound> GameRounds => Set<GameRound>();
 
