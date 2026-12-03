@@ -103,6 +103,10 @@ public sealed partial class BotPopulationService
                 member => !member.IsBot && member.RemoteAddress == remoteAddress) ? 0 : 1;
             var target = TargetFor(mode, members, incoming);
             Trim(target, mode, humans, waitingForPlayer: false);
+            if (incoming > 0)
+            {
+                NoteIncomingPlayer(remoteAddress);
+            }
 
             var policy = BotOptionsUtils.Team(botOptions);
             var matchIdentifier = match.MatchIdentifier;
@@ -123,6 +127,47 @@ public sealed partial class BotPopulationService
         finally
         {
             reconcileGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// How long a player the fill made room for is counted as on its way in before
+    /// its profile is filed: the profile is held for 2.5 s before it is answered, so
+    /// this outlasts that hold and still lets a join that never completes go.
+    /// </summary>
+    private const long IncomingPlayerHoldMilliseconds = 10_000;
+
+    /// <summary>Records a player the fill has just made room for.</summary>
+    /// <param name="remoteAddress">The player's address, as the roster will file it.</param>
+    private void NoteIncomingPlayer(string remoteAddress)
+    {
+        lock (gate)
+        {
+            incomingPlayers[remoteAddress] = Environment.TickCount64;
+        }
+    }
+
+    /// <summary>
+    /// Players the fill made room for that the roster does not hold yet, forgetting
+    /// those it now holds and those whose hold has run out.
+    /// </summary>
+    /// <param name="members">The room's members, as the pass read them.</param>
+    /// <returns>The players still on their way in.</returns>
+    private int IncomingPlayerCount(IReadOnlyList<RosterMember> members)
+    {
+        var now = Environment.TickCount64;
+        lock (gate)
+        {
+            foreach (var (address, notedAt) in incomingPlayers.ToList())
+            {
+                var filed = members.Any(member => !member.IsBot && member.RemoteAddress == address);
+                if (filed || now - notedAt > IncomingPlayerHoldMilliseconds)
+                {
+                    incomingPlayers.Remove(address);
+                }
+            }
+
+            return incomingPlayers.Count;
         }
     }
 
