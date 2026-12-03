@@ -69,6 +69,9 @@ public static class ServerServiceCollectionExtensions
             // from.
             options.GameplayServerRotation = configuration.ReadText("GAMEPLAY_SERVER_ROTATION")
                 ?? options.GameplayServerRotation;
+            options.GameplayServerHandshakePeerIdentifier = configuration.ReadNumber(
+                "GAMEPLAY_SERVER_HANDSHAKE_PEER_ID",
+                options.GameplayServerHandshakePeerIdentifier);
             options.GameplayServerRuleTimers =
                 configuration.ReadText("GAMEPLAY_SERVER_RULE_TIMERS")
                 ?? options.GameplayServerRuleTimers;

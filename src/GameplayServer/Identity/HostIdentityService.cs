@@ -67,6 +67,17 @@ public sealed class HostIdentityService(IOptions<ServerOptions> options)
         ?? throw new InvalidOperationException("The gameplay server character has not been resolved.");
 
     /// <summary>
+    /// Peer identifier written into the handshake reply: the configured
+    /// <see cref="ServerOptions.GameplayServerHandshakePeerIdentifier"/> when it is
+    /// not negative, otherwise this host's character identifier. Only the reply
+    /// uses it; the roster and every other record keep <see cref="PeerIdentifier"/>.
+    /// </summary>
+    public uint HandshakePeerIdentifier =>
+        options.Value.GameplayServerHandshakePeerIdentifier >= 0
+            ? (uint)options.Value.GameplayServerHandshakePeerIdentifier
+            : PeerIdentifier;
+
+    /// <summary>
     /// Identifier of the clan this host plays in, written at <c>0x1f</c> of its own
     /// roster entry (<c>0x13</c> in the short layout). It is what a client fetches this
     /// host's clan emblem with; zero means the host names no clan.

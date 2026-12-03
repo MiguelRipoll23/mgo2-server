@@ -130,6 +130,22 @@ public sealed partial class ServerOptions
     public string GameplayServerRotation { get; set; } = DefaultRotation;
 
     /// <summary>
+    /// Peer identifier this host writes into its handshake reply, or a negative
+    /// value (the default) to answer with its own character identifier.
+    /// <para>
+    /// The joining client accepts a reply only when its <c>peer_id</c> equals the
+    /// host identifier it dialled with, and it dials with the first word of the
+    /// current room record's player slot 0. A Survival join is dialled straight
+    /// after the team-game-assigned push (<c>0x4961</c>), whose handler wipes that
+    /// record and sets only its game id, and the client then skips the game-details
+    /// request because the ids match — so the slot is still zero and the client
+    /// expects <c>0</c>. Setting this to <c>0</c> on the Survival host answers what
+    /// that client asks for; every other host keeps the default.
+    /// </para>
+    /// </summary>
+    public int GameplayServerHandshakePeerIdentifier { get; set; } = -1;
+
+    /// <summary>
     /// The room's seventeen per-rule words — times, round counts and tickets — in
     /// the order the lobby's game-details reply states them: SNE time and rounds,
     /// CAP, RES, TDM with its ticket count, DM with its ticket count, BASE, BOMB

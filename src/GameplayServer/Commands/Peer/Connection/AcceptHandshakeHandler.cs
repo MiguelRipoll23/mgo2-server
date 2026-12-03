@@ -88,7 +88,7 @@ public sealed class AcceptHandshakeHandler(
 
         var reply = HandshakeShapeUtils.BuildReplyBody(
             shape,
-            hostIdentity.PeerIdentifier,
+            hostIdentity.HandshakePeerIdentifier,
             hostIdentity.CounterBase,
             hostIdentity.AdvertisedAddress,
             hostIdentity.AdvertisedPort,
