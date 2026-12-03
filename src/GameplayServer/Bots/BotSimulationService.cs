@@ -103,6 +103,10 @@ public sealed partial class BotSimulationService(
         // return, so a body choked out in a grab is not left in the hold's pose.
         ReleaseExpiredGrab(body, now);
 
+        // A client's killing blow lands once its echo has gone out
+        // (`BotSimulationService.PendingDeaths`).
+        SettlePendingDeath(body, now);
+
         if (body.IsDead)
         {
             if (now < body.RespawnMilliseconds)

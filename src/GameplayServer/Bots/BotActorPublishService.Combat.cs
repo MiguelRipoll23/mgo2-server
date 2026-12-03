@@ -39,7 +39,7 @@ public sealed partial class BotActorPublishService
     /// on the next beat. The echo is the packet the victim's client plays the hit
     /// from, so a host that dropped it left the damage with nothing to draw.
     /// </summary>
-    private const int EchoDelayMilliseconds = 180;
+    internal const int EchoDelayMilliseconds = 180;
     private readonly Lock combatGate = new();
     private long nextSideRead;
 
@@ -260,7 +260,11 @@ public sealed partial class BotActorPublishService
             var y = body.Y + BotPositionBodiesUtils.WireHeightOffset;
             views.Add(new BotActorView(bot.SessionSlot, bot.Team ?? 0, body.X, y, body.Z, IsBot: true)
             {
-                Stance = BotPositionBodiesUtils.StanceOf(body),
+                // A crouched bot writes `41 00` at standing height, but the client
+                // draws it crouched, so the shots aimed at it land low.
+                Stance = body.Tactics.Crouched && !body.Moving
+                    ? ActorStance.Crouching
+                    : BotPositionBodiesUtils.StanceOf(body),
             });
         }
 

@@ -27,10 +27,11 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// the bot survives (<see cref="NoteImpact"/>).
 /// </para>
 /// <para>
-/// <b>The crouch is the client's own.</b> The position head is <c>0x61</c> at ease,
-/// <c>61 00</c>, written 400 lower than standing, which is where a client puts its
-/// own crouched body (<see cref="BotPositionBodiesUtils"/>). A crouched bot does
-/// not walk, aims from a lower eye and is a smaller target; it stands again
+/// <b>The crouch is the client's own.</b> The position head is <c>0x41</c> with no
+/// gait, <c>41 00</c>, at standing height, which is what a client writes for its
+/// own crouched body; <c>61 00</c> is the body flat on the floor, and a bot that
+/// wrote it to take cover was drawn lying down (<see cref="BotPositionBodiesUtils"/>).
+/// A crouched bot does not walk, aims from a lower eye and is a smaller target; it stands again
 /// <see cref="CrouchMilliseconds"/> after the last shot that put it down, and fire
 /// that keeps coming keeps it down.
 /// </para>
@@ -84,7 +85,10 @@ public sealed partial class BotSimulationService
         return covered;
     }
 
-    /// <summary>The centre of a bot's head, from the height its record writes.</summary>
+    /// <summary>
+    /// The centre of a bot's head, from the height its record writes: a crouched
+    /// body is written at standing height, and its head is drawn 400 lower.
+    /// </summary>
     /// <param name="body">The bot.</param>
     /// <returns>The point.</returns>
     public static BotPosition HeadOf(BotBodyState body)

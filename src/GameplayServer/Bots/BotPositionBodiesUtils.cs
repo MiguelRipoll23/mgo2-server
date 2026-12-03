@@ -92,10 +92,10 @@ public static class BotPositionBodiesUtils
         // standstill (`stun-by-throwing-to-ground` t+52.62, t+60.92). A bot that
         // wrote the walking head for as long as it held an enemy could only be
         // thrown.
-        // A crouched body is `61 00` (`switching-standing-crouching-prone`), at
-        // ease like the standing `21 00`: only the walking head carries `81`.
+        // A crouched body is `41 00` (`switching-standing-crouching-prone`): the
+        // walking head with no gait, so only a body that is going somewhere writes `81`.
         var stance = StanceOf(body);
-        var moving = stance is not (ActorStance.Standing or ActorStance.Crouching);
+        var moving = stance is not ActorStance.Standing && !IsCrouchedStill(body);
         var position = new byte[BotActorRecordUtils.PositionBodyLength];
         position[0] = ActorPoseUtils.HeadOf(stance);
         position[1] = ActorPoseUtils.FlagsOf(running: moving, moving: moving);
@@ -126,15 +126,27 @@ public static class BotPositionBodiesUtils
 
         // A bot keeps its head down after a near miss (`BotTacticsState.Crouched`);
         // it does not walk while it does, so the crouch is never a crouch-walk.
-        if (body.Tactics.Crouched && !body.Moving)
+        // **The crouch is `41 00`, not `61 00`.** The stance cycle of
+        // `switching-standing-crouching-prone` is `21 00` standing, `41 00`
+        // crouched (1.3 s, still, at standing height), `A1 00` going down (0.8 s,
+        // 80 tenths to 40), `61 00` flat on the floor, then `C1 00` or `E1 00`
+        // getting up (1.1–1.2 s). A bot that wrote `61 00` to take cover was drawn
+        // lying down.
+        if (IsCrouchedStill(body))
         {
-            return ActorStance.Crouching;
+            return ActorStance.Ready;
         }
 
         return body.Moving
             ? ActorStance.Ready
             : ActorStance.Standing;
     }
+
+    /// <summary>Whether a bot is keeping its head down where it stands.</summary>
+    /// <param name="body">The body to read.</param>
+    /// <returns><c>true</c> when its record writes the crouched <c>41 00</c>.</returns>
+    private static bool IsCrouchedStill(BotBodyState body) =>
+        body.Tactics.Crouched && !body.Moving && !body.HitReacting && !body.Sleeping;
 
     /// <summary>
     /// The sixteen-byte stunned body a CQC or knife knock-out writes.
@@ -204,10 +216,11 @@ public static class BotPositionBodiesUtils
         var lying = IsLyingPose(position[0], position[1]);
         var centre = BotActorRecordUtils.ToTenths(body.Y) + (lying ? -BodyCentreTenths : BodyCentreTenths);
 
-        // A crouched body is written 40 tenths lower: a client's own record puts its
-        // standing and walking body 80 tenths over the floor and its crouched one 40
-        // (`switching-standing-crouching-prone`, 713 crouched records on Blood Bath
-        // against the extracted floor, median exactly 400 stage units).
+        // A body flat on the floor (`61`) is written 40 tenths lower: a client's own
+        // record puts its standing, crouched and walking body 80 tenths over the
+        // floor and its prone one 40 (`switching-standing-crouching-prone`, 713 such
+        // records on Blood Bath against the extracted floor, median exactly 400
+        // stage units).
         if (position[0] == ActorPoseUtils.HeadOf(ActorStance.Crouching))
         {
             centre -= CrouchDropTenths;
@@ -221,7 +234,7 @@ public static class BotPositionBodiesUtils
     /// <summary>How far a body's centre is above the floor standing, or below it lying, in tenths.</summary>
     private const int BodyCentreTenths = 20;
 
-    /// <summary>How much lower a crouched body is written than a standing one, in tenths.</summary>
+    /// <summary>How much lower a prone body is written than a standing one, in tenths.</summary>
     private const int CrouchDropTenths = 40;
 
     /// <summary>

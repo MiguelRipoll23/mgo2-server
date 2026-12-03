@@ -19,8 +19,8 @@ header, a counter at `+4`, and its coordinates as `f32` instead.
 | `01` | `Lying` | on the floor with no power of its own: a sleep, a stun's first beat |
 | `20` | `Standing`, inactive | a spawn placement, before the body is in play |
 | `21` | `Standing` | on its feet and at ease |
-| `41` | `Ready` | on its feet and ready: the head a body walks and runs on (`41 81`), and stands on too (`41 00`) |
-| `61` | `Crouching` | crouched, 40 tenths lower than standing |
+| `41` | `Ready` | the head a body walks and runs on (`41 81`); with no gait, `41 00`, it is **crouched** |
+| `61` | `Crouching` | `61 00` is the body **flat on the floor**, 40 tenths lower than standing; `61 81` is a slow walk at standing height |
 | `81` | `Prone` | flat, moving or aiming; the forward roll |
 | `A1` | `Lowering` | going down to the floor; the cardboard box is worn on it |
 | `C1` | `KnockedDown` | the hit reaction, the short stun, a back-step or side flip |
@@ -38,6 +38,14 @@ also places the lowered heads by height. The body's height falls from 80 to 40
 tenths during `A1` (t+46.29 to 47.09), stays at 40 through `61` and `81`, and
 climbs back to 80 on `E1` (t+49.26) before `21` again. An earlier reading of
 this table named `41` walking and `A1` crawling; neither survives that capture.
+
+**The cycle is standing, crouched, prone.** Read by duration, the same capture is
+`21 00` standing, `41 00` crouched (still, at standing height, 1.3 s), `A1 00` going
+down (always 0.75–0.8 s), `61 00` on the floor, `81 81` crawling, and `C1 00` or `E1 00`
+getting up (1.1–1.2 s, which no crouch-to-stand takes). The aiming variant of the
+capture holds `61 00` for 6.6 s between `A1 00` and `C1 00`. The enum keeps its older
+names (`Ready`, `Crouching`); a host that writes `61 00` for a crouch has its body
+drawn lying down, so a bot taking cover writes `41 00` (`BotPositionBodiesUtils.StanceOf`).
 
 **The head does not say whether a blow landed.** `backward-step-facing-forward`
 and `left-and-right-side-flip` write `C1 01` for one beat and then `C1 81` for
@@ -68,8 +76,8 @@ earlier reading of `0x80` as "armed" and `0x01` as "acting" did not survive the
 comparison. The animation is its own field: `A1 A8` is the animation `0x28` with
 the gait bit, the boxed body moving at walking speed (379 tenths a second).
 
-Measured pairs: at ease `21 00`, ready `41 00`, walking `41 81`, crouched `61 00`,
-crouch-walking `61 81`, prone and aiming `81 02`, prone and moving `81 81`, lowering
+Measured pairs: at ease `21 00`, crouched `41 00`, walking `41 81`, on the floor `61 00`,
+slow walk `61 81`, prone and aiming `81 02`, prone and moving `81 81`, lowering
 `A1 00`, boxed `A1 A8`, knocked down `C1 81`, recovering `E1 00`, lying `01 1C`.
 
 ### Animation values

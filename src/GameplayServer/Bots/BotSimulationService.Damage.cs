@@ -51,6 +51,22 @@ public sealed partial class BotSimulationService
 
         var now = Environment.TickCount64;
 
+        // A body whose death is already on its way takes nothing more: to the
+        // client that killed it, it is down (`BotSimulationService.PendingDeaths`).
+        if (body.DeathPending)
+        {
+            return true;
+        }
+
+        // The blow that kills waits for its echo, with the body as it was: the
+        // reference writes the victim alive until then, and its echo is the
+        // headshot the client draws (`BotSimulationService.PendingDeaths`).
+        if (!hit.IsKnockout && ActorHealthUtils.Apply(body.Health, hit.Damage, hit.TakesWholeBar).Fatal)
+        {
+            HoldDeath(body, ActorKillUtils.CreditSlot(shooterSlot), hit.IsHeadshot, now);
+            return true;
+        }
+
         // A blow at the head the body survives puts it into a crouch, and any blow
         // turns it on the player who landed it (`BotSimulationService.Crouch`).
         NoteImpact(body, hit, shooterSlot, now);
@@ -91,6 +107,12 @@ public sealed partial class BotSimulationService
         bool headshot,
         long now)
     {
+        // A player's killing blow on this body is already on its way.
+        if (victim.DeathPending)
+        {
+            return;
+        }
+
         if (kind is BotWeaponKind.StunDart or BotWeaponKind.StunKnife)
         {
             Stun(

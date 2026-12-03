@@ -326,6 +326,22 @@ public sealed class BotBodyState
     /// </summary>
     public long KillAimUntilMilliseconds { get; set; }
 
+    /// <summary>
+    /// When a client's killing blow lands, in monotonic milliseconds, or zero when
+    /// none is waiting: the death waits for the blow's echo
+    /// (<c>BotSimulationService.PendingDeaths</c>).
+    /// </summary>
+    public long PendingDeathAtMilliseconds { get; set; }
+
+    /// <summary>Slot the waiting death is credited to.</summary>
+    public byte PendingDeathKiller { get; set; }
+
+    /// <summary>Whether the waiting death's blow was a headshot.</summary>
+    public bool PendingDeathHeadshot { get; set; }
+
+    /// <summary>Whether a client's killing blow is waiting for its echo.</summary>
+    public bool DeathPending => PendingDeathAtMilliseconds != 0;
+
     /// <summary>Whether it is dead, which is health at zero.</summary>
     public bool IsDead => Health <= 0;
 }
