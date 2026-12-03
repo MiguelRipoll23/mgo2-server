@@ -1,6 +1,7 @@
 using Mgo2Server.GameplayServer.Identity;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.Rooms;
+using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Domain.Games;
 using Microsoft.Extensions.Logging;
 
@@ -21,6 +22,14 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// roster taken before the next open clears them. The report is the round's,
 /// including its winning side, and it is written once per human player.
 /// </para>
+/// <para>
+/// The two moments are the client's own. A player-hosted room's host sends its
+/// <c>0x4390</c> report for every in-game player in the round-end step
+/// (<c>0x783790</c> in the 1.36 build), and for one player the moment that
+/// player's channel is torn down mid-round (<c>0x276078</c>, state <c>0x204</c>).
+/// This host writes at the same two moments: <see cref="RecordRoundAsync"/> and
+/// <see cref="RecordDepartureAsync"/>.
+/// </para>
 /// </remarks>
 /// <param name="gameService">The games domain's service, which owns the rows.</param>
 /// <param name="roundReports">Writer of a round's per-player report.</param>
@@ -29,9 +38,11 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="roster">The room's roster, which names its human players.</param>
 /// <param name="lobbySlots">Reader of the sides the room's rows store.</param>
 /// <param name="score">The host's score for the round being written.</param>
+/// <param name="roundState">The room's round, read when a player leaves it mid-round.</param>
+/// <param name="titles">The characters domain's service that latches the titles a round earns.</param>
 /// <param name="hostIdentity">Identity the room is hosted under.</param>
 /// <param name="logger">Logger of this service.</param>
-public sealed class MatchPersistenceService(
+public sealed partial class MatchPersistenceService(
     GameService gameService,
     RoundReportService roundReports,
     MatchService match,
@@ -39,6 +50,8 @@ public sealed class MatchPersistenceService(
     RoomRosterService roster,
     LobbySlotService lobbySlots,
     MatchScoreService score,
+    MatchRoundStateService roundState,
+    CharacterTitleService titles,
     HostIdentityService hostIdentity,
     ILogger<MatchPersistenceService> logger)
 {
@@ -126,7 +139,7 @@ public sealed class MatchPersistenceService(
     /// The score, the roster and the rounds-won counters are copied before the
     /// first await, because the next round can open while the database is being
     /// reached and clear them. The winning side is the closing result's; a result
-    /// that names no side leaves the win counters as they were.
+    /// that names no side credits nobody with a win.
     /// </remarks>
     /// <param name="round">The rotation entry the round played.</param>
     /// <param name="roundResult">Result code the round closed on, or <c>null</c>.</param>
@@ -153,9 +166,6 @@ public sealed class MatchPersistenceService(
         }
 
         var stats = score.SnapshotRound();
-        var wins = members.ToDictionary(
-            member => member.SessionSlot,
-            member => score.RoundsWon(member.SessionSlot));
         var winningTeam = roundResult is { } result
             ? MatchRecordBodiesUtils.TeamOfResult(result)
             : null;
@@ -170,44 +180,28 @@ public sealed class MatchPersistenceService(
             {
                 var slot = member.SessionSlot;
                 stats.TryGetValue(slot, out var player);
-                player ??= new PlayerRoundStats(0, 0, 0, 0, 0);
+                player ??= PlayerRoundStats.Empty;
 
+                // The column is summed across a character's reports, so it is this
+                // round's win and not the game's running count of them.
                 var side = sides.GetValueOrDefault(slot);
-                var winsForPlayer = wins.GetValueOrDefault(slot);
-                if (winningTeam is not null && side == winningTeam)
-                {
-                    winsForPlayer++;
-                }
+                var winsForPlayer = winningTeam is not null && side == winningTeam ? 1 : 0;
 
                 await roundReports.InsertAsync(
-                    new RoundReportInput(
+                    BuildReport(
                         gameIdentifier,
                         hostIdentifier,
                         member.CharacterId,
-                        Clamped(round.Rule),
+                        round.Rule,
                         winningTeam ?? 0,
-                        Math.Max(0, seconds),
-                        0,
-                        false,
-                        match.LobbySubtype,
-                        new RoundCounters(
-                            Clamped(winsForPlayer),
-                            Clamped(player.Kills),
-                            Clamped(player.Deaths),
-                            Clamped(player.Score),
-                            0,
-                            0,
-                            Clamped(player.HeadshotKills),
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            Clamped(player.BestKillStreak))),
+                        seconds,
+                        winsForPlayer,
+                        player),
                     cancellationToken);
-            }            logger.LogInformation(
+                await EvaluateTitlesAsync(member.CharacterId, cancellationToken);
+            }
+
+            logger.LogInformation(
                 "The round in rule {Rule} on map {Map} was written for {PlayerCount} player(s) in room "
                 + "{GameIdentifier}: side {WinningTeam} won in {Seconds} s",
                 round.Rule,
@@ -227,7 +221,4 @@ public sealed class MatchPersistenceService(
                 gameIdentifier);
         }
     }
-
-    private static short Clamped(int value) =>
-        (short)Math.Clamp(value, short.MinValue, short.MaxValue);
 }

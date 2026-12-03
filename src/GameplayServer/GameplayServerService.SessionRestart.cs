@@ -211,8 +211,14 @@ public sealed partial class GameplayServerService
     /// </para>
     /// </remarks>
     /// <param name="session">Session being dropped.</param>
-    private void ForgetPeerPendingState(PeerSession session)
+    /// <param name="clientJoinsAgain">Whether the peer is starting its session over rather than leaving.</param>
+    private void ForgetPeerPendingState(PeerSession session, bool clientJoinsAgain)
     {
+        if (!clientJoinsAgain)
+        {
+            RecordDepartingPlayer(session);
+        }
+
         inboundGate.Forget(session.RemoteAddress);
         inboundGate.Forget(session.DialBack.ToString());
         inboundRecords.Forget(session.RemoteAddress);

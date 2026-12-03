@@ -808,6 +808,76 @@ line. **Neither reader exists on this byte in this image** — there is no `== 5
 on `team+0x04` anywhere in 1.36. Those two are disc-build behaviours, and a 1.36 session must not be
 diagnosed from them.
 
+## The host's stat reports: when they go, what they carry, and what they skip
+
+Traced 2026-12-03 in the Ghidra project's `MGO2.ELF` (this build). It is why the dedicated
+gameplay server writes a player's round at round close and at a mid-round departure, and what
+it still cannot write. The patched PRX loader at `0x10494` is nowhere near any of it.
+
+### The dispatcher and its four kinds
+
+`StatReport_RequestForSlot` (`0x27D258`, `(slot, kind)`) runs one report object per kind,
+one slot at a time (the busy slot is held at `+0x13c`/`+0x144`/`+0x14c`). Each object's vtable
+is `{start, poll, mask}`; `StatReport_InitReporters` (`0x27D190`) installs them from TOC
+`0x11AE444 - 0x7fe4/-0x7fe0/-0x7fdc` (`0x1191C28`, `0x1191C08`, `0x1191BE8`) for an online
+session, and a no-op table otherwise.
+
+| kind | start | sends |
+| --- | --- | --- |
+| 0 | `StatReport_SendRoundReportForSlot` `0x27C7A8` | `0x4390` through `Lobby_SendHostUpdateStats_0x4390` `0xF0FA08` |
+| 1 | `0x27C1F0` | `0x43a4` (skill experience, builder `0xF0F108`) and a P2P record (`08`) naming level-ups |
+| 2 | inline in `0x27D258` | a network call keyed by the slot's `0x114` word, once per entry (flag `0x10000`) |
+| 3 | `0x27BE98` | `0x43a2` (weapon tallies, builder `0xF0F288`) |
+
+Kinds 0, 1 and 3 refuse a slot whose entry carries flag `0x200`, and run only when the
+session option word (`*(instance)+0xbcc`, the run opener's `handleParameter`) has bit `2`.
+
+### When: round end, and a player's teardown
+
+* **Round end.** `Match_RoundEnd_ReportAllInGameSlots` (`0x783790`) walks the 24 slots and,
+  for every entry in state `0x216`, requests kinds 0, 1, 2 and 3 in turn; the match does not
+  advance until every slot is through. It runs after the round-result commit below.
+* **Teardown.** `P2P_RemovePlayerEntry` moves an entry that had published a record (flag
+  `0x20`) to state `0x204`, whether the player left (`0x400` → `0x217`) or went quiet for
+  30 s (`0x1000`). `P2P_ChannelEntry_Tick` (`0x276078`) then requests kind 0 for it when the
+  entry has flag `4`, before state `0x205` releases it.
+
+### What: deltas against a baseline
+
+Kind 0 reads the slot's live counters (state `0x1a`, `0x7c` bytes) and its baseline (`0x96`),
+sends the difference, then writes live over baseline. A report is therefore "since the last
+report"; a teardown report followed by the round-end one never counts a counter twice. The
+experience word at payload `0x27` is **not** a delta: it is state `0x12c`, read absolute.
+
+### The round-result commit and the unranked rules
+
+`0x7A8248` is the host's round-result commit. Under rules 9 (training), 10 (officer
+training), 11 (clan room) and 13 (Interval) — the mask `1 << rule & 0x2e00` — or with bit 21
+of the room's switch word (state block 0, `+0x4c`) set, or in a flagged event game, it copies
+every in-game player's live counters over the baseline and zeroes `0x121`/`0x122`/`0x124`:
+those rounds report zeros. Otherwise it updates the round counters and runs the rating pass.
+
+### Experience is the host's rating pass
+
+`0x75EE70` (and its sibling `0x75E1A8`) is the only writer of state `0x12c` and `0x12e` in
+play, and runs on the host only, under the same unranked gate. Every player is ranked by
+`0x7605c8`; for each pair it finds both players' level brackets in a 64-entry threshold table,
+weights the rank difference by a logistic `pow()` term, accumulates a float per player, scales
+it by `1 / (players − 1)`, and clamps the result to `[0, 0xffff]` without letting a player drop
+below the floor of their current bracket. The new values are written to `0x12c`/`0x12e`, and
+the `0x12c` deltas go to every client as operation `0x13` (`P2P_PublishOpcode13` `0x7540f8`:
+a `u32` slot mask, then one `u16` per set bit), which a client only stores for display
+(`P2P_HandleQueuedOpcode13` → `0x75DEB8`). A joiner's `0x12c` starts as byte 0 of its own
+player record (`P2P_PublishPlayerRecord`).
+
+### Skill experience is the host's too
+
+`0x75CFB8(skill, slot)` adds one use to the slot's skill experience (state `0x152`, 128
+`u16`s; level is `value >> 13`, at most 3, against a per-skill threshold table), under the
+same unranked gate. It has 28 callers, all small virtual event handlers in `0x74A420`..
+`0x7531BC` that the host runs as it processes a player's action. A joiner's `0x152` starts
+from its player record (`[0x32..0x131]`); the report is live minus baseline `0x252`.
+
 ## Open
 
 - Whether 1.36 honours the `d/testhk` hostname override at all — the string is present, but presence

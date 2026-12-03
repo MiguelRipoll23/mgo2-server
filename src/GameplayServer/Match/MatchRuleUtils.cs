@@ -159,6 +159,22 @@ public static class MatchRuleUtils
         rule is TeamDeathmatch or Rescue or Capture or Base or Bomb or TeamSneaking
             or SneakingCapture;
 
+    /// <summary>
+    /// Whether a round played under a rule counts toward a player's statistics.
+    /// </summary>
+    /// <remarks>
+    /// The client's host decides it in its round-result commit (<c>0x7A8248</c> in the
+    /// 1.36 build): under rules 9 (training), 10 (officer training), 11 (clan room)
+    /// and 13 (Interval) it copies every player's live counters over their baseline
+    /// before the round-end <c>0x4390</c> reports, so those reports carry zeros, and
+    /// the rating pass and the skill gains are skipped under the same mask
+    /// (<c>1 &lt;&lt; rule &amp; 0x2e00</c>).
+    /// </remarks>
+    /// <param name="rule">Rule id from a rotation triple.</param>
+    /// <returns><c>true</c> when the round's counters are kept.</returns>
+    public static bool CountsStatistics(int rule) =>
+        rule is not (9 or 10 or 11 or Interval);
+
     /// <summary>Every rule name, for an error message that tells a reader what to write.</summary>
     private static string Names => string.Join(", ", Rules.Select(entry => entry.Name));
 }

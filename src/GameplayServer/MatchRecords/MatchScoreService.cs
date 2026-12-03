@@ -258,6 +258,7 @@ public sealed partial class MatchScoreService(
 
             rows.Clear();
             pending.Clear();
+            reportedBaselines.Clear();
             lastRule = roundState.RoundSettings?.Rule ?? lastRule;
             recentKills.Clear();
             recentDeaths.Clear();
