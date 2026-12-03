@@ -178,11 +178,13 @@ public sealed partial class PlayerProfileHandler(
         if (profile is not { Name.Length: > 0 })
         {
             logger.LogDebug(
-                "UDP {LocalPort}: {MessageType:x4} of {BodyLength} bytes from {RemoteAddress} carries no profile; not answered",
+                "UDP {LocalPort}: {MessageType:x4} of {BodyLength} bytes from {RemoteAddress} carries no profile; "
+                + "not answered: {Body}",
                 context.LocalPort,
                 context.Message.Type,
                 context.Message.Body.Length,
-                context.Remote);
+                context.Remote,
+                Convert.ToHexString(context.Message.Body));
             return;
         }
 

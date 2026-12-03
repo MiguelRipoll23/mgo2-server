@@ -36,8 +36,8 @@ public sealed record EventRoomLineup(
 /// 0 (this client is the host) and bit 9 (an event lobby, subtypes 3 to 6), and sets
 /// the entry's team byte through <c>PlayerEntry_SetTeamByte</c> (<c>0x275050</c>):
 /// a member of the first roster is side 0, of the second side 1, and anybody else
-/// keeps <c>0xFF</c>. This host is that host, so it places the match's first team on
-/// side 0 and its second on side 1, and seats nobody the pairing did not name.
+/// keeps <c>0xFF</c>. This host is that host, so it places each team on a side of
+/// its own and seats nobody the pairing did not name.
 /// </para>
 /// <para>
 /// A team the matchmaker formed of bots (<see cref="EventBotTeamService"/>) is
@@ -128,7 +128,20 @@ public sealed class EventRoomService(
         short? botSide = null;
         var botCount = 0;
 
-        foreach (var (team, side) in new[] { (first, (short)0), (second, (short)1) })
+        // A match against the bot team seats the players on side 1 and the bots on
+        // side 0. It is the side the lobby's own balancing gives a lone joiner, the
+        // host's row holding side 0, and the one side a live Survival client has
+        // gone on to its briefing from: placed on side 0 with the bots on 1, the
+        // client acknowledged the whole burst and abandoned the join ten seconds
+        // later without reporting its team (live Survival join, 2026-12-03
+        // 23:05:38). Two human teams keep the pairing's order.
+        var firstIsBots = IsBotTeam(first);
+        var secondIsBots = IsBotTeam(second);
+        var (firstSide, secondSide) = secondIsBots && !firstIsBots
+            ? ((short)1, (short)0)
+            : ((short)0, (short)1);
+
+        foreach (var (team, side) in new[] { (first, firstSide), (second, secondSide) })
         {
             if (team is null)
             {
@@ -144,7 +157,7 @@ public sealed class EventRoomService(
                 sides.TryAdd(characterIdentifier, side);
             }
 
-            if (team.Name.StartsWith(EventBotTeamService.TeamNamePrefix, StringComparison.OrdinalIgnoreCase))
+            if (IsBotTeam(team))
             {
                 botSide = side;
                 botCount = members.Count;
@@ -153,4 +166,8 @@ public sealed class EventRoomService(
 
         return new EventRoomLineup(match.Identifier, sides, botSide, botCount);
     }
+
+    private static bool IsBotTeam(Shared.Persistence.Entities.EventTeam? team) =>
+        team is not null
+        && team.Name.StartsWith(EventBotTeamService.TeamNamePrefix, StringComparison.OrdinalIgnoreCase);
 }
