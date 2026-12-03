@@ -47,7 +47,15 @@ internal static class RoomStateFieldUtils
     {
         // 0x4a: a cap at or below the population reads as a full room to a joining
         // client, so the population is the floor under the room's configured cap.
-        var characterCap = Math.Clamp(Math.Max(settings.MaximumCharacters, (int)playerCount), 1, byte.MaxValue);
+        // The cap counts the host's seat as well as the players', so it is never
+        // below the recorded seventeen: every recorded Free Battle host writes 17
+        // and every Survival replay 18, and a room of eight written at 16 - a value
+        // no live client had been sent, a full Free Battle fill reaching 17 by its
+        // population - is the join a Survival client abandoned (2026-12-03 23:05).
+        var characterCap = Math.Clamp(
+            Math.Max(Math.Max(settings.MaximumCharacters, RoomStateBodyConstants.DefaultMaximumCharacters), (int)playerCount),
+            1,
+            byte.MaxValue);
         StateBodyWriterUtils.WriteUInt8(body, characterCap);
 
         // 0x4b-0x4c: the client's own 0x00b4.
