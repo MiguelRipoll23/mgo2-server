@@ -25,7 +25,7 @@ name: mgo2-postgres
 
 services:
   postgres:
-    image: ghcr.io/miguelripoll23/mgo2-server/mgo2-postgres:b8f3dc38675602546a10dbec85c54ce6fa5c65d1
+    image: ghcr.io/miguelripoll23/mgo2-server/mgo2-postgres:fc0ff7fd4cca6a1067bb23e504774eee8c8b0401
     container_name: mgo2-postgres
     restart: unless-stopped
     env_file:
