@@ -35,6 +35,63 @@ public static class OutboundDatagramBufferService
     public const int CapacityBytes = UdpCommandConstants.MaximumContentSize;
 
     /// <summary>
+    /// Capacity of the queue a peer files a session's received records in until its game
+    /// reads them: <c>0x578</c>, the receive buffer <c>receive_p2p_datagrams</c>
+    /// (<c>0x2620d8</c>) hands to <c>recvfrom</c>. The figure is an inference
+    /// (<c>StreamRetransmitService.WindowCapacityBytes</c> states what it rests on).
+    /// </summary>
+    public const int PeerQueueCapacityBytes = 0x578;
+
+    /// <summary>
+    /// The most one datagram may file in the peer's received-record queue: the quarter of the
+    /// queue the peer always has free when a datagram arrives, 350 bytes.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A datagram is bounded by what it costs the reader, not only by its wire size.</b>
+    /// The peer files every record of a datagram as a twelve-byte entry header and its body,
+    /// four-byte aligned (<c>P2P_QueueInboundRecord</c>, <c>0x269b00</c>), so a 500-byte
+    /// datagram of small records costs it up to 900 bytes. Before it decodes a datagram, the
+    /// peer frees its unsequenced entries only when the queue is more than three quarters
+    /// full (<c>receive_p2p_datagrams</c> calling <c>P2P_Session_MarkConsumedRecords</c>,
+    /// <c>0x263df0</c>), and it closes the session when an entry does not fit
+    /// (<c>decode_p2p_datagram</c>, <c>0x2666c8</c>, through vtable slot 2,
+    /// <c>P2P_Session_Close</c>) — the <c>0x2001</c> disconnect, after the red "connection not
+    /// stable" its closed session raises first.
+    /// </para>
+    /// <para>
+    /// <b>So a datagram never files more than the quarter above that threshold.</b> A queue at
+    /// or under three quarters takes it whole, and one over three quarters is emptied of its
+    /// unsequenced entries first. The bots' tick records are what this bounds: fifteen players'
+    /// ticks ride this one session, where a real room gives each peer its own, and the room's
+    /// two tick datagrams written back to back filed 1 300 to 1 800 bytes whenever a client
+    /// read both in one pass (local Survival run of 2026-12-04: about sixteen such pairs a
+    /// second once the bots fought, and the host session closed 24 s later).
+    /// </para>
+    /// </remarks>
+    public const int PeerQueueHeadroomBytes =
+        PeerQueueCapacityBytes - ((PeerQueueCapacityBytes * 3) >> 2);
+
+    /// <summary>
+    /// What a record costs the peer that files it: the entry header, the body as its length
+    /// field states it, and the four-byte alignment the queue advances by.
+    /// </summary>
+    /// <remarks>
+    /// An unsequenced record's length field counts the byte where a sequenced record keeps its
+    /// ordinal, and the peer copies that byte as the body's first, so its entry is one byte
+    /// longer than its body (<c>MessageCodecUtility.ReadBodyLength</c>).
+    /// </remarks>
+    /// <param name="message">The record to cost.</param>
+    /// <returns>Bytes the record takes in the peer's received-record queue.</returns>
+    public static int PeerQueueFootprint(UdpMessage message)
+    {
+        var filedLength = RecordEntryFramingUtils.DeclaresSequenced(message.Type)
+            ? message.Body.Length
+            : message.Body.Length + 1;
+        return RecordEntryFramingUtils.AlignedSize(RecordEntryFramingUtils.EntrySize(filedLength));
+    }
+
+    /// <summary>
     /// Whether one more record fits, which is the image's own test before it copies.
     /// </summary>
     /// <param name="used">Bytes already in the datagram.</param>
@@ -74,7 +131,8 @@ public static class OutboundDatagramBufferService
 
     /// <summary>
     /// Groups messages into datagrams by that rule: as many as fit, in order, each record's
-    /// size being its four-byte header and its body.
+    /// size being its four-byte header and its body, and no datagram filing more than
+    /// <see cref="PeerQueueHeadroomBytes"/> in the reader's queue.
     /// </summary>
     /// <param name="messages">Messages to write, in order.</param>
     /// <returns>The groups, in order, each one datagram.</returns>
@@ -83,26 +141,32 @@ public static class OutboundDatagramBufferService
         var groups = new List<IReadOnlyList<UdpMessage>>();
         var group = new List<UdpMessage>();
         var used = 0;
+        var filed = 0;
 
         foreach (var message in messages)
         {
             // A record's wire size is its identifier, its length byte, its fourth byte and
             // the body; that whole record is what the image's buffer appends.
             var recordSize = UdpCommandConstants.MessageHeaderSize + message.Body.Length;
+            var footprint = PeerQueueFootprint(message);
 
             // The gate's own answer decides the split: a refusal starts the next datagram,
             // which is the image's append answering -1 and its caller beginning a new
-            // buffer (RecordSendGateService).
+            // buffer (RecordSendGateService). A record the reader's queue could not take
+            // beside the rest of this datagram starts the next one as well.
             var appended = RecordSendGateService.TryAppend(used, recordSize);
-            if (appended == Refused && group.Count > 0)
+            if (group.Count > 0
+                && (appended == Refused || filed + footprint > PeerQueueHeadroomBytes))
             {
                 groups.Add(group);
                 group = [message];
                 used = Append(0, recordSize);
+                filed = footprint;
                 continue;
             }
 
             group.Add(message);
+            filed += footprint;
 
             // A record larger than a whole datagram's content region travels alone rather
             // than being cut, so its refusal is answered with a buffer that starts at it.
