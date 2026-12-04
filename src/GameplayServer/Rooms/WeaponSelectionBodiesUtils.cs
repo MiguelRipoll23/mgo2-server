@@ -107,10 +107,60 @@ public static class WeaponSelectionBodiesUtils
     /// <summary>Index of the reporting player's own slot, in the report and in the row.</summary>
     public const int SlotIndex = 1;
 
-    /// <summary>Whether an identifier is one of the block's six.</summary>
+    /// <summary>
+    /// The bit that moves the block to the other round's identifier set, the same
+    /// <c>0x0800</c> the join report and its join state record alternate on.
+    /// </summary>
+    public const ushort GenerationBit = 0x0800;
+
+    /// <summary>
+    /// Every identifier a client reports a choice under: the six of the block on
+    /// both rounds' sets, each in its plain and its payload-class form.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The block follows the round's set, and the report is sent in both
+    /// forms.</b> A live Survival client on the briefing set reports on
+    /// <c>0x1ae4</c> · <c>0x1ae3</c> · <c>0x1ae2</c> once a second and later as
+    /// <c>0x9ae4</c>, and on the round's set as <c>0x12e3</c> · <c>0x12e2</c> beside
+    /// <c>0x92e4</c> (local Survival run of 2026-12-04, 11:32:45 to 11:34:26). Bound to
+    /// <c>0x12e2</c>–<c>0x12e7</c> alone, the handler saw only the plain reports on
+    /// the round's set: the 120 briefing-set reports and the 86 class-bit ones were
+    /// acknowledged and relayed, and their slot's block was never written back.
+    /// </para>
+    /// <para>
+    /// The same four shapes are what the join report and the join state record are
+    /// registered under (<c>MatchRecordGenerationUtils.JoinReportIdentifiers</c>).
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<ushort> ReportIdentifiers { get; } =
+    [
+        .. from identifier in Enumerable.Range(BlockFirstIdentifier, BlockIdentifierCount)
+           from generation in new[] { 0, (int)GenerationBit }
+           from payloadClass in new[] { 0, (int)PeerAcknowledgementUtils.PayloadClassBit }
+           select (ushort)(identifier | generation | payloadClass),
+    ];
+
+    /// <summary>
+    /// The block identifier a record stands for, with its round's set and its
+    /// payload class taken off: <c>0x9ae4</c> and <c>0x12e4</c> are both
+    /// <c>0x12e4</c>.
+    /// </summary>
     /// <param name="type">Record identifier as it decoded.</param>
-    public static bool IsBlockIdentifier(ushort type) =>
-        type >= BlockFirstIdentifier && type <= BlockLastIdentifier;
+    public static ushort BlockIdentifierOf(ushort type) =>
+        (ushort)(type & ~(GenerationBit | PeerAcknowledgementUtils.PayloadClassBit));
+
+    /// <summary>The round set's bit a record carries: zero or <see cref="GenerationBit"/>.</summary>
+    /// <param name="type">Record identifier as it decoded.</param>
+    public static ushort GenerationOf(ushort type) => (ushort)(type & GenerationBit);
+
+    /// <summary>Whether an identifier is one of the block's six, in any of its forms.</summary>
+    /// <param name="type">Record identifier as it decoded.</param>
+    public static bool IsBlockIdentifier(ushort type)
+    {
+        var identifier = BlockIdentifierOf(type);
+        return identifier >= BlockFirstIdentifier && identifier <= BlockLastIdentifier;
+    }
 
     /// <summary>Whether a record is a client's report rather than a published row.</summary>
     /// <param name="type">Record identifier as it decoded.</param>
@@ -140,7 +190,7 @@ public static class WeaponSelectionBodiesUtils
     /// <param name="family">The family that identifier belongs to, when it belongs to one.</param>
     public static bool TryGetFamily(ushort type, out WeaponFamily family)
     {
-        switch (type)
+        switch (BlockIdentifierOf(type))
         {
             case PrimaryIdentifier:
                 family = WeaponFamily.Primary;

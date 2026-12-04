@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.MatchRecords;
+using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Interfaces;
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
@@ -42,21 +43,45 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// the report's are <c>0x2de</c> — so a client that moves to the next round's set
 /// moves this record with it.
 /// </para>
+/// <para>
+/// <b>It is answered on its own as well.</b> A Survival client sends it without a
+/// report beside it: through a whole briefing it wrote <c>0x0a5c</c> every three
+/// seconds, 23 times, against one join report, and in its round <c>0x025c</c> 7 times
+/// against 31 reports, on its own cadence (local Survival run of 2026-12-04, 11:32:45
+/// to 11:34:26). Answered only beside a report, all but one of the briefing's records
+/// went unanswered. So each record draws the room's joined set here, on the record's
+/// own plain identifier; a report in the same datagram writes it again with the set
+/// its own join has just changed, which leaves the last answer on the wire the
+/// current one.
+/// </para>
 /// </remarks>
+/// <param name="briefingStates">The room's briefing states, whose joined set is the answer.</param>
 /// <param name="logger">Logger of this handler.</param>
-public sealed class JoinStateHandler(ILogger<JoinStateHandler> logger) : IPeerCommandHandler
+public sealed class JoinStateHandler(
+    BriefingStateService briefingStates,
+    ILogger<JoinStateHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
     public async Task HandleAsync(PeerContext context)
     {
+        var joinedMask = briefingStates.JoinedMask;
         logger.LogDebug(
             "UDP {LocalPort}: join state record 0x{MessageType:x4} from {RemoteAddress} carries slot {Slot:x2} "
-            + "({BodyLength} byte); its answer rides the round's opening run",
+            + "({BodyLength} byte); answering with the room's joined set {JoinedMask:x2}",
             context.LocalPort,
             context.Message.Type,
             context.Remote,
             context.Message.Body.Length > 0 ? context.Message.Body[0] : 0,
-            context.Message.Body.Length);
+            context.Message.Body.Length,
+            joinedMask);
+
+        // The answer goes out on the plain identifier whichever form arrived, as the
+        // report's does (JoinReportHandler): 0x0a5c for the briefing's set, 0x025c for
+        // the round's.
+        await context.Send(
+            (ushort)(context.Message.Type & ~PeerAcknowledgementUtils.PayloadClassBit),
+            MatchStartBodiesUtils.JoinStateAnswer(joinedMask),
+            MatchStartBodiesUtils.JoinStateAnswerClass);
 
         // Relayed rather than broadcast: the record is the peer's own, and the
         // room's other clients need the join the same way they need the report.

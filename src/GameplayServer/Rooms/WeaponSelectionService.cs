@@ -61,35 +61,41 @@ public sealed class WeaponSelectionService
     }
 
     /// <summary>
-    /// The block one slot publishes: every record identifier of the block, the
-    /// last one first, as the reference host writes it. Each of the three family
-    /// rows carries that slot's choice; the three rows without a family carry
-    /// the unset value.
+    /// The row one report draws: the reported family's identifier on the report's
+    /// own set, carrying the slot's recorded choice for that family.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>One report, one row.</b> The reference host answers <c>12e4 ff 11</c>
+    /// with <c>12e4 ff 11 18</c> and nothing else in that pass. Answering each
+    /// report with the slot's whole six-row block wrote eighteen reliable records a
+    /// second against a client that reports three a second, three of them on
+    /// identifiers (<c>0x12e5</c>–<c>0x12e7</c>) no client reports on.
+    /// </para>
+    /// <para>
+    /// The client queues every reliable record it receives until the game reads
+    /// it, and closes the session when that queue cannot take one more
+    /// (<c>P2P_Session_Close</c>, <c>0x263330</c>, from <c>decode_p2p_datagram</c>);
+    /// a closed host session is the <c>0x2001</c> disconnect.
+    /// </para>
+    /// </remarks>
+    /// <param name="family">The family the report named.</param>
     /// <param name="slot">The player's own lobby slot.</param>
-    public IReadOnlyList<RosterRecord> RowsFor(byte slot)
+    /// <param name="generation">
+    /// The round set's bit of the report (<see cref="WeaponSelectionBodiesUtils.GenerationOf"/>):
+    /// the row goes out on the set the client reported on.
+    /// </param>
+    public RosterRecord RowFor(WeaponFamily family, byte slot, ushort generation = 0)
     {
-        var rows = new List<RosterRecord>(WeaponSelectionBodiesUtils.BlockIdentifierCount);
-
+        WeaponIdentifier value;
         lock (gate)
         {
-            // 0x12e7 first, 0x12e2 last: every captured block is written in that
-            // order, and the slot's join-state row follows it.
-            for (var identifier = WeaponSelectionBodiesUtils.BlockLastIdentifier;
-                 identifier >= WeaponSelectionBodiesUtils.BlockFirstIdentifier;
-                 identifier--)
-            {
-                var value = WeaponSelectionBodiesUtils.TryGetFamily(identifier, out var family)
-                    ? values[(int)family, slot]
-                    : WeaponSelectionBodiesUtils.UnsetValue;
-
-                rows.Add(new RosterRecord(
-                    identifier,
-                    WeaponSelectionBodiesUtils.Body(value, slot),
-                    0));
-            }
+            value = values[(int)family, slot];
         }
 
-        return rows;
+        return new RosterRecord(
+            (ushort)(WeaponSelectionBodiesUtils.IdentifierOf(family) | generation),
+            WeaponSelectionBodiesUtils.Body(value, slot),
+            0);
     }
 }

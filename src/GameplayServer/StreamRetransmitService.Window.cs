@@ -160,7 +160,7 @@ public sealed partial class StreamRetransmitService
     /// header, and is stated as that rather than as a located write.
     /// </para>
     /// </remarks>
-    private const int WindowCapacityBytes = 0x578;
+    private const int WindowCapacityBytes = Mgo2Server.Shared.Udp.OutboundDatagramBufferService.PeerQueueCapacityBytes;
 
     /// <summary>Where a stream's window is drained: half its capacity, 700 bytes.</summary>
     private const int DrainThresholdBytes = WindowCapacityBytes >> 1;
