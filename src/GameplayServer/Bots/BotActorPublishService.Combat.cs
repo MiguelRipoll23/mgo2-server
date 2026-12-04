@@ -6,7 +6,6 @@ using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Types;
-using System.Security.Cryptography.Xml;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -42,9 +41,6 @@ public sealed partial class BotActorPublishService
     internal const int EchoDelayMilliseconds = 180;
     private readonly Lock combatGate = new();
     private long nextSideRead;
-
-    /// <summary>Ordinal the round's state blob carries, which climbs with the beat.</summary>
-    private byte stateBlobOrdinal = 2;
 
     /// <summary>When the round's state blob is written again, in monotonic milliseconds.</summary>
     private long nextStateBlobMilliseconds;
@@ -84,7 +80,6 @@ public sealed partial class BotActorPublishService
             humanStaminaDue.Clear();
             humanSleepUntil.Clear();
             nextSideRead = 0;
-            stateBlobOrdinal = 2;
             nextStateBlobMilliseconds = 0;
         }
     }
@@ -209,17 +204,18 @@ public sealed partial class BotActorPublishService
             }
         }
 
-        // The round's state blob, every 1.2 s: twenty-two bytes, the presence map's
-        // field 150 and the value the captured burst carries. The working host
-        // writes 522 of them across its round, in the same body the settings burst
-        // closes on.
-        if (now >= nextStateBlobMilliseconds)
+        // The round's state blob every 1.2 s, the body the settings burst closes on.
+        // Its class is the client's state index (0x27FB60, unchecked against its 26
+        // states), so it is the peer's own slot state, never a counter: one that
+        // climbed to 0x43 froze the client in a negative-length memmove.
+        if (now >= nextStateBlobMilliseconds
+            && roster.Find(context.Session.RemoteAddress) is { SessionSlot: < 24 } member)
         {
             nextStateBlobMilliseconds = now + StateBlobIntervalMilliseconds;
             records.Add(new UdpMessage(
                 UdpCommandConstants.GameStateBlob,
                 (byte)(PlayerSettingsBurstService.StateBlobLength + 1),
-                stateBlobOrdinal++,
+                (byte)(member.SessionSlot + 1),
                 PlayerSettingsBurstService.BuildClosingStateBlob()));
         }
 

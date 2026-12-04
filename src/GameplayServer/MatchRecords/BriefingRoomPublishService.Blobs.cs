@@ -81,9 +81,12 @@ public sealed partial class BriefingRoomPublishService
         // (`myserver.pcapng`, 2026-11-12).
 
         var present = new HashSet<byte>();
-        foreach (var slot in await lobbySlots.ReadAsync())
+        // The class is the client's slot state index, 0x01-0x18; the client indexes its
+        // 26-entry state table with it unchecked (0x27FB60), so a slot past the
+        // session's 24 has no record rather than one that faults the client.
+        foreach (var slot in (await lobbySlots.ReadAsync()).Where(slot => slot.Slot < 24))
         {
-            var key = slot.Slot >= byte.MaxValue ? byte.MaxValue : (byte)(slot.Slot + 1);
+            var key = (byte)(slot.Slot + 1);
             present.Add(key);
 
             // The host's own player is 100 by definition — it is the reference's value
