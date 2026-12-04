@@ -10,7 +10,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="MatchIdentifier">The event match the room is hosting.</param>
 /// <param name="Sides">Every member of either team, by character, with its side.</param>
 /// <param name="BotSide">The side of the team the matchmaker formed of bots, if any.</param>
-/// <param name="BotCount">The members of that team, which are the room's whole population of bots.</param>
+/// <param name="BotCount">The members of that team; the room fills the rest of its table with bots of its own.</param>
 public sealed record EventRoomLineup(
     int MatchIdentifier,
     IReadOnlyDictionary<int, short> Sides,
@@ -41,8 +41,9 @@ public sealed record EventRoomLineup(
 /// </para>
 /// <para>
 /// A team the matchmaker formed of bots (<see cref="EventBotTeamService"/>) is
-/// <c>BOT-01</c> onwards, the same characters this host's population seats, so the
-/// bots the room holds are exactly that team on that team's side.
+/// <c>BOT-01</c> onwards, the same characters this host's population seats, so
+/// those bots hold that team's side; the bots that fill the rest of the room are
+/// balanced across both sides.
 /// </para>
 /// <para>
 /// A found lineup is cached for a few seconds: the population pass and every

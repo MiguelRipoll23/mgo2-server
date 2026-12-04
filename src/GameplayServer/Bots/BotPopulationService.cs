@@ -76,7 +76,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <param name="gameService">The games domain's rows, which hold the sides.</param>
     /// <param name="play">Takes the bots' ticks.</param>
     /// <param name="sides">The slots and sides the lobby-slot arrays read.</param>
-    /// <param name="eventRooms">The event match the room hosts, whose bot team is its population.</param>
+    /// <param name="eventRooms">The event match the room hosts, whose bot team keeps its own side.</param>
     /// <param name="botOptions">The deployment's bot settings.</param>
     /// <param name="serverOptions">This host's room settings.</param>
     /// <param name="logger">Logger of this service.</param>
@@ -235,19 +235,13 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <param name="mode">How a bot holds its slot.</param>
     /// <param name="members">The room's members.</param>
     /// <param name="incomingPlayers">Players about to be filed, not yet on the roster.</param>
-    /// <param name="lineup">The event match the room hosts, whose bot team is the whole population.</param>
     /// <returns>The bots the room may hold.</returns>
     private int TargetFor(
         BotPopulationMode mode,
         IReadOnlyList<RosterMember> members,
-        int incomingPlayers,
-        EventRoomLineup? lineup)
+        int incomingPlayers)
     {
         var humans = members.Count(member => !member.IsBot) + incomingPlayers;
-        if (lineup is not null)
-        {
-            return EventTargetFor(lineup, humans);
-        }
 
         // The host's seat is out of `Capacity` and every joiner's is out of `humans`,
         // so the fill is the room's advertised size less the host and less the players
@@ -305,7 +299,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         var waitingForPlayer = mode == BotPopulationMode.Fill && humans.Count == 0 && incoming == 0;
 
         var lineup = await eventRooms.FindAsync(matchIdentifier, cancellationToken);
-        var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming, lineup);
+        var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming);
 
         var rotation = MatchSettingsUtils.Rotation(serverOptions);
         var roundNumber = roundState.RoundNumber;
@@ -323,10 +317,10 @@ public sealed partial class BotPopulationService : PeriodicWorker
         if (!roundState.IsOpen)
         {
             Trim(target, mode, humans.Count, waitingForPlayer);
-            await SpawnAsync(target, policy, humanSides, lineup?.BotSide, cancellationToken);
+            await SpawnAsync(target, policy, humanSides, lineup, cancellationToken);
         }
 
-        ResolveSides(policy, humanSides, lineup?.BotSide);
+        ResolveSides(policy, humanSides, lineup);
 
         // A briefing begins with nobody ready, and a bot never sends the report that
         // would ready it, so its readiness is restated on every pass: the ready set

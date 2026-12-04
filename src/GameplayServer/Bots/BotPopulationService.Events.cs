@@ -2,30 +2,41 @@ using Mgo2Server.GameplayServer.Rooms;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
-/// <summary>The population of a room hosting an event match.</summary>
+/// <summary>The sides of a room hosting an event match.</summary>
 public sealed partial class BotPopulationService
 {
-    /// <summary>The bots a room hosting an event match holds.</summary>
+    /// <summary>The side a bot holds, given the event match the room hosts.</summary>
     /// <remarks>
-    /// <b>An event room's bots are its bot team and nobody else.</b> The event host
-    /// seats only the two teams <c>0x43F0</c> names, and anybody outside them keeps
-    /// the no-team byte (<see cref="EventRoomService"/>), so a room that filled its
-    /// table the Free Battle way put fifteen players into a Survival briefing whose
-    /// pairing names seven, on sides the pairing does not hold (live Survival join,
-    /// 2026-12-03 22:34:47). The bot team is <c>BOT-01</c> onwards, and the
-    /// population hands names out from the lowest free number, so seating its size
-    /// seats its members. A pairing of two human teams holds no bots at all.
+    /// <para>
+    /// <b>An event room fills its whole table, as a Free Battle room does.</b> The
+    /// client's only limit on a room is the cap the settings record states
+    /// (<c>P2P_EnforceRoomMaxPlayers</c>, <c>0x271ef0</c>, reads it from field
+    /// <c>0x45</c> of operation-state block 0 and refuses an entry once the room's
+    /// count reaches it); nothing there narrows an event room. So the population is
+    /// the room's capacity less its players, and the human team is filled with bots
+    /// as well as the opposing one.
+    /// </para>
+    /// <para>
+    /// <b>The bot team's own members keep their team's side.</b> They are the
+    /// characters <c>0x43F0</c> names on the opposing roster, so seating one of them
+    /// beside the players would put a name the pairing lists against them on their
+    /// side. Every other bot is balanced the Free Battle way, by the bots each side
+    /// already holds, which with one player on side 1 seats eight bots on side 0 and
+    /// seven beside the player.
+    /// </para>
     /// </remarks>
-    /// <param name="lineup">The event match the room hosts.</param>
-    /// <param name="humans">Players in the room, and those on their way in.</param>
-    /// <returns>The bots the room may hold.</returns>
-    private int EventTargetFor(EventRoomLineup lineup, int humans)
-    {
-        if (lineup.BotSide is null || humans == 0)
-        {
-            return 0;
-        }
+    /// <param name="lineup">The event match the room hosts, if any.</param>
+    /// <param name="characterIdentifier">The bot's character.</param>
+    /// <param name="balanced">The side the Free Battle balance chose for it.</param>
+    /// <returns>The side the bot holds.</returns>
+    private static short? EventSideFor(EventRoomLineup? lineup, int characterIdentifier, short? balanced) =>
+        lineup?.SideOf(characterIdentifier) ?? balanced;
 
-        return Math.Max(0, Math.Min(lineup.BotCount, Capacity - humans));
-    }
+    /// <summary>The character each bot plays as, by roster key.</summary>
+    /// <returns>Each bot's character, keyed by the roster key it is filed under.</returns>
+    private Dictionary<string, int> BotCharacters() =>
+        roster.Snapshot()
+            .Where(member => member.IsBot)
+            .GroupBy(member => member.RemoteAddress)
+            .ToDictionary(group => group.Key, group => group.First().CharacterId);
 }

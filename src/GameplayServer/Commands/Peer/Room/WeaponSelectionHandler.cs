@@ -32,11 +32,11 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// <see cref="MatchRecords.ScoreboardPublishService"/>).
 /// </para>
 /// <para>
-/// <b>One block per report, so a family nobody mentions is still published.</b>
-/// The block is the slot's six rows rather than the one family the report
-/// named: the reference host's block for a slot carries all six, <c>0xff</c>
-/// for the families that slot never reported, and a row per report would leave
-/// a client waiting on the five it did not send.
+/// <b>One row per report.</b> The reference host answers each report with the
+/// reported family's own row and nothing else in that pass. Answering every
+/// report with the slot's six-row block put eighteen reliable records a second on
+/// the wire, and a client closes its host session when the records it has not yet
+/// read fill its queue (<see cref="WeaponSelectionService.RowFor"/>).
 /// </para>
 /// </remarks>
 /// <param name="selections">The room's weapon-select values, which this report is recorded in.</param>
@@ -86,24 +86,23 @@ public sealed class WeaponSelectionHandler(
         var value = (WeaponIdentifier)body[WeaponSelectionBodiesUtils.ValueIndex];
         selections.Note(family, slot, value);
 
-        var rows = selections.RowsFor(slot);
+        // Written back on the set the report came on, whichever form it took: a
+        // briefing-set report (0x1ae2) is answered on 0x1ae2 and a class-bit one
+        // (0x92e4) with the plain row of its own set, as the join report's
+        // publication is.
+        var row = selections.RowFor(family, slot, WeaponSelectionBodiesUtils.GenerationOf(context.Message.Type));
         logger.LogDebug(
             "UDP {LocalPort}: {RemoteAddress} reported {Family} weapon 0x{Value:x2} on "
-            + "0x{MessageType:x4} for slot {Slot}; publishing {RowCount} weapon-select row(s) "
-            + "to it and the room",
+            + "0x{MessageType:x4} for slot {Slot}; publishing row 0x{RowType:x4} to it and the room",
             context.LocalPort,
             context.Remote,
             family,
             (byte)value,
             context.Message.Type,
             slot,
-            rows.Count);
+            row.Type);
 
-        await RosterRunSendUtils.SendAsync(context, rows);
-
-        foreach (var row in rows)
-        {
-            await context.Broadcast(row.Type, row.Body, row.Ordinal);
-        }
+        await RosterRunSendUtils.SendAsync(context, [row]);
+        await context.Broadcast(row.Type, row.Body, row.Ordinal);
     }
 }

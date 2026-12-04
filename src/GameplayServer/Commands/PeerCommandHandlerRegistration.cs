@@ -61,10 +61,11 @@ public static class PeerCommandHandlerRegistration
         // records are otherwise only answered by the answer pass; registering them
         // is what lets the choice be filed and the slot's block be published.
         // 0x12e1 is deliberately absent: its published row is seven bytes and is
-        // not the block's rule.
-        for (var identifier = WeaponSelectionBodiesUtils.BlockFirstIdentifier;
-             identifier <= WeaponSelectionBodiesUtils.BlockLastIdentifier;
-             identifier++)
+        // not the block's rule. Both rounds' sets and both class-bit forms are
+        // registered: a Survival client reports on 0x1ae2 through its briefing and
+        // as 0x92e4 in its round, and bound to the round's plain set alone those
+        // reports were only acknowledged and never answered with their rows.
+        foreach (var identifier in WeaponSelectionBodiesUtils.ReportIdentifiers)
         {
             registry.Register<WeaponSelectionHandler>(identifier);
         }
