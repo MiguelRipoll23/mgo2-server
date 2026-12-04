@@ -132,24 +132,34 @@ public sealed class PeerSession
 
     /// <summary>
     /// Notes that the peer answered one of our records, and reports whether it
-    /// is the first time this record has been answered.
+    /// is the first answer to the record's latest write.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A client answers a roster run once and then stops, so the count is the
     /// evidence and the boolean only keeps a re-sent answer from being logged
     /// twice. Nothing here changes what is sent: an inbound answer needs no
     /// reply, and treating it as an unhandled record is what used to log a
     /// roster acknowledgement as a dropped message.
+    /// </para>
+    /// <para>
+    /// <b>An ordinal is a byte, so a stream spends each value again once it wraps.</b>
+    /// Keyed on the pair alone, every answer after a stream's first lap read as one
+    /// already seen: the Free Battle drop of 2026-12-04 showed no answer to the
+    /// roster stream for its last 11 seconds although the peer was answering each
+    /// write. An answer is therefore new when its pair has never been answered or
+    /// when it settles a write still waiting for one.
+    /// </para>
     /// </remarks>
     /// <param name="recordType">Identifier of the record being answered, answer bit cleared.</param>
     /// <param name="ordinal">Fourth byte of the answer, which names the record's place.</param>
-    /// <returns><c>true</c> when this record had not been acknowledged before.</returns>
+    /// <returns><c>true</c> when this answer is the first to the record's latest write.</returns>
     public bool NoteAcknowledgement(ushort recordType, byte ordinal)
     {
         LastAcknowledgedRecord = (recordType, ordinal);
         LastAcknowledgedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        NoteRoundTrip(recordType, ordinal);
-        return acknowledgedRecords.Add((recordType, ordinal));
+        var settledWrite = NoteRoundTrip(recordType, ordinal);
+        return acknowledgedRecords.Add((recordType, ordinal)) || settledWrite;
     }
 
     /// <summary>
@@ -226,27 +236,29 @@ public sealed class PeerSession
     /// </summary>
     /// <param name="recordType">Identifier the answer names.</param>
     /// <param name="ordinal">Fourth byte the answer echoes.</param>
-    private void NoteRoundTrip(ushort recordType, byte ordinal)
+    /// <returns><c>true</c> when the answered write was still being waited for.</returns>
+    private bool NoteRoundTrip(ushort recordType, byte ordinal)
     {
         long sentAt;
         lock (unacknowledgedGate)
         {
             if (!unacknowledgedRecords.Remove((recordType, ordinal), out sentAt))
             {
-                return;
+                return false;
             }
         }
 
         var measured = (int)(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - sentAt);
         if (measured < 0)
         {
-            return;
+            return true;
         }
 
         var previous = Volatile.Read(ref roundTripMilliseconds);
         Volatile.Write(
             ref roundTripMilliseconds,
             previous < 0 ? measured : (previous * 3 + measured) / 4);
+        return true;
     }
 
     /// <summary>
