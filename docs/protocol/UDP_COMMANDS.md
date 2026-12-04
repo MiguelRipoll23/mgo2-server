@@ -97,7 +97,7 @@ The only other type the recorded stream ever carries: 77 of the 78 records in ev
 It is the *reliable-class id 1*. The host answers a joiner's profile with the whole room
 roster, one `0x1001` per player, host first. Its body has **four distinct shapes**, below.
 The same tag covers the joiner's one-byte acks in some captures, which is why the handler
-parses the body before answering. Implemented by `PlayerProfileHandler` /
+parses the body before answering. Implemented by `RoomRecordHandler` /
 `PlayerProfileRecordUtility`.
 
 ### `0x2000` — long-length class bit [V]
@@ -243,7 +243,7 @@ entries of the recorded match, and again in the live dedicated-server session
 (`docs/protocol/UDP_GAME_CAPTURE.md` §4) closing a **two-entry** roster — so it is not
 tied to a roster size. Establishes the end of the flat roster. Not otherwise decoded.
 
-Sent by `PlayerProfileHandler` as the last record of the run, to the joiner and to the
+Sent by `RoomRecordHandler` as the last record of the run, to the joiner and to the
 peers already in the room alike (`PlayerProfileRecordUtility.BuildRosterClose()`).
 
 ### Spawn-state — 48 per replay, 26-byte bodies [I]

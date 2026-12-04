@@ -29,7 +29,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </para>
 /// <para>
 /// The note is taken in the pass that answers the echo
-/// (<see cref="Commands.Peer.Room.PlayerProfileHandler"/>), and what that pass
+/// (<see cref="Commands.Peer.Room.RoomRecordHandler"/>), and what that pass
 /// writes is the briefing's run and nothing else: the lobby-slot handshake's own
 /// confirmation is written when the room's round opens
 /// (<see cref="ConfirmEntryAsync"/>), which is where the captures put it.
@@ -126,7 +126,7 @@ public sealed partial class MatchStartRunService
     /// <returns>
     /// <c>true</c> when this is the peer's own entry and <c>false</c> when it has
     /// entered before, which is what tells a re-sent echo from the first one
-    /// (<see cref="Commands.Peer.Room.PlayerProfileHandler"/>).
+    /// (<see cref="Commands.Peer.Room.RoomRecordHandler"/>).
     /// </returns>
     public bool OnRoomEntry(PeerContext context)
     {
@@ -179,7 +179,7 @@ public sealed partial class MatchStartRunService
     /// next round's open is a confirmation the client has already passed, and it
     /// waits for the pair at the sequence it is actually on until its session goes
     /// quiet. <see cref="Rooms.RoomRosterService.PairSequenceOf"/> is the one the
-    /// client's own echoes update (<see cref="Commands.Peer.Room.PlayerProfileHandler"/>).
+    /// client's own echoes update (<see cref="Commands.Peer.Room.RoomRecordHandler"/>).
     /// </para>
     /// </para>
     /// <para>

@@ -975,7 +975,7 @@ between `0x52` and `0x484` are. Until the client has that sequence it has no
 slot of its own and no way to place the players around it. **[V]**
 
 `RoomRosterService` (`src/GameplayServer/Rooms/`) holds the roster and builds
-that run; `PlayerProfileHandler` answers every inbound profile with it. Slots
+that run; `RoomRecordHandler` answers every inbound profile with it. Slots
 are keyed by remote endpoint, so a client that re-sends its profile keeps the
 slot it was first given instead of walking along the roster on each retry.
 
@@ -997,7 +997,7 @@ after the handshake and the keep-alive every one of them is a `0x1001`:
 The one-byte ones are not profiles and carry nothing a roster could be built
 from. **They are not answered** — each roster is one record per player, sent to
 the sender *and* to every peer in the room, so answering all 23 would turn a
-host with two players into well over a hundred datagrams. `PlayerProfileHandler`
+host with two players into well over a hundred datagrams. `RoomRecordHandler`
 parses the body and stays quiet unless it holds a name. **[V]**
 
 **The client never acknowledges anything the host sends.** Not one inbound

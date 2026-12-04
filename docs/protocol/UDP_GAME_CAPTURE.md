@@ -679,7 +679,7 @@ The host's own entry travels under **`0x9001`**, the tag the joiner itself opene
 exchange with, while the joining players and the close travel under `0x1001`. Both roster
 frames (`hdr 0x8002` and its re-send `0x8003`) do this, so the head of the run is not
 merely a `0x1001` record like the rest of it. **Implemented** as
-`RoomRosterService.HostEntryType`, which `PlayerProfileHandler` sends the head under, and
+`RoomRosterService.HostEntryType`, which `RoomRecordHandler` sends the head under, and
 **logged at information level every time it is used** — the tag reads as a joiner's, so
 seeing it go out is worth having in a log rather than discovering from a client that
 ignores the roster. This corrects §6.4's "the host never answers with one", which was right
@@ -787,7 +787,7 @@ Two things here are worth stating because they correct the docs. The roster clos
 `07 00 00 00 00 00 03` was previously known only from a replay (§6.6) and is here on the
 wire, closing a **two-entry** roster — host first, joiner second, so it is not tied to a
 roster size. It is **implemented**: `PlayerProfileRecordUtility.BuildRosterClose()` builds
-it and `PlayerProfileHandler` sends it last in the run, to the joiner and to the peers
+it and `RoomRecordHandler` sends it last in the run, to the joiner and to the peers
 already in the room alike. And **`0x9001` carries the
 host's own roster entry**, not the join request: §6.4 reads `0x9001` as "a request to join,
 the host never answers with one", and here the host sends it *as* the roster head. Both
@@ -870,7 +870,7 @@ So the notification that a second player has joined is **not** the roster run th
 server re-sends, and it is **[U]**: the leading `0x9001`+`0x1001` pair looks like a
 single entry re-sent while the trailing records (`0x90c`, `0xa61`, `0x1a54`,
 `0x10c`, `0x261`) change with each arrival, but nothing here decodes them.
-`PlayerProfileHandler` broadcasting the whole run is therefore **unverified against
+`RoomRecordHandler` broadcasting the whole run is therefore **unverified against
 this capture** — the capture contains no datagram that would justify it.
 
 ### The post-join burst — one datagram, sent once [V]
@@ -1192,7 +1192,7 @@ so **that formula does not apply to this capture** and the ids here are not slot
 **Four confirmed additions to the join**, all from this capture and all now implemented:
 
 1. The **roster close** `07 00 00 00 00 00 03` — closing a two-entry roster, so not a
-   function of roster size. `PlayerProfileHandler` now closes the run with it.
+   function of roster size. `RoomRecordHandler` now closes the run with it.
 2. The **host's own entry travels under `0x9001`**, not `0x1001`, while the joiners and the
    close travel under `0x1001`. `RoomRosterService.BuildRosterRun()` tags each record, a
    test pins the type of every record in the run, and the handler logs the `0x9001` use.

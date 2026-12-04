@@ -113,7 +113,7 @@ when the reaper reached it.
 
 ### 2.3 The join
 
-The client re-sends its profile until it is answered; `PlayerProfileHandler` is
+The client re-sends its profile until it is answered; `RoomRecordHandler` is
 bound to both identifiers a joiner uses (`PlayerProfile`, `JoinRequest`) and
 answers in the pass the profile arrived in:
 

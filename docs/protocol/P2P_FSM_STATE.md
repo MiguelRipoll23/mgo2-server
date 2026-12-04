@@ -43,7 +43,7 @@ transport still never reported the data phase, so the wait expired into the
 polite `0B09` failure**. The answer has since been corrected against the
 captures in two ways: its body length (`PeerAcknowledgementUtils`) and the
 profile copy the roster answers, which is now the re-sent one
-(`PlayerProfileHandler`). A 300 ms pause off the dispatch
+(`RoomRecordHandler`). A 300 ms pause off the dispatch
 (`PeerAnswerSchedulerService`) was tried for the timing half and removed — it
 held the roster back past the copy the peer was waiting on — so the next live
 join is the measurement that closes this run's reading.

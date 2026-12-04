@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 
-public sealed partial class PlayerProfileHandler
+public sealed partial class RoomRecordHandler
 {
     /// <summary>
     /// Merges a scoreboard delta a peer wrote into the host's own score: the bits
