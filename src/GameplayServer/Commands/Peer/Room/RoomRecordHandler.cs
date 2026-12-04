@@ -10,15 +10,17 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 
 /// <summary>
-/// Handles a player-profile record. The joiner sends its own profile once the
-/// session is keyed and then re-sends it, byte for byte, until the host answers;
-/// this handler answers with the whole room roster and announces the new player
-/// to peers already in the room.
+/// Handles the room record family (<see cref="UdpCommandConstants.RoomRecord"/>, and
+/// <see cref="UdpCommandConstants.JoinRequest"/>, which carries the same bodies). Its
+/// body says which kind it is: the lobby-slot echo, a scoreboard delta, a one-byte
+/// record that is neither, or the joiner's own roster entry (its profile), which is
+/// answered with the whole room roster and announced to the peers already in the room.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The type is shared. A joining client also sends one-byte <c>0x1001</c>
-/// messages, which are not profiles and are not answered with a roster.
+/// The joiner sends its profile once the session is keyed and then re-sends it, byte
+/// for byte, until the host answers. A one-byte record is not a profile and is not
+/// answered with a roster.
 /// </para>
 /// <para>
 /// <b>The copy answered is the one the client re-sends.</b> The client sends its
@@ -69,7 +71,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// <param name="clans">Reader of the clan id a roster entry names.</param>
 /// <param name="bots">The room's bots, which give up a seat before a player is answered.</param>
 /// <param name="logger">Logger of this handler.</param>
-public sealed partial class PlayerProfileHandler(
+public sealed partial class RoomRecordHandler(
     RoomRosterService roster,
     RoomMemberAnnouncementService announcements,
     RosterAnswerService rosterAnswers,
@@ -83,7 +85,7 @@ public sealed partial class PlayerProfileHandler(
     MatchPersistenceService persistence,
     RosterClanLookupService clans,
     BotPopulationService bots,
-    ILogger<PlayerProfileHandler> logger) : IPeerCommandHandler
+    ILogger<RoomRecordHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
     public async Task HandleAsync(PeerContext context)

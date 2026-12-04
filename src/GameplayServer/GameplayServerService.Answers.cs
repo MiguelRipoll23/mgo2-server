@@ -64,7 +64,7 @@ public sealed partial class GameplayServerService
     /// later — and the client answered in that pass is the one that stops there
     /// (`myserver20.pcapng`; the confirmation the old entry pass wrote was removed
     /// for the same reason and this is what is left of it: the two record-level
-    /// answers the echo draws, `0xd001` and `0x5001`). <c>PlayerProfileHandler</c>
+    /// answers the echo draws, `0xd001` and `0x5001`). <c>RoomRecordHandler</c>
     /// reads the echo and returns without writing anything, so suppressing the
     /// answers here is what makes the entry's pass silent as every capture's is.
     /// They are held, though, and not dropped: the briefing's run opens on them,

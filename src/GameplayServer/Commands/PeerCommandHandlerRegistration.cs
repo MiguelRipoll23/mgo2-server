@@ -22,11 +22,11 @@ public static class PeerCommandHandlerRegistration
     {
         registry.Register<AcceptHandshakeHandler>(UdpCommandConstants.Handshake);
         registry.Register<PeerKeepAliveHandler>(UdpCommandConstants.KeepAlive);
-        registry.Register<PlayerProfileHandler>(UdpCommandConstants.RoomRecord);
+        registry.Register<RoomRecordHandler>(UdpCommandConstants.RoomRecord);
         // The tag a live joiner opens with. It carries the same player record
         // as the roster type, so it is answered the same way; registering only
         // the roster type is what left a join with no handler and no roster.
-        registry.Register<PlayerProfileHandler>(UdpCommandConstants.JoinRequest);
+        registry.Register<RoomRecordHandler>(UdpCommandConstants.JoinRequest);
         // Join-probe records the client sends on reconnection attempts after a
         // stalled join. Recognised so they are not dropped as unknown commands;
         // not answered because the server cannot read what they mean.
@@ -131,7 +131,7 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<PeerKeepAliveHandler>();
         services.AddSingleton<RosterAnswerService>();
         services.AddSingleton<RoomMemberAnnouncementService>();
-        services.AddSingleton<PlayerProfileHandler>();
+        services.AddSingleton<RoomRecordHandler>();
         services.AddSingleton<JoinProbeHandler>();
         services.AddSingleton<JoinReportHandler>();
         services.AddSingleton<JoinStateHandler>();

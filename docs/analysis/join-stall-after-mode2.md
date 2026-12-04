@@ -156,7 +156,7 @@ One further difference was measured and is now written:
   entry is built by `RoomPlayerEntryBodiesUtils` — §4's four fields written into
   a recorded body — and the profile echo and the empty `0x5001` head the answer
   used to carry are gone, because no captured answer holds either.
-* `PlayerProfileHandler` routes that body there instead of dropping it as a
+* `RoomRecordHandler` routes that body there instead of dropping it as a
   profile with no name, which is what it used to do (its own log line:
   *"carries no profile; not answered"*).
 * `MatchStartRunService` opens a round on the reports of the room's own clients,
@@ -1128,7 +1128,7 @@ the state of the phase it entered.
 | --- | --- |
 | `MatchRecords/MatchStartRunService.Entries.cs` | new partial — `OnRoomEntry` notes the peer's entry, and `HasEntered` is the note the run waits on |
 | `MatchRecords/MatchStartRunService.Runs.cs` | `WriteBriefingRunAsync` waits for the peer's entry beside the briefing's report, so the run is written when the client has been placed in the room |
-| `Commands/Peer/Room/PlayerProfileHandler.cs` | the lobby-slot echo's pass — which already answers the handshake — notes the entry, so the run follows the echo in the same pass |
+| `Commands/Peer/Room/RoomRecordHandler.cs` | the lobby-slot echo's pass — which already answers the handshake — notes the entry, so the run follows the echo in the same pass |
 | `MatchRecords/MatchStartRunService.Reports.cs` | new partial — `OnJoinReport` moved out of `MatchStartRunService.cs`, which had passed the 400-line limit |
 
 The rule the three code files now hold: **the run is the room's answer to the
@@ -1202,7 +1202,7 @@ behind it, and the client stopped there.
 | --- | --- |
 | `MatchRecords/MatchStartRunService.Entries.cs` | the entry's sequence is noted beside the entry (`entrySequences`), and `ConfirmEntryAsync` writes the confirmation when the round opens |
 | `MatchRecords/MatchStartRunService.Runs.cs` | `RunAsync` confirms the entry after the briefing's run has been written and the round has opened, ahead of the round's own run |
-| `Commands/Peer/Room/PlayerProfileHandler.cs` | the echo's pass notes the entry and writes no handshake record |
+| `Commands/Peer/Room/RoomRecordHandler.cs` | the echo's pass notes the entry and writes no handshake record |
 | `MatchRecords/MatchStartRunService.cs` | the service takes `TeamArrayService`; the run watcher is what writes the confirmation |
 
 The rule: **the lobby-slot confirmation is the briefing's last handshake and not
@@ -1259,7 +1259,7 @@ writes its own `1254 7` stages and the 22-byte record 2.0 s after the echo and
 not written by the run in the capture that reaches it without one. No capture
 answers `82 NN` · `84 NN` at all.
 
-**What this host still wrote there.** `PlayerProfileHandler` returns on the echo
+**What this host still wrote there.** `RoomRecordHandler` returns on the echo
 without writing anything (§19), and the two records that went out 86 ms behind it
 are the dispatch's own record-level answers: `0xd001 24` for the `0x9001` half of
 the pair and `0x5001` for its `0x1001` half. They are the last of what the entry
@@ -2784,7 +2784,7 @@ at each of the room's next three joins, entry length first and loadout last: `66
 10 / 55` at t+184.538 (slot `6`).
 
 **This host announces the entry and the close, and neither of the other two.**
-`PlayerProfileHandler`'s answer ends by broadcasting every record of the newcomer's run to
+`RoomRecordHandler`'s answer ends by broadcasting every record of the newcomer's run to
 the other peers — the entry, the close and the host's own entry — and the loadout is not in
 that run: it is built by `PlayerSettingsBurstService` into the burst one peer receives,
 once, 2.52 s after that peer's own roster answer. So a peer that joined earlier is never
@@ -6216,7 +6216,7 @@ wrote
 
 The re-send is the same record byte for byte, fourth byte included, so it carries the
 byte its stream has already taken and `InboundRecordGateService` refused it. That is
-precisely the copy `PlayerProfileHandler` holds the first one to wait for
+precisely the copy `RoomRecordHandler` holds the first one to wait for
 (`RosterAnswerService`), so the answer the join is designed around never happened: the
 held copy went out on the 2.5 s deadline, 3.04 s after the client first asked. The
 November capture of this same server answered the re-send in 0.25 s, which is how the

@@ -20,9 +20,9 @@ public sealed partial class StreamRetransmitService
     /// reach the send path in the other order — the round-start run of 2026-11-18 does
     /// exactly that, writing <c>0x67</c>/<c>0x68</c> one frame before the <c>0x5e…0x66</c>
     /// they follow. A list in call order would put those two ahead of the hole they belong
-    /// behind, and the cumulative free below would take them for records the peer had
-    /// accepted. Placing every entry by its sequence keeps the head the byte the peer is
-    /// waiting for, which is the byte a re-send has to start at.
+    /// behind, and a re-send would write them ahead of it. Placing every entry by its
+    /// sequence keeps the head the byte the peer is waiting for, which is the byte a re-send
+    /// has to start at.
     /// </para>
     /// <para>
     /// <b>The sequence is the byte, unwrapped.</b> The stream's counter is one byte wide, so
@@ -34,13 +34,20 @@ public sealed partial class StreamRetransmitService
     /// </remarks>
     private sealed class StreamWindow
     {
+        /// <summary>
+        /// How far behind the newest record an answered position is remembered. A byte-wide
+        /// counter cannot name a record further back than half its range, so nothing older can
+        /// be told apart from a new record anyway.
+        /// </summary>
+        private const long AnsweredMemory = 0x80;
+
         /// <summary>Records held, oldest first: the order the peer reads and a re-send keeps.</summary>
         public List<Pending> Pending { get; } = [];
 
+        private readonly HashSet<long> answered = [];
         private bool started;
         private byte newestOrdinal;
         private long newestSequence;
-        private long answeredThrough = long.MinValue;
 
         /// <summary>
         /// Holds one written record, placed by its stream position, unless the peer has
@@ -67,7 +74,7 @@ public sealed partial class StreamRetransmitService
             }
 
             var sequence = SequenceOf(message.Flags);
-            if (sequence <= answeredThrough)
+            if (answered.Contains(sequence))
             {
                 return;
             }
@@ -79,17 +86,21 @@ public sealed partial class StreamRetransmitService
         }
 
         /// <summary>
-        /// Frees everything the peer's answer proves it took: the answered record and every
-        /// record held before it in the stream.
+        /// Frees the one record the peer's answer names, and nothing before it.
         /// </summary>
         /// <remarks>
-        /// <b>The free is by sequence and not by list position.</b> An answer is cumulative —
-        /// the peer takes a stream in order — so everything before the answered byte is
-        /// taken and can go. What sits after it was refused, whatever its place in the call
-        /// order, and stays held so the next re-send writes it again.
+        /// <b>An answer is not cumulative.</b> <c>decode_p2p_datagram</c> answers a record as it
+        /// queues it, and the reader (<c>read_queued_p2p_message</c>, <c>0x26b5c8</c>) takes a
+        /// sequenced record only when its byte is the one the stream expects — on a mismatch it
+        /// stops at the head and keeps everything queued. So an answer for byte W says W arrived,
+        /// not that the bytes before it did. The client of 2026-12-04 answered 0xc1 onwards
+        /// while 0xbf and 0xc0 had been lost in one datagram; a cumulative free stopped
+        /// re-sending them, its queue filled behind 0xc0 and the session closed
+        /// (<i>CONNECTION NOT STABLE</i>). Whatever stays held after this is exactly the set the
+        /// peer never answered, which is what the re-send paths write again.
         /// </remarks>
         /// <param name="ordinal">Fourth byte the answer echoes.</param>
-        public void FreeThrough(byte ordinal)
+        public void Free(byte ordinal)
         {
             var index = Pending.FindIndex(entry => entry.Ordinal == ordinal);
             if (index < 0)
@@ -97,8 +108,9 @@ public sealed partial class StreamRetransmitService
                 return;
             }
 
-            answeredThrough = Math.Max(answeredThrough, Pending[index].Sequence);
-            Pending.RemoveAll(entry => entry.Sequence <= answeredThrough);
+            answered.Add(Pending[index].Sequence);
+            answered.RemoveWhere(sequence => sequence < newestSequence - AnsweredMemory);
+            Pending.RemoveAt(index);
         }
 
         /// <summary>

@@ -117,3 +117,29 @@ If `0x1f` still does not come with the answer in place, §4.1 is the next suspec
 python tools/udp_session_records.py myserver17.pcapng --peer <client-ip:port> > tmpout/ms.txt
 python tools/udp_briefing_flow.py myserver17.pcapng        # countdown, ready state, round open
 ```
+
+## 6. 2026-12-04: a lost record the host stopped re-sending (deployed Survival)
+
+A second cause, measured in the client's own memory (RPCS3 dump taken while the modal was
+up) rather than on the wire. The deployed host disconnected a LAN client 35–46 s into a round,
+twice, while the same build run locally never did.
+
+* The host session (`slot 0`) was closed (state 0), bound to `192.168.1.15:60190`, and its
+  inbound queue (`session+0x3c`) held **8 180 of 8 192 bytes**: 329 entries, every one a
+  sequenced record (`+9 = 05`) never read (`0x80` unset). Stream `0x001`'s head was `0xc1`.
+* The host had written `0xbf` and `0xc0` together in one frame (17:48:33). That datagram was
+  lost: neither was ever answered. The client answered `0xc1` onwards, and
+  `StreamRetransmitService` read those answers as cumulative and stopped holding `0xbf`/`0xc0`.
+* `read_queued_p2p_message` (`0x26b5c8`) does not drop a record whose byte is not the
+  expected one; it stops at it and keeps it queued, and `decode_p2p_datagram` answers each
+  record when it queues it. So the answers proved only that `0xc1…` arrived. Every later
+  record of the stream stayed in the queue behind `0xc0` until an append did not fit,
+  `P2P_Session_Close` set state 1 and `Supervisor_ClientTick_CheckHostLink` raised `0x2001`.
+* Every gap among the queued ordinals (`0xcc`, `0xd5`, `0xdc`, …) is an ordinal with no answer
+  in the host's log: each lost datagram left a hole the host forgot.
+
+A local run never loses a datagram, which is why only the deployed host showed it.
+
+**Fixed** in `StreamRetransmitService.StreamWindow.Free`: an answer frees the one record it
+names. What stays held is exactly what was never answered, and the existing re-send paths
+write it again.

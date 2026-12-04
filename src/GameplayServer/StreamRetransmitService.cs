@@ -23,19 +23,18 @@ namespace Mgo2Server.GameplayServer;
 /// mostly re-sends.
 /// </para>
 /// <para>
-/// <b>An answer is cumulative, and that is what makes a window enough.</b> A record is
-/// accepted only when it is the one the stream is waiting for, so an answer naming byte
-/// <c>W</c> proves that every byte before <c>W</c> on that stream was taken. The window
-/// is therefore freed up to the answered byte rather than by the one record the answer
-/// names, and whatever is left behind it is exactly the set the peer refused.
+/// <b>An answer frees the one record it names.</b> The peer answers a record when it
+/// queues it, and its reader holds every later record behind the byte it is waiting for
+/// (<c>read_queued_p2p_message</c>, <c>0x26b5c8</c>), so an answer for byte <c>W</c> does
+/// not prove the bytes before <c>W</c> arrived. Freeing the window up to <c>W</c> forgot a
+/// lost record the peer was still waiting for, and its queue filled behind it until the
+/// session closed (2026-12-04, <c>docs/analysis/connection-not-stable-disconnect.md</c>).
 /// </para>
 /// <para>
-/// <b>A hole is written again from its oldest record, in order.</b> Re-sending only the
-/// missing byte does not help: the records after it were refused too, so they are
-/// written again behind it, which is the Go-Back-N shape a channel with no
-/// out-of-order buffer needs. The window also re-sends on age, for the record whose
-/// answer never comes at all — the peer's silence cannot otherwise be told from a lost
-/// datagram.
+/// <b>What is held is what was never answered, and that is what is written again.</b>
+/// The records after a hole were answered and sit in the peer's queue, so only the hole
+/// is re-sent. The window also re-sends on age, for the record whose answer never comes
+/// at all — the peer's silence cannot otherwise be told from a lost datagram.
 /// </para>
 /// <para>
 /// A byte-wide sequence space makes all of this load-bearing: one hole that is never
@@ -150,15 +149,13 @@ public sealed partial class StreamRetransmitService(
     }
 
     /// <summary>
-    /// Frees a stream up to the byte the peer answered, and returns nothing.
+    /// Frees the record the peer answered, and returns nothing.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The removal is cumulative because the answer is: the peer accepts a stream's
-    /// records only in order, so an answer naming a byte proves every earlier byte on
-    /// that stream was taken. Nothing survives behind it that the peer refused — what is
-    /// still held was written after the answered record and is simply unanswered, and
-    /// the age paths write it again if the peer stays quiet.
+    /// Only that record goes: the peer answers on arrival, not in order
+    /// (<see cref="StreamWindow.Free"/>), so an earlier record still held is one it never
+    /// answered, and the age paths write it again.
     /// </para>
     /// <para>
     /// <b>Re-sending it here is what flooded a joining client.</b> Every answer used to
@@ -223,7 +220,7 @@ public sealed partial class StreamRetransmitService(
     }
 
     /// <summary>
-    /// Frees one stream of everything up to the byte an answer names, without taking the gate.
+    /// Frees the one record of a stream an answer names, without taking the gate.
     /// </summary>
     /// <param name="byStream">The peer's windows, by stream.</param>
     /// <param name="recordType">Identifier the answered record travelled under.</param>
@@ -238,7 +235,7 @@ public sealed partial class StreamRetransmitService(
             return;
         }
 
-        window.FreeThrough(ordinal);
+        window.Free(ordinal);
     }
 
     /// <summary>
@@ -318,10 +315,10 @@ public sealed partial class StreamRetransmitService(
     /// Adds a stream's held records to a write, in order, and counts the attempt.
     /// </summary>
     /// <remarks>
-    /// Every record behind the hole is written again and not only the hole: the peer
-    /// refuses them while it waits, so they are as lost as the one it is waiting for. A
-    /// record that has spent its attempts is left out, so a peer that has stopped reading
-    /// does not draw a copy of the stream a frame.
+    /// What is held is what the peer never answered — the hole and any record written after
+    /// it that is still unanswered — and the records it did answer are queued at its end, so
+    /// they are not written again. A record that has spent its attempts is left out, so a
+    /// peer that has stopped reading does not draw a copy of the stream a frame.
     /// <para>
     /// <b>The guard is the image's, and it ends the stream rather than the record.</b> When the
     /// oldest record's writes have reached <c>0xff</c> the image aborts the channel
