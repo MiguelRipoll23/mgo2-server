@@ -125,16 +125,12 @@ internal static class ColumnDefaultConfiguration
         ApplyDefault<GamePlayer>(modelBuilder, false, nameof(GamePlayer.IsBot));
 
         ApplyDefault<GameplayServerSettings>(modelBuilder, "{}", nameof(GameplayServerSettings.Defaults), nameof(GameplayServerSettings.Overrides));
-        ApplyDefault<GameplayServerSettings>(
-            modelBuilder,
-            0,
-            nameof(GameplayServerSettings.Revision),
-            nameof(GameplayServerSettings.ControlPort));
+        ApplyDefault<GameplayServerSettings>(modelBuilder, 0, nameof(GameplayServerSettings.Revision));
         ApplyDefault<GameplayServerSettings>(
             modelBuilder,
             string.Empty,
             nameof(GameplayServerSettings.RoomName),
-            nameof(GameplayServerSettings.ControlAddress));
+            nameof(GameplayServerSettings.LobbyName));
         ApplyNow<GamePlayer>(modelBuilder, nameof(GamePlayer.JoinedAt));
     }
 

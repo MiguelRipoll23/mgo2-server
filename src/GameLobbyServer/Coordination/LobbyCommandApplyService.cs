@@ -1,6 +1,10 @@
+using Mgo2Server.GameLobbyServer.Commands.Game.Chat;
+using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.News;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
 using Mgo2Server.Shared.Tcp;
+using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameLobbyServer.Coordination;
@@ -15,10 +19,12 @@ namespace Mgo2Server.GameLobbyServer.Coordination;
 /// </summary>
 /// <param name="flashNewsService">Service that writes an announcement to this lobby's clients.</param>
 /// <param name="activeGameSessions">Sessions of this lobby, for a notice meant for some of them.</param>
+/// <param name="sessionHelper">Helper that writes the chat line a room's players read.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyCommandApplyService(
     FlashNewsService flashNewsService,
     ActiveGameSessionsService activeGameSessions,
+    SessionHelper sessionHelper,
     ILogger<LobbyCommandApplyService> logger)
 {
     /// <summary>Applies one message the coordinator sent.</summary>
@@ -74,6 +80,15 @@ public sealed class LobbyCommandApplyService(
                     .Where(session => session.CharacterIdentifier is { } character && characters.Contains(character))
                     .ToList();
                 result = await flashNewsService.BroadcastToAsync(sessions, announcement, cancellationToken);
+
+                // The ticker belongs to the lobby's screens: a player inside a
+                // room never sees it, and the players a notice names are the ones
+                // in a room. The same text is written to them as a server line of
+                // the room's chat, which is what they do read.
+                if (notice == FlashNewsNoticeCode.ServerMessage)
+                {
+                    await WriteChatLinesAsync(sessions, broadcast.Message, cancellationToken);
+                }
             }
             else
             {
@@ -93,6 +108,34 @@ public sealed class LobbyCommandApplyService(
             // One client that cannot be written to must not end the stream of
             // the whole lobby.
             logger.LogError(exception, "A relayed flash news could not be written to the clients");
+        }
+    }
+
+    /// <summary>Writes a notice to sessions as a server-authored chat line.</summary>
+    /// <param name="sessions">Sessions of the players the notice names.</param>
+    /// <param name="message">Text of the notice.</param>
+    /// <param name="cancellationToken">Token that cancels the writes.</param>
+    private async Task WriteChatLinesAsync(
+        IEnumerable<TcpSession> sessions,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        var line = new ChatRequest(ChatPayloadBuilder.PublicChannelDigit, message);
+        foreach (var session in sessions)
+        {
+            if (session.CharacterIdentifier is not { } character)
+            {
+                continue;
+            }
+
+            foreach (var payload in ChatPayloadBuilder.BuildServerReplies(character, line))
+            {
+                await sessionHelper.SendPacketAsync(
+                    session,
+                    CommandConstants.SendChatResult,
+                    payload,
+                    cancellationToken);
+            }
         }
     }
 }

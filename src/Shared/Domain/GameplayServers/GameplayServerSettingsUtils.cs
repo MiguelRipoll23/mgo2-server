@@ -40,6 +40,8 @@ public static class GameplayServerSettingsUtils
 
     private static readonly Setting[] Settings =
     [
+        Text("gameName", options => options.GameplayServerRoomName, (options, value) => options.GameplayServerGameName = value, 16),
+        Text("gameComment", options => options.GameplayServerGameComment, (options, value) => options.GameplayServerGameComment = value, 128),
         Text("rotation", options => options.GameplayServerRotation, (options, value) => options.GameplayServerRotation = value),
         Text("ruleTimers", options => options.GameplayServerRuleTimers, (options, value) => options.GameplayServerRuleTimers = value),
         Number("maxPlayers", 2, 16, options => options.GameplayServerMaxPlayers, (options, value) => options.GameplayServerMaxPlayers = value),
@@ -157,8 +159,9 @@ public static class GameplayServerSettingsUtils
         return description.Kind switch
         {
             "text" when kind != JsonValueKind.String => "must be text",
-            "text" when value.GetValue<string>().Trim() is not { Length: > 0 and <= MaximumTextLength } =>
-                $"must be 1 to {MaximumTextLength} characters",
+            "text" when value.GetValue<string>().Trim().Length is var length
+                && (length < 1 || length > (description.Maximum ?? MaximumTextLength)) =>
+                $"must be 1 to {description.Maximum ?? MaximumTextLength} characters",
             "number" when kind != JsonValueKind.Number || !value.AsValue().TryGetValue<int>(out _) => "must be a whole number",
             "number" when value.GetValue<int>() < description.Minimum || value.GetValue<int>() > description.Maximum =>
                 $"must be between {description.Minimum} and {description.Maximum}",
@@ -167,22 +170,27 @@ public static class GameplayServerSettingsUtils
         };
     }
 
-    private static Setting Text(string name, Func<ServerOptions, string> read, Action<ServerOptions, string> write) =>
+    private static Setting Text(
+        string name,
+        Func<ServerOptions, string> read,
+        Action<ServerOptions, string> write,
+        int maximumLength = MaximumTextLength) =>
         new(
             name,
             options => JsonValue.Create(read(options)),
             (options, value) =>
             {
                 if (value.GetValueKind() != JsonValueKind.String
-                    || value.GetValue<string>() is not { Length: > 0 and <= MaximumTextLength } text)
+                    || value.GetValue<string>().Trim() is not { Length: > 0 } text
+                    || text.Length > maximumLength)
                 {
                     return false;
                 }
 
-                write(options, text.Trim());
+                write(options, text);
                 return true;
             },
-            new GameplayServerSettingDescription(name, "text", null, null));
+            new GameplayServerSettingDescription(name, "text", null, maximumLength));
 
     private static Setting Number(
         string name,

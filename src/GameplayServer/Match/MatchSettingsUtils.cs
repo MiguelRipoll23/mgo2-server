@@ -106,7 +106,7 @@ public static class MatchSettingsUtils
         {
             // The room's own identity, which is what a browser reads the name off.
             Name = options.GameplayServerRoomName,
-            Comment = "Gameplay server",
+            Comment = options.GameplayServerGameComment,
             Stance = (short)options.GameplayServerHostStance,
             MaxPlayers = (short)options.GameplayServerMaxPlayers,
             CaptureExtraTime = options.GameplayServerCaptureExtraTime,

@@ -1984,26 +1984,20 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("character_name");
 
-                    b.Property<string>("ControlAddress")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasDefaultValue("")
-                        .HasColumnName("control_address");
-
-                    b.Property<int>("ControlPort")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("control_port");
-
                     b.Property<string>("Defaults")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("defaults");
+
+                    b.Property<string>("LobbyName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("")
+                        .HasColumnName("lobby_name");
 
                     b.Property<string>("Overrides")
                         .IsRequired()
