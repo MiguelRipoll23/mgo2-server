@@ -13,9 +13,7 @@ namespace Mgo2Server.Http.Discord;
 public sealed partial class DiscordRestClientService
 {
     /// <summary>
-    /// Registers the flash command with the notice, text-length and list-value
-    /// choices the ticker understands. Nothing about the packet is typed as a
-    /// number here: each choice is one value of the payload's own fields.
+    /// Registers the flash command, whose only option is the message the ticker shows.
     /// </summary>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>Whether Discord accepted the command.</returns>
@@ -40,68 +38,9 @@ public sealed partial class DiscordRestClientService
                 {
                     type = StringOptionType,
                     name = FlashNewsCommandOptionsService.MessageOptionName,
-                    description = "Text shown in the ticker. Required unless the notice clears the pending one.",
-                    required = false,
+                    description = "Text shown in the ticker.",
+                    required = true,
                     max_length = MaximumMessageOptionLength,
-                },
-                new
-                {
-                    type = StringOptionType,
-                    name = FlashNewsCommandOptionsService.NoticeOptionName,
-                    description = "What the client does with the notice.",
-                    required = false,
-                    choices = new[]
-                    {
-                        new
-                        {
-                            name = "Ticker message",
-                            value = FlashNewsCommandOptionsService.TickMessageChoice,
-                        },
-                        new
-                        {
-                            name = "Add to the 128-slot value list",
-                            value = FlashNewsCommandOptionsService.ListValueChoice,
-                        },
-                        new
-                        {
-                            name = "Clear the pending notice",
-                            value = FlashNewsCommandOptionsService.ClearChoice,
-                        },
-                    },
-                },
-                new
-                {
-                    type = StringOptionType,
-                    name = FlashNewsCommandOptionsService.TextOptionName,
-                    description = "How much text the packet carries: long 256 bytes, short 64.",
-                    required = false,
-                    choices = new[]
-                    {
-                        new
-                        {
-                            name = "Long (256 bytes)",
-                            value = FlashNewsCommandOptionsService.LongTextChoice,
-                        },
-                        new
-                        {
-                            name = "Short (64 bytes)",
-                            value = FlashNewsCommandOptionsService.ShortTextChoice,
-                        },
-                        new
-                        {
-                            name = "None",
-                            value = FlashNewsCommandOptionsService.NoTextChoice,
-                        },
-                    },
-                },
-                new
-                {
-                    type = IntegerOptionType,
-                    name = FlashNewsCommandOptionsService.ListValueOptionName,
-                    description = "Value added to the client's list for that notice. 0 clears the pending notice.",
-                    required = false,
-                    min_value = 0,
-                    max_value = ushort.MaxValue,
                 },
             },
         };

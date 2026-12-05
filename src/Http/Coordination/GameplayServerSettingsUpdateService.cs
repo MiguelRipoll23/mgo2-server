@@ -74,7 +74,7 @@ public sealed class GameplayServerSettingsUpdateService(
         var players = result.Applied ? result.PlayerCharacterIdentifiers : [];
         if (players.Count > 0)
         {
-            flashNews.Dispatch(new FlashNewsAnnouncement(MessageFor(change.RoomName)), players);
+            flashNews.Dispatch(MessageFor(change.RoomName), players);
         }
 
         logger.LogInformation(
