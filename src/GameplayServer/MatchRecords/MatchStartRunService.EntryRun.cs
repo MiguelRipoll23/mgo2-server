@@ -53,7 +53,7 @@ public sealed partial class MatchStartRunService
     /// <b>The briefing's run is not its round's.</b> A client still being briefed
     /// is served the run the first report named, under that report's own set, and
     /// the round it is waiting for opens later and under the other set
-    /// (<see cref="MatchStartRunService.OnJoinReport"/>, <c>docs/protocol/BRIEFING_FLOW.md</c>
+    /// (<see cref="MatchStartRunService.OnSyncedTableRequest"/>, <c>docs/protocol/BRIEFING_FLOW.md</c>
     /// §1–§2). The run's clock stays whole: nothing of the round has been played
     /// while the client is still reading the briefing, and the clock the countdown
     /// shows it is the briefing's own seven-byte record rather than this one.
@@ -210,7 +210,7 @@ public sealed partial class MatchStartRunService
             // acknowledgement of the zero and its `e1 0a` echo — no report. Waiting
             // for one is what leaves that client on its briefing screen, the game
             // faded out and never back in. A room of several does report after its
-            // zero and opens on that report (`OnJoinReport`), and this peer waits
+            // zero and opens on that report (`OnSyncedTableRequest`), and this peer waits
             // for the open it writes.
             while (MatchRecordPeerUtils.IsAlive(session) && !roundState.IsOpen)
             {

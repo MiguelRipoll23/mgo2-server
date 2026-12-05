@@ -20,14 +20,14 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// its briefing at all. An earlier reading that gated the round on the room's ready
 /// set — <c>1f &lt;slot&gt; &lt;state&gt;</c> — was wrong on both halves: the record is
 /// not a readiness a round waits on, and the briefing's time running out starts no
-/// round either (<see cref="OnJoinReport"/>).
+/// round either (<see cref="OnSyncedTableRequest"/>).
 /// </para>
 /// <para>
 /// <b>A room's clients are briefed before they are started, and the briefing is
 /// answered on its own set.</b> A client joins the room, reports that join, and is
 /// briefed; what the host writes while it waits is the briefing's own
 /// run, under the set that first report arrived on, and not a round. The round
-/// opens on the room's ready records, or on the next join report once the briefing's
+/// opens on the room's ready records, or on the next synced-table request once the briefing's
 /// time is out — the two reports per round the reference shows
 /// (<c>docs/protocol/BRIEFING_FLOW.md</c> §1–§2). The earlier reading
 /// that held a sole client's first report back was withdrawn for the wrong
@@ -124,14 +124,14 @@ public sealed partial class MatchStartRunService(
     /// The most reports the briefing's count and its deadline wait for: a room of
     /// one is armed by its own report, and a room of two or more by the second —
     /// the report that gives a frozen room somebody else to wait for. Which of the
-    /// two it is, is the room's population (<see cref="OnJoinReport"/>).
+    /// two it is, is the room's population (<see cref="OnSyncedTableRequest"/>).
     /// </summary>
-    private const int CountingJoinReportCount = 2;
+    private const int CountingSyncedTableRequestCount = 2;
 
     private readonly Lock gate = new();
 
     private int briefingNumber;
-    private ushort? lastJoinReportIdentifier;
+    private ushort? lastSyncedTableRequestIdentifier;
     private MatchRecordGenerationUtils? briefingGeneration;
 
     /// <summary>
@@ -143,19 +143,19 @@ public sealed partial class MatchStartRunService(
     private int? countStartedBriefing;
 
     /// <summary>
-    /// Identifier the room's briefing last heard a join report on, or <c>null</c>
+    /// Identifier the room's briefing last heard a synced-table request on, or <c>null</c>
     /// while the briefing current has heard from nobody. It is the set the ready set
     /// is repeated under while the room waits
     /// (<see cref="BriefingReadyPublishService"/>), and the set a briefing that runs
     /// out opens its round under.
     /// </summary>
-    public ushort? LastJoinReportIdentifier
+    public ushort? LastSyncedTableRequestIdentifier
     {
         get
         {
             lock (gate)
             {
-                return lastJoinReportIdentifier;
+                return lastSyncedTableRequestIdentifier;
             }
         }
     }

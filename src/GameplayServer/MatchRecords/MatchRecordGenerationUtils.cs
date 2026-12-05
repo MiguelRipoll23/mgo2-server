@@ -59,7 +59,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="ItemBoxState">Second identifier of the beat's item-box group.</param>
 /// <param name="JoinState">
 /// The join state record: a one-byte record the client sends in the same
-/// datagram as its join report, carrying its own lobby slot — and answered
+/// datagram as its synced-table request, carrying its own lobby slot — and answered
 /// by the host with the room's players in a bit mask.
 /// </param>
 /// <param name="RoomCount">
@@ -81,7 +81,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
     /// </param>
 /// <param name="ReportedByte">
 /// Byte the capture's round start carried — the one the client carried in its
-/// join report and the one the run's payload record hands back. It is the
+/// synced-table request and the one the run's payload record hands back. It is the
 /// recorded host's own round's value; a run written for a report carries that
 /// report's byte instead (see <see cref="Next(byte)"/>).
 /// </param>
@@ -180,7 +180,7 @@ public sealed record MatchRecordGenerationUtils(
     /// opens one round for several peers derives the identifiers once and echoes
     /// each report's own byte, so it uses <see cref="Sibling"/> instead.
     /// </summary>
-    /// <param name="reported">Byte the client's join report carried.</param>
+    /// <param name="reported">Byte the client's synced-table request carried.</param>
     /// <returns>The next round's generation.</returns>
     public MatchRecordGenerationUtils Next(byte reported) => Sibling with { ReportedByte = reported };
 
@@ -230,7 +230,7 @@ public sealed record MatchRecordGenerationUtils(
     ];
 
     /// <summary>
-    /// The identifier set a round plays under when its join report arrived
+    /// The identifier set a round plays under when its synced-table request arrived
     /// on this identifier: the generation the reporting client is on.
     /// </summary>
     /// <remarks>
@@ -255,20 +255,20 @@ public sealed record MatchRecordGenerationUtils(
     /// parity is carried from the rounds the client has already played rather
     /// than reset with the match. That is the reading **[I]**; the measurement
 /// is that the set a round plays under is the one its own report arrived
-/// under, which is what <see cref="OfJoinReport"/> reads:
+/// under, which is what <see cref="OfSyncedTableRequest"/> reads:
 /// <see cref="MatchStartRunService"/> takes each round's set from the report that
 /// asked for it.
     /// </para>
     /// </remarks>
     /// <param name="identifier">Identifier the report arrived on, class bit included.</param>
     /// <returns>The generation the round the report opens plays under.</returns>
-    public static MatchRecordGenerationUtils OfJoinReport(ushort identifier) =>
+    public static MatchRecordGenerationUtils OfSyncedTableRequest(ushort identifier) =>
         (identifier & ~PeerAcknowledgementUtils.PayloadClassBit) == First.MatchStartPayload
             ? First
             : First.Sibling;
 
     /// <summary>
-    /// The identifiers a join report can arrive under: each round's
+    /// The identifiers a synced-table request can arrive under: each round's
     /// payload record, and the same record with the payload-class bit set.
     /// </summary>
     /// <remarks>
@@ -279,7 +279,7 @@ public sealed record MatchRecordGenerationUtils(
     /// captures show <c>0x1ade</c> alone. Registering the four covers both
     /// observations without guessing which one a given build will send.
     /// </remarks>
-    public static IReadOnlyList<ushort> JoinReportIdentifiers { get; } =
+    public static IReadOnlyList<ushort> SyncedTableRequestIdentifiers { get; } =
     [
         First.MatchStartPayload,
         (ushort)(First.MatchStartPayload | PeerAcknowledgementUtils.PayloadClassBit),
@@ -328,7 +328,7 @@ public sealed record MatchRecordGenerationUtils(
 
 
     /// <summary>
-    /// Whether a record identifier is one a client's join report arrives
+    /// Whether a record identifier is one a client's synced-table request arrives
     /// under.
     /// </summary>
     /// <remarks>
@@ -339,12 +339,12 @@ public sealed record MatchRecordGenerationUtils(
     /// </remarks>
     /// <param name="identifier">Record identifier to test.</param>
     /// <returns><c>true</c> when the identifier is one a report arrives under.</returns>
-    public static bool IsJoinReportIdentifier(ushort identifier) =>
-        JoinReportIdentifiers.Contains(identifier);
+    public static bool IsSyncedTableRequestIdentifier(ushort identifier) =>
+        SyncedTableRequestIdentifiers.Contains(identifier);
 
     /// <summary>
     /// The identifiers the join state record arrives under: the same four shapes
-    /// the join report itself does, on its own identifier.
+    /// the synced-table request itself does, on its own identifier.
     /// </summary>
     /// <remarks>
     /// <para>

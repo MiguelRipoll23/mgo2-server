@@ -14,7 +14,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <b>A client reads a seat's name from the roster entry it was given and never again.</b> A
 /// player who leaves is not announced to the peers that stay, and the bot the fill seats in the
 /// freed slot between rounds is named only to a peer that reports afterwards
-/// (<c>JoinReportHandler.AnnounceBotsAsync</c>). A peer that was in the room throughout kept the
+/// (<c>SyncedTableRequestHandler.AnnounceBotsAsync</c>). A peer that was in the room throughout kept the
 /// leaver's entry at that slot, so the bot played under the leaver's character name.
 /// </para>
 /// <para>

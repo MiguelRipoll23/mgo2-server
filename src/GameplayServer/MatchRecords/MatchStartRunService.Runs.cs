@@ -13,7 +13,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <b>The run is written per peer because the channel is.</b> Every peer has its
 /// own session, key and counter, and the run's payload echoes the byte that peer
 /// reported, so a run is a peer's own record and not the room's: the room opens
-/// once (<see cref="MatchStartRunService.OnJoinReport"/>) and each peer's worker writes
+/// once (<see cref="MatchStartRunService.OnSyncedTableRequest"/>) and each peer's worker writes
 /// the run for it. A peer is served two runs a round — the briefing's, under the
 /// set its first report named and carrying the round's whole clock, and the
 /// round's own, under the other set and carrying what is left of it once the
@@ -51,7 +51,7 @@ public sealed partial class MatchStartRunService
                 // The briefing is answered before the round is: the first report
                 // names the set the briefing is written under, and what a client
                 // still being briefed is served is that briefing's run rather than
-                // the round it precedes (MatchStartRunService.OnJoinReport). The wait here
+                // the round it precedes (MatchStartRunService.OnSyncedTableRequest). The wait here
                 // is while no briefing has heard a report; the run it writes takes
                 // the set that report named.
                 await WriteBriefingRunAsync(context);
@@ -194,7 +194,7 @@ public sealed partial class MatchStartRunService
 
         var reported = briefingStates.TryGetReported(context.Session.RemoteAddress, out var value)
             ? value
-            : MatchStartBodiesUtils.DefaultJoinReportValue;
+            : MatchStartBodiesUtils.DefaultSyncedTableRequestValue;
 
         // The round's objectives are its rule's and its stage's; a rule that places
         // no target is written no kind-0x03 record at all, which is what keeps

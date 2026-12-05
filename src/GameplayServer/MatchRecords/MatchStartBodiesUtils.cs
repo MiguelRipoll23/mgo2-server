@@ -1,7 +1,7 @@
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
-/// The bodies of the round's opening exchange: the client's join report,
+/// The bodies of the round's opening exchange: the client's synced-table request,
 /// the host's answer to it, and the companion state record the client pairs with
 /// it.
 /// </summary>
@@ -37,7 +37,7 @@ public static class MatchStartBodiesUtils
     public const byte JoinStateClass = 0x04;
 
     /// <summary>
-    /// Opcode a client's join report carries, in the record's first byte.
+    /// Opcode a client's synced-table request carries, in the record's first byte.
     /// The host's reply to the same record begins
     /// <see cref="MatchStartPayloadOpcode"/> in that byte, which is what makes the
     /// two a report and its answer rather than two readings of one record.
@@ -47,12 +47,12 @@ public static class MatchStartBodiesUtils
     /// loaded and is on the briefing screen. When it arrives again, after the room's
     /// briefing time is out, it is the client leaving that screen for the weapon
     /// select and its spawn — and that report is what opens a round
-    /// (<see cref="MatchStartRunService.OnJoinReport"/>). The byte the record carries
+    /// (<see cref="MatchStartRunService.OnSyncedTableRequest"/>). The byte the record carries
     /// is the client's own lobby slot. It is recognised and handed to
     /// <see cref="MatchStartRunService"/>, which writes the briefing's run that
     /// answers it on the same record read the other way.
     /// </remarks>
-    public const byte JoinReportOpcode = 0xe1;
+    public const byte SyncedTableRequestOpcode = 0xe1;
 
     /// <summary>Opcode the host's match-start payload carries in its first byte.</summary>
     public const byte MatchStartPayloadOpcode = 0xe0;
@@ -63,30 +63,30 @@ public static class MatchStartBodiesUtils
     /// round's <c>0xe0 0x14</c>. No run is written without a report to echo, so
     /// this is the measured value and never a substitute for the report's own.
     /// </summary>
-    public const byte DefaultJoinReportValue = 0x14;
+    public const byte DefaultSyncedTableRequestValue = 0x14;
 
     /// <summary>
-    /// Length of the join report: the opcode and the one byte the host
+    /// Length of the synced-table request: the opcode and the one byte the host
     /// echoes back. Every report in the captures is exactly this long.
     /// </summary>
-    public const int JoinReportLength = 2;
+    public const int SyncedTableRequestLength = 2;
 
     /// <summary>
     /// Offset of the byte the report carries and the reply echoes.
     /// </summary>
-    public const int JoinReportValueIndex = 1;
+    public const int SyncedTableRequestValueIndex = 1;
 
     /// <summary>
-    /// Whether a body is a client's join report: the report opcode followed
+    /// Whether a body is a client's synced-table request: the report opcode followed
     /// by the byte the host echoes back.
     /// </summary>
     /// <param name="body">Body of an inbound payload record.</param>
     /// <returns><c>true</c> when the body says the client has joined the room.</returns>
-    public static bool IsJoinReport(ReadOnlySpan<byte> body) =>
-        body.Length == JoinReportLength && body[0] == JoinReportOpcode;
+    public static bool IsSyncedTableRequest(ReadOnlySpan<byte> body) =>
+        body.Length == SyncedTableRequestLength && body[0] == SyncedTableRequestOpcode;
 
     /// <summary>
-    /// The host's payload record, the answer to a client's join report: the
+    /// The host's payload record, the answer to a client's synced-table request: the
     /// payload opcode and the byte the client reported, then the trailing zeros
     /// the recorded bodies carry.
     /// </summary>
@@ -117,7 +117,7 @@ public static class MatchStartBodiesUtils
     /// <c>docs/protocol/UDP_GAME_CAPTURE.md</c> §3.2.
     /// </para>
     /// </remarks>
-    /// <param name="reported">Byte the client's join report carried.</param>
+    /// <param name="reported">Byte the client's synced-table request carried.</param>
     /// <returns>The record body.</returns>
     public static byte[] MatchStartPayload(byte reported) =>
         [MatchStartPayloadOpcode, reported, 0x00, 0x00, 0x00];

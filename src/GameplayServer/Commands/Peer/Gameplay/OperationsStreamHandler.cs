@@ -36,7 +36,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// and the record is kept as the room's ready set for the countdown. **A round does
 /// not open on it**: the round opens on the report the client sends once it has left
 /// its briefing screen for the weapon select and its spawn
-/// (<see cref="MatchStartRunService.OnJoinReport"/>), and the reference capture of
+/// (<see cref="MatchStartRunService.OnSyncedTableRequest"/>), and the reference capture of
 /// that flow holds no ready record at all
 /// (`working-server-4-sessions.pcapng`).
 /// </para>
@@ -211,7 +211,7 @@ public sealed class OperationsStreamHandler(
         else
         {
             // The stream's clock, state block and this host's own insertions share
-            // the identifier, and so does a client's join report. None of them
+            // the identifier, and so does a client's synced-table request. None of them
             // is a kill or a ready, and all of them are relayed unchanged.
             logger.LogDebug(
                 "UDP {LocalPort}: 0x{MessageType:x4} of {BodyLength} bytes from {RemoteAddress} is neither "

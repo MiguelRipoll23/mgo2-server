@@ -30,11 +30,11 @@ public sealed partial class GameplayServerService
     /// record-level answer.
     /// </para>
     /// <para>
-    /// The join report is the other exception, and it is the handler that answers
+    /// The synced-table request is the other exception, and it is the handler that answers
     /// it: the report that opens the round is answered by the round's marker, and
     /// only the report that does not open it draws an answer of its own — one body
     /// byte when the report carries the payload-class bit, none otherwise
-    /// (<c>JoinReportHandler</c>). The recorded host answers `e1 NN` with the
+    /// (<c>SyncedTableRequestHandler</c>). The recorded host answers `e1 NN` with the
     /// marker — `0x5ade`, and `0x52de` a 0x800 bit along — when its round opens
     /// on that report, and with the bare same record, empty, while the briefing
     /// still waits. Answering every report here would put a second marker on the
@@ -137,7 +137,7 @@ public sealed partial class GameplayServerService
         var answers = frame.Messages
             .Where(PeerAcknowledgementUtils.WaitsForAcknowledgement)
             .Where(message => !TeamArrayFramesUtils.IsArrayEcho(message.Body))
-            .Where(message => !IsJoinReport(message))
+            .Where(message => !IsSyncedTableRequest(message))
             .Select(message => PeerAcknowledgementUtils.AcknowledgementOf(message, answerByte))
             .ToList();
         if (answers.Count == 0)

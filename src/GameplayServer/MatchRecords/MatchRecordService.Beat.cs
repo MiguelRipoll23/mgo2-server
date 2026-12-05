@@ -25,7 +25,7 @@ public sealed partial class MatchRecordService
     /// <b>The set follows the round, and the counters start over with it.</b> The
     /// capture alternates the set with the rounds it plays — <c>0x1a54</c>, then
     /// <c>0x1254</c> a <c>0x800</c> bit along — and the set a round plays under is
-    /// the one its own join report arrived on, which
+    /// the one its own synced-table request arrived on, which
     /// <see cref="MatchRoundStateService.Generation"/> holds. The set is read per
     /// frame rather than captured once, so a beat that spans a round boundary
     /// moves to the next round's identifiers on its next frame instead of

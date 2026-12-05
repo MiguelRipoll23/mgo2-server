@@ -8,16 +8,31 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 
 /// <summary>
-/// Takes the record a client sends when it has joined the room and loaded its
-/// map — the **join report** — records it against the player that sent it,
+/// Takes a client's **synced-table request** (<c>e1 &lt;slot&gt;</c> on <c>0x?2de</c>/<c>0x?ade</c>),
+/// which asks the host for the whole of the synced value table; records it against the player that sent it,
 /// publishes the room's states, and hands it to the round opener, which answers
 /// the briefing before it opens a round: the first report names the set the
 /// briefing is written under and the next, on the other set, opens it once the
-/// room has readied (<see cref="MatchStartRunService.OnJoinReport"/>).
+/// room has readied (<see cref="MatchStartRunService.OnSyncedTableRequest"/>).
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>It is a join and not a readiness.</b> Nothing here is the player pressing
+/// <b>What the record is, from the client's code.</b> Vid <c>0x2de</c> is the reliable
+/// channel of the synced value table (<c>SyncedValueTable_GetOrCreate</c>, 0x7382b8).
+/// Up to 0xe0 bit-packed fields register in it (<c>SyncedValueField_Construct</c>,
+/// 0x738cb0), and <c>[index &lt; 0xe0][value]</c> sets one field. A client whose own bit
+/// in the table's mask (<c>+0x474</c>) is clear sends <c>e1 &lt;P2P_GetLocalSlot&gt;</c>
+/// on a timer until a snapshot carrying its slot arrives (<c>SyncedValueTable_Tick</c>,
+/// 0x739578). The host answers <c>e0 &lt;slot&gt;</c> followed by every field's bits, and
+/// only once per slot. The client takes the first snapshot that names its own slot and
+/// ignores any later ones.
+/// The table is destroyed and created again with the set the client enters
+/// (<c>SyncedValueTable_Destruct</c>, 0x7376f0, closes the channel), so each
+/// new table writes its first request at ordinal <c>00</c> and reads its snapshot from
+/// <c>00</c> (<c>GameplayServerService.RestartReopenedReportStream</c>).
+/// </para>
+/// <para>
+/// <b>It is not a readiness.</b> Nothing here is the player pressing
 /// ready: that record is <c>1f &lt;slot&gt; 01</c> on the operations stream and it
 /// is taken elsewhere (<see cref="Gameplay.OperationsStreamHandler"/>,
 /// <see cref="Rooms.BriefingStateService.NoteBriefingReady"/>). A room gated on
@@ -31,13 +46,10 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// <b>The report and the host's reply are one record read in two directions.</b>
 /// The body begins <c>e1</c> from the client and <c>e0</c> from the host, and
 /// the byte after that opcode is the client's own — <c>e1 14</c> is answered
-/// <c>e0 14 …</c>, <c>e1 01</c> is answered <c>e0 01 …</c>. That echo is the
-/// whole of what the reply is read for. What the byte <em>means</em> is
-/// **[U]**, and the measurement says more about it than "an identifier": the
-/// record keeps carrying values the host rewrites through the round, under other
-/// fourth bytes. It is a per-player value the client reports and the host
-/// confirms, not a round number, and this server carries it rather than deriving
-/// it.
+/// <c>e0 14 …</c>, <c>e1 01</c> is answered <c>e0 01 …</c>. The byte is the requester's
+/// own slot (<c>P2P_GetLocalSlot</c>, 0x26d588: the local player entry's byte
+/// <c>+200</c>), and the client accepts a snapshot only when that byte equals its own
+/// slot. The bytes after it are the table's packed fields.
 /// </para>
 /// <para>
 /// <b>The publication, and the report's own answer, are why the round does
@@ -70,8 +82,9 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// Publisher of the round's scoreboard, which writes the reset a newly opened
 /// round leaves queued.
 /// </param>
+/// <param name="snapshots">Slots already sent the table's snapshot, one per opening.</param>
 /// <param name="logger">Logger of this handler.</param>
-public sealed class JoinReportHandler(
+public sealed partial class SyncedTableRequestHandler(
     BriefingStateService briefingStates,
     MatchStartRunService matchStart,
     MatchRoundStateService roundState,
@@ -81,20 +94,21 @@ public sealed class JoinReportHandler(
     BotRosterPublishService botPublication,
     BotActorPublishService botActors,
     RoomRosterService roster,
-    ILogger<JoinReportHandler> logger) : IPeerCommandHandler
+    SyncedTableSnapshotService snapshots,
+    ILogger<SyncedTableRequestHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
     public async Task HandleAsync(PeerContext context)
     {
         var body = context.Message.Body;
-        if (!MatchStartBodiesUtils.IsJoinReport(body))
+        if (!MatchStartBodiesUtils.IsSyncedTableRequest(body))
         {
             // The same identifier carries the round's other payloads, which the
             // dispatcher relays to the room's other peers. A report is not one of
             // them: it is the reporting client's own and goes no further.
             logger.LogDebug(
                 "UDP {LocalPort}: 0x{MessageType:x4} of {BodyLength} bytes from {RemoteAddress} is not a "
-                + "join report; left to the relay",
+                + "synced-table request; left to the relay",
                 context.LocalPort,
                 context.Message.Type,
                 body.Length,
@@ -109,7 +123,7 @@ public sealed class JoinReportHandler(
         }
 
         var player = context.Remote.ToString();
-        var reported = body[MatchStartBodiesUtils.JoinReportValueIndex];
+        var reported = body[MatchStartBodiesUtils.SyncedTableRequestValueIndex];
 
         // A report on the set the room has left, while its stage-end briefing waits
         // on the sibling, is answered with its bare acknowledgement alone, as the
@@ -124,11 +138,11 @@ public sealed class JoinReportHandler(
                     ? controlBytes.Next()
                     : controlBytes.Current());
             await context.Send(bare.Type, bare.Body, bare.Flags);
-            matchStart.OnJoinReport(context.Message.Type, player);
+            matchStart.OnSyncedTableRequest(context.Message.Type, player);
             return;
         }
 
-        briefingStates.NoteJoinReport(player, reported);
+        briefingStates.NoteSyncedTableRequest(player, reported);
 
         // The join state record the client sends in the same datagram as its report
         // is answered here as well as inside the round's run. Both captures write
@@ -137,7 +151,7 @@ public sealed class JoinReportHandler(
         // reporters, so a client whose join was heard is told so while the
         // briefing still waits rather than only when the round opens
         // (docs/protocol/BRIEFING_FLOW.md §1).
-        var generation = MatchRecordGenerationUtils.OfJoinReport(context.Message.Type);
+        var generation = MatchRecordGenerationUtils.OfSyncedTableRequest(context.Message.Type);
         await context.Send(
             generation.JoinState,
             MatchStartBodiesUtils.JoinStateAnswer(briefingStates.JoinedMask),
@@ -184,7 +198,7 @@ public sealed class JoinReportHandler(
                 // The publication goes out on every report and not only on the first: it
                 // is the host's answer to the report, and a client whose report changed
                 // nothing is still waiting to be answered.
-                await PublishAsync(context, generation);
+                await PublishAsync(context, generation, OwedSnapshot(context, reported, player));
             }
             else
             {
@@ -200,17 +214,14 @@ public sealed class JoinReportHandler(
                 // (`P2P_RunOpener_BuildAndSend`, `+0xc0`, MGO2.ELF), which is a round
                 // heard playing under a black screen with no body in it (live session
                 // of 2026-11-28, round 2). The run places the peer behind itself.
-                await context.Send(
-                    generation.MatchStartPayload,
-                    MatchStartBodiesUtils.MatchStartPayload(reported),
-                    0);
+                await SendSnapshotAsync(context, generation, reported, player);
             }
         }
         else
         {
             // **The report on the result screens is answered with the round's own
             // record, and that answer is what the client's fade waits on.** A client
-            // that has finished its result screens sends the same join report again
+            // that has finished its result screens sends the same synced-table request again
             // — it is leaving them for the weapon select and the spawn — and the
             // capture answers each one where it lands, before any round opens:
             // `rounded-ended-by-reaching-tickets-limit` writes one `0xe0` per
@@ -221,13 +232,10 @@ public sealed class JoinReportHandler(
             // behind the open: a client that reported before the open sat in the
             // fade until its own deadline, then faded in on a round already playing
             // (live session of 2026-11-28 00:50:54).
-            await context.Send(
-                generation.MatchStartPayload,
-                MatchStartBodiesUtils.MatchStartPayload(reported),
-                0);
+            await SendSnapshotAsync(context, generation, reported, player);
         }
 
-        if (!matchStart.OnJoinReport(context.Message.Type, player))
+        if (!matchStart.OnSyncedTableRequest(context.Message.Type, player))
         {
             // The report that does not open the round is still answered on its
             // own record, and the marker is only the answer of the report that
@@ -349,11 +357,16 @@ public sealed class JoinReportHandler(
     /// Identifier set the report arrived on, which is the generation that client is
     /// on: a round's payload record is the same record in both directions.
     /// </param>
-    private async Task PublishAsync(PeerContext context, MatchRecordGenerationUtils generation)
+    /// <param name="snapshotSlot">Slot whose snapshot rides the publication, if one is owed.</param>
+    private async Task PublishAsync(
+        PeerContext context,
+        MatchRecordGenerationUtils generation,
+        byte? snapshotSlot)
     {
         var publication = briefingStates.BuildPublication(
             generation,
-            matchStart.BriefingRoundUnits);
+            matchStart.BriefingRoundUnits,
+            snapshotSlot);
         if (publication.Count == 0)
         {
             return;

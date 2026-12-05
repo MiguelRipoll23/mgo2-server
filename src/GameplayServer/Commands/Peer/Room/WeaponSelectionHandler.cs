@@ -18,7 +18,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// report, and in a played round it arrives with the same clean slot byte
 /// (<c>mgo2-started-on-game-round1</c>: <c>12e4 ff 11</c> · <c>12e3 ff 11</c> ·
 /// <c>12e2 ff 11</c> at the client's own slot <c>0x11</c>). Nothing here opens
-/// anything: the round's opener reads the join report, and this record only
+/// anything: the round's opener reads the synced-table request, and this record only
 /// moves one value of the room's pre-game state.
 /// </para>
 /// <para>
@@ -88,7 +88,7 @@ public sealed class WeaponSelectionHandler(
 
         // Written back on the set the report came on, whichever form it took: a
         // briefing-set report (0x1ae2) is answered on 0x1ae2 and a class-bit one
-        // (0x92e4) with the plain row of its own set, as the join report's
+        // (0x92e4) with the plain row of its own set, as the synced-table request's
         // publication is.
         var row = selections.RowFor(family, slot, WeaponSelectionBodiesUtils.GenerationOf(context.Message.Type));
         logger.LogDebug(

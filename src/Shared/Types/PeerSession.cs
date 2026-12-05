@@ -64,6 +64,19 @@ public sealed class PeerSession
         return ordinal;
     }
 
+    /// <summary>
+    /// Opens one of this session's numbered streams at zero again, because the peer has
+    /// opened its own end of it again.
+    /// </summary>
+    /// <remarks>
+    /// Only for a stream whose reader on the peer is new: a reader still counting would
+    /// refuse every value below the one it waits for. Call it under <see cref="OutboundGate"/>.
+    /// </remarks>
+    /// <param name="stream">Identifier's low twelve bits.</param>
+    /// <returns>The byte the stream would have carried next, or <c>null</c> when it had carried none.</returns>
+    public byte? RestartStreamOrdinal(ushort stream) =>
+        streamOrdinals.Remove(stream, out var next) ? next : null;
+
     /// <summary>Session key: the peer's counter base exclusive-ORed with the host's counter base.</summary>
     public required uint SessionKey { get; set; }
 

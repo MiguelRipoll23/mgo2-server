@@ -109,7 +109,7 @@ public static class WeaponSelectionBodiesUtils
 
     /// <summary>
     /// The bit that moves the block to the other round's identifier set, the same
-    /// <c>0x0800</c> the join report and its join state record alternate on.
+    /// <c>0x0800</c> the synced-table request and its join state record alternate on.
     /// </summary>
     public const ushort GenerationBit = 0x0800;
 
@@ -129,8 +129,8 @@ public static class WeaponSelectionBodiesUtils
     /// acknowledged and relayed, and their slot's block was never written back.
     /// </para>
     /// <para>
-    /// The same four shapes are what the join report and the join state record are
-    /// registered under (<c>MatchRecordGenerationUtils.JoinReportIdentifiers</c>).
+    /// The same four shapes are what the synced-table request and the join state record are
+    /// registered under (<c>MatchRecordGenerationUtils.SyncedTableRequestIdentifiers</c>).
     /// </para>
     /// </remarks>
     public static IReadOnlyList<ushort> ReportIdentifiers { get; } =

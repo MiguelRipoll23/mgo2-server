@@ -101,7 +101,7 @@ a whole round and none for the peers that join afterwards.
 `_scratch/phase_diff.py` in this session compared `myserver21.pcapng` — the
 newest run of this host that reached a briefing — against the three captures
 whose client is on the briefing screen, folding identifiers as above and aligning
-on the client's first join report (`e1 <byte>`).
+on the client's first synced-table request (`e1 <byte>`).
 
 ### 3.1 Pre-briefing: join to the first report
 

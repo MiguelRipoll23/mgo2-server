@@ -674,7 +674,7 @@ restarted where a briefing begins, so the capture's clock starts at `00`.
 
 **The ready set is repeated while a briefing waits.** `BriefingReadyPublishService`
 writes the room's reporting players to each peer every 2.5 s until the round
-opens — the same records `JoinReportHandler` answers a report with, under the
+opens — the same records `SyncedTableRequestHandler` answers a report with, under the
 same generation — which is the repeat the captures show between reports
 (`56.123`/`60.383`, `112.619`/`114.978`, `144.750`/`147.306`,
 `154.370`/`156.885` in `started-on-briefing`). Before it, a client whose report

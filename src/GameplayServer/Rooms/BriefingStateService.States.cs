@@ -30,7 +30,7 @@ public sealed partial class BriefingStateService
                 readies.TryGetValue(keepingReady, out kept);
             }
 
-            joinReports.Clear();
+            syncedTableRequests.Clear();
             readies.Clear();
             nextPublicationIndex = 0;
             if (kept is not null)
@@ -53,11 +53,11 @@ public sealed partial class BriefingStateService
     /// <param name="remoteAddress">Endpoint the report came from.</param>
     /// <param name="value">Byte the report carried.</param>
     /// <returns><c>true</c> when the room has something it has not been told.</returns>
-    public bool NoteJoinReport(string remoteAddress, byte value)
+    public bool NoteSyncedTableRequest(string remoteAddress, byte value)
     {
         lock (gate)
         {
-            if (joinReports.TryGetValue(remoteAddress, out var existing))
+            if (syncedTableRequests.TryGetValue(remoteAddress, out var existing))
             {
                 if (existing.Value == value)
                 {
@@ -68,7 +68,7 @@ public sealed partial class BriefingStateService
                     return false;
                 }
 
-                joinReports[remoteAddress] = existing with { Value = value };
+                syncedTableRequests[remoteAddress] = existing with { Value = value };
                 logger.LogInformation(
                     "{RemoteAddress} changed its map-loaded state from {PreviousValue} to {Value}",
                     remoteAddress,
@@ -78,14 +78,14 @@ public sealed partial class BriefingStateService
             }
 
             var rosterIndex = FindRosterIndex(remoteAddress);
-            var state = new JoinReport(remoteAddress, rosterIndex, value, nextPublicationIndex++);
-            joinReports[remoteAddress] = state;
+            var state = new SyncedTableRequest(remoteAddress, rosterIndex, value, nextPublicationIndex++);
+            syncedTableRequests[remoteAddress] = state;
             logger.LogInformation(
                 "{RemoteAddress} reports its map-loaded state with {Value}: {ReportedCount} of {PlayerCount} "
                 + "players have reported, at publication index {PublicationIndex}",
                 remoteAddress,
                 value,
-                joinReports.Count,
+                syncedTableRequests.Count,
                 roster.JoinerCount,
                 state.PublicationIndex);
             return true;
@@ -184,7 +184,7 @@ public sealed partial class BriefingStateService
             if (keepReady)
             {
                 readied = readies.ContainsKey(remoteAddress);
-                var reported = joinReports.Remove(remoteAddress);
+                var reported = syncedTableRequests.Remove(remoteAddress);
                 if (reported || readied)
                 {
                     logger.LogInformation(
@@ -197,7 +197,7 @@ public sealed partial class BriefingStateService
             }
 
             readied = readies.Remove(remoteAddress);
-            if (!joinReports.Remove(remoteAddress))
+            if (!syncedTableRequests.Remove(remoteAddress))
             {
                 if (readied)
                 {
@@ -215,7 +215,7 @@ public sealed partial class BriefingStateService
                 "{RemoteAddress} left the briefing with a state recorded; {ReportedCount} player(s) have "
                 + "reported",
                 remoteAddress,
-                joinReports.Count);
+                syncedTableRequests.Count);
             return true;
         }
     }
@@ -249,7 +249,7 @@ public sealed partial class BriefingStateService
         lock (gate)
         {
             var kept = keepReadyFor is not null && readies.ContainsKey(keepReadyFor) ? 1 : 0;
-            if (joinReports.Count == 0 && readies.Count == kept)
+            if (syncedTableRequests.Count == 0 && readies.Count == kept)
             {
                 nextPublicationIndex = 0;
                 return;
@@ -258,9 +258,9 @@ public sealed partial class BriefingStateService
             logger.LogInformation(
                 "Beginning the next briefing; {ReportedCount} report(s) and {BriefingReadyCount} ready state(s) "
                 + "from the last one are cleared",
-                joinReports.Count,
+                syncedTableRequests.Count,
                 readies.Count - kept);
-            joinReports.Clear();
+            syncedTableRequests.Clear();
             foreach (var address in readies.Keys.Where(key => key != keepReadyFor).ToList())
             {
                 readies.Remove(address);
@@ -298,15 +298,20 @@ public sealed partial class BriefingStateService
     /// (<see cref="MatchRecords.MatchStartRunService.BriefingRoundUnits"/>), which
     /// the state record carries.
     /// </param>
+    /// <param name="snapshotSlot">
+    /// Slot whose table snapshot this publication carries, or <c>null</c> when none is owed
+    /// (<see cref="SyncedTableSnapshotService"/>).
+    /// </param>
     /// <returns>The records in send order.</returns>
     public List<RosterRecord> BuildPublication(
         MatchRecordGenerationUtils generation,
-        int roundUnits)
+        int roundUnits,
+        byte? snapshotSlot)
     {
-        List<JoinReport> ordered;
+        List<SyncedTableRequest> ordered;
         lock (gate)
         {
-            ordered = [.. joinReports.Values.OrderBy(state => state.PublicationIndex)];
+            ordered = [.. syncedTableRequests.Values.OrderBy(state => state.PublicationIndex)];
         }
 
         var records = new List<RosterRecord>(ordered.Count * 2);
@@ -327,6 +332,9 @@ public sealed partial class BriefingStateService
                 sequences.Take(generation.ReadyState)));
         }
 
+        // One snapshot per slot per opening of its table, and not one per publication
+        // (`SyncedTableSnapshotService`). The earlier rule, below, cut it to one per publication.
+        //
         // One round-start payload per publication, and not one per player.
         // `.pcapngs/actions/actions.pcapng` writes `0x1ade`/`0x12de` **twice in
         // 592 s** — once per round open — where this host wrote one beside every
@@ -336,11 +344,11 @@ public sealed partial class BriefingStateService
         // every second is one that takes no damage and never dies on screen — the
         // report of "the bots cannot be killed". The body is the reported byte
         // echoed, so the report this publication answers is the one it carries.
-        if (ordered.Count > 0)
+        if (snapshotSlot is { } slot)
         {
             records.Add(new RosterRecord(
                 generation.MatchStartPayload,
-                MatchStartBodiesUtils.MatchStartPayload(ordered[0].Value),
+                MatchStartBodiesUtils.MatchStartPayload(slot),
                 sequences.Take(generation.MatchStartPayload)));
         }
 

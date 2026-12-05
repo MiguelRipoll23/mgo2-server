@@ -60,7 +60,7 @@ host-role room is sized to the event's player capacity rather than a room's own.
 
 Nothing here is a simulation of the game. The host's job, as measured, is to be a
 peer the clients can key against, answer their join, gate their round on their
-own join reports, and keep the channel moving underneath them.
+own synced-table requests, and keep the channel moving underneath them.
 
 ## 2. The lifecycle
 
@@ -140,7 +140,7 @@ answers in the pass the profile arrived in:
 
 A client in a briefing repeatedly sends a two-record datagram: a one-byte
 join state record carrying the player's own lobby slot and, on the round's payload
-identifier, `e1 <byte>` — the join report. `JoinReportHandler` is bound to
+identifier, `e1 <byte>` — the synced-table request. `SyncedTableRequestHandler` is bound to
 the four payload identifiers
 the report can arrive on, records the byte against the peer, and **publishes the
 room's ready set back** as one `e0 <byte>` record per reporting player, each
@@ -190,7 +190,7 @@ held at the room's whole briefing time until a second player reports
 deadline armed on the sole report is a round the player never asked for
 (`analysis/join-stall-after-mode2.md` §17).
 
-With that gate met, `MatchStartRunService.OnJoinReport` resolves what the room is running
+With that gate met, `MatchStartRunService.OnSyncedTableRequest` resolves what the room is running
 (`MatchSettingsService`, from this instance's settings), latches the round
 (`MatchRoundStateService.Open`, once per round number) and arms the clock. A host
 whose room is not published yet opens no round, and the client simply goes on
@@ -202,7 +202,7 @@ briefing time is up, so the wait is a deadline and not a rule: the second player
 report arms one, and a briefing that runs out opens the
 round for the players that did report — under the identifier set the last of their
 reports arrived on (`MatchStartRunService.StartBriefingCount`,
-`OnJoinReport`). A briefing no player has answered
+`OnSyncedTableRequest`). A briefing no player has answered
 opens nothing, and neither does one whose reporters have all since left: a round
 is still something a report asks for, and a room nothing has answered has no set
 to open one under. The player still to report is served the
@@ -257,7 +257,7 @@ Team Deathmatch (`analysis/custom-points.md`).
 
 **The marker is the report's answer, and whichever record carries it carries it
 once.** This host answers every report beside it — the marker, the publication
-and the companion in the report's own pass (`JoinReportHandler`) — so neither of
+and the companion in the report's own pass (`SyncedTableRequestHandler`) — so neither of
 its runs repeats the marker: the briefing's run opens on the peer's entry answers
 and the round's run carries the marker only because it is the answer to the
 report that opened the round. A briefing whose run opened on the marker as well
@@ -457,7 +457,7 @@ client reports a round only once it has been told the round exists.
 | **the scoreboard each player's own numbers changed for** (`0b <slot+1> <21-byte mask> <values>` on the roster identifier) | `MatchScoreService` → `MatchScoreboardFramesUtils` → `ScoreboardPublishService` |
 | **the fourth byte of every session record: one counter per twelve-bit identifier, the class bits included, spent where the record is written** | `MatchRecordSequenceService`, whose `Take` the builder calls where it builds the record — the image's senders assign nothing (`docs/GHIDRA.md`, `P2P_SendRecord`); `RoomRosterService.TakeRunOrdinal` remains the route for the records whose value is taken at build because they are written more than once — the roster run's positions, the scoreboard's copies, the confirmation run — and a record written again carries the byte it was first given |
 | **the briefing countdown** | `BriefingCountdownService`, `BriefingCountdownBodiesUtils`: the operations clock opened on 128 units, dropping 32 every four seconds and holding at zero from sixteen seconds in |
-| **the ready set while a briefing waits** | `JoinReportHandler` on every report, and `BriefingReadyPublishService` repeating the room's set every briefing tick until the round opens |
+| **the ready set while a briefing waits** | `SyncedTableRequestHandler` on every report, and `BriefingReadyPublishService` repeating the room's set every briefing tick until the round opens |
 | **how long each briefing writer sleeps** | `MatchRoundStateService.BriefingTickMilliseconds` (2.35 s, measured) is the rules pair's and the ready set's tick; the countdown has its own one-second period (`BriefingCountdownBodiesUtils.PublishPeriodMilliseconds`, the reference's 0.974 s median), because a count in remaining seconds skips on screen when it is written on a 2.35 s tick. Both waits end when the round opens, so no writer holds the beat behind a timer |
 | **the round's result: `state[2]` written as the operations state write when the round ends** | `MatchStartRunService` (score → `MatchRecordBodiesUtils.StateWrite`) |
 | **the vitals record's onset: the round's open, which is the spawn** | `BeatFramePlan.IncludeVitals` |
@@ -562,7 +562,7 @@ survives a round's open; it is not written — `docs/protocol/STATE_VECTOR.md` �
 Nothing is simulated between peers, but nothing is swallowed either: a record
 this host has no handler for is relayed unchanged to the room's other established
 peers — both below and above the gameplay tick threshold — which is how one
-client sees another move. The join report and its companion are relayed by
+client sees another move. The synced-table request and its companion are relayed by
 their own handlers, so the relay is a decision there rather than the default.
 
 **What the relay gives a scoreboard, and what it does not.** The scoreboard the
@@ -583,7 +583,7 @@ progress.** Concretely, with player A and player B:
 
 1. A joins. `AllReady` is true the moment A's ready arrives, because the roster
    holds exactly one member and it has readied, so
-   `OnJoinReport` opens round 1 for a one-player room.
+   `OnSyncedTableRequest` opens round 1 for a one-player room.
 2. B joins afterwards. `RoomRosterService.Register` adds B, `AllReady` becomes
    false, but the round is already open: `MatchRoundStateService.Open` returns
    `null` for a second open and no second round starts.
@@ -757,7 +757,7 @@ record should be sent.
 | --- | --- |
 | `GameplayServerService*.cs` | the port, the sessions, the frame pipeline, dispatch, relay, outbound |
 | `Commands/Peer/Connection/*` | handshake, keep-alive, join probe |
-| `Commands/Peer/Room/*` | the profile (join), the join report, its companion |
+| `Commands/Peer/Room/*` | the profile (join), the synced-table request, its companion |
 | `Match/MatchService.cs` | the room row (written from this instance's settings) and its heartbeat |
 | `Match/MatchSettings{Service,Utils}.cs` | what the room runs, from this instance's settings |
 | `Match/MatchRuleUtils.cs`, `MatchMapUtils.cs` | the rule and map names and the ids they map to, ported from `rpdt.js` |

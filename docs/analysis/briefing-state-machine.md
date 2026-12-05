@@ -43,14 +43,14 @@ this change.**
 | patcher log | the flow's screen request: installed, never fired |
 | host log, t+0:32:36 | peer connected, profile `PhilDunphy23` (character 2, slot 0/1), roster answered at 0:32:38 |
 | host log, 0:32:40 | the settings burst: the rotation and 2 player loadouts |
-| host log, 0:32:53 | the client's join report `0x1ade`, *"reports its map-loaded state with 1"* — 17 s after the handshake |
+| host log, 0:32:53 | the client's synced-table request `0x1ade`, *"reports its map-loaded state with 1"* — 17 s after the handshake |
 | host log, 0:32:57 | the opening run (12 records, count held at 3360 of 3360, no round state) |
 | host log, 0:33:00 | the room-entry answer: the arrays, the countdown, the player's settings header |
 | host log, 0:33:20 → 0:33:43 | *"Waiting up to 2147483647 ms for a round to open"*, six more slot checks, nothing else |
 | host log, 0:33:48 | the countdown ended, the client had been quiet for 30 s, reaped at 0:33:49 with 178 records acknowledged |
 
 So the client **is** on the map with the stage script running, **does** send the
-join report the captures describe as "the room's map is loaded and it is on the
+synced-table request the captures describe as "the room's map is loaded and it is on the
 briefing screen", **does** acknowledge everything, and draws no briefing. The
 report is therefore not evidence of the briefing screen; it only says the room's
 map is loaded.
@@ -299,7 +299,7 @@ is one of them. A dedicated host shows the briefing.
 What is left, measured rather than guessed:
 
 * **The session's shape differs at its start.** In that capture the client sends
-  its join report **0.4 s** after the handshake, because the map and the briefing
+  its synced-table request **0.4 s** after the handshake, because the map and the briefing
   are already up; here the report comes **17 s** after the handshake, after the
   map stage has loaded, and no briefing is built. The reference client therefore
   opens the game's socket *from* the briefing screen, while this one opens it from
@@ -390,7 +390,7 @@ written where the reference writes it, and the screen is still built by nothing.
 What that leaves is measured too: during a briefing a reference client receives
 only record families this host also writes — the keep-alives, the `0x1001`
 payloads, the room's count, the seven-byte countdown, the `1250`/`125a` state
-pairs, the join report and its publication, the `0x0002` blobs and the `d001`
+pairs, the synced-table request and its publication, the `0x0002` blobs and the `d001`
 controls. The `0x08xx` tick family does not start until the round plays
 (t+290.649 in `mgo2-game-started-on-briefing`), so it is not a briefing input.
 Nothing in the briefing window is missing on the wire any more.

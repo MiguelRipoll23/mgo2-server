@@ -32,16 +32,16 @@ public static class PeerCommandHandlerRegistration
         // not answered because the server cannot read what they mean.
         registry.Register<JoinProbeHandler>(UdpCommandConstants.JoinProbe);
 
-        // A client's join report travels on the round's own payload record,
+        // A client's synced-table request travels on the round's own payload record,
         // which alternates between two values as rounds succeed each other
         // (0x1ade, then 0x12de a 0x800 bit along). Both are registered so the
         // report reaches MatchStartRunService rather than being dropped as an
         // unknown command; the handler reads the body, because the same identifier
         // carries the round's other payloads, which belong on the relay and not
         // to a round.
-        foreach (var identifier in MatchRecordGenerationUtils.JoinReportIdentifiers)
+        foreach (var identifier in MatchRecordGenerationUtils.SyncedTableRequestIdentifiers)
         {
-            registry.Register<JoinReportHandler>(identifier);
+            registry.Register<SyncedTableRequestHandler>(identifier);
         }
 
         // The join state record, sent in the same datagram as the report and
@@ -133,7 +133,7 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<RoomMemberAnnouncementService>();
         services.AddSingleton<RoomRecordHandler>();
         services.AddSingleton<JoinProbeHandler>();
-        services.AddSingleton<JoinReportHandler>();
+        services.AddSingleton<SyncedTableRequestHandler>();
         services.AddSingleton<JoinStateHandler>();
         services.AddSingleton<WeaponSelectionHandler>();
         services.AddSingleton<ChatMacroAudienceService>();

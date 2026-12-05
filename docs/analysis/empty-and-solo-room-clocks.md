@@ -25,7 +25,7 @@ host is to follow.
   one is not timed: the count its client is sent is held at the room's whole
   briefing time and no deadline is armed, so the briefing never runs out and no
   round opens on it. What ends a solo briefing is the other half of the rule below
-  — the client's own ready (`MatchStartRunService.OnJoinReport` arms the count, and
+  — the client's own ready (`MatchStartRunService.OnSyncedTableRequest` arms the count, and
   `StartBriefingCount` is armed only once the room has a second player).
 * **The reset on empty.** `MatchStartRunService.ResetWhenEmpty` is called from the
   session reaper's drop (`GameplayServerService.DropReapedPeer`), and it is the

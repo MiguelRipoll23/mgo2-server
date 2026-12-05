@@ -83,7 +83,7 @@ Three things are read off the table:
 reading that a room's first player is briefed rather than started. The captures
 measure the opposite of the delay it caused:
 
-| capture | the client's join report | the round's run |
+| capture | the client's synced-table request | the round's run |
 | --- | --- | --- |
 | `mgo2-started-briefing-then-solo-game` | t+173.438, once | t+174.371 (**+0.93 s**) |
 | `mgo2-game2` | t+107.978, once | t+109.120 (**+1.14 s**) |
@@ -195,7 +195,7 @@ that served it (`kubectl logs -n mgo2 mgo2-gameplay-1-*`, whose clock is UTC).
 | 0.122 | the client's profile, first copy |
 | 2.143 | its re-sent copy → the roster answer, 4 records |
 | 48.745 | its join state record `8a5c 01 de` |
-| 51.288 | its join report `1ade e1 01` |
+| 51.288 | its synced-table request `1ade e1 01` |
 | 51.377 | the host's run: arrays, clock 90 B, two entries, close, `5ade`, payload `1ade e0 01 …` |
 | 51.650 | **the client opens its own round** (`5ade`) and streams its beat |
 | 64.4 | its room request `9001 83 f3 00 07`, answered in the same pass |
@@ -755,7 +755,7 @@ answered in **0.049 s** by all three records, where `myserver11` answered the re
 3.2 s late. **[V]** on the instants.
 
 **The one thing the client does in a reference briefing and does not do here.** Both
-reference clients write their own operations 2.4 s after their join report —
+reference clients write their own operations 2.4 s after their synced-table request —
 `mgo2-started-briefing-then-solo-game` at t+57.304 sends `1d 03 00 01 03 00 00` five
 times and a 22-byte `22 03 00 0b 16 …`, under `0x1254`, and `1f 03 01` 108 s later.
 `myserver12`'s client writes **none** of the three families in its whole session: its
@@ -956,10 +956,10 @@ same capture, since that is the record the briefing screen is still missing.
 
 ## 17. `myserver17.pcapng`: the round a sole client was handed 60 s after it reported
 
-§15 and §16 both arm a briefing's deadline at the client's **join report** — the
+§15 and §16 both arm a briefing's deadline at the client's **synced-table request** — the
 `0x1ade e1 <slot>` record that says the room's map is loaded and the client is on
 the briefing screen — and both measure a round opening on it. That is the defect
-this section is about, because the join report is not a readiness. A player's
+this section is about, because the synced-table request is not a readiness. A player's
 readiness is a different record, on a different stream: `1f <slot> 01` on the
 operations stream, the one `OperationsStreamHandler` takes and
 `MatchStartRunService.OpenWhenEveryPlayerIsReady` counts. A round opens on the
@@ -978,13 +978,13 @@ answer to the last.
 
 | t+ | what | |
 | --- | --- | --- |
-| 53.441 | the client's join report `0x0a5c 01` · `0x1ade e1 01`, one datagram | §1's shape |
+| 53.441 | the client's synced-table request `0x0a5c 01` · `0x1ade e1 01`, one datagram | §1's shape |
 | 53.454 / 53.503 | the host's answers: the presence answer `02` and the bare `0x1ade e0 01 …` | |
 | 53.908 | **the briefing's run**, three copies, with the state block and the countdown's stream opened | |
 | 54.051 | the countdown `0b 3c 00 00 00 00 00` — **60 s, held** | a room of one's frozen count |
 | 54.396 → 107.6 | that countdown again every ~2.5 s, still `3c`, each with the room's own state group | |
 | 68.473 / 91.389 / 107.619 | the client re-reports its join on the sibling set, `0x12de e1 01` | |
-| 71.262 → 95.059 | and retransmits it as `0x92de e1 01` **eight times** over 23.8 s | the retransmission `JoinReportHandler` names |
+| 71.262 → 95.059 | and retransmits it as `0x92de e1 01` **eight times** over 23.8 s | the retransmission `SyncedTableRequestHandler` names |
 | **113.712** | **the round's run** — 60.27 s after the report, with no ready anywhere in the session | **the defect** |
 | 133.208 | the capture ends, the round still playing, the client having sent nothing of its own | |
 
@@ -992,7 +992,7 @@ answer to the last.
 zero records: the client never changes its briefing state. It also never writes
 `1d` or `22`. So the round at t+113.712 answers no ready, no second report of the
 kind the reference opens on and no clock the client was ever given — it is the
-briefing's one-minute deadline, armed on the join report at t+53.441, firing while
+briefing's one-minute deadline, armed on the synced-table request at t+53.441, firing while
 the count the client was sent still reads 60.
 
 `myserver18` (§16) is the same shape one session along: its briefing's run is at
@@ -1005,19 +1005,19 @@ defect.
 
 | file | change |
 | --- | --- |
-| `MatchRecords/MatchStartRunService.cs` | `Open` → `OnJoinReport`: the first report arms the count only, and the report that gives the room a second player (`JoinedCount >= 2`) arms the deadline, once per briefing (`armedDeadlineBriefing`) |
+| `MatchRecords/MatchStartRunService.cs` | `Open` → `OnSyncedTableRequest`: the first report arms the count only, and the report that gives the room a second player (`JoinedCount >= 2`) arms the deadline, once per briefing (`armedDeadlineBriefing`) |
 | `MatchRecords/MatchStartRunService.Briefing.cs` | `ArmBriefingClock` split: `BeginBriefingClock` (the count a peer is shown, held) and `ArmBriefingDeadline` (the count moving plus `OpenWhenBriefingEndsAsync`) |
 | `MatchRecords/BriefingCountdownService.Clocks.cs` | `TimeRemaining` — the reading the round's clock hold takes — now runs from the moment the count starts and answers nothing while a room of one's count is frozen, so a solo round that is opened by its player's ready counts from its own open |
-| `Rooms/BriefingStateService.cs` | `PlayerReadyService` renamed: it holds both of a briefing's states, the join report and the ready record, and its count of reporters is `JoinedCount` |
-| `Commands/Peer/Room/JoinReportHandler.cs` | `PlayerReadyHandler` renamed: the record it takes is the join report and not a readiness |
+| `Rooms/BriefingStateService.cs` | `PlayerReadyService` renamed: it holds both of a briefing's states, the synced-table request and the ready record, and its count of reporters is `JoinedCount` |
+| `Commands/Peer/Room/SyncedTableRequestHandler.cs` | `PlayerReadyHandler` renamed: the record it takes is the synced-table request and not a readiness |
 | `Commands/Peer/Room/JoinStateHandler.cs` | `PlayerPresenceHandler` renamed: one join, two records, one vocabulary |
-| `MatchStartBodiesUtils` / `MatchRecordGenerationUtils` | `*ReadinessReport*` → `*JoinReport*`, `PlayerPresence*` → `JoinState*`, `PresenceMask` → `JoinedMask` |
+| `MatchStartBodiesUtils` / `MatchRecordGenerationUtils` | `*ReadinessReport*` → `*SyncedTableRequest*`, `PlayerPresence*` → `JoinState*`, `PresenceMask` → `JoinedMask` |
 
 The rule the three code files now hold: **the briefing's count is shown from the
-join report, and the room's deadline from its second player.** A room of one has a
+synced-table request, and the room's deadline from its second player.** A room of one has a
 held count, no deadline and no game clock; it starts a round only when its player
-readies. A room of two starts its briefing's minute at the second join report and
-opens on the readies or at the end of it. The map-loaded report — the join report —
+readies. A room of two starts its briefing's minute at the second synced-table request and
+opens on the readies or at the end of it. The map-loaded report — the synced-table request —
 is never a readiness, in the code or in the name.
 
 ### Not verified live
@@ -1047,7 +1047,7 @@ host `89.129.16.203:5731`), 220 s, nobody else ever in the room.
 
 | t+ | what | |
 | --- | --- | --- |
-| 58.568 | the client's join report `0x0a5c 01` · `0x1ade e1 01`, one datagram | §1's shape |
+| 58.568 | the client's synced-table request `0x0a5c 01` · `0x1ade e1 01`, one datagram | §1's shape |
 | 58.612 | the host's publications: the join state answer, the payload echo and its bare ack | |
 | **58.906** | **the briefing's run** — 18 records, state block and clock whole, the pair at `f3` | **0.34 s after the report** |
 | 59.281 | **the client's entry** — `82 f3` · `84 f3`, the answer to the pair in the run | **0.38 s after the run** |
@@ -1062,7 +1062,7 @@ host `89.129.16.203:5731`), 220 s, nobody else ever in the room.
 second time, on the sibling set, and the log answers it in the terms §17 asked for:
 
 ```
-The room asked for a round and the join report arrived on 0x12de, but 1 player(s)
+The room asked for a round and the synced-table request arrived on 0x12de, but 1 player(s)
 in it have not readied; the round stays closed until they do or the briefing runs out
 ```
 
@@ -1077,7 +1077,7 @@ entry and the solo one readies with `1f 03 01` at t+165.780.
 
 Every run in every capture held here, and the two events that precede it — the
 client's **entry echo** (`82 NN`·`84 NN`, the lobby-slot handshake's request to be
-placed in the room) and its **join report** (`e1 NN`):
+placed in the room) and its **synced-table request** (`e1 NN`):
 
 | capture | run | behind its entry | behind its report |
 | --- | --- | --- | --- |
@@ -1129,7 +1129,7 @@ the state of the phase it entered.
 | `MatchRecords/MatchStartRunService.Entries.cs` | new partial — `OnRoomEntry` notes the peer's entry, and `HasEntered` is the note the run waits on |
 | `MatchRecords/MatchStartRunService.Runs.cs` | `WriteBriefingRunAsync` waits for the peer's entry beside the briefing's report, so the run is written when the client has been placed in the room |
 | `Commands/Peer/Room/RoomRecordHandler.cs` | the lobby-slot echo's pass — which already answers the handshake — notes the entry, so the run follows the echo in the same pass |
-| `MatchRecords/MatchStartRunService.Reports.cs` | new partial — `OnJoinReport` moved out of `MatchStartRunService.cs`, which had passed the 400-line limit |
+| `MatchRecords/MatchStartRunService.Reports.cs` | new partial — `OnSyncedTableRequest` moved out of `MatchStartRunService.cs`, which had passed the 400-line limit |
 
 The rule the three code files now hold: **the run is the room's answer to the
 client's entry, not to its report.** The report names the set the run is written
@@ -1244,7 +1244,7 @@ which is where this section leaves it.
 | 57.091 | the host: the answer `0xca5c 24` | |
 | 58.341 | the client's entry echo `82 f3` · `84 f3` | |
 | **58.427** | **the host: `0xd001 24` · `0x5001`** | **the entry answered, where no capture answers it** |
-| 59.635 | the client's join report `0x1ade e1 01` — **after** its entry, where both references report first | |
+| 59.635 | the client's synced-table request `0x1ade e1 01` — **after** its entry, where both references report first | |
 | 59.679–59.722 | the presence answer, the publication `e0 01 …` and the briefing's run, 0.09 s behind the report | |
 | 60.226 / 62.603 | the client acknowledges the run and its repeat, `0x5a54` ×241 over the session | |
 | 62.9 | the host's beat: the pair and the round's own item boxes, every frame | |
@@ -1813,7 +1813,7 @@ at t+57.626 then opens on **`0x5ade` again**:
 | `mgo2-game2` (round) | t+56.72 | answered before the run | t+62.181: one head, **no marker** |
 | **`myserver27`** | t+54.698 | t+54.740 `0x5ade` + publication | t+57.626: **`0x5ade`** + `d001` + one head |
 
-This host answers every report beside it (`JoinReportHandler`), so its briefing's
+This host answers every report beside it (`SyncedTableRequestHandler`), so its briefing's
 run is never the report's answer and must not open on the marker. A client handed
 one there has been told twice that a round is starting, three seconds after it
 entered, and the round it waits for never opens — the fade out with no fade in.
@@ -2636,7 +2636,7 @@ systematic cause and are not.
 **The generation is not inverted.** Reading §30.8's identifiers raw suggests this host
 briefs on the set the reference rounds on (`0x0a61`/`0x1a54`/`0x1a50`) while the
 reference briefs on the other (`0x0261`/`0x1254`/`0x1250`). It follows the *client's
-report*, as `MatchRecordGenerationUtils.OfJoinReport` already has it: every capture whose
+report*, as `MatchRecordGenerationUtils.OfSyncedTableRequest` already has it: every capture whose
 client reported on `0x12de` briefs on `0x0261` (`started-on-briefing` 382 against 130,
 `started-briefing-then-solo` 6644 against 5746 at its open) and `mgo2-game3`, whose
 client reported on `0x1ade`, briefs on `0x0a61` alone (8852 to none). This host's own two
@@ -2826,7 +2826,7 @@ copies here are all inbound, in two class forms:
 They are written as one group, at t+54.9 and then at 5.1 to 8.2 s intervals (12.3 s to the
 second): 54.9, 67.2, 75.4, 82.1, 87.6, 93.3, 99.1, 105.7, 111.3, 116.4, 122.1, 127.7,
 133.3, 139.4, 145.3 — fifteen instants, the same four records each time, byte for byte.
-The first copy rides the join report's own datagram (`9af3`, and `1ade e1 01` behind it),
+The first copy rides the synced-table request's own datagram (`9af3`, and `1ade e1 01` behind it),
 and the rest ride the keep-alive datagrams the client writes between its heartbeats.
 
 **Every one of the sixty is answered.** The host's `PeerAcknowledgementUtils` answers each
@@ -4525,8 +4525,8 @@ they could be asking for, family for family.
 **What the room never does is end its briefing.** The count is `0b 3c 00 00 00 00 00` from t+58.894 to
 the client's last datagram at t+157.0 — 98 s of a one-minute briefing, held at the room's whole time.
 That is `BriefingCountdownService.Remaining`'s held value, which is returned while `countingFrom` is null,
-and `countingFrom` is set by `MatchStartRunService.ArmBriefingDeadline`, which `OnJoinReport` calls only
-when `briefingStates.JoinedCount >= CountingJoinReportCount` (2). `JoinedCount` counts *peers that
+and `countingFrom` is set by `MatchStartRunService.ArmBriefingDeadline`, which `OnSyncedTableRequest` calls only
+when `briefingStates.JoinedCount >= CountingSyncedTableRequestCount` (2). `JoinedCount` counts *peers that
 reported*; the host's own player is not one of them, so a room holding the host's character and one joiner
 — the population the join's own ten-byte control states as `02`, and the two loadouts the burst writes —
 has exactly one report and never arms a deadline. The round therefore opens only on the client's `1f`
@@ -5073,14 +5073,14 @@ the client, not of reading it.
 16:33:52  profile from character 2 (PhilDunphy23); roster entry under 0x9001, the rest 0x1001
 16:33:54  match 289's rotation written into the settings burst
 16:34:02  the peer reports its map-loaded state: 1 of 1 players have reported
-16:34:02  the briefing hears its first join report on 0x1ade; reports complete, 1 of 1
+16:34:02  the briefing hears its first synced-table request on 0x1ade; reports complete, 1 of 1
 16:34:06  opening run: 10 records, payload echoing 1, rule 1, map 9, a fresh briefing
 16:34:12  the peer's request to be placed is answered: 4 records at sequence f3
 16:34:29  the peer's last datagram
 16:34:59  reaped: 177 records acknowledged, roster acknowledged: yes
 ```
 
-Nothing in that sequence is unanswered and nothing is left unacknowledged. The join report
+Nothing in that sequence is unanswered and nothing is left unacknowledged. The synced-table request
 arrived, the briefing was armed, the opening run and the placement went out, and the client
 acknowledged all 177 records including the roster. The stall is not a missing record: it is
 that the peer stopped sending.
@@ -5147,7 +5147,7 @@ under `0x1a54` at t+1 285.939, the countdown under `0x1a54`, and no flip.
   shape the file already records. The echo is now only the source of the run's
   opening pair; the run goes out after the entry's dwell from the later of the
   entry and the report, which is the instant both reference briefings use.
-* **A room of one armed a deadline on its own report.** `OnJoinReport` took
+* **A room of one armed a deadline on its own report.** `OnSyncedTableRequest` took
   `Math.Min(2, PlayerCount)` reports as complete, so a solo client's first report
   started the briefing's count and opened a round sixty seconds later whether or
   not the player had readied. That is the `myserver17` failure §17 records, and it
@@ -5156,7 +5156,7 @@ under `0x1a54` at t+1 285.939, the countdown under `0x1a54`, and no flip.
   player's report alone.
 * **The ready path opened the round under the briefing's sibling.** Every round in
   this capture plays under the generation its briefing was published on, and
-  `MatchRecordGenerationUtils.OfJoinReport` already reads that from the report. The
+  `MatchRecordGenerationUtils.OfSyncedTableRequest` already reads that from the report. The
   ready that completes a room now opens under the set the briefing last heard, not
   under `Sibling`; a client that re-reported on the other generation is on that
   one, and a round written under the first is one its client never hears.
@@ -5290,7 +5290,7 @@ capture's own briefing.
 
 | clock | what the log says |
 | --- | --- |
-| 11:36:11.306 | the room's briefing heard its first join report on `0x1ade`; its 1-minute count is armed |
+| 11:36:11.306 | the room's briefing heard its first synced-table request on `0x1ade`; its 1-minute count is armed |
 | 11:36:11.365 | **the run is written**: 10 records, operations `0x1a54`, payload `0x1ade`, 3 360 of 3 360 units, as a fresh briefing with no round state |
 | 11:36:12.174 | the client asked to be placed in the room — **0.81 s after the run** |
 | 11:36:13.720 | the run repeated one tick behind it, without its opening answer |
@@ -5734,7 +5734,7 @@ the pair and the count are dropped on arrival, and the room's stream the client
 does read only begins behind the report.
 
 **The fix.** `BriefingRoomPublishService.PublishAsync` writes nothing until
-`LastJoinReportIdentifier` names a set, and waits a briefing frame instead. The
+`LastSyncedTableRequestIdentifier` names a set, and waits a briefing frame instead. The
 pair, the blobs and the count then start behind the report as the reference
 starts them, under the generation the client is reading.
 
@@ -6443,7 +6443,7 @@ t+12.887, and no second count for the next 132 s; `fix-spawn-point-midtown` writ
 `0b 3c 00 02 00 00 00` and holds.
 
 The host therefore holds the count for a room of one client, bots or no bots
-(`MatchStartRunService.OnJoinReport` gates the start on the room's clients, and a bot never
+(`MatchStartRunService.OnSyncedTableRequest` gates the start on the room's clients, and a bot never
 reports), and a held count ends on the briefing's own time (`BriefingCountdownService.Remaining`)
 so the room still writes its zero and opens its round when the minute runs out.
 

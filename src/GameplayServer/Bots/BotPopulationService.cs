@@ -59,7 +59,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     private readonly Lock gate = new();
 
     /// <summary>
-    /// Serializes the passes: the worker's own and the one a join report runs, so
+    /// Serializes the passes: the worker's own and the one a synced-table request runs, so
     /// two passes cannot seat a bot each.
     /// </summary>
     private readonly SemaphoreSlim reconcileGate = new(1, 1);
@@ -156,10 +156,10 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// Runs a pass now and answers whether it changed the room's bots.
     /// </summary>
     /// <remarks>
-    /// <b>A fill is seated on the join report, so the roster the client was answered
+    /// <b>A fill is seated on the synced-table request, so the roster the client was answered
     /// is the one without them.</b> The report's own pass calls this and writes the
     /// room's roster again when it answered true, which is what puts the bots in the
-    /// briefing the client is reading (<see cref="Commands.Peer.Room.JoinReportHandler"/>).
+    /// briefing the client is reading (<see cref="Commands.Peer.Room.SyncedTableRequestHandler"/>).
     /// Seating them at the profile instead was tried and taken back out: the room
     /// looked full before the client's join was heard and the game refused it.
     /// </remarks>

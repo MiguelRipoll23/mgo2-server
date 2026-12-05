@@ -12,7 +12,7 @@ is a round opened on nobody; the live client then sat in its ready state and
 reported twenty-three times over two minutes while the run it had already been
 sent went unrepeated. The run is the one record the captures gate, so the rule
 this server holds is that it is written **for** a report and never before one:
-`MatchStartRunService`, driven by `JoinReportHandler`, opens the round the
+`MatchStartRunService`, driven by `SyncedTableRequestHandler`, opens the round the
 moment the report arrives.
 
 ## Method
@@ -151,7 +151,7 @@ they are spaced seconds apart on later ticks, and a host that stamps copies into
 the pass that builds the run puts the same frame on the wire several times, which
 no capture does. There is no
 round on a clock: the sparse phase closes at its measured 42 240 ms and the beat
-follows it, and the round opens when the client asks. `JoinReportHandler`
+follows it, and the round opens when the client asks. `SyncedTableRequestHandler`
 recognises the report and hands it to `MatchStartRunService`, which latches the
 round for as long as that round's own frames are going out.
 
@@ -173,7 +173,7 @@ opened because nothing opened it.
 
 ## The report arrives with a join state record, and the run answers both
 
-The join report is never sent alone: in five of five reports across the two
+The synced-table request is never sent alone: in five of five reports across the two
 captures the client puts a one-byte record in the same datagram, on an
 identifier that splits the same way (`UDP_GAME_CAPTURE.md` §3.2). The byte it
 carries is the reporting player's own lobby slot — the same byte the run's
@@ -310,7 +310,7 @@ index bytes, which is what the replay parser tells a pair by.
 
 ## Where this sits
 
-- `UDP_GAME_CAPTURE.md` §3.2 is the byte-level pairing of the join report
+- `UDP_GAME_CAPTURE.md` §3.2 is the byte-level pairing of the synced-table request
   and the round start; this file is the delivery rule built on it.
 - `RPDT_REPLAY_RECORDS.md` maps the bodies these records carry.
 - The replay itself: `src/GameplayServer/MatchRecords/MatchStartRunService.cs`

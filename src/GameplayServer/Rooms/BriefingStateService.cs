@@ -20,7 +20,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <b>Two records, and only the second one is the ready.</b> A client sends
 /// <c>e1 &lt;slot&gt;</c> on the round's payload identifier when it has loaded the
 /// room and its map — it is on the briefing screen, and nothing more is claimed
-/// by it (<see cref="JoinReport"/>) — and <c>1f &lt;slot&gt; 01</c> on the
+/// by it (<see cref="SyncedTableRequest"/>) — and <c>1f &lt;slot&gt; 01</c> on the
 /// operations stream when the player in front of it <em>changes its briefing state
 /// to ready</em> (<see cref="MatchRecords.BriefingReadyBodiesUtils"/>). The two
 /// are not interchangeable: <c>mgo2-game-joined-when-red-team-then-briefing</c> reports
@@ -68,7 +68,7 @@ public sealed partial class BriefingStateService(
     /// </param>
     /// <param name="Value">Byte the player reported, which is its own slot.</param>
     /// <param name="PublicationIndex">Its place in the publication, which orders the set.</param>
-    public sealed record JoinReport(
+    public sealed record SyncedTableRequest(
         string RemoteAddress,
         sbyte? RosterIndex,
         byte Value,
@@ -85,7 +85,7 @@ public sealed partial class BriefingStateService(
     public sealed record BriefingReady(string RemoteAddress, byte Slot, byte State);
 
     private readonly Lock gate = new();
-    private readonly Dictionary<string, JoinReport> joinReports = [];
+    private readonly Dictionary<string, SyncedTableRequest> syncedTableRequests = [];
     private readonly Dictionary<string, BriefingReady> readies = [];
 
     private int nextPublicationIndex;
@@ -95,7 +95,7 @@ public sealed partial class BriefingStateService(
     /// be ready.
     /// </summary>
     /// <remarks>
-    /// <b>It reads the ready records and not the join reports.</b> A room is
+    /// <b>It reads the ready records and not the synced-table requests.</b> A room is
     /// started when its players have changed their briefing state to ready, which
     /// is the record <c>OperationsStreamHandler</c> takes; the report a client
     /// sends when it has loaded says it is there and not that it is waiting to
@@ -103,7 +103,7 @@ public sealed partial class BriefingStateService(
     /// (<see cref="BriefingReady"/>), and only a record whose state is the ready
     /// counts (<see cref="IsReady"/>), so a state nothing has measured leaves the
     /// room waiting on the report that follows the briefing, which is the one record
-    /// a round opens on (<see cref="MatchRecords.MatchStartRunService.OnJoinReport"/>).
+    /// a round opens on (<see cref="MatchRecords.MatchStartRunService.OnSyncedTableRequest"/>).
     /// <para>
     /// An empty room is not a ready room: the round opens for players, and a
     /// room whose last player has left has nobody to open it for. That is what
@@ -209,7 +209,7 @@ public sealed partial class BriefingStateService(
         {
             lock (gate)
             {
-                return joinReports.Count;
+                return syncedTableRequests.Count;
             }
         }
     }
@@ -222,7 +222,7 @@ public sealed partial class BriefingStateService(
     /// count waits for reports from.
     /// </summary>
     /// <remarks>
-    /// <b>A bot holds a roster entry and never sends a join report.</b> A room of
+    /// <b>A bot holds a roster entry and never sends a synced-table request.</b> A room of
     /// one client and its bots is several players and one report, and a count that
     /// waited for two reports there never moved: the local run of 2026-11-11 13:30
     /// armed its count with thirteen bots seated and the briefing never reached its
@@ -251,7 +251,7 @@ public sealed partial class BriefingStateService(
             var members = roster.Snapshot();
             lock (gate)
             {
-                return joinReports.Keys.Count(key => members.Any(
+                return syncedTableRequests.Keys.Count(key => members.Any(
                     member => !member.IsBot && member.RemoteAddress == key));
             }
         }
@@ -300,7 +300,7 @@ public sealed partial class BriefingStateService(
             lock (gate)
             {
                 var mask = 0;
-                foreach (var state in joinReports.Values)
+                foreach (var state in syncedTableRequests.Values)
                 {
                     // The report's own byte is the player's slot, and the set is
                     // one bit per slot. Eight players fill the byte; a slot above
@@ -323,7 +323,7 @@ public sealed partial class BriefingStateService(
     {
         lock (gate)
         {
-            return joinReports.ContainsKey(remoteAddress);
+            return syncedTableRequests.ContainsKey(remoteAddress);
         }
     }
 
@@ -338,14 +338,14 @@ public sealed partial class BriefingStateService(
     {
         lock (gate)
         {
-            if (joinReports.TryGetValue(remoteAddress, out var state))
+            if (syncedTableRequests.TryGetValue(remoteAddress, out var state))
             {
                 value = state.Value;
                 return true;
             }
         }
 
-        value = MatchStartBodiesUtils.DefaultJoinReportValue;
+        value = MatchStartBodiesUtils.DefaultSyncedTableRequestValue;
         return false;
     }
 

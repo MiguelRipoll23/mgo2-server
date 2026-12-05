@@ -45,7 +45,7 @@ public sealed class InboundRecordGateService
 {
     /// <summary>
     /// How far behind its stream's expectation a re-send may sit and still be taken: the
-    /// client's own window is 24 records deep (`JoinReportHandler` measures the join report
+    /// client's own window is 24 records deep (`SyncedTableRequestHandler` measures the synced-table request
     /// at the far end of it), so a window copy is never more than this behind.
     /// </summary>
     private const byte ReSendWindow = 32;
@@ -130,6 +130,24 @@ public sealed class InboundRecordGateService
             }
         }
     }
+
+    /// <summary>
+    /// Takes a record at <c>0x00</c> on a stream this peer has already opened as the peer
+    /// opening that stream again, and drops the stream's expectation so the record seeds it.
+    /// </summary>
+    /// <remarks>
+    /// The caller decides which streams a peer reopens; this only says whether the record
+    /// is a second opening and, if so, starts the stream over. Call it before
+    /// <see cref="TryTake"/>.
+    /// </remarks>
+    /// <param name="channel">Peer the record arrived from.</param>
+    /// <param name="identifier">Identifier the record travelled under.</param>
+    /// <param name="ordinal">Fourth byte the record carries.</param>
+    /// <returns><c>true</c> when the stream had been opened before and now starts over.</returns>
+    public bool Reopen(string channel, ushort identifier, byte ordinal) =>
+        ordinal == 0
+        && RecordEntryFramingUtils.DeclaresSequenced(identifier)
+        && expected.TryRemove((channel, (ushort)(identifier & 0x0fff)), out _);
 
     /// <summary>Drops a peer's expectations, which is what a departure leaves behind.</summary>
     /// <param name="channel">Peer to forget.</param>
