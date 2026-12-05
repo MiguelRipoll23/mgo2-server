@@ -88,9 +88,8 @@ public sealed class DedicatedSettingsService(
                 new GameplayServerRegistration(
                     options.GameplayServerCharacterName,
                     options.GameplayServerRoomName,
-                    defaults,
-                    string.Empty,
-                    0),
+                    options.GameplayLobbyName,
+                    defaults),
                 cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

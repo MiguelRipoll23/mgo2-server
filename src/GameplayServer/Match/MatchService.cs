@@ -285,7 +285,7 @@ public sealed class MatchService(
                     room.Name = name;
                     room.LobbySubtype = lobby.SubtypeIdentifier;
                     room.Password = string.Empty;
-                    room.Comment = "Gameplay server";
+                    room.Comment = options.GameplayServerGameComment;
                     room.MaximumPlayers = maximumPlayers;
                     room.Games = rotation;
                     room.Ping = ReportedPingMilliseconds;
@@ -335,7 +335,7 @@ public sealed class MatchService(
             // the name having to say so.
             room.LobbySubtype = lobby.SubtypeIdentifier;
             room.Password = string.Empty;
-            room.Comment = "Gameplay server";
+            room.Comment = options.GameplayServerGameComment;
             // The room's size is the role's size. A Free Battle host advertises
             // the small cap it plays at; a host that serves an event has to seat
             // the match it can be leased, which is the event's own player

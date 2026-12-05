@@ -86,18 +86,10 @@ Two commands relay ticker notices through `FlashNewsDispatcherService.Dispatch`.
 They are separate because they ask different questions, the way the API's routes
 are separate: a flash is something to say, a maintenance window is a time.
 
-`/flash` takes the message and three choices rather than free numbers, because
-each one is a value of the client's own payload:
-
-| Option | Choices | What it selects |
-| --- | --- | --- |
-| `notice` | Ticker message, Add to the 128-slot value list, Clear the pending notice | the payload's notice code |
-| `text` | Long (256 bytes), Short (64 bytes), None | the fixed width of the text block |
-| `value` | 0 to 65535 | the value the list notice adds to the client's 128-slot table; 0 clears the pending notice |
-
-The message is required unless the notice is "Clear the pending notice". An
-empty text selection wins over the `text` choice, so a notice with nothing to say
-is 13 bytes rather than a block of padding.
+`/flash` takes the message and nothing else: it is always a ticker message with
+the long text block. The other notice codes of the client's parser are reachable
+through `FlashNewsDispatcherService.Dispatch(FlashNewsAnnouncement)`, which
+`/maintenance` uses.
 
 `/maintenance` takes `hours` (0 to 99) and `minutes` (0 to 59) as required
 options and nothing else. The client formats those two arguments as `%02d:%02d`
@@ -125,7 +117,7 @@ role:
 
 | Command | What it does |
 | --- | --- |
-| `/flash <message> [notice] [text] [value]` | Relays a ticker notice to every lobby. |
+| `/flash <message>` | Relays a ticker notice to every lobby. |
 | `/maintenance <hours> <minutes>` | Relays the maintenance clock to every lobby. |
 | `/official-message <body>` | Sends an official channel message. |
 | `/event <action> …` | Schedules, changes, lists or withdraws a Survival or Tournament event. |

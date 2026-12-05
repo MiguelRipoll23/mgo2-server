@@ -6,15 +6,13 @@ namespace Mgo2Server.Shared.Domain.GameplayServers;
 /// <summary>What a gameplay server stores about itself when it starts.</summary>
 /// <param name="CharacterName">Character the server plays as, which names it.</param>
 /// <param name="RoomName">Room the server publishes.</param>
+/// <param name="LobbyName">Lobby the server publishes its room in.</param>
 /// <param name="Defaults">The deployment's settings, as a stored JSON object.</param>
-/// <param name="ControlAddress">Address its control channel listens on.</param>
-/// <param name="ControlPort">Port its control channel listens on.</param>
 public sealed record GameplayServerRegistration(
     string CharacterName,
     string RoomName,
-    string Defaults,
-    string ControlAddress,
-    int ControlPort);
+    string LobbyName,
+    string Defaults);
 
 /// <summary>The settings a gameplay server starts with: the web's changes and their revision.</summary>
 /// <param name="Overrides">The settings changed from the web, as a stored JSON object.</param>
@@ -38,18 +36,14 @@ public sealed record GameplayServerSettingsSummary(
     int? UpdatedByAccountIdentifier,
     DateTimeOffset? UpdatedAt);
 
-/// <summary>A saved change, with what is needed to announce it and reach the server.</summary>
+/// <summary>A saved change, with what is needed to announce it.</summary>
 /// <param name="CharacterName">Character the server plays as, which names it.</param>
 /// <param name="RoomName">Room the server publishes.</param>
 /// <param name="Revision">Revision the change raised the settings to.</param>
-/// <param name="ControlAddress">Address the server's control channel listens on.</param>
-/// <param name="ControlPort">Port the server's control channel listens on.</param>
 public sealed record GameplayServerSettingsChange(
     string CharacterName,
     string RoomName,
-    int Revision,
-    string ControlAddress,
-    int ControlPort);
+    int Revision);
 
 /// <summary>
 /// The game settings of the dedicated gameplay servers: the defaults each one
@@ -57,17 +51,20 @@ public sealed record GameplayServerSettingsChange(
 /// checks before it restarts onto them.
 /// </summary>
 /// <remarks>
-/// The HTTP API writes <c>overrides</c> and raises <c>revision</c>, then calls the
-/// server's control channel at the address the server stored here. The server
-/// applies the overrides when it starts.
+/// The HTTP API writes <c>overrides</c> and raises <c>revision</c>, then sends the
+/// server the word down the stream it opened. The server applies the overrides
+/// when it starts. Only the servers of <see cref="EditableLobbyName"/> are listed
+/// or changed: the others serve events whose rooms are not for players to retune.
 /// </remarks>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
     : DomainService(contextFactory)
 {
+    /// <summary>The lobby whose dedicated servers may be edited from the web.</summary>
+    public const string EditableLobbyName = "Free Battle";
+
     /// <summary>
-    /// Stores the settings a gameplay server's deployment starts it with and its
-    /// control endpoint, and returns the changes the web made to the settings.
+    /// Stores the settings a gameplay server's deployment starts it with, and returns the changes the web made to the settings.
     /// </summary>
     /// <param name="registration">What the server stores about itself.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -83,15 +80,14 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
         await context.Database.ExecuteSqlAsync(
             $"""
              INSERT INTO gameplay_server_settings
-                 (character_name, room_name, defaults, control_address, control_port)
+                 (character_name, room_name, lobby_name, defaults)
              VALUES
-                 ({registration.CharacterName}, {registration.RoomName}, CAST({registration.Defaults} AS jsonb),
-                  {registration.ControlAddress}, {registration.ControlPort})
+                 ({registration.CharacterName}, {registration.RoomName}, {registration.LobbyName},
+                  CAST({registration.Defaults} AS jsonb))
              ON CONFLICT (character_name) DO UPDATE
              SET room_name = EXCLUDED.room_name,
-                 defaults = EXCLUDED.defaults,
-                 control_address = EXCLUDED.control_address,
-                 control_port = EXCLUDED.control_port
+                 lobby_name = EXCLUDED.lobby_name,
+                 defaults = EXCLUDED.defaults
              """,
             cancellationToken);
 
@@ -114,13 +110,14 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    /// <summary>Every dedicated server that has started at least once, by room name.</summary>
+    /// <summary>Every editable dedicated server that has started at least once, by room name.</summary>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task<List<GameplayServerSettingsSummary>> ListAsync(CancellationToken cancellationToken = default)
     {
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.GameplayServerSettings
             .AsNoTracking()
+            .Where(settings => settings.LobbyName == EditableLobbyName)
             .OrderBy(settings => settings.RoomName)
             .ThenBy(settings => settings.CharacterName)
             .Select(settings => new GameplayServerSettingsSummary(
@@ -141,7 +138,7 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
     /// <param name="overrides">The new overrides, as a stored JSON object.</param>
     /// <param name="accountIdentifier">Account of the player who made the change.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The saved change, or null when no such server has started.</returns>
+    /// <returns>The saved change, or null when no such editable server has started.</returns>
     public async Task<GameplayServerSettingsChange?> SaveOverridesAsync(
         string characterName,
         string overrides,
@@ -152,7 +149,7 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
         // One statement raises the revision, so two saves at once still yield two revisions.
         var updatedAt = DateTimeOffset.UtcNow;
         var changed = await context.GameplayServerSettings
-            .Where(settings => settings.CharacterName == characterName)
+            .Where(settings => settings.CharacterName == characterName && settings.LobbyName == EditableLobbyName)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(settings => settings.Overrides, overrides)
@@ -171,8 +168,6 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
         return new GameplayServerSettingsChange(
             row.CharacterName,
             row.RoomName,
-            row.Revision,
-            row.ControlAddress,
-            row.ControlPort);
+            row.Revision);
     }
 }

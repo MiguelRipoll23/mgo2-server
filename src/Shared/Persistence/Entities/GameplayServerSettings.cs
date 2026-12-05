@@ -21,6 +21,11 @@ public sealed class GameplayServerSettings
     [MaxLength(16)]
     public string RoomName { get; set; } = string.Empty;
 
+    /// <summary>Name of the lobby the server publishes its room in; only some lobbies' servers may be edited from the web.</summary>
+    [Column("lobby_name")]
+    [MaxLength(32)]
+    public string LobbyName { get; set; } = string.Empty;
+
     /// <summary>
     /// The settings the deployment starts the server with, as a JSON object of
     /// setting name to value. Rewritten by the server at each start.
@@ -38,18 +43,6 @@ public sealed class GameplayServerSettings
     /// <summary>Raised on every change from the web; a server restarts only onto a newer one.</summary>
     [Column("revision")]
     public int Revision { get; set; }
-
-    /// <summary>
-    /// Address the server's control channel listens on, which the HTTP API dials
-    /// to have it restart. Rewritten by the server at each start.
-    /// </summary>
-    [Column("control_address")]
-    [MaxLength(64)]
-    public string ControlAddress { get; set; } = string.Empty;
-
-    /// <summary>Port of the server's control channel.</summary>
-    [Column("control_port")]
-    public int ControlPort { get; set; }
 
     /// <summary>Account that last changed the settings from the web, or null when nobody has.</summary>
     [Column("updated_by_account_id")]

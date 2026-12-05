@@ -59,6 +59,8 @@ public static class ServerServiceCollectionExtensions
                 ?? options.GameplayLobbyName;
             options.GameplayServerGameName = configuration.ReadText("GAMEPLAY_SERVER_GAME_NAME")
                 ?? options.GameplayServerGameName;
+            options.GameplayServerGameComment = configuration.ReadText("GAMEPLAY_SERVER_GAME_COMMENT")
+                ?? options.GameplayServerGameComment;
 
             // The room's own rotation and per-rule bank are this host's settings
             // rather than a row's, so they are read here beside its name: a

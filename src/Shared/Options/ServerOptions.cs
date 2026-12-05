@@ -104,6 +104,9 @@ public sealed partial class ServerOptions
     /// </summary>
     public string? GameplayServerGameName { get; set; }
 
+    /// <summary>Comment the room is listed with, which describes it in the room list.</summary>
+    public string GameplayServerGameComment { get; set; } = "Gameplay server";
+
     /// <summary>
     /// The rounds the gameplay server's room plays, in order, written as the
     /// rotation the client's own room screen writes: one <c>RULE@Map</c> pair per

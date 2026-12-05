@@ -15,6 +15,15 @@ public sealed class FlashNewsDispatcherService(
     LobbyConnectionRegistryService registry,
     ILogger<FlashNewsDispatcherService> logger)
 {
+    /// <summary>Sends a ticker message, which is all most notices are, to every connected lobby.</summary>
+    /// <param name="message">Text shown in the ticker.</param>
+    /// <param name="characterIdentifiers">
+    /// When given, the only characters whose clients are written to; otherwise every client.
+    /// </param>
+    /// <returns>Number of lobbies the message was queued for.</returns>
+    public int Dispatch(string message, IReadOnlyCollection<int>? characterIdentifiers = null) =>
+        Dispatch(new FlashNewsAnnouncement(message), characterIdentifiers);
+
     /// <summary>Sends an announcement to every connected lobby.</summary>
     /// <param name="announcement">Announcement to relay.</param>
     /// <param name="characterIdentifiers">

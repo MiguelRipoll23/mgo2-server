@@ -126,16 +126,13 @@ public sealed class DiscordCommandService(
             return;
         }
 
-        // The notice and the text length are choices, not free numbers: the
-        // command registers exactly the values the client's parser understands.
-        var selection = FlashNewsCommandOptionsService.Read(interaction);
         var message = MessageOf(interaction, FlashNewsCommandOptionsService.MessageOptionName) ?? string.Empty;
-        if (message.Length == 0 && selection.Notice != FlashNewsNoticeCode.ClearPending)
+        if (message.Length == 0)
         {
             await ReplyAsync(
                 interactionIdentifier,
                 interactionToken,
-                "The message option is required unless the notice clears the pending one.",
+                "The message option is required.",
                 cancellationToken);
             return;
         }
@@ -147,8 +144,7 @@ public sealed class DiscordCommandService(
             message = message[..MaximumFlashMessageLength];
         }
 
-        var recipients = flashNewsDispatcher.Dispatch(
-            FlashNewsCommandOptionsService.ToAnnouncement(message, selection));
+        var recipients = flashNewsDispatcher.Dispatch(message);
         logger.LogInformation(
             "The {Command} command relayed a flash news to {Recipients} lobbies",
             DiscordOptions.FlashCommandName,
