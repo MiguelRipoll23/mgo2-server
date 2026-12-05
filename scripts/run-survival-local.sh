@@ -19,11 +19,14 @@
 # place when the run stops; a later run, or scripts/run-survival-local.sh --unlock,
 # clears it.
 #
-# Everything else is scripts/run-gameplay-local.sh: the cluster's settings, the
-# database on the Pi, the log file and hot reload. This script only names the room
-# the way the deployed Survival host does (deploy/gameplay/survival-host-deployment.yaml)
-# and runs on its own port, so it can be up beside a local Free Battle run. The
-# Free Battle overrides file is not read; set GAMEPLAY_LOCAL_OVERRIDES to read one.
+# What this run is — the room, the lock, the port — is not in this script. Every one
+# of those is an option in scripts/survival-local.conf, which the run reads
+# before it does anything else, and that file documents each one; it is also the file
+# scripts/run-gameplay-local.sh reads as the run's options, so a Survival run is
+# configured in one place. Set SURVIVAL_LOCAL_CONFIG to read another file instead.
+#
+# Everything after that is scripts/run-gameplay-local.sh: the cluster's settings, the
+# database on the Pi, the log file and hot reload.
 #
 # Usage:
 #   scripts/run-survival-local.sh
@@ -38,17 +41,24 @@ fi
 set -euo pipefail
 
 project_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-pi_host="${PI_HOST:-miguel@raspberrypi.local}"
-postgres_container="${POSTGRES_CONTAINER:-mgo2-postgres}"
-deployed_lobby="${SURVIVAL_LOBBY_NAME:-Survival Hosts}"
-deployed_host="${SURVIVAL_DEPLOYED_HOST:-server-60190}"
-lock_password="${SURVIVAL_LOCK_PASSWORD:-local-testing}"
-lock_interval="${SURVIVAL_LOCK_INTERVAL_SECONDS:-30}"
+config_file="${SURVIVAL_LOCAL_CONFIG:-$project_directory/scripts/survival-local.conf}"
 
 abort() {
     printf '%s\n' "$*" >&2
     exit 1
 }
+
+[[ -f "$config_file" ]] ||
+    abort "No run options at $config_file; restore scripts/survival-local.conf or set SURVIVAL_LOCAL_CONFIG to another file."
+# shellcheck source=/dev/null
+. "$config_file"
+
+pi_host="$PI_HOST"
+postgres_container="$POSTGRES_CONTAINER"
+deployed_lobby="$SURVIVAL_LOBBY_NAME"
+deployed_host="$SURVIVAL_DEPLOYED_HOST"
+lock_password="$SURVIVAL_LOCK_PASSWORD"
+lock_interval="$SURVIVAL_LOCK_INTERVAL_SECONDS"
 
 (( ${#lock_password} <= 15 )) || abort "SURVIVAL_LOCK_PASSWORD is longer than the 15 characters a room password holds."
 [[ "$lock_password" != "assigned" ]] ||
@@ -112,7 +122,7 @@ relock_process=$!
 
 release_lock() {
     kill "$relock_process" 2>/dev/null || true
-    if [[ "${SURVIVAL_KEEP_LOCK:-0}" == "1" ]]; then
+    if [[ "$SURVIVAL_KEEP_LOCK" == "1" ]]; then
         printf 'Left the deployed Survival room locked; run %s --unlock to clear it.\n' "$0"
         return
     fi
@@ -125,17 +135,12 @@ release_lock() {
 trap release_lock EXIT
 trap 'exit 130' INT TERM
 
-# The room as the deployed Survival host names it: the Survival Hosts lobby, which
-# is what makes the room a Survival host, its rotation, friendly fire, and the zero
-# peer id the Survival join expects in the handshake reply.
-export GAMEPLAY_SERVER_PORT="${GAMEPLAY_SERVER_PORT:-9998}"
-export GAMEPLAY_SERVER_LOBBY_NAME="$deployed_lobby"
-export GAMEPLAY_SERVER_GAME_NAME="${GAMEPLAY_SERVER_GAME_NAME:-Survival Local}"
-export GAMEPLAY_SERVER_HANDSHAKE_PEER_ID="${GAMEPLAY_SERVER_HANDSHAKE_PEER_ID:-0}"
-export GAMEPLAY_SERVER_FRIENDLY_FIRE="${GAMEPLAY_SERVER_FRIENDLY_FIRE:-true}"
-export GAMEPLAY_SERVER_ROTATION="${GAMEPLAY_SERVER_ROTATION:-TDM@Midtown Maelstrom:DREBIN, TDM@Gronznyj Grad:DREBIN, TDM@Coppertown Conflict:DREBIN, TDM@Ambush Alley:DREBIN, TDM@Blood Bath:DREBIN, TDM@Urban Ultimatum:DREBIN, TDM@Virtuous Vista:DREBIN, TDM@Forest Firefight:DREBIN, TDM@Hazard House:DREBIN}"
-export GAMEPLAY_LOCAL_OVERRIDES="${GAMEPLAY_LOCAL_OVERRIDES:-/dev/null/none}"
-export GAMEPLAY_SERVER_LOG="${GAMEPLAY_SERVER_LOG:-${TMPDIR:-/tmp}/mgo2-survival-server-${GAMEPLAY_SERVER_PORT}.log}"
+# The gameplay run reads this file as its own options, so the room is named in one
+# place rather than exported again here. The two settings it does not carry itself —
+# the lobby the room is hosted in, and the zero peer id the Survival join expects in
+# the handshake reply — are exported from it so the server sees them.
+export GAMEPLAY_LOCAL_CONFIG="$config_file"
+export GAMEPLAY_SERVER_LOBBY_NAME GAMEPLAY_SERVER_HANDSHAKE_PEER_ID
 
 set +e
 "$project_directory/scripts/run-gameplay-local.sh"

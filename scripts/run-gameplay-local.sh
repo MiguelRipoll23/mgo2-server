@@ -14,42 +14,37 @@
 #   * postgres is reached at PI_DATABASE_HOST:PI_DATABASE_PORT, the node's
 #     published port, because the database now runs outside the cluster.
 #
-# Anything already set in the environment wins over the ConfigMap, so a setting can
-# be tried for one run without editing it. The host character and its game are named
-# after the local port unless the environment names them.
+# What a run *is* — its port, its log level, its rotation, its bots, the Pi it reads
+# from — is not in this script. Every one of those is an option in
+# scripts/gameplay-local.conf, which the run reads before it does anything
+# else, and that file documents each one. Set GAMEPLAY_LOCAL_CONFIG to read
+# another file instead. A value already in the environment wins over the file, so a
+# setting is tried for one run without editing either; nothing the cluster says
+# fills a name the file or the environment has set.
 #
-# Three settings are this run's own and never the cluster's. GAMEPLAY_LOG_LEVEL is
-# the level the run logs at — Debug by default, which is what a run is watched at,
-# and Trace adds every datagram with its hex so a run's wire can be read back from
-# its log without a capture — and it is exported as LOG_LEVEL before the ConfigMap
-# is merged, so the level a pod logs at stays on the pod. GAMEPLAY_SERVER_ROTATION
-# is one round, TDM on Blood Bath, because a local run is played to watch a round
-# and not the deployed rotation of nine. GAMEPLAY_SERVER_RULE_TIMERS gives that
-# round two minutes and five tickets, so a local run reaches a result quickly.
+# Telemetry is the one setting that is not an option. A local run sends nothing to
+# an OpenTelemetry collector: OTEL_ENABLED is exported as false below, before the
+# ConfigMap is merged, because the cluster's appsettings turns the exporter on and a
+# match on this machine has no business appearing in the deployed series.
 #
 # The output is written to a log file as it arrives, through tee, so the run can be
 # read back after the terminal has scrolled or the process has stopped. The file is
-# truncated at the start of each run; set GAMEPLAY_SERVER_LOG to write it elsewhere.
+# truncated at the start of each run, and GAMEPLAY_SERVER_LOG names it.
 #
 # The server runs under dotnet watch, so an edit to a source file is rebuilt and
 # loaded while the run is up: a change the runtime can apply keeps the process and
-# its session, and one it cannot restarts it rather than ending the watch. Set
-# GAMEPLAY_HOT_RELOAD=0 to run the project once instead, which is what a run of the
+# its session, and one it cannot restarts it rather than ending the watch.
+# GAMEPLAY_HOT_RELOAD=0 runs the project once instead, which is what a run of the
 # built code — or a session that must not be interrupted by an edit — wants.
 #
 # Usage:
 #   scripts/run-gameplay-local.sh
 #   GAMEPLAY_SERVER_PORT=9999 scripts/run-gameplay-local.sh
 #   PI_HOST=miguel@192.168.1.20 scripts/run-gameplay-local.sh
-#   PI_DATABASE_HOST=192.168.1.20 scripts/run-gameplay-local.sh
 #   GAMEPLAY_LOG_LEVEL=Trace scripts/run-gameplay-local.sh
 #   GAMEPLAY_HOT_RELOAD=0 scripts/run-gameplay-local.sh
 #   GAMEPLAY_SERVER_ROTATION='CAP@Coppertown Conflict, TDM@Blood Bath' scripts/run-gameplay-local.sh
-#
-# The rotation and the round the run is staged at are meant to be edited in
-# scripts/gameplay-local-overrides.conf, which this run reads when it exists, so a
-# round can be tried without editing this file. Set GAMEPLAY_LOCAL_OVERRIDES to
-# read another file instead.
+#   GAMEPLAY_LOCAL_CONFIG=/tmp/run.conf scripts/run-gameplay-local.sh
 
 # Run under bash even when the file is started with sh. The run needs bash arrays,
 # process substitution and pipefail, and a POSIX shell rejects the heredoc inside
@@ -61,17 +56,35 @@ fi
 set -euo pipefail
 
 project_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-pi_host="${PI_HOST:-miguel@raspberrypi.local}"
-pi_database_host="${PI_DATABASE_HOST:-192.168.1.15}"
-pi_database_port="${PI_DATABASE_PORT:-5432}"
-gameplay_port="${GAMEPLAY_SERVER_PORT:-9999}"
-log_file="${GAMEPLAY_SERVER_LOG:-${TMPDIR:-/tmp}/mgo2-gameplay-server-${gameplay_port}.log}"
-override_file="${GAMEPLAY_LOCAL_OVERRIDES:-$project_directory/scripts/gameplay-local-overrides.conf}"
+config_file="${GAMEPLAY_LOCAL_CONFIG:-$project_directory/scripts/gameplay-local.conf}"
 
 abort() {
     printf '%s\n' "$*" >&2
     exit 1
 }
+
+# The run's options are the file's, not this script's. The file is read before
+# anything uses a setting, and it is not optional: a run with no options has no port
+# to listen on. The names it has to carry are listed once here, so a line someone
+# removed is reported by name instead of surfacing as an empty setting much later.
+[[ -f "$config_file" ]] ||
+    abort "No run options at $config_file; restore scripts/gameplay-local.conf or set GAMEPLAY_LOCAL_CONFIG to another file."
+# shellcheck source=/dev/null
+. "$config_file"
+printf 'Read the run options from %s.\n' "$config_file"
+
+run_option_names="PI_HOST PI_DATABASE_HOST PI_DATABASE_PORT GAMEPLAY_SERVER_PORT GAMEPLAY_LOG_LEVEL GAMEPLAY_SERVER_CHARACTER_NAME GAMEPLAY_SERVER_GAME_NAME BOT_TEAM BOT_POPULATION_MODE BOT_POPULATION_INTERVAL_SECONDS GAMEPLAY_SERVER_ROTATION GAMEPLAY_SERVER_RULE_TIMERS GAMEPLAY_SERVER_FRIENDLY_FIRE GAMEPLAY_SERVER_LOG GAMEPLAY_HOT_RELOAD DOTNET_WATCH_RESTART_ON_RUDE_EDIT"
+for option_name in $run_option_names; do
+    [[ -n "${!option_name:-}" ]] ||
+        abort "The run options in $config_file do not name $option_name."
+done
+unset run_option_names option_name
+
+pi_host="$PI_HOST"
+pi_database_host="$PI_DATABASE_HOST"
+pi_database_port="$PI_DATABASE_PORT"
+gameplay_port="$GAMEPLAY_SERVER_PORT"
+log_file="$GAMEPLAY_SERVER_LOG"
 
 database_reachable() {
     (exec 3<>"/dev/tcp/$pi_database_host/$pi_database_port") 2>/dev/null
@@ -112,7 +125,7 @@ remote_kubectl() {
 }
 
 settings_json="$(remote_kubectl "get configmap mgo2-appsettings --namespace mgo2 \
-    --output 'jsonpath={.data.appsettings\.json}'")" ||
+    --output 'jsonpath={.data.appsettings\\.json}'")" ||
     abort "Cannot read mgo2-appsettings from the cluster on $pi_host."
 database_connection_string="$(remote_kubectl "get secret mgo2-secrets --namespace mgo2 \
     --output 'jsonpath={.data.DATABASE_CONNECTION_STRING}'" | base64 --decode)" ||
@@ -134,41 +147,29 @@ export ADVERTISED_ADDRESS="$advertised_address"
 export DEDICATED_ADVERTISED_ADDRESS="${DEDICATED_ADVERTISED_ADDRESS:-$advertised_address}"
 export GAMEPLAY_SERVER_PORT="$gameplay_port"
 
-# The log level is this run's own and not the cluster's. LOG_LEVEL is exported
-# before the ConfigMap is merged, and the merge only fills names the environment
-# has not set, so the level a pod logs at never reaches a local run. Debug is what
-# a run is read at: what each service made of a payload, and the decisions between
-# them. Trace adds the wire — every datagram in and out, with its hex.
-export LOG_LEVEL="${GAMEPLAY_LOG_LEVEL:-Debug}"
+# The level the run logs at is its own and never the cluster's: LOG_LEVEL is
+# exported before the ConfigMap is merged, and the merge only fills names the
+# environment has not set. Debug is what a run is read at — what each service made
+# of a payload, and the decisions between them — and Trace adds the wire, every
+# datagram in and out with its hex.
+export LOG_LEVEL="$GAMEPLAY_LOG_LEVEL"
 
-export GAMEPLAY_SERVER_CHARACTER_NAME="${GAMEPLAY_SERVER_CHARACTER_NAME:-server-$gameplay_port}"
-export GAMEPLAY_SERVER_GAME_NAME="${GAMEPLAY_SERVER_GAME_NAME:-server-$gameplay_port}"
+# Telemetry is this run's own too, and it is always off. The cluster's appsettings
+# turns the OTLP exporter on, and a local run would otherwise send its metrics and
+# log events to the collector that cluster reaches, mixing one machine's match into
+# the deployed series. Exported before the merge so the ConfigMap's value cannot
+# fill it, and the survival run inherits it from here.
+export OTEL_ENABLED=false
 
-# The local room is the bot room: bots on both sides, filling every seat the humans
-# leave and giving one up when a human joins. No count is stated here, so the fill
-# is the room's own size; a run that wants a smaller fill exports `BOT_COUNT`, and
-# nothing in this script picks a number for it. The stage directory is the client's
-# install, so navigation reads the stage the round is played on out of its own GEOM.
-# A run that points the directory elsewhere gets navigation that says it has no
-# data, rather than a route nothing measured.
-export BOT_TEAM="${BOT_TEAM:-BOTH}"
-export BOT_POPULATION_MODE="${BOT_POPULATION_MODE:-FILL}"
-export BOT_POPULATION_INTERVAL_SECONDS="${BOT_POPULATION_INTERVAL_SECONDS:-5}"
-
-# The rotation the room plays is read from the overrides file when there is one,
-# so a rotation is tried by editing that file and never this one. What the file
-# leaves out falls back to the run's own default: two rounds, TDM on Blood Bath,
-# because a game is at least two rounds and a local run is played to watch a game
-# and not the deployed nine.
-if [[ -f "$override_file" ]]; then
-    # shellcheck source=/dev/null
-    . "$override_file"
-    printf 'Read the round overrides from %s.\n' "$override_file"
-fi
-
-export GAMEPLAY_SERVER_ROTATION="${GAMEPLAY_SERVER_ROTATION:-TDM@Blood Bath, TDM@Blood Bath}"
-export GAMEPLAY_SERVER_RULE_TIMERS="${GAMEPLAY_SERVER_RULE_TIMERS:-5,2,5,2,5,2,2,2,5,5,30,5,2,5,2,5,2}"
-export GAMEPLAY_SERVER_FRIENDLY_FIRE="${GAMEPLAY_SERVER_FRIENDLY_FIRE:-true}"
+# The room the run hosts, as the options file names it, exported here so the merge
+# below cannot fill any of it from the cluster. The local room is the bot room: bots
+# on both sides, filling every seat the humans leave and giving one up when a human
+# joins. No count is stated in the file, so the fill is the room's own size; a run
+# that wants a smaller fill exports `BOT_COUNT`, and nothing in this script picks a
+# number for it.
+export GAMEPLAY_SERVER_CHARACTER_NAME GAMEPLAY_SERVER_GAME_NAME
+export BOT_TEAM BOT_POPULATION_MODE BOT_POPULATION_INTERVAL_SECONDS
+export GAMEPLAY_SERVER_ROTATION GAMEPLAY_SERVER_RULE_TIMERS GAMEPLAY_SERVER_FRIENDLY_FIRE
 
 export DATABASE_CONNECTION_STRING="$database_connection_string"
 unset database_connection_string
@@ -225,9 +226,9 @@ cd "$project_directory"
 # method on a type it has already loaded — restarts the server instead of stopping
 # the watch. That is what a local run wants: the console reaches the same room on its
 # next datagram, where a stopped watch leaves it waiting on a port nothing answers.
-export DOTNET_WATCH_RESTART_ON_RUDE_EDIT="${DOTNET_WATCH_RESTART_ON_RUDE_EDIT:-1}"
+export DOTNET_WATCH_RESTART_ON_RUDE_EDIT
 
-if [[ "${GAMEPLAY_HOT_RELOAD:-1}" == "0" ]]; then
+if [[ "$GAMEPLAY_HOT_RELOAD" == "0" ]]; then
     command_to_run=(
         dotnet run --project src/GameplayServer/Mgo2Server.GameplayServer.csproj --no-launch-profile
     )
