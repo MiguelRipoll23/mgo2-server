@@ -199,7 +199,7 @@ A round's two `Placed` events put box 1 (ENVG, `0x8c`) on one of its stage's fou
 `PRP_DRUM01`–`04` props, both under the `.geom`'s `ITEM` effect group. The position
 record is the prop's point as `(x / 10, y + 250, z / 10)`, truncated toward zero, a
 value within a hundredth of a whole number taking that number. All fifteen distinct
-box points in `.pcapngs/` (Blood Bath, Hazard House, Midtown, Virtuous Vista) and
+box points in `.pcapngs/` (Blood Bath, Hazard House, Midtown Maelstrom, Virtuous Vista) and
 every `Placed` point in `tools/replays/` (Silo Sunset, Gronznyj Grad, Desert Duel,
 Blood Bath) match that rule exactly. The candidate changes from round to round on
 the same stage. The table and the per-round choice are `ItemBoxPlacementUtils`.

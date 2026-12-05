@@ -94,7 +94,7 @@ public static class CustomPointTableUtils
             SneakingCapture: [new(1200, 8900, -7856)],
             Race: [new(4300, 1025, -2750), new(-2900, 1150, -10350)]),
 
-        // n005a — Coppertown
+        // n005a — Coppertown Conflict
         [5] = new(
             Capture: [new(281, 900, -93), new(-981, 900, -2262)],
             Rescue: [new(3450, 6025, -1581)],
@@ -157,7 +157,7 @@ public static class CustomPointTableUtils
             SneakingCapture: [new(3850, -12100, 7500)],
             Race: [new(2137, -11230, 2812), new(7737, -12100, 12000)]),
 
-        // n012a — Midtown
+        // n012a — Midtown Maelstrom
         [12] = new(
             Capture: [new(3925, 900, -8637), new(-4075, 900, -10950)],
             Rescue: [new(3400, 900, -7500)],

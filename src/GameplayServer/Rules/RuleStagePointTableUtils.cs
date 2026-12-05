@@ -69,7 +69,7 @@ public static class RuleStagePointTableUtils
             new(41500, -125, -28937),
             [new(68000, -125, -99125), new(-29875, 0, -43500), new(12000, 8000, -78562), new(32000, -125, -94500), new(6375, 125, -40500)]),
 
-        // n005a — Coppertown
+        // n005a — Coppertown Conflict
         [5] = new(
             new(-29250, 0, 6000),
             new(14000, 0, 20000),
@@ -132,7 +132,7 @@ public static class RuleStagePointTableUtils
             new(44000, -12648, 151000),
             [new(41750, -13000, 75000), new(76625, -12606, 59125), new(9500, -10288, 99000), new(-875, -12653, 50625), new(81125, -12750, 101375)]),
 
-        // n012a — Midtown
+        // n012a — Midtown Maelstrom
         [12] = new(
             new(3000, 2, -77500),
             new(7000, 0, -126250),

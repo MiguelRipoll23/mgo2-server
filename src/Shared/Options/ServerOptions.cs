@@ -14,7 +14,7 @@ public sealed partial class ServerOptions
     /// <c>0x4313</c> reply's sixteen triples.
     /// </summary>
     private const string DefaultRotation =
-        "BASE@Midtown, BOMB@Gronznyj Grad, CAP@Coppertown, RACE@Ambush Alley, "
+        "BASE@Midtown Maelstrom, BOMB@Gronznyj Grad, CAP@Coppertown Conflict, RACE@Ambush Alley, "
         + "CAP@Blood Bath, TDM@Urban Ultimatum, RES@Virtuous Vista, TDM@Forest Firefight, "
         + "BASE@Hazard House";
 
