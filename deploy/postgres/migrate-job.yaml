@@ -1,0 +1,51 @@
+# The schema, applied by the pipeline rather than by a database restart.
+#
+# Argo runs this Job before it syncs the Application, and the workloads of wave 2
+# are only synced after wave 1 is healthy, so a release's schema is in place
+# before any pod of that release starts. It runs the EF Core bundle the
+# database image carries, against the database that is already running, over
+# the same connection string the servers use. Nothing restarts, and the same
+# bundle is idempotent, so a sync with no new migration is a no-op.
+#
+# The image line is pinned by the postgres pipeline together with
+# compose.yaml, to the commit that built the bundle.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mgo2-migrate
+  namespace: mgo2
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: mgo2-migrate
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: ghcr.io/miguelripoll23/mgo2-server/mgo2-postgres:94b33af273a4ca60a7e65b758f97a5978ff16f72
+          imagePullPolicy: IfNotPresent
+          workingDir: /bundle
+          # The image's entrypoint starts PostgreSQL; this runs the bundle alone.
+          command: ["sh", "-c", 'exec ./efbundle --connection "$DATABASE_CONNECTION_STRING"']
+          env:
+            # A single-file bundle unpacks itself on start; the image's home
+            # directory is not writable for this user.
+            - name: DOTNET_BUNDLE_EXTRACT_BASE_DIR
+              value: /tmp
+          envFrom:
+            - secretRef:
+                name: mgo2-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 999
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault

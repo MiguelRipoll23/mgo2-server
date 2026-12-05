@@ -17,7 +17,9 @@
 #
 #   docker compose -f deploy/postgres/compose.yaml up -d
 #
-# After a bundle bump, Argo does not apply this one; pull it here:
+# The schema is applied by the PreSync Job in migrate-job.yaml, so a bundle bump
+# needs nothing here. Argo does not apply this file; pull it for a PostgreSQL
+# upgrade, or to have the entrypoint migrate a fresh data directory:
 #
 #   docker compose -f deploy/postgres/compose.yaml pull
 #   docker compose -f deploy/postgres/compose.yaml up -d

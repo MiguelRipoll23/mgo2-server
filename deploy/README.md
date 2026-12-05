@@ -220,33 +220,36 @@ at startup — so the mount being current is not the same as the listener being.
 
 ## Migrations
 
-The database applies its own schema. `mgo2-postgres` is PostgreSQL 18 with the
-EF Core bundle in it, and its entrypoint runs the bundle against a temporary
-instance before it starts the server, so a container that is healthy is one
-whose schema is current. Publishing a new bundle and pinning it in
-`deploy/postgres/compose.yaml` is the whole of a schema change, but unlike the
-other pins this one is not applied by Argo: the container runs on the node, and
-the operator pulls it there.
+The schema is applied by the pipeline. `deploy/postgres/migrate-job.yaml` is an
+Argo `PreSync` Job that runs the EF Core bundle from the `mgo2-postgres` image
+against the running database, over the `DATABASE_CONNECTION_STRING` of
+`mgo2-secrets`. Argo runs it before it syncs the database's Application, and the
+wave-2 workloads wait for that wave, so a release's schema is in place before any
+of its pods start. The database does not restart for a schema change, and a sync
+with no new migration is a no-op. The postgres pipeline pins the Job's image
+beside `compose.yaml`, to the commit that built the bundle.
+
+The image's entrypoint still applies the bundle when the container starts, so a
+node that pulls a new database image is migrated as well. That pull is only
+needed for a PostgreSQL upgrade now, and Argo does not apply it:
 
 ```sh
 docker compose -f deploy/postgres/compose.yaml pull
 docker compose -f deploy/postgres/compose.yaml up -d
 ```
 
-The healthcheck makes the wait observable: it passes only once PostgreSQL is
+The healthcheck makes that wait observable: it passes only once PostgreSQL is
 accepting connections and the migration history table exists.
 
-One consequence is worth stating plainly. **A schema change is a database
-restart.** The container holds the only copy of the data directory, so its
-replacement cannot start until the old one has stopped, and the servers see a
-database that is away while the bundle runs. Expand-then-contract is what keeps
-that window from also being a breaking one.
+One consequence is worth stating plainly. **The migration runs while the old
+pods are still serving.** Expand-then-contract is what keeps that from being a
+breaking window.
 
 The schema rules the migration has to obey:
 
 1. **The servers never migrate, and cannot.** No server image carries the
-   bundle. It lives in `mgo2-postgres`, the database container runs it on
-   startup, and nothing else applies a schema.
+   bundle. It lives in `mgo2-postgres`, and only the migration Job and the
+   database container's entrypoint run it.
 2. **The bundle is versioned with the commit that built it.** `mgo2-postgres`
    carries the EF Core bundle built from that revision, and `deploy/postgres/`
    pins the image tag, so the schema a release applies is the schema its code

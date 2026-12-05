@@ -304,11 +304,11 @@ The five checks that matter, and how to run each:
   publish and pin. Break a `Shared`-tagged test instead and every pipeline
   fails, correctly — nothing can be deployed against code that is broken.
 - **A migration runs end-to-end.** Push a change under `src/Shared/Persistence`
-  (which rebuilds the bundle and re-pins `deploy/postgres/compose.yaml`), then
-  pull it on the node:
-  `docker compose -f deploy/postgres/compose.yaml pull && docker compose -f deploy/postgres/compose.yaml up -d`.
-  The entrypoint applies the bundle before the server accepts a connection, and
-  its healthcheck passes only once the migration history table exists.
+  (which rebuilds the bundle and re-pins `deploy/postgres/compose.yaml` and
+  `deploy/postgres/migrate-job.yaml`). Argo runs the `mgo2-migrate` PreSync Job
+  before it syncs the database's Application; its logs show the applied
+  migrations, and the wave-2 services roll out only after it succeeds. The
+  database container is not restarted.
 - **The purge keeps what it should.** Dispatch `purge-images.yml` with
   `dry_run: true`, and read the log: every `newTag` in `deploy/` and the last
   `keep` release tags must appear on a `keep` line, and nothing carrying

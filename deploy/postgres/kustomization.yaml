@@ -4,10 +4,11 @@
 # container on the node, defined by compose.yaml beside this file, so its data
 # outlives the cluster's storage and it stays reachable while the cluster is
 # down. What remains here is the name the servers dial and the endpoint that
-# points at the container.
+# points at the container, and the Job that applies the schema to it before a sync.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
+  - migrate-job.yaml
   - endpoints.yaml
   - service.yaml
