@@ -96,22 +96,22 @@ public sealed partial class GameplayServerService
     }
 
     /// <summary>
-    /// Whether a record is the client's join report, which this pass does
+    /// Whether a record is the client's synced-table request, which this pass does
     /// not answer.
     /// </summary>
     /// <remarks>
     /// The answer a report gets depends on whether it opens the round, and that
-    /// is not known until it reaches <c>JoinReportHandler</c>: the report that
+    /// is not known until it reaches <c>SyncedTableRequestHandler</c>: the report that
     /// opens the round is answered by the round's own marker, which is the same
     /// record, and answering it here as well puts two markers on the wire
     /// (<c>docs/protocol/DATA_PHASE_DELIVERY.md</c> §2). A report that does not
     /// open the round is answered by the handler itself, beside its publication.
     /// </remarks>
     /// <param name="message">Record to test.</param>
-    /// <returns><c>true</c> when the record is a join report.</returns>
-    private static bool IsJoinReport(UdpMessage message) =>
-        MatchRecordGenerationUtils.IsJoinReportIdentifier(message.Type) &&
-        MatchStartBodiesUtils.IsJoinReport(message.Body);
+    /// <returns><c>true</c> when the record is a synced-table request.</returns>
+    private static bool IsSyncedTableRequest(UdpMessage message) =>
+        MatchRecordGenerationUtils.IsSyncedTableRequestIdentifier(message.Type) &&
+        MatchStartBodiesUtils.IsSyncedTableRequest(message.Body);
 
     /// <summary>
     /// Records how far the peer's frame counter has got, without transmitting.

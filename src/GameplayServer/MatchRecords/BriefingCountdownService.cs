@@ -347,7 +347,7 @@ public sealed partial class BriefingCountdownService(
     /// takes its fourth byte from the countdown stream, as the tick does, so the
     /// record the answer carries is one the client could have received a tick later
     /// — the same numbering, the same set — rather than a second series beside the
-    /// countdown. A room whose briefing has not been armed (no join report yet) has
+    /// countdown. A room whose briefing has not been armed (no synced-table request yet) has
     /// no count to answer with and returns <c>null</c>: the reference writes none
     /// before its first run either.
     /// </para>

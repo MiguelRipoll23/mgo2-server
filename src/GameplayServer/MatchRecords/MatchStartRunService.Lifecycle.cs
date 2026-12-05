@@ -7,7 +7,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// is returned to.
 /// </summary>
 /// <remarks>
-/// The reports that ask for a round are taken in <see cref="MatchStartRunService.OnJoinReport"/>
+/// The reports that ask for a round are taken in <see cref="MatchStartRunService.OnSyncedTableRequest"/>
 /// and the run each round's open writes lives in <c>MatchStartRunService.Runs.cs</c>;
 /// this file is what comes after that — a round that ends, the wait that ends it on
 /// its own time limit, and the fresh briefing a room with nobody left in it goes
@@ -93,10 +93,10 @@ public sealed partial class MatchStartRunService
         {
             briefingDeparted.Clear();
             briefingNumber = 0;
-            lastJoinReportIdentifier = null;
+            lastSyncedTableRequestIdentifier = null;
             briefingGeneration = null;
             countStartedBriefing = null;
-            joinReportCount = 0;
+            syncedTableRequestCount = 0;
             arrayEchoes.Clear();
             stageBriefingPending = false;
             stageBriefingNumber = 0;

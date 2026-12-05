@@ -19,12 +19,12 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 public sealed partial class BriefingCountdownService
 {
     /// <summary>
-    /// Arms the countdown for a briefing whose first join report has arrived.
+    /// Arms the countdown for a briefing whose first synced-table request has arrived.
     /// </summary>
     /// <remarks>
     /// <b>It is the count a client is shown and not the room's deadline.</b> The
     /// report that arms this is the client saying it is on the briefing screen
-    /// (<see cref="MatchStartRunService.OnJoinReport"/>), and what it is owed is the
+    /// (<see cref="MatchStartRunService.OnSyncedTableRequest"/>), and what it is owed is the
     /// count that screen carries, held at the room's whole briefing time until a
     /// second player joins (<see cref="StartCounting"/>). The deadline that ends the
     /// briefing belongs to the room and is armed where the room gets its second
@@ -122,7 +122,7 @@ public sealed partial class BriefingCountdownService
     /// (<c>mgo2-game-joined-when-red-team-then-briefing</c> t+113.758) — so the
     /// record, and not the remaining time, is what says the briefing is over. The
     /// report that follows it asks for the round like the report a briefing that
-    /// ran out is followed by (<see cref="MatchStartRunService.OnJoinReport"/>).
+    /// ran out is followed by (<see cref="MatchStartRunService.OnSyncedTableRequest"/>).
     /// </remarks>
     public bool HasEnded
     {

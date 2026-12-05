@@ -95,7 +95,7 @@ in report order, the `0x0b` countdown, and the run the briefing is answered with
 on the clock.** In `mgo2-game-joined-when-red-team-then-briefing` the room readies
 `1f 05 01` at t+112.750 and the host's countdown writes its zero at t+113.758 —
 the ready set complete, and no round — while that briefing's run lands at
-t+132.791, after the client's own records; its join report was at t+57.656. A room
+t+132.791, after the client's own records; its synced-table request was at t+57.656. A room
 of one arms no deadline at all: its count is held and its round waits for its own
 post-briefing report (`BRIEFING_FLOW.md` §2).
 
@@ -184,7 +184,7 @@ The model this file supports, and that the host now follows:
   pair the open publishes: the state write goes out at the open, the pair
   (`85 NN`/`86 NN`) follows it, and the run — the vector, the spawn record and the
   clock — waits for the client's `82 NN`/`84 NN`. In the reference the pair is at
-  t+96.497, the echo at t+97.320 and the run burst 0.196 s later; its join report
+  t+96.497, the echo at t+97.320 and the run burst 0.196 s later; its synced-table request
   at t+95.765 is the record the client sends on its way into the room, and the
   `0x1001` `81 NN` beside it is the lobby-slot confirmation, not a round record.
   A state written over a screen the client is still showing is a round it never

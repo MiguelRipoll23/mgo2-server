@@ -175,7 +175,7 @@ public sealed partial class BriefingRoomPublishService(
                 // an early pair is a record the reference never writes; this host
                 // sent two 0x0a61 and a 0x1a58 at t+1.5, eight seconds ahead of the
                 // 0x12de the client then reported on (`myserver.pcapng`).
-                if (matchStart.LastJoinReportIdentifier is null)
+                if (matchStart.LastSyncedTableRequestIdentifier is null)
                 {
                     frames++;
                     await roundState.WaitBriefingFrameAsync(session, PublishPeriodMilliseconds);
@@ -250,8 +250,8 @@ public sealed partial class BriefingRoomPublishService(
     /// </para>
     /// </remarks>
     private MatchRecordGenerationUtils BriefingGeneration =>
-        matchStart.LastJoinReportIdentifier is { } reported
-            ? MatchRecordGenerationUtils.OfJoinReport(reported)
+        matchStart.LastSyncedTableRequestIdentifier is { } reported
+            ? MatchRecordGenerationUtils.OfSyncedTableRequest(reported)
             : matchStart.ArmedStageBriefingGeneration ?? roundState.Generation;
 
     /// <summary>

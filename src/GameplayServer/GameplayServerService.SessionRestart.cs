@@ -225,6 +225,9 @@ public sealed partial class GameplayServerService
         inboundRecords.Forget(session.DialBack.ToString());
         rosterAnswers.Forget(session.RemoteAddress);
         rosterAnswers.Forget(session.DialBack.ToString());
+        var snapshots = serviceProvider.GetRequiredService<Rooms.SyncedTableSnapshotService>();
+        snapshots.ForgetPeer(session.RemoteAddress);
+        snapshots.ForgetPeer(session.DialBack.ToString());
 
         // These two are keyed by the session rather than by an endpoint, so the session is what
         // is named; the entry note's own map is dropped with `ForgetEntry` behind it.

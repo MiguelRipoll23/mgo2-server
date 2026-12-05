@@ -9,7 +9,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// acting on its own briefing rather than on the one after it.
 /// </summary>
 /// <remarks>
-/// The reports themselves are taken in <see cref="MatchStartRunService.OnJoinReport"/>,
+/// The reports themselves are taken in <see cref="MatchStartRunService.OnSyncedTableRequest"/>,
 /// which gates them on the room's membership, and the run each round's open
 /// writes lives in <c>MatchStartRunService.Runs.cs</c>. This file is the wait
 /// between the two: a briefing begins where the room's rounds do, counts the
@@ -91,7 +91,7 @@ public sealed partial class MatchStartRunService
     /// t+54.050 was followed by its round 8 s later, where both reference
     /// briefings give the reporting client 28 s and 118 s — and a briefing that no
     /// player answers arms nothing at all, which is the contract
-    /// <see cref="OnJoinReport"/> already owes it.
+    /// <see cref="OnSyncedTableRequest"/> already owes it.
     /// </para>
     /// <para>
     /// <b>What is armed where, exactly.</b> The report that opens the briefing arms
@@ -199,7 +199,7 @@ public sealed partial class MatchStartRunService
             stageBriefingArmed = afterStageScreens;
             stageBriefingGeneration = null;
             briefingNumber++;
-            lastJoinReportIdentifier = null;
+            lastSyncedTableRequestIdentifier = null;
             briefingGeneration = null;
 
             // **A stage-end briefing is already being waited on.** Its opening is
@@ -282,7 +282,7 @@ public sealed partial class MatchStartRunService
     public int BriefingRoundUnits => roundState.BriefingClockUnits;
 
     /// <summary>
-    /// Arms the count a briefing's peers are sent, at the join report that reaches
+    /// Arms the count a briefing's peers are sent, at the synced-table request that reaches
     /// the briefing: the countdown record its client's briefing screen shows. It is
     /// held at the room's whole briefing time until the room's reports are complete.
     /// </summary>
@@ -305,7 +305,7 @@ public sealed partial class MatchStartRunService
         if (settings is null)
         {
             logger.LogDebug(
-                "The room's briefing heard its first join report but this host's room is not published, so "
+                "The room's briefing heard its first synced-table request but this host's room is not published, so "
                 + "no briefing count is armed for it");
             return;
         }
@@ -333,7 +333,7 @@ public sealed partial class MatchStartRunService
         countdown.Begin(DateTimeOffset.UtcNow, settings.BriefingTimeMinutes, generation.Operations);
 
         logger.LogDebug(
-            "The room's briefing heard its first join report, so its {BriefingTime}-minute count is "
+            "The room's briefing heard its first synced-table request, so its {BriefingTime}-minute count is "
             + "armed: it is held at the whole briefing time until the room's reports are complete",
             settings.BriefingTimeMinutes);
     }
@@ -354,7 +354,7 @@ public sealed partial class MatchStartRunService
     /// <para>
     /// <b>The count opens no round.</b> What opens one is the report the client
     /// sends once it has left its briefing screen — the weapon select it shows next,
-    /// then its spawn — which <see cref="OnJoinReport"/> takes
+    /// then its spawn — which <see cref="OnSyncedTableRequest"/> takes
     /// (<c>docs/protocol/BRIEFING_FLOW.md</c> §2). The count is what the screen
     /// shows and the round waits on the client's own timer, not on this record.
     /// </para>

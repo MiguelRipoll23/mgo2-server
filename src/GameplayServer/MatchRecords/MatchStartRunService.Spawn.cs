@@ -14,7 +14,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// open, and the client answers it with <c>82 NN</c>/<c>84 NN</c>. The run that
 /// carries the vector, the spawn record and the clock follows that answer by
 /// 0.196 s in <c>rounded-ended-by-reaching-tickets-limit</c> (echo t+97.320, run
-/// t+97.516), while the join report ahead of both by 1.75 s is the record the
+/// t+97.516), while the synced-table request ahead of both by 1.75 s is the record the
 /// client sends on its way into the room, beside the confirmation (t+95.763).
 /// Written on the report alone the run reaches a client that has not read the
 /// pair yet, and the round it should spawn into is the one it does not.

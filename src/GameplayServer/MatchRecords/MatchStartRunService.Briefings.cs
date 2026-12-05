@@ -36,7 +36,7 @@ public sealed partial class MatchStartRunService
     /// <returns><c>true</c> when the report belongs to the set the room has left.</returns>
     public bool IsOutsideStageBriefing(ushort reportIdentifier)
     {
-        var payload = MatchRecordGenerationUtils.OfJoinReport(reportIdentifier).MatchStartPayload;
+        var payload = MatchRecordGenerationUtils.OfSyncedTableRequest(reportIdentifier).MatchStartPayload;
         lock (gate)
         {
             return stageBriefingArmed

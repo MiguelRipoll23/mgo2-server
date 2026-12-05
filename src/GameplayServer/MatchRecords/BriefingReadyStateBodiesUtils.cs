@@ -17,7 +17,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </code>
 /// <para>
 /// <b>The slot is the same byte the publication echoes</b> — the reporting
-/// player's own lobby slot, which its join report carried — and the record
+/// player's own lobby slot, which its synced-table request carried — and the record
 /// travels in the same datagram as that publication at the same fourth byte:
 /// <c>0x1b06</c> ordinal 9 beside <c>0x1ade e0 0f 00 00 00</c> ordinal 9
 /// (t+512.10). The client's own ready is <c>0x9b06 02 &lt;slot&gt;</c>, which
@@ -59,7 +59,7 @@ public static class BriefingReadyStateBodiesUtils
     public const byte Version = 0x00;
 
     /// <summary>
-    /// Offset of the player's own lobby slot, which is the byte its join report
+    /// Offset of the player's own lobby slot, which is the byte its synced-table request
     /// carried and the byte the publication beside it echoes.
     /// </summary>
     public const int SlotIndex = 1;

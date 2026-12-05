@@ -241,6 +241,8 @@ public sealed partial class GameplayServerService
             // it then had to write again to be heard at all.
             while (inboundRecords.TryDequeue(session.RemoteAddress, out var queued))
             {
+                RestartReopenedReportStream(session, queued.Type, queued.Flags, queued.Body);
+
                 // The reader's own gate, before any handler runs: a sequenced record whose byte is
                 // not the one this stream is waiting for is dropped where it sits.
                 if (!inboundGate.TryTake(session.RemoteAddress, queued.Type, queued.Flags))

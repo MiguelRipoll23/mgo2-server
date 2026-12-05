@@ -34,7 +34,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <b>The round start belongs to another writer.</b> The opening marker, the
 /// <c>0x1a54</c> run and the runs repeated behind it are written by
 /// <see cref="MatchStartRunService"/>, because the captures gate them on a
-/// client's join report and nothing here opens a round. This writer goes
+/// client's synced-table request and nothing here opens a round. This writer goes
 /// from the sparse phase straight into the beat: the beat is what keeps the
 /// channel alive, and the round start arrives separately, on the client's own
 /// record, running alongside it on the same session's counter.

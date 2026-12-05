@@ -23,7 +23,7 @@ channel only.
 
 ## 1. Arriving into a briefing
 
-A client that joins a game in its briefing sends its **join report** — the room's
+A client that joins a game in its briefing sends its **synced-table request** — the room's
 map is loaded and it is on the briefing screen — and the host publishes the room's
 states back. Both are measured, in both captures, on the round's payload
 identifier and on the operations stream. It is not the player's readiness, which
@@ -34,7 +34,7 @@ is `1f <slot> 01` and §2's subject.
 
 ```
 0x1254 (ops)     1d <slot> 00 01 03 00 00    x5, the record's class 00..04
-0x12de (payload) e1 <slot>                   the join report itself
+0x12de (payload) e1 <slot>                   the synced-table request itself
 0x0a5c (ops)     <slot>                      the one-byte companion
 ```
 
@@ -179,7 +179,7 @@ its clock at 2 400 — 0.2 s after that second report. **The capture holds no
 `1f <slot> <state>` record at all**; every body opening `1f` in it is a seven-byte
 record of another family. The host implements this reading: the report that arrives
 after the briefing's closing zero is the one a round opens on
-(`MatchStartRunService.OnJoinReport`).
+(`MatchStartRunService.OnSyncedTableRequest`).
 
 **And the report waits for the zero, not for the briefing's clock.**
 `briefing-then-solo-game.pcapng` rewrites the wait. Its only player reports at
@@ -193,7 +193,7 @@ records), and its run writes the clock whole at t+147.650 (`01 60 09`, 2 400 uni
 sends between the zero at t+145.098 and the open at t+146.007 is the zero's
 own acknowledgement and its `e1 0a` echo — no report — so the host writes the round
 there on the zero. A room of several does report after its zero, and there the round
-follows that report instead (`MatchStartRunService.OnJoinReport`). A host that waits
+follows that report instead (`MatchStartRunService.OnSyncedTableRequest`). A host that waits
 for a report a room of one never sends leaves that client on its briefing screen: the
 game fades out and never fades back in.
 That briefing outlived its one-minute time by 76 s. A report gated on the room's

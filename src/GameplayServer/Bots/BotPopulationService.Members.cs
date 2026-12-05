@@ -21,7 +21,7 @@ public sealed partial class BotPopulationService
     /// <param name="target">Bots the room should hold.</param>
     /// <param name="mode">How a bot holds its slot.</param>
     /// <param name="humanCount">Humans on the roster, the host not counted.</param>
-    /// <param name="waitingForPlayer">Whether a fill is still waiting for its player's join report.</param>
+    /// <param name="waitingForPlayer">Whether a fill is still waiting for its player's synced-table request.</param>
     /// <param name="reason">Why they are going, when the caller has a reason of its own.</param>
     private void Trim(
         int target,

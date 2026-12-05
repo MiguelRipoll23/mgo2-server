@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
-/// The report half of the round opener: the join report a client sends when it
+/// The report half of the round opener: the synced-table request a client sends when it
 /// has loaded the room's map, and the round the report that follows the
 /// briefing opens.
 /// </summary>
@@ -17,18 +17,18 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 public sealed partial class MatchStartRunService
 {
     /// <summary>
-    /// Join reports the room has heard, counted since the process started.
+    /// Synced-table requests the room has heard, counted since the process started.
     /// </summary>
-    private int joinReportCount;
+    private int syncedTableRequestCount;
 
-    /// <summary>Join reports the room has heard, counted since the process started.</summary>
-    public int JoinReportCount
+    /// <summary>Synced-table requests the room has heard, counted since the process started.</summary>
+    public int SyncedTableRequestCount
     {
         get
         {
             lock (gate)
             {
-                return joinReportCount;
+                return syncedTableRequestCount;
             }
         }
     }
@@ -68,7 +68,7 @@ public sealed partial class MatchStartRunService
     private readonly HashSet<string> roundDeparted = [];
 
     /// <summary>
-    /// Takes a client's join report and, when it is the one the room's round waits
+    /// Takes a client's synced-table request and, when it is the one the room's round waits
     /// for, opens the round under the set that report arrived on. It is also where
     /// a briefing's clock is armed with the room it was given.
     /// </summary>
@@ -76,7 +76,7 @@ public sealed partial class MatchStartRunService
     /// <para>
     /// <b>It is a join and not a readiness.</b> The record says the client has
     /// loaded the room and its map and is on the briefing screen
-    /// (<see cref="Rooms.BriefingStateService.JoinReport"/>); a player's own
+    /// (<see cref="Rooms.BriefingStateService.SyncedTableRequest"/>); a player's own
     /// readiness arrives on a different record entirely, on the operations
     /// stream, and what opens a round is not that record but the report the client
     /// sends once the briefing has written its closing zero
@@ -89,7 +89,7 @@ public sealed partial class MatchStartRunService
     /// </para>
     /// <para>
     /// <b>The briefing is answered first and the round second.</b> A briefing
-    /// hears two join reports a round. The first names the set the briefing itself is
+    /// hears two synced-table requests a round. The first names the set the briefing itself is
     /// written under — the client is still being briefed, so what it is served is
     /// that briefing's run and not a round (<see cref="MatchStartRunService.Runs"/>)
     /// — and the second, arriving once the room's briefing has written its closing
@@ -101,7 +101,7 @@ public sealed partial class MatchStartRunService
     /// </para>
     /// <para>
     /// <b>The clock is armed here, and only as far as the room has players for.</b>
-    /// A join report is not a readiness, so it arms no deadline: a room of one is
+    /// A synced-table request is not a readiness, so it arms no deadline: a room of one is
     /// frozen, its count held at the room's whole briefing time and its briefing
     /// never out (§17 of <c>docs/analysis/join-stall-after-mode2.md</c>). The report
     /// that gives the room a second player is the one its timer belongs to, and
@@ -120,15 +120,15 @@ public sealed partial class MatchStartRunService
     /// next report to arrive is a single player's.
     /// </para>
     /// </remarks>
-    /// <param name="reportIdentifier">Identifier the join report arrived on.</param>
+    /// <param name="reportIdentifier">Identifier the synced-table request arrived on.</param>
     /// <param name="reporter">
     /// Endpoint the report arrived from, which is the peer the round counts as
     /// having left its briefing screen.
     /// </param>
     /// <returns><c>true</c> when this call opened the round.</returns>
-    public bool OnJoinReport(ushort reportIdentifier, string reporter)
+    public bool OnSyncedTableRequest(ushort reportIdentifier, string reporter)
     {
-        var generation = MatchRecordGenerationUtils.OfJoinReport(reportIdentifier);
+        var generation = MatchRecordGenerationUtils.OfSyncedTableRequest(reportIdentifier);
 
         // The screens that follow a round are not a briefing and no round opens
         // over them: a report that arrives while they run is the client still on
@@ -171,8 +171,8 @@ public sealed partial class MatchStartRunService
         bool startsBriefing;
         lock (gate)
         {
-            lastJoinReportIdentifier = reportIdentifier;
-            joinReportCount++;
+            lastSyncedTableRequestIdentifier = reportIdentifier;
+            syncedTableRequestCount++;
             armed = briefingNumber;
             first = briefingGeneration is null;
             stageArmed = stageBriefingArmed;
@@ -210,9 +210,9 @@ public sealed partial class MatchStartRunService
             // wrote its zero and the round never opened (local run of 2026-11-11
             // 13:30: count armed at t+10 and never moved).
             startsBriefing = countStartedBriefing != armed
-                && briefingStates.PlayerCount >= CountingJoinReportCount
+                && briefingStates.PlayerCount >= CountingSyncedTableRequestCount
                 && briefingStates.JoinedCount >= Math.Min(
-                    CountingJoinReportCount,
+                    CountingSyncedTableRequestCount,
                     briefingStates.ClientCount);
             if (startsBriefing)
             {
@@ -233,7 +233,7 @@ public sealed partial class MatchStartRunService
             }
 
             logger.LogInformation(
-                "The room's briefing heard its first join report on 0x{Identifier:x4}; the briefing is "
+                "The room's briefing heard its first synced-table request on 0x{Identifier:x4}; the briefing is "
                 + "written under that set; the round opens on the report that follows it",
                 reportIdentifier);
         }

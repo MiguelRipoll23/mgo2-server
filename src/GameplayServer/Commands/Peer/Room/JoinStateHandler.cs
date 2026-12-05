@@ -30,7 +30,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// <c>0e</c> and <c>1e</c> as its other players report, and
 /// <c>mgo2-game-joined-when-red-team-then-briefing</c> answers <c>2a</c> — the
 /// slots its reporting players hold. That answer is written by the report that
-/// arrives in the same datagram as this record (<see cref="JoinReportHandler"/>)
+/// arrives in the same datagram as this record (<see cref="SyncedTableRequestHandler"/>)
 /// — beside the report and not only inside the round's opening run
 /// (<see cref="MatchStartRunFramesUtils"/>), so a client whose join was heard
 /// is told so while the briefing still waits. This handler recognises the record
@@ -46,7 +46,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// <para>
 /// <b>It is answered on its own as well.</b> A Survival client sends it without a
 /// report beside it: through a whole briefing it wrote <c>0x0a5c</c> every three
-/// seconds, 23 times, against one join report, and in its round <c>0x025c</c> 7 times
+/// seconds, 23 times, against one synced-table request, and in its round <c>0x025c</c> 7 times
 /// against 31 reports, on its own cadence (local Survival run of 2026-12-04, 11:32:45
 /// to 11:34:26). Answered only beside a report, all but one of the briefing's records
 /// went unanswered. So each record draws the room's joined set here, on the record's
@@ -76,7 +76,7 @@ public sealed class JoinStateHandler(
             joinedMask);
 
         // The answer goes out on the plain identifier whichever form arrived, as the
-        // report's does (JoinReportHandler): 0x0a5c for the briefing's set, 0x025c for
+        // report's does (SyncedTableRequestHandler): 0x0a5c for the briefing's set, 0x025c for
         // the round's.
         await context.Send(
             (ushort)(context.Message.Type & ~PeerAcknowledgementUtils.PayloadClassBit),
