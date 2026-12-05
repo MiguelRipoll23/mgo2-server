@@ -29,7 +29,7 @@ public sealed class GetNewsHandler(
     /// nothing, so a longer line runs off its edge; the article is wrapped here
     /// because the rows it is stored in hold no breaks of their own.
     /// </summary>
-    private const int NewsLineWidth = 58;
+    private const int NewsLineWidth = 80;
 
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
