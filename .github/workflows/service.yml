@@ -414,6 +414,13 @@ jobs:
               sed -i "s|^\( *image: .*/${IMAGE}:\).*$|\1${SHA}|" "$job"
               file="$file $job"
             fi
+            # Moves with the Job's image: it is what makes Argo see a change and
+            # sync, since a hook alone never does.
+            service="deploy/${MANIFESTS}/service.yaml"
+            if [ -f "$service" ] && grep -q 'mgo2.dev/migration-bundle' "$service"; then
+              sed -i "s|^\( *mgo2.dev/migration-bundle: \).*$|\1\"${SHA}\"|" "$service"
+              file="$file $service"
+            fi
           else
             sed -i "s|^\( *newTag: \).*$|\1${SHA}|" "$file"
           fi

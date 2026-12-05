@@ -11,6 +11,13 @@ kind: Service
 metadata:
   name: mgo2-postgres
   namespace: mgo2
+  annotations:
+    # The commit whose migration bundle the PreSync Job runs. Argo starts a sync
+    # only when a tracked resource differs, and a hook is not one, so a release
+    # that changes nothing but the Job's image would never run the Job. The
+    # postgres pipeline moves this value with the Job's image, which is what
+    # makes every new bundle an out-of-sync Application and so a sync.
+    mgo2.dev/migration-bundle: "94b33af273a4ca60a7e65b758f97a5978ff16f72"
 spec:
   internalTrafficPolicy: Cluster
   ipFamilies:
