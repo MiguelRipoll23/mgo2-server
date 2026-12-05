@@ -48,9 +48,10 @@ public sealed partial class BotSimulationService
 
         // The state record names the point the hit lands on (BotShotUtils), and the
         // point wanders less as the aim settles (BotAimJitterUtils).
-        body.AimX = target.X - BotShotUtils.ImpactOffset + (BotAimJitterUtils.Horizontal() * spread);
+        var (impactX, impactZ) = BotShotUtils.ImpactPoint(body.X, body.Z, target.X, target.Z);
+        body.AimX = impactX + (BotAimJitterUtils.Horizontal() * spread);
         body.AimY = target.Y + BotShotUtils.ImpactHeightOf(target.Stance, false) + (BotAimJitterUtils.Vertical() * spread);
-        body.AimZ = target.Z - BotShotUtils.ImpactOffset + (BotAimJitterUtils.Horizontal() * spread);
+        body.AimZ = impactZ + (BotAimJitterUtils.Horizontal() * spread);
 
         // The trigger, not the hit: it is held once the reaction has passed and
         // the enemy is in reach, and the rounds land on a chance below.

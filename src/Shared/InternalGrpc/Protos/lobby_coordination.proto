@@ -97,5 +97,9 @@ message FlashNewsBroadcast {
   // are overwritten by the parser and are not exposed here.
   uint32 list_value = 8;
 
+  // When not empty, the lobby writes the notice only to the clients signed in
+  // with one of these characters: a notice about one room is for its players.
+  repeated int32 character_identifiers = 9;
+
   reserved 3, 4;
 }

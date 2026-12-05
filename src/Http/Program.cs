@@ -2,6 +2,7 @@ using Mgo2Server.Http.Coordination;
 using Mgo2Server.Http.Discord;
 using Mgo2Server.Http.Endpoints;
 using Mgo2Server.Http.Endpoints.Public;
+using Mgo2Server.Http.Endpoints.Web;
 using Mgo2Server.Http.Errors;
 using Mgo2Server.Http.Middleware;
 using Mgo2Server.Http.Options;
@@ -107,6 +108,8 @@ builder.Services.AddSingleton<LobbyConnectionRegistryService>();
 builder.Services.AddSingleton<PlayerPresenceNotificationService>();
 builder.Services.AddSingleton<GameActivityNotificationService>();
 builder.Services.AddSingleton<FlashNewsDispatcherService>();
+builder.Services.AddSingleton<GameplayServerControlClientService>();
+builder.Services.AddSingleton<GameplayServerSettingsUpdateService>();
 
 // Discord is optional and only ever observes and relays: it is switched off by
 // configuration, and every failure of it is logged and absorbed by the service
@@ -199,6 +202,10 @@ app.MapScalarApiReference("/", reference =>
 });
 
 app.MapPublicEndpoints();
+
+// The web's routes: it signs its players in itself and calls these with a key
+// the two share, so they are left out of the published reference.
+app.MapWebEndpoints();
 app.MapGrpcService<LobbyCoordinationGrpcService>();
 
 // The API is where accounts are created, so it publishes the account total. The

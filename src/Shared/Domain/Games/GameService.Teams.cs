@@ -14,7 +14,7 @@ namespace Mgo2Server.Shared.Domain.Games;
 /// </summary>
 public sealed partial class GameService
 {
-    /// <summary>Returns the team slot of every player in a room, by character id.</summary>
+    /// <summary>Returns the team slot of every joined player in a room, by character id; bots are left out.</summary>
     /// <param name="gameIdentifier">Identifier of the room.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task<Dictionary<int, short>> GetPlayerTeamsAsync(
@@ -24,7 +24,7 @@ public sealed partial class GameService
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.GamePlayers
             .AsNoTracking()
-            .Where(player => player.GameIdentifier == gameIdentifier)
+            .Where(player => player.GameIdentifier == gameIdentifier && !player.IsBot)
             .ToDictionaryAsync(
                 player => player.CharacterIdentifier,
                 player => player.Team,
@@ -81,6 +81,7 @@ public sealed partial class GameService
         var others = await context.GamePlayers
             .AsNoTracking()
             .Where(player => player.GameIdentifier == gameIdentifier &&
+                !player.IsBot &&
                 player.CharacterIdentifier != characterIdentifier)
             .Select(player => player.Team)
             .ToListAsync(cancellationToken);

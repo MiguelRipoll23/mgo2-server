@@ -13,16 +13,17 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// meets its predecessor. A room that empties starts over at one.
 /// </para>
 /// <para>
-/// <b>The number is a wire byte, so the sequence stops at 255.</b> A bot's roster
-/// entry carries its number at <c>0x04</c>, <c>0x05</c>, <c>0x07</c> and in the low
-/// byte of its character id, and a number past <c>0xff</c> would truncate into
-/// those bytes — the entry would key on a bot it is not.
+/// <b>The names are <c>BOT-01</c> to <c>BOT-16</c> and nothing past them.</b> A
+/// room seats at most sixteen joiners beside its host, so sixteen names cover any
+/// population, and the same sixteen characters are reused by every match: a bot's
+/// character is a row created once per name (<see cref="BotCharacterService"/>),
+/// and the client does not mind one character standing in more than one room.
 /// </para>
 /// <para>
-/// <b>Uniqueness is still checked rather than assumed.</b> <see cref="Allocate"/>
-/// refuses a name that is active, which can only happen if a caller hands a name
-/// back wrongly, and that refusal is a bug made visible instead of a duplicate
-/// bot on the wire.
+/// <b>A name is never handed out twice in a room.</b> <see cref="TryAllocate"/>
+/// skips every active name and returns nothing once all sixteen are held, and
+/// <see cref="Retain"/> lets the population drop a name no seated bot holds, so a
+/// leaked name is reused rather than pushing the sequence past sixteen.
 /// </para>
 /// <para>
 /// The mechanism is centralized here rather than in a controller so that no bot
@@ -34,6 +35,9 @@ public sealed class BotIdentityService
 {
     /// <summary>Prefix every bot name starts with.</summary>
     public const string NamePrefix = "BOT-";
+
+    /// <summary>The highest bot number handed out: the names are BOT-01 to BOT-16.</summary>
+    public const int MaximumNumber = 16;
 
     private readonly Lock gate = new();
     private readonly HashSet<string> activeNames = [];
@@ -65,43 +69,39 @@ public sealed class BotIdentityService
     }
 
     /// <summary>
-    /// The next identity, as <c>BOT-</c> and the next number.
+    /// The next identity, as <c>BOT-</c> and the lowest free number.
     /// </summary>
-    /// <returns>A name no active bot holds.</returns>
-    /// <exception cref="InvalidOperationException">The next name is somehow active.</exception>
-    public BotIdentity Allocate()
+    /// <returns>A name no active bot holds, or <c>null</c> when all sixteen are held.</returns>
+    public BotIdentity? TryAllocate()
     {
         lock (gate)
         {
-            var number = NextFreeNumber();
-            var name = NameForNumber(number);
-            if (!activeNames.Add(name))
+            for (var number = 1; number <= MaximumNumber; number++)
             {
-                throw new InvalidOperationException(
-                    $"The bot name '{name}' is already active; a name is handed out once.");
+                var name = NameForNumber(number);
+                if (activeNames.Add(name))
+                {
+                    return new BotIdentity(name, number);
+                }
             }
 
-            return new BotIdentity(name, number);
+            return null;
         }
     }
 
     /// <summary>
-    /// The number the next bot takes: the lowest no active bot holds.
+    /// Releases every name no seated bot holds, so a name a path failed to hand
+    /// back is reused rather than pushing the next bot past <see cref="MaximumNumber"/>.
     /// </summary>
-    /// <returns>A number from 1 to 255 that no active bot's name carries.</returns>
-    /// <exception cref="InvalidOperationException">Every number of the byte is held.</exception>
-    private int NextFreeNumber()
+    /// <param name="seatedNames">Names of the bots the room seats now.</param>
+    public void Retain(IEnumerable<string> seatedNames)
     {
-        for (var number = 1; number <= byte.MaxValue; number++)
+        ArgumentNullException.ThrowIfNull(seatedNames);
+        var seated = seatedNames.ToHashSet(StringComparer.Ordinal);
+        lock (gate)
         {
-            if (!activeNames.Contains(NameForNumber(number)))
-            {
-                return number;
-            }
+            activeNames.RemoveWhere(name => !seated.Contains(name));
         }
-
-        throw new InvalidOperationException(
-            "Every bot number the roster entry can carry is held by an active bot.");
     }
 
     /// <summary>Starts the name sequence over for a room that has emptied.</summary>

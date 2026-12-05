@@ -17,8 +17,11 @@ public sealed class FlashNewsDispatcherService(
 {
     /// <summary>Sends an announcement to every connected lobby.</summary>
     /// <param name="announcement">Announcement to relay.</param>
+    /// <param name="characterIdentifiers">
+    /// When given, the only characters whose clients are written to; otherwise every client.
+    /// </param>
     /// <returns>Number of lobbies the announcement was queued for.</returns>
-    public int Dispatch(FlashNewsAnnouncement announcement)
+    public int Dispatch(FlashNewsAnnouncement announcement, IReadOnlyCollection<int>? characterIdentifiers = null)
     {
         var notice = announcement.NoticeCode;
         var isMaintenance = notice is FlashNewsNoticeCode.MaintenanceNotice
@@ -38,6 +41,11 @@ public sealed class FlashNewsDispatcherService(
                     : 0,
             },
         };
+
+        if (characterIdentifiers is { Count: > 0 })
+        {
+            message.FlashNews.CharacterIdentifiers.AddRange(characterIdentifiers);
+        }
 
         var recipients = registry.Broadcast(message);
 

@@ -7,21 +7,25 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Commands.Grpc;
 
 /// <summary>
-/// Answers the lobby's request to pause or resume this room's bots.
+/// Answers the control channel: the lobby's request to pause or resume this
+/// room's bots, and the HTTP API's word that this server's settings changed.
 /// </summary>
 /// <remarks>
-/// <b>The room identifier is the guard.</b> The control port is reachable by any
-/// process that can reach the host, so the request is applied only when it names
-/// the room this process is hosting. A lobby that read a stale room row, or a
-/// request aimed at another gameplay server, changes nothing.
+/// <b>Each request is checked against something this process owns.</b> The
+/// control port is reachable by any process that can reach the host, so a bot
+/// pause is applied only when it names the room this process hosts, and a
+/// settings change only when the database holds a revision this server did not
+/// start on (<see cref="DedicatedSettingsService.RequestRestartAsync"/>).
 /// </remarks>
 /// <param name="pause">The room's trigger gate.</param>
 /// <param name="match">This process's room, which owns the identifier to check.</param>
+/// <param name="dedicatedSettings">The settings this server started on.</param>
 /// <param name="logger">Logger of this service.</param>
-public sealed class BotPauseGrpcService(
+public sealed class GameplayControlGrpcService(
     BotPauseService pause,
     MatchService match,
-    ILogger<BotPauseGrpcService> logger) : GameplayControl.GameplayControlBase
+    DedicatedSettingsService dedicatedSettings,
+    ILogger<GameplayControlGrpcService> logger) : GameplayControl.GameplayControlBase
 {
     /// <inheritdoc />
     public override Task<SetBotsPausedResponse> SetBotsPaused(
@@ -59,5 +63,24 @@ public sealed class BotPauseGrpcService(
             Paused = pause.IsPaused,
             Detail = request.Paused ? "Bots paused." : "Bots resumed.",
         });
+    }
+
+    /// <inheritdoc />
+    public override async Task<ApplySettingsResponse> ApplySettings(
+        ApplySettingsRequest request,
+        ServerCallContext context)
+    {
+        var outcome = await dedicatedSettings.RequestRestartAsync(
+            request.AccountName,
+            request.Revision,
+            context.CancellationToken);
+
+        var response = new ApplySettingsResponse
+        {
+            Applied = outcome.Applied,
+            Detail = outcome.Detail,
+        };
+        response.PlayerCharacterIdentifiers.AddRange(outcome.PlayerCharacterIdentifiers);
+        return response;
     }
 }

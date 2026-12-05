@@ -1929,6 +1929,12 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("character_id");
 
+                    b.Property<bool>("IsBot")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_bot");
+
                     b.Property<DateTimeOffset>("JoinedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1969,6 +1975,68 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.HasIndex("CharacterIdentifier");
 
                     b.ToTable("game_rounds");
+                });
+
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.GameplayServerSettings", b =>
+                {
+                    b.Property<string>("AccountName")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("account_name");
+
+                    b.Property<string>("ControlAddress")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("")
+                        .HasColumnName("control_address");
+
+                    b.Property<int>("ControlPort")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("control_port");
+
+                    b.Property<string>("Defaults")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("defaults");
+
+                    b.Property<string>("Overrides")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("overrides");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("revision");
+
+                    b.Property<string>("RoomName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("")
+                        .HasColumnName("room_name");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("UpdatedByAccountIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by_account_id");
+
+                    b.HasKey("AccountName");
+
+                    b.ToTable("gameplay_server_settings");
                 });
 
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.HostReview", b =>

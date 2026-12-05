@@ -123,6 +123,15 @@ public sealed class GamePlayer
     [Column("joined_at")]
     public DateTimeOffset JoinedAt { get; set; }
 
+    /// <summary>
+    /// Whether the row is one of the gameplay server's own bots rather than a
+    /// joined player. A bot plays as a real character, so it is seated here like
+    /// anyone else, but nothing that counts or credits the room's players counts
+    /// it: a bot neither fills the room nor stops a dedicated host being idle.
+    /// </summary>
+    [Column("is_bot")]
+    public bool IsBot { get; set; }
+
     /// <summary>Room the player is in.</summary>
     [ForeignKey(nameof(GameIdentifier))]
     public Game? Game { get; set; }

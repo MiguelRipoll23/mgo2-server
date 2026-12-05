@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Domain.News;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
+using Mgo2Server.Shared.Tcp;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameLobbyServer.Coordination;
@@ -13,9 +14,11 @@ namespace Mgo2Server.GameLobbyServer.Coordination;
 /// </para>
 /// </summary>
 /// <param name="flashNewsService">Service that writes an announcement to this lobby's clients.</param>
+/// <param name="activeGameSessions">Sessions of this lobby, for a notice meant for some of them.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyCommandApplyService(
     FlashNewsService flashNewsService,
+    ActiveGameSessionsService activeGameSessions,
     ILogger<LobbyCommandApplyService> logger)
 {
     /// <summary>Applies one message the coordinator sent.</summary>
@@ -54,14 +57,28 @@ public sealed class LobbyCommandApplyService(
                     ? broadcast.ListValue << 16
                     : 0u;
 
-            var result = await flashNewsService.BroadcastAsync(
-                new FlashNewsAnnouncement(
-                    broadcast.Message,
-                    notice,
-                    (FlashNewsTextLength)(byte)broadcast.NoticeFlags,
-                    argumentA,
-                    argumentB),
-                cancellationToken);
+            var announcement = new FlashNewsAnnouncement(
+                broadcast.Message,
+                notice,
+                (FlashNewsTextLength)(byte)broadcast.NoticeFlags,
+                argumentA,
+                argumentB);
+
+            // A notice that names characters is for their clients alone, such as
+            // the players of the one room it is about.
+            FlashNewsBroadcastResult result;
+            if (broadcast.CharacterIdentifiers.Count > 0)
+            {
+                var characters = broadcast.CharacterIdentifiers.ToHashSet();
+                var sessions = activeGameSessions.List()
+                    .Where(session => session.CharacterIdentifier is { } character && characters.Contains(character))
+                    .ToList();
+                result = await flashNewsService.BroadcastToAsync(sessions, announcement, cancellationToken);
+            }
+            else
+            {
+                result = await flashNewsService.BroadcastAsync(announcement, cancellationToken);
+            }
 
             logger.LogInformation(
                 "Relayed flash news reached {Recipients} clients of this lobby",

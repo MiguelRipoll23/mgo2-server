@@ -40,7 +40,7 @@ public sealed class RolloutNoticeService(
 
     /// <summary>What the players of a draining lobby are told.</summary>
     public static readonly string Message =
-        "Server is being updated, if you get disconnected reconnect after a few minutes";
+        "A server update is rolling out, if you get disconnected wait a minute and log in again.";
 
     private volatile bool platformRequestedStop;
 

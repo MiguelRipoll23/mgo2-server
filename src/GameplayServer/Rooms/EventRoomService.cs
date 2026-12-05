@@ -129,20 +129,10 @@ public sealed class EventRoomService(
         short? botSide = null;
         var botCount = 0;
 
-        // A match against the bot team seats the players on side 1 and the bots on
-        // side 0. It is the side the lobby's own balancing gives a lone joiner, the
-        // host's row holding side 0, and the one side a live Survival client has
-        // gone on to its briefing from: placed on side 0 with the bots on 1, the
-        // client acknowledged the whole burst and abandoned the join ten seconds
-        // later without reporting its team (live Survival join, 2026-12-03
-        // 23:05:38). Two human teams keep the pairing's order.
-        var firstIsBots = IsBotTeam(first);
-        var secondIsBots = IsBotTeam(second);
-        var (firstSide, secondSide) = secondIsBots && !firstIsBots
-            ? ((short)1, (short)0)
-            : ((short)0, (short)1);
-
-        foreach (var (team, side) in new[] { (first, firstSide), (second, secondSide) })
+        // The client host seats a member of the first roster on side 0 and of the
+        // second on side 1, whichever of them is the bot team (P2P_AddChannelEntry,
+        // 0x26F290: +0x2C..+0x48 give 0, +0x64..+0x80 give 1).
+        foreach (var (team, side) in new[] { (first, (short)0), (second, (short)1) })
         {
             if (team is null)
             {

@@ -19,7 +19,7 @@ public sealed partial class GameService
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.GamePlayers
             .AsNoTracking()
-            .Where(player => player.GameIdentifier == gameIdentifier)
+            .Where(player => player.GameIdentifier == gameIdentifier && !player.IsBot)
             .ToDictionaryAsync(player => player.CharacterIdentifier, player => player.Ping, cancellationToken);
     }
 
@@ -100,7 +100,7 @@ public sealed partial class GameService
         await using var context = await CreateContextAsync(cancellationToken);
         var roster = await context.GamePlayers
             .AsNoTracking()
-            .Where(player => player.GameIdentifier == gameIdentifier)
+            .Where(player => player.GameIdentifier == gameIdentifier && !player.IsBot)
             .Select(player => player.CharacterIdentifier)
             .ToListAsync(cancellationToken);
 
