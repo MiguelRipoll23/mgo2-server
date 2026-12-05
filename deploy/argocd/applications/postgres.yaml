@@ -4,9 +4,11 @@
 # The database itself is not a workload in this cluster. It runs as a Docker
 # container on the node (deploy/postgres/compose.yaml), and this Application
 # carries only the selector-less Service and the EndpointSlice that point at
-# it. The container's entrypoint runs the migration bundle before it accepts a
-# connection, so the schema is applied there rather than by this sync; Argo no
-# longer has a readiness probe that could prove it.
+# it. The schema is applied by the PreSync Job in deploy/postgres/migrate-job.yaml,
+# which runs the migration bundle against the running database before this
+# Application, and therefore before any wave-2 workload, is synced. The
+# container's entrypoint still applies the bundle when it starts, so a node
+# that pulls a new image is migrated too.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
