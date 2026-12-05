@@ -110,6 +110,24 @@ public sealed class JoinReportHandler(
 
         var player = context.Remote.ToString();
         var reported = body[MatchStartBodiesUtils.JoinReportValueIndex];
+
+        // A report on the set the room has left, while its stage-end briefing waits
+        // on the sibling, is answered with its bare acknowledgement alone, as the
+        // reference answers the reports it does not take up (`0xd2de`, t+10.4 to
+        // t+14.5 of `rounded-ended-by-reaching-tickets-limit`). A publication or a
+        // payload on the left set is a stream the client is no longer reading.
+        if (matchStart.IsOutsideStageBriefing(context.Message.Type))
+        {
+            var bare = PeerAcknowledgementUtils.AcknowledgementOf(
+                context.Message,
+                (context.Message.Type & PeerAcknowledgementUtils.PayloadClassBit) != 0
+                    ? controlBytes.Next()
+                    : controlBytes.Current());
+            await context.Send(bare.Type, bare.Body, bare.Flags);
+            matchStart.OnJoinReport(context.Message.Type, player);
+            return;
+        }
+
         briefingStates.NoteJoinReport(player, reported);
 
         // The join state record the client sends in the same datagram as its report

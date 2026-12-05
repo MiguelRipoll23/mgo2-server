@@ -59,6 +59,10 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// Where the round's boxes stand, which the round's opening item-box events state;
 /// <c>null</c> on a stage that sets out none, whose groups carry the filler alone.
 /// </param>
+/// <param name="MembersChanged">
+/// Whether the room's members differ from the last frame's, which writes the
+/// member-list class of the rules pair ahead of its second.
+/// </param>
 public sealed record BeatFramePlan(
     int FrameIndex,
     MatchRecordGenerationUtils Generation,
@@ -70,7 +74,8 @@ public sealed record BeatFramePlan(
     IReadOnlyList<Rooms.LobbyTeamSlot> Members,
     bool WritesItemBoxes,
     byte[]? VitalsBody = null,
-    Match.ItemBoxPlacement? ItemBoxPlacement = null)
+    Match.ItemBoxPlacement? ItemBoxPlacement = null,
+    bool MembersChanged = false)
 {
     /// <summary>
     /// Which insertion this frame carries, decided from its index alone.
@@ -322,7 +327,38 @@ public sealed record BeatFramePlan(
                 ItemBoxPlacement)
             : null;
 
-        return MatchRecordFramesUtils.BeatFrame(
+        var frame = MatchRecordFramesUtils.BeatFrame(
             Generation, insertions, IncludeVitals, itemBoxes, Members, VitalsBody);
+        frame.RemoveAll(record => record.Type == Generation.RulesRoster && !RulesPairClassDue(record.FourthByte));
+        return frame;
     }
+
+    /// <summary>
+    /// Beat frames between two writes of one class of the rules pair: a second.
+    /// </summary>
+    public const int RulesPairPeriodFrames = 30;
+
+    /// <summary>
+    /// Frames the empty-list class trails the member-list class by: half a second.
+    /// </summary>
+    public const int RulesPairEmptyListPhaseFrames = 15;
+
+    /// <summary>
+    /// Whether this frame writes the rules pair's record of the given class.
+    /// </summary>
+    /// <remarks>
+    /// <b>Measured: once a second per class, in a briefing and in a round alike.</b>
+    /// <c>rounded-ended-by-reaching-tickets-limit</c>, <c>fix-spawn-point-midtown</c>
+    /// and <c>briefing-then-solo-game</c> write the member-list class 1.0 to 1.35
+    /// times a second — the extra being the list changing — and the empty-list class
+    /// 1.0 times, each about half a second off the other (t+120.166 class <c>01</c>,
+    /// t+120.750 class <c>00</c>). This host wrote both classes on every beat frame,
+    /// sixty records a second, the member list twenty-three bytes long in a full room.
+    /// </remarks>
+    /// <param name="recordClass">The record's class: member list or empty list.</param>
+    /// <returns><c>true</c> when the record rides this frame.</returns>
+    private bool RulesPairClassDue(byte recordClass) =>
+        recordClass == MatchRecordFramesUtils.RulesRosterMemberListClass
+            ? MembersChanged || FrameIndex % RulesPairPeriodFrames == 0
+            : FrameIndex % RulesPairPeriodFrames == RulesPairEmptyListPhaseFrames;
 }

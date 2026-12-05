@@ -21,6 +21,46 @@ public sealed partial class MatchStartRunService
         && !matchSettings.IsLastRoundOfGame(roundState.RoundNumber);
 
     /// <summary>
+    /// Whether a report arrived on the closed round's set while a stage-end briefing,
+    /// written under that round's sibling, still waits for its first report.
+    /// </summary>
+    /// <remarks>
+    /// <b>That report is not into the briefing.</b> It is the client re-sending a
+    /// report of the round it has left. Taken as the briefing's first, it wrote the
+    /// briefing's run under the played set while the countdown ran on the sibling,
+    /// and the briefing never appeared (live run of 2026-12-05 15:30:16: first report
+    /// <c>0x9ade</c>, countdown <c>0x1254</c>, run <c>0x1a54</c>). It is answered
+    /// with its bare acknowledgement and nothing else.
+    /// </remarks>
+    /// <param name="reportIdentifier">Identifier the report arrived on.</param>
+    /// <returns><c>true</c> when the report belongs to the set the room has left.</returns>
+    public bool IsOutsideStageBriefing(ushort reportIdentifier)
+    {
+        var payload = MatchRecordGenerationUtils.OfJoinReport(reportIdentifier).MatchStartPayload;
+        lock (gate)
+        {
+            return stageBriefingArmed
+                && stageBriefingGeneration is { } briefing
+                && briefing.MatchStartPayload != payload;
+        }
+    }
+
+    /// <summary>
+    /// The set an armed stage-end briefing is written under before any report has
+    /// named one, or <c>null</c> outside such a wait.
+    /// </summary>
+    public MatchRecordGenerationUtils? ArmedStageBriefingGeneration
+    {
+        get
+        {
+            lock (gate)
+            {
+                return stageBriefingArmed ? stageBriefingGeneration : null;
+            }
+        }
+    }
+
+    /// <summary>
     /// Begins the briefing a peer entering the room is shown, unless the room is
     /// inside a game that has not ended.
     /// </summary>

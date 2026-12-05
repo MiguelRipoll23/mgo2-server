@@ -133,21 +133,21 @@ public sealed partial class BotActorPublishService
                 publishVitals = false;
             }
 
-            // A beat's firing state stays what the simulation decided. Forcing it on
-            // every beat that carries a hit was tried and withdrawn: the working
-            // host writes 319 of its 744 damage records on frames where no slot
-            // shows the shot state at all (42%, `tools/beat_shot_check.py`), so a
-            // hit without a firing beat is not what tells the two hosts apart and a
-            // rule invented here would be a shape the reference never writes.
-            records.AddRange(BotActorRecordUtils.Build(
+            // A beat's firing state stays what the simulation decided: the working host
+            // writes 319 of its 744 damage records on frames where no slot shows the
+            // shot state at all (42%, `tools/beat_shot_check.py`), so forcing it on a
+            // hit's beat was withdrawn. The weapon pair and condition keep their second.
+            var block = BotActorRecordUtils.Build(
                 bot.SessionSlot,
                 generation,
                 advance.Body,
                 advance.Fired,
                 advance.Body.ShotThisBeat,
                 publishVitals,
-                PublishesState(advance.Body, now),
-                now));
+                PublishesState(advance.Body, now, allowCombat),
+                now);
+            var gearIdentifier = (ushort)(BotActorRecordUtils.StateIdentifierOf(generation, bot.SessionSlot) + 4);
+            records.AddRange(WithGearCadence(block, gearIdentifier, advance.Body, now));
 
             // A shot at a body that was already down is not a hit and carries no
             // record: the reference writes no damage on a corpse, and a word written

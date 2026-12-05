@@ -206,6 +206,11 @@ public sealed partial class MatchRecordService
                 || roundState.IsRoundEnding
                 || roundState.IsStageEnding;
 
+            var members = LiveMembers();
+            var membersKey = string.Join(',', members.Select(member => $"{member.Slot}:{member.Team}"));
+            var membersChanged = membersKey != beat.LastMembers;
+            beat.LastMembers = membersKey;
+
             var plan = new BeatFramePlan(
                 beat.FrameIndex,
                 generation,
@@ -214,10 +219,11 @@ public sealed partial class MatchRecordService
                 beat.BlobsWritten,
                 beat.ItemBoxSequence,
                 beat.ItemBoxStateSequence,
-                LiveMembers(),
+                members,
                 carriesItemBoxes,
                 beat.VitalsRepeats > 0 || beat.FrameIndex % VitalsPeriodFrames == 0 ? vitals : null,
-                RoundItemBoxes());
+                RoundItemBoxes(),
+                membersChanged);
 
             // The insertions' fourth bytes are taken inside the plan, from the
             // stream of the identifier each record travels under; what advances

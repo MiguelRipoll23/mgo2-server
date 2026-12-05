@@ -58,4 +58,10 @@ internal sealed class BeatCounters
     /// and after a death it wrote <c>00 fa</c> for the whole respawn delay.
     /// </summary>
     public int VitalsRepeats { get; set; }
+
+    /// <summary>
+    /// The room's members and sides as the last frame read them, so a change writes
+    /// the rules pair's member list ahead of its second.
+    /// </summary>
+    public string? LastMembers { get; set; }
 }

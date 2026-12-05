@@ -150,6 +150,18 @@ public sealed class BotBodyState
     public long NextStateMilliseconds { get; set; }
 
     /// <summary>
+    /// The weapon pair and condition bodies last written, so a change writes them
+    /// again before their second is out.
+    /// </summary>
+    public string LastPublishedGear { get; set; } = string.Empty;
+
+    /// <summary>
+    /// When the weapon pair and condition records may be written again, in monotonic
+    /// milliseconds (<c>BotActorPublishService.Cadence</c>).
+    /// </summary>
+    public long NextGearMilliseconds { get; set; }
+
+    /// <summary>
     /// The fight and the walk the bot is in: who it saw, its reaction, its patrol
     /// point, its side-step and its crouch (<see cref="BotTacticsState"/>).
     /// </summary>
