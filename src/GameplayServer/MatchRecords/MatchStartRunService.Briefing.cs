@@ -31,6 +31,12 @@ public sealed partial class MatchStartRunService
     private bool stageBriefingArmed;
 
     /// <summary>
+    /// The set an armed stage-end briefing is written under, the closed round's
+    /// sibling, or <c>null</c> when no stage-end briefing is waiting for its report.
+    /// </summary>
+    private MatchRecordGenerationUtils? stageBriefingGeneration;
+
+    /// <summary>
     /// When each peer's stage-end opening was published: the instant the peer's
     /// briefing screen is on the wire.
     /// </summary>
@@ -191,6 +197,7 @@ public sealed partial class MatchStartRunService
             }
 
             stageBriefingArmed = afterStageScreens;
+            stageBriefingGeneration = null;
             briefingNumber++;
             lastJoinReportIdentifier = null;
             briefingGeneration = null;
@@ -242,6 +249,13 @@ public sealed partial class MatchStartRunService
             // Continuing at the old count left the reloaded briefing without its
             // countdown and state block: the camera with no briefing screen.
             sequences.Forget(roundState.Generation.Sibling);
+            sequences.ForgetReports(roundState.Generation.Sibling);
+            sequences.ForgetReports(roundState.Generation);
+            lock (gate)
+            {
+                stageBriefingGeneration = roundState.Generation.Sibling;
+            }
+
             BeginBriefingClock(roundState.Generation.Sibling, restartStreams: true);
         }
 

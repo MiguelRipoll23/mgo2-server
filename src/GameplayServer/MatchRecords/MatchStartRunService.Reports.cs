@@ -155,6 +155,16 @@ public sealed partial class MatchStartRunService
             return false;
         }
 
+        if (IsOutsideStageBriefing(reportIdentifier))
+        {
+            logger.LogDebug(
+                "A report arrived on 0x{Identifier:x4} from {Reporter}, the set the closed round played "
+                + "under; the stage-end briefing waits for a report on its own set",
+                reportIdentifier,
+                reporter);
+            return false;
+        }
+
         int armed;
         bool first;
         bool stageArmed;

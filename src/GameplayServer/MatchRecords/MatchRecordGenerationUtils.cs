@@ -143,6 +143,10 @@ public sealed record MatchRecordGenerationUtils(
         .. Enumerable.Range(0x13, 5).Select(step => (ushort)(Operations + step)),
     ];
 
+    /// <summary>The streams a report into this set is answered on, which a client opens
+    /// at zero each time it enters the set (<see cref="MatchRecordSequenceService.ForgetReports"/>).</summary>
+    public IReadOnlyList<ushort> ReportStreams => [MatchStartPayload, ReadyState, RoomCount];
+
     /// <summary>
     /// The first round's set, as the capture's own first run and beat frames
     /// carry it.

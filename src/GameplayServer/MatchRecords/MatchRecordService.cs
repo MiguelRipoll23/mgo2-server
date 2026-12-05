@@ -263,6 +263,11 @@ public sealed partial class MatchRecordService(
         PeerContext context,
         IReadOnlyList<MatchRecordFramesUtils.RecordMessage> records)
     {
+        if (records.Count == 0)
+        {
+            return;
+        }
+
         if (context.SendRecords is { } sendRecords)
         {
             await sendRecords([.. records.Select(MatchRecordFramesUtils.ToUdpMessage)]);

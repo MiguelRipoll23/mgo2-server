@@ -234,6 +234,39 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     }
 
     /// <summary>
+    /// Drops the streams a set's reports are answered on, so the next entry into
+    /// that set answers its first report at <c>0x00</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The client opens these again every time it enters the set, and so must the
+    /// host.</b> The reference answers the stage-end briefing's report with
+    /// <c>0x1ade e0 02</c> at fourth byte <c>00</c> (t+211.359 of
+    /// <c>rounded-ended-by-reaching-tickets-limit</c>), though it had already
+    /// written <c>0x1ade</c> <c>00</c> in the first briefing (t+15.975). The live run
+    /// of 2026-12-05 15:28 answered round 2's report at <c>0x1ade/04</c>, the count
+    /// its first briefing had left; the client acknowledged it, never took it, and
+    /// re-sent its report every second for the rest of the game, where round 1's
+    /// report, answered at <c>0x12de/00</c>, was sent once.
+    /// </para>
+    /// <para>
+    /// <b>Called when the set is about to be entered and not while it is read.</b> A
+    /// round's close forgets its sibling's streams, because the next round or briefing
+    /// is entered there; the client is still on the closed round's set while its
+    /// screens run, and that set is left counting.
+    /// </para>
+    /// </remarks>
+    /// <param name="generation">Set whose report streams are forgotten.</param>
+    public void ForgetReports(MatchRecordGenerationUtils generation)
+    {
+        ArgumentNullException.ThrowIfNull(generation);
+        foreach (var identifier in generation.ReportStreams)
+        {
+            Forget(identifier);
+        }
+    }
+
+    /// <summary>
     /// Drops a stream's counter, because the room it belonged to has emptied.
     /// </summary>
     /// <remarks>

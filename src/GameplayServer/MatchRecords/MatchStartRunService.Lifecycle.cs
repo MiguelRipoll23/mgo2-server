@@ -100,6 +100,7 @@ public sealed partial class MatchStartRunService
             arrayEchoes.Clear();
             stageBriefingPending = false;
             stageBriefingNumber = 0;
+            stageBriefingGeneration = null;
             stageOpeningPublished.Clear();
         }
         entered.Clear();
@@ -186,12 +187,11 @@ public sealed partial class MatchStartRunService
         //
         // The ready set is rewritten between the rounds of one stage all the same:
         // the captures clear it at every round end and the round that follows opens
-        // from the reports of its own (`joined-when-red-team` publishes nothing
-        // between t+423 and t+450 but its countdown). A room that carried the set
-        // over opened the next round on a player who had not reported it, which is
-        // the same defect the stage end clears the set for
-        // (docs/protocol/MATCH_FLOW.md §5).
+        // from the reports of its own (`joined-when-red-team`, t+423 to t+450;
+        // docs/protocol/MATCH_FLOW.md §5). The set entered next answers its reports
+        // from 0x00 (MatchRecordSequenceService.ForgetReports).
         briefingStates.BeginNextBriefing();
+        sequences.ForgetReports(roundState.Generation.Sibling);
         lock (gate)
         {
             briefingDeparted.Clear();

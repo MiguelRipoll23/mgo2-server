@@ -35,17 +35,23 @@ public sealed partial class BotActorPublishService
     /// <param name="body">The actor whose state is due.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns><c>true</c> when the state record rides this beat.</returns>
-    private static bool PublishesState(BotBodyState body, long now)
+    private static bool PublishesState(BotBodyState body, long now, bool roundPlaying = true)
     {
         // **A hit's own beat is forced, not the whole flinch.** `NoteHit` zeroes
         // `NextStateMilliseconds`, so the blow's beat carries a state even though a
         // sleeping or stunned body otherwise keeps the reference's once-a-second
         // standing record: `sleep-by-sgmines` writes 25 states against 983 vitals
         // records for the same 24 seconds.
-        var acting = body.TargetSlot != BotBodyState.NoTarget
-            || body.HeldBySlot != BotBodyState.NoTarget
-            || body.ReloadUntilMilliseconds > now
-            || body.RecoverUntilMilliseconds > now;
+        //
+        // **The result screens hold no action.** `rounded-ended-by-reaching-tickets-limit`
+        // writes its actor's state once a second through them (`0x004d` class `01`,
+        // t+166 to t+204) and no acting form at all; this host kept a bot's target
+        // through the screens and wrote its acting state on all thirty beats a second.
+        var acting = roundPlaying
+            && (body.TargetSlot != BotBodyState.NoTarget
+                || body.HeldBySlot != BotBodyState.NoTarget
+                || body.ReloadUntilMilliseconds > now
+                || body.RecoverUntilMilliseconds > now);
         if (!acting && now < body.NextStateMilliseconds)
         {
             return false;
@@ -53,6 +59,52 @@ public sealed partial class BotActorPublishService
 
         body.NextStateMilliseconds = now + StateIntervalMilliseconds;
         return true;
+    }
+
+    /// <summary>
+    /// Interval between a bot's unchanged weapon pair and condition records.
+    /// </summary>
+    private const int GearIntervalMilliseconds = 1_000;
+
+    /// <summary>
+    /// Drops the weapon pair and condition records from a bot's block unless they
+    /// changed or their second is out.
+    /// </summary>
+    /// <remarks>
+    /// <b>Measured.</b> <c>rounded-ended-by-reaching-tickets-limit</c> writes its
+    /// actor's weapon pair (<c>0x0051</c> class <c>04</c>) 1.43 times a second and its
+    /// condition (class <c>06</c>) 1.12 times through a played round, and once a second
+    /// each through the result screens, against 30 a second for its position and
+    /// aim. This host wrote both on every beat for every bot: with fifteen bots, 900
+    /// records a second the reference has no counterpart for.
+    /// </remarks>
+    /// <param name="block">The bot's block as built.</param>
+    /// <param name="gearIdentifier">Identifier the two records travel under.</param>
+    /// <param name="body">The bot's body, which holds the cadence.</param>
+    /// <param name="now">Monotonic milliseconds.</param>
+    /// <returns>The block, with the two records only when they are due.</returns>
+    private static IReadOnlyList<UdpMessage> WithGearCadence(
+        IReadOnlyList<UdpMessage> block,
+        ushort gearIdentifier,
+        BotBodyState body,
+        long now)
+    {
+        static bool IsGear(UdpMessage record, ushort identifier) =>
+            record.Type == identifier
+            && record.Flags is BotActorRecordUtils.WeaponPairAttributeClass
+                or BotActorRecordUtils.ConditionAttributeClass;
+
+        var gear = string.Concat(block
+            .Where(record => IsGear(record, gearIdentifier))
+            .Select(record => Convert.ToHexString(record.Body)));
+        if (gear != body.LastPublishedGear || now >= body.NextGearMilliseconds)
+        {
+            body.LastPublishedGear = gear;
+            body.NextGearMilliseconds = now + GearIntervalMilliseconds;
+            return block;
+        }
+
+        return [.. block.Where(record => !IsGear(record, gearIdentifier))];
     }
 
     /// <summary>

@@ -242,11 +242,17 @@ public sealed partial class BriefingRoomPublishService(
     /// capture whose briefing appears, writes the pair as <c>0x0261</c> from t+4.7,
     /// which is the sibling's own <c>0x0a61</c>, so the set to write a briefing
     /// under is the report's and not the round's.
+    /// <para>
+    /// A stage-end briefing is written before any report into it, under the closed
+    /// round's sibling, so the round's own set is not its fallback: the live run of
+    /// 2026-12-05 15:30:19 wrote the count as <c>0x1a58</c> beside a countdown on
+    /// <c>0x1254</c>.
+    /// </para>
     /// </remarks>
     private MatchRecordGenerationUtils BriefingGeneration =>
         matchStart.LastJoinReportIdentifier is { } reported
             ? MatchRecordGenerationUtils.OfJoinReport(reported)
-            : roundState.Generation;
+            : matchStart.ArmedStageBriefingGeneration ?? roundState.Generation;
 
     /// <summary>
     /// Writes the room's lobby-slot array pair — the record a joining client
