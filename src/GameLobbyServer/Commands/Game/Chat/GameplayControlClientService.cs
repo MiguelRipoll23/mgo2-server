@@ -2,6 +2,7 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Mgo2Server.Shared.Domain.Games;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameLobbyServer.Commands.Game.Chat;
@@ -15,8 +16,8 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Chat;
 /// lobby does not keep a second map of gameplay containers: the game's
 /// <c>host_id</c> is the gameplay character, and the endpoint that character
 /// registered is the same public/private pair a joining client is handed. The
-/// control listener runs on the same port number as the host's UDP socket, over
-/// TCP, so no second port has to be registered.
+/// control listener's port is named from the host's UDP port
+/// (<see cref="GameplayControlPortUtils"/>), so no second port has to be registered.
 /// </para>
 /// <para>
 /// Both halves of the endpoint are tried: a lobby inside the same network can
@@ -52,7 +53,7 @@ public sealed class GameplayControlClientService(
             try
             {
                 using var channel = GrpcChannel.ForAddress(
-                    $"http://{candidate.Address}:{candidate.Port}");
+                    $"http://{candidate.Address}:{GameplayControlPortUtils.For(candidate.Port)}");
                 var client = new GameplayControl.GameplayControlClient(channel);
                 var response = await client.SetBotsPausedAsync(
                     new SetBotsPausedRequest

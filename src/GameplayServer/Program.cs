@@ -25,14 +25,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddServerLogging(builder.Configuration);
 
-// The control listener shares the gameplay port's number over TCP. The console
-// reaches the UDP socket on that port and never opens this one; the game lobby
-// is the only client, and it dials the host endpoint the room row already names.
-// HTTP/2 without TLS is enough: this is a server-to-server call on the private
-// network, and adding a certificate would replace one endpoint with two.
-var controlPort = int.TryParse(builder.Configuration["GAMEPLAY_SERVER_PORT"], out var configuredPort)
-    ? configuredPort
-    : PortConstants.GameplayServerPort;
+// The control listener has a TCP port of its own, named from the gameplay port.
+// It cannot reuse that number: the room that plays on the gate's port 5731 shares
+// it with the gate's TCP service, which forwards every call to the gate pod. The
+// game lobby and the HTTP API dial the port the host registers, and the console
+// never opens this one. HTTP/2 without TLS is enough: this is a server-to-server
+// call on the private network, and adding a certificate would replace one
+// endpoint with two.
+var controlPort = GameplayControlPortUtils.For(
+    int.TryParse(builder.Configuration["GAMEPLAY_SERVER_PORT"], out var configuredPort)
+        ? configuredPort
+        : PortConstants.GameplayServerPort);
 builder.WebHost.ConfigureKestrel(kestrel =>
     kestrel.ListenAnyIP(controlPort, listen => listen.Protocols = HttpProtocols.Http2));
 builder.Services.AddGrpc();
