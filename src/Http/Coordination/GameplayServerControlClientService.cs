@@ -1,5 +1,3 @@
-using Grpc.Core;
-using Grpc.Net.Client;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
 using Microsoft.Extensions.Logging;
 
@@ -15,73 +13,93 @@ public sealed record GameplayServerApplyResult(
     IReadOnlyList<int> PlayerCharacterIdentifiers);
 
 /// <summary>
-/// Reaches a dedicated gameplay server's control channel to have it restart on
-/// settings changed from the web once its room is empty.
+/// Sends a dedicated gameplay server the word that its settings changed, down
+/// the stream the server itself opened to the API.
 /// </summary>
-/// <remarks>
-/// The server stores the address and port of its control channel each time it
-/// starts, beside its settings, so the API dials what the server itself named.
-/// The channel is HTTP/2 without TLS on the private network, as the lobby's bot
-/// pause call is.
-/// </remarks>
+/// <param name="registry">Registry the servers' open streams are held in.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class GameplayServerControlClientService(
+    GameplayConnectionRegistryService registry,
     ILogger<GameplayServerControlClientService> logger)
 {
     /// <summary>How long the server is given to answer.</summary>
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(3);
 
     /// <summary>Asks a server to restart onto a settings revision once its room is empty.</summary>
-    /// <param name="address">Address of the server's control channel.</param>
-    /// <param name="port">Port of the server's control channel.</param>
     /// <param name="characterName">Character the server plays as, which names it.</param>
     /// <param name="revision">Revision that was saved.</param>
     /// <param name="cancellationToken">Token that cancels the call.</param>
     /// <returns>Whether the server will restart, and the players it waits for.</returns>
     public async Task<GameplayServerApplyResult> ApplySettingsAsync(
-        string address,
-        int port,
         string characterName,
         int revision,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(address) || port <= 0)
+        var connection = registry.Find(characterName);
+        if (connection is null)
         {
             return new GameplayServerApplyResult(
                 false,
-                "The server has not registered a control address; it applies the change when it next starts.",
+                "The server is not connected; it applies the change when it next starts.",
                 []);
         }
 
         try
         {
-            using var channel = GrpcChannel.ForAddress($"http://{address}:{port}");
-            var client = new GameplayControl.GameplayControlClient(channel);
-            var response = await client.ApplySettingsAsync(
-                new ApplySettingsRequest
-                {
-                    CharacterName = characterName,
-                    Revision = revision,
-                },
-                deadline: DateTime.UtcNow.Add(Deadline),
-                cancellationToken: cancellationToken);
+            var answer = connection.Send(new GameplayCommand
+            {
+                ApplySettings = new ApplySettingsRequest { CharacterName = characterName, Revision = revision },
+            });
+            var result = await answer.WaitAsync(Deadline, cancellationToken);
+            var response = result.SettingsApplied;
             return new GameplayServerApplyResult(
                 response.Applied,
                 response.Detail,
                 [.. response.PlayerCharacterIdentifiers]);
         }
-        catch (RpcException exception)
+        catch (Exception exception) when (exception is TimeoutException or TaskCanceledException)
         {
-            logger.LogWarning(
-                exception,
-                "Dedicated server {CharacterName} at {Address}:{Port} did not answer the settings change",
-                characterName,
-                address,
-                port);
+            logger.LogWarning(exception, "Dedicated server {CharacterName} did not answer the settings change", characterName);
             return new GameplayServerApplyResult(
                 false,
                 "The server did not answer; it applies the change when it next starts.",
                 []);
         }
+    }
+
+    /// <summary>
+    /// Asks the gameplay servers to pause or resume the bots of one room. The
+    /// lobby names the room and not the server, so every connected server is
+    /// asked and the one that hosts the room is the one that applies it.
+    /// </summary>
+    /// <param name="request">Room and state the lobby asked for.</param>
+    /// <param name="cancellationToken">Token that cancels the call.</param>
+    /// <returns>The answer of the server that hosts the room, or a refusal.</returns>
+    public async Task<SetBotsPausedResponse> SetBotsPausedAsync(
+        SetBotsPausedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var answers = registry.All
+            .Select(connection => connection.Send(new GameplayCommand { SetBotsPaused = request })
+                .WaitAsync(Deadline, cancellationToken))
+            .ToList();
+
+        foreach (var answer in answers)
+        {
+            try
+            {
+                var response = (await answer).BotsPaused;
+                if (response.Applied)
+                {
+                    return response;
+                }
+            }
+            catch (Exception exception) when (exception is TimeoutException or TaskCanceledException)
+            {
+                logger.LogDebug(exception, "A gameplay server did not answer the bot pause");
+            }
+        }
+
+        return new SetBotsPausedResponse { Detail = "The room is not hosted by a connected gameplay server." };
     }
 }

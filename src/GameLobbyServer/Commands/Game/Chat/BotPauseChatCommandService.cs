@@ -15,7 +15,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Chat;
 /// <para>
 /// <b>The command is addressed by the sender's own room.</b> The session's
 /// <see cref="TcpSession.GameIdentifier"/> is the room the line was typed in, and
-/// only that room's host is asked. A player in another room cannot pause these
+/// only that room's host applies it. A player in another room cannot pause these
 /// bots, and the gameplay host checks the identifier again before applying it.
 /// </para>
 /// <para>
@@ -26,8 +26,8 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Chat;
 /// silently did nothing.
 /// </para>
 /// </remarks>
-/// <param name="gameService">Service the room and its host endpoint are read from.</param>
-/// <param name="control">Client of the gameplay host's control RPC.</param>
+/// <param name="gameService">Service the room is read from.</param>
+/// <param name="control">Client of the coordination endpoint that relays the pause.</param>
 /// <param name="sessionHelper">Helper used to write the confirmation.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BotPauseChatCommandService(
@@ -123,21 +123,7 @@ public sealed class BotPauseChatCommandService(
             return;
         }
 
-        var endpoint = await gameService.GetConnectionInformationAsync(
-            room.HostIdentifier,
-            cancellationToken);
-        if (endpoint is null)
-        {
-            logger.LogDebug(
-                "Room {GameIdentifier}: bot pause refused because host {HostIdentifier} has no registered endpoint",
-                gameIdentifier,
-                room.HostIdentifier);
-            await ReplyAsync(session, characterIdentifier, UnreachableMessage, cancellationToken);
-            return;
-        }
-
         var result = await control.SetBotsPausedAsync(
-            endpoint,
             gameIdentifier,
             paused,
             cancellationToken);

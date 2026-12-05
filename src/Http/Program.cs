@@ -105,6 +105,7 @@ builder.Services.AddSingleton<RankingResponseService>();
 builder.Services.AddGrpc();
 builder.Services.AddSingleton<LobbyPresenceService>();
 builder.Services.AddSingleton<LobbyConnectionRegistryService>();
+builder.Services.AddSingleton<GameplayConnectionRegistryService>();
 builder.Services.AddSingleton<PlayerPresenceNotificationService>();
 builder.Services.AddSingleton<GameActivityNotificationService>();
 builder.Services.AddSingleton<FlashNewsDispatcherService>();
@@ -207,6 +208,7 @@ app.MapPublicEndpoints();
 // the two share, so they are left out of the published reference.
 app.MapWebEndpoints();
 app.MapGrpcService<LobbyCoordinationGrpcService>();
+app.MapGrpcService<GameplayCoordinationGrpcService>();
 
 // The API is where accounts are created, so it publishes the account total. The
 // provider is built here because the API is the only entry point that starts

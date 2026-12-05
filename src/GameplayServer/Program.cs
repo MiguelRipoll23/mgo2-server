@@ -13,29 +13,14 @@ using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Telemetry;
 using Mgo2Server.Shared.Udp;
 using Mgo2Server.Shared.Utils;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = Host.CreateApplicationBuilder(args);
 
 builder.Logging.AddServerLogging(builder.Configuration);
-
-// The control listener shares the gameplay port's number over TCP. The console
-// reaches the UDP socket on that port and never opens this one; the game lobby
-// is the only client, and it dials the host endpoint the room row already names.
-// HTTP/2 without TLS is enough: this is a server-to-server call on the private
-// network, and adding a certificate would replace one endpoint with two.
-var controlPort = int.TryParse(builder.Configuration["GAMEPLAY_SERVER_PORT"], out var configuredPort)
-    ? configuredPort
-    : PortConstants.GameplayServerPort;
-builder.WebHost.ConfigureKestrel(kestrel =>
-    kestrel.ListenAnyIP(controlPort, listen => listen.Protocols = HttpProtocols.Http2));
-builder.Services.AddGrpc();
 
 builder.Services.AddServerServices(builder.Configuration);
 
@@ -49,6 +34,7 @@ builder.Services.AddSingleton<AccountService>();
 builder.Services.AddSingleton<MatchService>();
 builder.Services.AddSingleton<MatchSettingsService>();
 builder.Services.AddSingleton<DedicatedSettingsService>();
+builder.Services.AddSingleton<GameplayCoordinationClientService>();
 builder.Services.AddSingleton<RoomRosterService>();
 builder.Services.AddSingleton<LobbySlotService>();
 builder.Services.AddSingleton<EventRoomService>();
@@ -130,7 +116,6 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingCaptureRul
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BombRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleEngineService>();
-builder.Services.AddSingleton<GameplayControlGrpcService>();
 builder.Services.AddSingleton<PeerCommandRegistry>();
 // The peer command handlers are registered beside the types their messages are
 // bound to, so a handler cannot be mapped without being resolvable.
@@ -152,7 +137,7 @@ MatchSettingsUtils.Validate(options);
 // The settings players changed from the web are applied before any service reads
 // the room's settings, and only when they pass the same validation.
 var dedicatedSettings = app.Services.GetRequiredService<DedicatedSettingsService>();
-await dedicatedSettings.ApplyAsync(options, controlPort, MatchSettingsUtils.Validate, CancellationToken.None);
+await dedicatedSettings.ApplyAsync(options, MatchSettingsUtils.Validate, CancellationToken.None);
 
 // The bots are configured the way the room is: a value that names no policy stops
 // the process before a peer is answered, rather than a room that silently holds
@@ -186,7 +171,6 @@ logger.LogInformation(
 
 var registry = app.Services.GetRequiredService<PeerCommandRegistry>();
 PeerCommandHandlerRegistration.RegisterCommandHandlers(registry);
-app.MapGrpcService<GameplayControlGrpcService>();
 
 var GameplayServer = app.Services.GetRequiredService<GameplayServerService>();
 
@@ -202,15 +186,16 @@ using var cancellation = new CancellationTokenSource();
 // process is gone the moment the signal lands, taking the match with it.
 using var stopSignals = ShutdownSignalUtils.OnStopRequested(cancellation.Cancel, logger);
 
-// The control listener starts before the room so a lobby that finds the room in
-// the database can reach it immediately; the room identifier check still refuses
-// a command until the room itself exists.
 await app.StartAsync(cancellation.Token);
 
-// A change from the web ends this process: the HTTP API calls the control
-// channel once the notice is out, and the deployment starts it again on the new
-// settings.
+// A change from the web ends this process: the HTTP API sends it down the stream
+// this server opened once the notice is out, and the deployment starts it again
+// on the new settings.
 dedicatedSettings.OnRestart(cancellation.Cancel);
+
+// The stream the HTTP API reaches this server by; this server dials it.
+var coordination = app.Services.GetRequiredService<GameplayCoordinationClientService>()
+    .RunAsync(cancellation.Token);
 
 try
 {
@@ -222,7 +207,9 @@ catch (OperationCanceledException)
 }
 finally
 {
+    await cancellation.CancelAsync();
+    await coordination.ContinueWith(_ => { }, TaskScheduler.Default);
     await GameplayServer.DisposeAsync();
     await app.StopAsync();
-    await app.DisposeAsync();
+    app.Dispose();
 }

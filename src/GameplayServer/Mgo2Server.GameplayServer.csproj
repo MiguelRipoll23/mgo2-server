@@ -7,9 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The server half of the lobby-to-gameplay control channel. The contract
-         itself comes with the shared assembly. -->
-    <PackageReference Include="Grpc.AspNetCore" Version="2.84.0" />
+    <!-- The client of the stream to the HTTP API. The contract comes with the shared
+         assembly. -->
+    <PackageReference Include="Grpc.Net.Client" Version="2.84.0" />
   </ItemGroup>
 
   <ItemGroup>
