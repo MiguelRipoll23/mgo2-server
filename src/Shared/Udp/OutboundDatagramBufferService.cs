@@ -37,8 +37,10 @@ public static class OutboundDatagramBufferService
     /// <summary>
     /// Capacity of the queue a peer files a session's received records in until its game
     /// reads them: <c>0x578</c>, the receive buffer <c>receive_p2p_datagrams</c>
-    /// (<c>0x2620d8</c>) hands to <c>recvfrom</c>. The figure is an inference
-    /// (<c>StreamRetransmitService.WindowCapacityBytes</c> states what it rests on).
+    /// (<c>0x2620d8</c>) hands to <c>recvfrom</c>. The figure is an inference, and a
+    /// conservative one: an RPCS3 dump of 2026-12-05 reads the received-record queue's own
+    /// capacity word (session <c>+0x3c</c>) as <c>0x2000</c>, so a datagram bounded by it costs
+    /// the peer far less than the queue holds.
     /// </summary>
     public const int PeerQueueCapacityBytes = 0x578;
 

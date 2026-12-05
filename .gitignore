@@ -30,3 +30,6 @@ certs/*
 _scratch/
 tmpout/
 *.dmp
+
+# RPCS3 guest memory dumps (scripts/inspect-game-memory.py and friends)
+.dumps/
