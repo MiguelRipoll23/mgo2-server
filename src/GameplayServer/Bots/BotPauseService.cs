@@ -14,7 +14,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <para>
 /// <b>The room is this process's room.</b> A gameplay server hosts one room, so
 /// one flag is the room's whole state. The lobby still names the room it is
-/// asking about, and <see cref="Mgo2Server.GameplayServer.Commands.Grpc.GameplayControlGrpcService"/>
+/// asking about, and <see cref="Mgo2Server.GameplayServer.Commands.Grpc.GameplayCoordinationClientService"/>
 /// checks that name before setting this, so a command for another room is refused rather
 /// than applied here.
 /// </para>

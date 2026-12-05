@@ -21,7 +21,7 @@ public sealed record DedicatedRestartOutcome(bool Applied, string Detail, IReadO
 /// <b>The settings are applied once, before anything reads them.</b> The room's
 /// rotation, timers and limits are read into the services that write the room as
 /// they are built, so a change is taken by starting over: the HTTP API saves the
-/// change and calls this server's control channel; the server stops once no player
+/// change and sends it down the stream this server opened to it; the server stops once no player
 /// is left in its room, its deployment starts it again, and the new process
 /// applies the change here.
 /// </para>
@@ -38,18 +38,15 @@ public sealed record DedicatedRestartOutcome(bool Applied, string Detail, IReadO
 /// web.
 /// </para>
 /// <para>
-/// <b>The control call only asks; the database decides.</b> The control port is
-/// reachable by anything on the network, so a restart is taken only when the
+/// <b>The command only asks; the database decides.</b> A restart is taken only when the
 /// stored revision has moved past the one this server started on.
 /// </para>
 /// </remarks>
 /// <param name="settings">The gameplay servers domain's settings service.</param>
-/// <param name="hostIdentity">This host's identity, which names the address the API dials.</param>
 /// <param name="roster">This room's roster, which says who is still playing.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class DedicatedSettingsService(
     GameplayServerSettingsService settings,
-    HostIdentityService hostIdentity,
     RoomRosterService roster,
     ILogger<DedicatedSettingsService> logger)
 {
@@ -66,18 +63,16 @@ public sealed class DedicatedSettingsService(
     private bool restartScheduled;
 
     /// <summary>
-    /// Stores the deployment's settings and this server's control endpoint, and
+    /// Stores the deployment's settings and
     /// applies the web's changes onto the options, keeping the deployment's when
     /// the changes do not validate.
     /// </summary>
     /// <param name="options">This instance's options, written in place.</param>
-    /// <param name="controlPort">Port the control channel listens on.</param>
     /// <param name="validate">The check the room's settings must pass.</param>
     /// <param name="cancellationToken">Token that cancels the reads.</param>
     /// <returns>A task that completes once the settings are applied.</returns>
     public async Task ApplyAsync(
         ServerOptions options,
-        int controlPort,
         Action<ServerOptions> validate,
         CancellationToken cancellationToken)
     {
@@ -94,8 +89,8 @@ public sealed class DedicatedSettingsService(
                     options.GameplayServerCharacterName,
                     options.GameplayServerRoomName,
                     defaults,
-                    hostIdentity.PrivateAddress,
-                    controlPort),
+                    string.Empty,
+                    0),
                 cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

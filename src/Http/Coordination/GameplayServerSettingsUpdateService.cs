@@ -67,8 +67,6 @@ public sealed class GameplayServerSettingsUpdateService(
         }
 
         var result = await control.ApplySettingsAsync(
-            change.ControlAddress,
-            change.ControlPort,
             change.CharacterName,
             change.Revision,
             cancellationToken);

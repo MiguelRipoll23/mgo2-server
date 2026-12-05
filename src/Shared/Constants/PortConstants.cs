@@ -38,12 +38,4 @@ public static class PortConstants
 
     /// <summary>Default port of the dedicated UDP gameplay host.</summary>
     public const int GameplayServerPort = 5731;
-
-    /// <summary>
-    /// Distance between a dedicated host's UDP game port and the TCP port of its
-    /// control channel. The control channel cannot share the game port's number:
-    /// on the node that number is also the TCP port of the gate, whose service
-    /// forwards it to the gate pod, so a call to it never reaches the host.
-    /// </summary>
-    public const int GameplayControlPortOffset = 1000;
 }

@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package mgo2.gameplay.v1;
+
+option csharp_namespace = "Mgo2Server.Shared.InternalGrpc.Contracts";
+
+// The channel between the HTTP API and the dedicated gameplay servers. It is
+// hosted by the HTTP API, and every other server connects to it: a gameplay
+// server never listens for a call and the API never dials one. The gameplay
+// server opens one stream and keeps it, the API pushes commands down it, and the
+// server answers each one up the same stream.
+service GameplayCoordination {
+  // Opened by a gameplay server. It sends its registration first, then the
+  // result of every command the API sends down.
+  rpc Connect(stream GameplayEvent) returns (stream GameplayCommand);
+
+  // Called by a gameplay lobby for the room its player is in. The API hands the
+  // request to the gameplay servers it is connected to, and the one that hosts
+  // the room answers: the lobby knows the room, the API knows the servers.
+  rpc SetBotsPaused(SetBotsPausedRequest) returns (SetBotsPausedResponse);
+}
+
+// Everything a gameplay server reports to the API.
+message GameplayEvent {
+  oneof event {
+    GameplayRegistration registration = 1;
+    GameplayCommandResult result = 2;
+  }
+}
+
+// First message of every stream: the character the server plays as, which
+// names it for the settings the web saves.
+message GameplayRegistration {
+  string character_name = 1;
+}
+
+// The answer to one command, matched to it by its correlation identifier.
+message GameplayCommandResult {
+  int64 correlation_identifier = 1;
+  oneof result {
+    ApplySettingsResponse settings_applied = 2;
+    SetBotsPausedResponse bots_paused = 3;
+  }
+}
+
+// Everything the API asks of a gameplay server.
+message GameplayCommand {
+  int64 correlation_identifier = 1;
+  oneof command {
+    ApplySettingsRequest apply_settings = 2;
+    SetBotsPausedRequest set_bots_paused = 3;
+  }
+}
+
+// A lobby asking one gameplay room to hold or release every bot's trigger.
+message SetBotsPausedRequest {
+  int32 game_identifier = 1;
+  bool paused = 2;
+}
+
+// Whether the request reached the room it named.
+message SetBotsPausedResponse {
+  bool applied = 1;
+  bool paused = 2;
+  string detail = 3;
+}
+
+// A changed settings revision for the server that plays as character_name.
+// The server reads the revision back from the database before it acts, so a
+// request alone cannot restart it.
+message ApplySettingsRequest {
+  string character_name = 1;
+  int32 revision = 2;
+}
+
+// Whether the server took the change, and who has to leave before it restarts.
+message ApplySettingsResponse {
+  bool applied = 1;
+  string detail = 2;
+  // Characters of the players in the room now; the restart waits for all of
+  // them to leave, and the HTTP API tells only them. Empty when the room holds
+  // no player and the server restarts straight away.
+  repeated int32 player_character_identifiers = 3;
+}
