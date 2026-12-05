@@ -227,7 +227,11 @@ against the running database, over the `DATABASE_CONNECTION_STRING` of
 wave-2 workloads wait for that wave, so a release's schema is in place before any
 of its pods start. The database does not restart for a schema change, and a sync
 with no new migration is a no-op. The postgres pipeline pins the Job's image
-beside `compose.yaml`, to the commit that built the bundle.
+beside `compose.yaml`, to the commit that built the bundle, and moves the
+`mgo2.dev/migration-bundle` annotation of the database Service with it: Argo
+starts a sync only when a tracked resource differs, and a hook is not one, so
+without the annotation a new bundle would leave the Application Synced and the
+Job would never run.
 
 The image's entrypoint still applies the bundle when the container starts, so a
 node that pulls a new database image is migrated as well. That pull is only
