@@ -94,7 +94,10 @@ because they carry environment-specific values that do not belong in git:
 - the `mgo2-secrets` Secret, which every deployment and the migration Job take
   their whole environment from. Its `DATABASE_CONNECTION_STRING` names the
   database by its Service (`Host=mgo2-postgres;Port=5432;...`), which is what
-  pointed at the external instance before this folder had a database in it;
+  pointed at the external instance before this folder had a database in it.
+  Its `WEB_SERVICE_KEY` is the key the web (altmgo) sends to the HTTP API's
+  `/web/...` routes, which let players change the dedicated servers' game
+  settings; without it those routes answer 503;
 - the `mgo2-postgres` Secret, which the database container alone reads:
   `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` for the server itself,
   and a `DATABASE_CONNECTION_STRING` naming `localhost`, because that is the

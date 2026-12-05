@@ -170,6 +170,7 @@ public sealed partial class GameService
                  WHERE lobby.subtype_id IN ({LobbySubtypeConstants.BasicTraining},
                          {LobbySubtypeConstants.CombatTraining})
                      AND player.game_id = {gameIdentifier}
+                     AND NOT player.is_bot
                      AND ({characterIdentifier} = 0
                          OR player.character_id = {characterIdentifier})
                  ON CONFLICT (character_id) DO UPDATE SET
@@ -235,7 +236,7 @@ public sealed partial class GameService
         await using var context = await CreateContextAsync(cancellationToken);
         var players = await context.GamePlayers
             .AsNoTracking()
-            .Where(player => player.GameIdentifier == gameIdentifier)
+            .Where(player => player.GameIdentifier == gameIdentifier && !player.IsBot)
             .Select(player => player.CharacterIdentifier)
             .ToListAsync(cancellationToken);
 
@@ -251,6 +252,6 @@ public sealed partial class GameService
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.GamePlayers
             .AsNoTracking()
-            .CountAsync(player => player.GameIdentifier == gameIdentifier, cancellationToken);
+            .CountAsync(player => player.GameIdentifier == gameIdentifier && !player.IsBot, cancellationToken);
     }
 }

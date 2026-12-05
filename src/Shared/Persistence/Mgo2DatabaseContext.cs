@@ -12,6 +12,9 @@ namespace Mgo2Server.Shared.Persistence;
 public sealed class Mgo2DatabaseContext(DbContextOptions<Mgo2DatabaseContext> options)
     : DbContext(options)
 {
+    /// <summary>The game settings of each dedicated gameplay server.</summary>
+    public DbSet<GameplayServerSettings> GameplayServerSettings => Set<GameplayServerSettings>();
+
     /// <summary>Accounts.</summary>
     public DbSet<Account> Accounts => Set<Account>();
 

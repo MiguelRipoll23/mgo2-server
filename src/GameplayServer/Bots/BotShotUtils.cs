@@ -37,13 +37,51 @@ public static class BotShotUtils
     private static readonly int[] HitDamages = [56, 56, 56, 56, 56, 56, 56, 34, 34, 34];
 
     /// <summary>
-    /// How far the point a hit lands on sits from the victim's own position along
-    /// <c>x</c> and <c>z</c>, in stage units. Every one of the reference's bot hits lands
-    /// a hundred wire tenths short of its victim on both axes — a victim at
-    /// <c>(1755, 117, 213)</c> is hit at <c>(1655, 157, 113)</c> — and the shooter's state
-    /// record names that same point.
+    /// How far short of its victim a hit lands, in stage units, along the line from
+    /// the shooter.
     /// </summary>
-    public const float ImpactOffset = 1000f;
+    /// <remarks>
+    /// <para>
+    /// <b>Measured on the working server's captures.</b> Over the 324 bot hits of
+    /// <c>working-server-log</c> and <c>working-server-4-sessions</c> the impact lies
+    /// on the line from shooter to victim - a median of 3 and 28 tenths to the side -
+    /// and 20 and 39 tenths short of the victim along it. The hit's closing bearing,
+    /// the shooter's position heading and its state record's aim point all face that
+    /// impact, within a few degrees.
+    /// </para>
+    /// <para>
+    /// The damage record names its victim one slot below the slot its position
+    /// record rides under; read against the wrong slot, every impact had seemed to
+    /// sit a hundred tenths off on both axes, and a fixed <c>(-1000, -1000)</c> put
+    /// the aim point to one side of the shooter: close up the bot was drawn aiming
+    /// well wide of the player its hit killed.
+    /// </para>
+    /// </remarks>
+    public const float ImpactShortfall = 300f;
+
+    /// <summary>
+    /// The stage <c>x</c> and <c>z</c> a shot at a point lands on: short of the point
+    /// by <see cref="ImpactShortfall"/>, towards the shooter, and never past half the
+    /// distance between them.
+    /// </summary>
+    /// <param name="shooterX">Shooter's <c>x</c>.</param>
+    /// <param name="shooterZ">Shooter's <c>z</c>.</param>
+    /// <param name="targetX">Aimed-at <c>x</c>.</param>
+    /// <param name="targetZ">Aimed-at <c>z</c>.</param>
+    /// <returns>The impact's <c>x</c> and <c>z</c>.</returns>
+    public static (float X, float Z) ImpactPoint(float shooterX, float shooterZ, float targetX, float targetZ)
+    {
+        var deltaX = shooterX - targetX;
+        var deltaZ = shooterZ - targetZ;
+        var distance = MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ));
+        if (distance < 1f)
+        {
+            return (targetX, targetZ);
+        }
+
+        var shortfall = MathF.Min(ImpactShortfall, distance / 2f);
+        return (targetX + (deltaX / distance * shortfall), targetZ + (deltaZ / distance * shortfall));
+    }
 
     /// <summary>
     /// Height an ordinary hit lands at above the victim's position: forty wire tenths on
@@ -138,9 +176,8 @@ public static class BotShotUtils
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(target);
 
-        var impactX = target.X - ImpactOffset;
+        var (impactX, impactZ) = ImpactPoint(body.X, body.Z, target.X, target.Z);
         var impactY = target.Y + ImpactHeightOf(target.Stance, headshot);
-        var impactZ = target.Z - ImpactOffset;
         var deltaX = impactX - body.X;
         var deltaZ = impactZ - body.Z;
         var distance = MathF.Max(1f, MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ)));

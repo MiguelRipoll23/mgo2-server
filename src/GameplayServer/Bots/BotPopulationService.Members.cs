@@ -229,6 +229,7 @@ public sealed partial class BotPopulationService
         EventRoomLineup? lineup,
         CancellationToken cancellationToken)
     {
+        identities.Retain(Bots.Select(bot => bot.Name));
         while (Bots.Count < target)
         {
             var botSides = Bots
@@ -247,7 +248,17 @@ public sealed partial class BotPopulationService
                 return;
             }
 
-            var identity = identities.Allocate();
+            var identity = identities.TryAllocate();
+            if (identity is null)
+            {
+                logger.LogWarning(
+                    "Every bot name up to {BotName} is seated, so the room holds {BotCount} of {TargetCount} bot(s)",
+                    BotIdentityService.NameForNumber(BotIdentityService.MaximumNumber),
+                    Bots.Count,
+                    target);
+                return;
+            }
+
             int characterIdentifier;
             try
             {

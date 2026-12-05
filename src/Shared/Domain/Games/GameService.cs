@@ -92,7 +92,7 @@ public sealed partial class GameService(
     {
         await using var context = await CreateContextAsync(cancellationToken);
         return await StillPublished(context.Games.AsNoTracking())
-            .Include(game => game.Players)
+            .Include(game => game.Players.Where(player => !player.IsBot))
             .Where(game => game.LobbyIdentifier == lobbyIdentifier)
             .ToListAsync(cancellationToken);
     }
@@ -112,7 +112,7 @@ public sealed partial class GameService(
     {
         await using var context = await CreateContextAsync(cancellationToken);
         return await StillPublished(context.Games.AsNoTracking())
-            .Include(game => game.Players)
+            .Include(game => game.Players.Where(player => !player.IsBot))
             .ToListAsync(cancellationToken);
     }
 
@@ -275,7 +275,7 @@ public sealed partial class GameService(
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.GamePlayers
             .AsNoTracking()
-            .Where(player => player.CharacterIdentifier == characterIdentifier)
+            .Where(player => player.CharacterIdentifier == characterIdentifier && !player.IsBot)
             .Join(
                 context.Games,
                 player => player.GameIdentifier,

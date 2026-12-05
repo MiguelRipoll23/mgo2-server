@@ -1,0 +1,223 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Mgo2Server.Shared.Options;
+
+namespace Mgo2Server.Shared.Domain.GameplayServers;
+
+/// <summary>One setting the web may change, as the web describes it.</summary>
+/// <param name="Name">Name the setting is stored under.</param>
+/// <param name="Kind">One of <c>text</c>, <c>number</c> or <c>flag</c>.</param>
+/// <param name="Minimum">Lowest value of a number setting.</param>
+/// <param name="Maximum">Highest value of a number setting.</param>
+public sealed record GameplayServerSettingDescription(string Name, string Kind, int? Minimum, int? Maximum);
+
+/// <summary>
+/// The game settings of a dedicated gameplay server that the web may change: each
+/// one's stored name, how it is read off and written onto the server's options,
+/// and the range a stored value is held to.
+/// </summary>
+/// <remarks>
+/// The stored names are the ones the web writes. A value of the wrong kind, or a
+/// name that is none of these, is skipped rather than refused: the stored object is
+/// written by another program, and a server that refused to start over one bad
+/// value would be a room nobody can play in.
+/// </remarks>
+public static class GameplayServerSettingsUtils
+{
+    /// <summary>How one setting is stored and applied.</summary>
+    /// <param name="Name">Name the setting is stored under.</param>
+    /// <param name="Read">Reads the setting off the options, as its stored value.</param>
+    /// <param name="Write">Writes a stored value onto the options; false when the value is not of its kind.</param>
+    /// <param name="Description">How the web describes the setting.</param>
+    private sealed record Setting(
+        string Name,
+        Func<ServerOptions, JsonNode> Read,
+        Func<ServerOptions, JsonNode, bool> Write,
+        GameplayServerSettingDescription Description);
+
+    /// <summary>The longest text a text setting holds.</summary>
+    private const int MaximumTextLength = 1024;
+
+    private static readonly Setting[] Settings =
+    [
+        Text("rotation", options => options.GameplayServerRotation, (options, value) => options.GameplayServerRotation = value),
+        Text("ruleTimers", options => options.GameplayServerRuleTimers, (options, value) => options.GameplayServerRuleTimers = value),
+        Number("maxPlayers", 2, 16, options => options.GameplayServerMaxPlayers, (options, value) => options.GameplayServerMaxPlayers = value),
+        Number("briefingMinutes", 1, 10, options => options.GameplayServerBriefingMinutes, (options, value) => options.GameplayServerBriefingMinutes = value),
+        Number("hostStance", 0, 3, options => options.GameplayServerHostStance, (options, value) => options.GameplayServerHostStance = value),
+        Number("teamKillKick", 0, 10, options => options.GameplayServerTeamKillKick, (options, value) => options.GameplayServerTeamKillKick = value),
+        Number("levelLimitBase", 1, 30, options => options.GameplayServerLevelLimitBase, (options, value) => options.GameplayServerLevelLimitBase = value),
+        Number("levelLimitTolerance", 0, 10, options => options.GameplayServerLevelLimitTolerance, (options, value) => options.GameplayServerLevelLimitTolerance = value),
+        Number("deathmatchRounds", 1, 9, options => options.GameplayServerDeathmatchRounds, (options, value) => options.GameplayServerDeathmatchRounds = value),
+        Number("deathmatchTickets", 1, 999, options => options.GameplayServerDeathmatchTickets, (options, value) => options.GameplayServerDeathmatchTickets = value),
+        Number("stealthDeathmatchRounds", 1, 9, options => options.GameplayServerStealthDeathmatchRounds, (options, value) => options.GameplayServerStealthDeathmatchRounds = value),
+        Number("sneakingCaptureRounds", 1, 9, options => options.GameplayServerSneakingCaptureRounds, (options, value) => options.GameplayServerSneakingCaptureRounds = value),
+        Number("raceRounds", 1, 9, options => options.GameplayServerRaceRounds, (options, value) => options.GameplayServerRaceRounds = value),
+        Number("sneakingDogTags", 1, 10, options => options.GameplayServerSneakingDogTags, (options, value) => options.GameplayServerSneakingDogTags = value),
+        Number("snakeDefeats", 1, 10, options => options.GameplayServerSnakeDefeats, (options, value) => options.GameplayServerSnakeDefeats = value),
+        Number("checkpoints", 1, 10, options => options.GameplayServerCheckpoints, (options, value) => options.GameplayServerCheckpoints = value),
+        Number("minuteLimitMinutes", 1, 30, options => options.GameplayServerMinuteLimitMinutes, (options, value) => options.GameplayServerMinuteLimitMinutes = value),
+        Flag("friendlyFire", options => options.GameplayServerFriendlyFire, (options, value) => options.GameplayServerFriendlyFire = value),
+        Flag("autoAssignTeams", options => options.GameplayServerAutoAssignTeams, (options, value) => options.GameplayServerAutoAssignTeams = value),
+        Flag("levelLimitEnabled", options => options.GameplayServerLevelLimitEnabled, (options, value) => options.GameplayServerLevelLimitEnabled = value),
+        Flag("captureExtraTime", options => options.GameplayServerCaptureExtraTime, (options, value) => options.GameplayServerCaptureExtraTime = value),
+        Flag("uniqueCharacters", options => options.GameplayServerUniqueCharacters, (options, value) => options.GameplayServerUniqueCharacters = value),
+    ];
+
+    /// <summary>The settings as they stand on the options, as a stored JSON object.</summary>
+    /// <param name="options">Options to read.</param>
+    /// <returns>The JSON object, compact.</returns>
+    public static string Snapshot(ServerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var snapshot = new JsonObject();
+        foreach (var setting in Settings)
+        {
+            snapshot[setting.Name] = setting.Read(options);
+        }
+
+        return snapshot.ToJsonString();
+    }
+
+    /// <summary>
+    /// Writes a stored JSON object of settings onto the options, skipping any name
+    /// that is no setting and any value that is not of its setting's kind.
+    /// </summary>
+    /// <param name="options">Options to write onto.</param>
+    /// <param name="stored">Stored JSON object.</param>
+    /// <returns>Names of the settings that were written.</returns>
+    public static IReadOnlyList<string> Apply(ServerOptions options, string stored)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (string.IsNullOrWhiteSpace(stored)
+            || JsonNode.Parse(stored) is not JsonObject values)
+        {
+            return [];
+        }
+
+        var applied = new List<string>();
+        foreach (var setting in Settings)
+        {
+            if (values[setting.Name] is { } value && setting.Write(options, value))
+            {
+                applied.Add(setting.Name);
+            }
+        }
+
+        return applied;
+    }
+
+    /// <summary>Every setting the web may change, in the order it shows them.</summary>
+    public static IReadOnlyList<GameplayServerSettingDescription> Describe() =>
+        [.. Settings.Select(setting => setting.Description)];
+
+    /// <summary>
+    /// Checks overrides the web sent, keeping each one only when it names a setting
+    /// and is of its kind and in its range.
+    /// </summary>
+    /// <param name="overrides">Setting name to value; a null value clears the override.</param>
+    /// <param name="issues">One line per value that was refused.</param>
+    /// <returns>The overrides to store, as a compact JSON object.</returns>
+    public static string Normalize(JsonObject overrides, out IReadOnlyList<string> issues)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+        var refused = new List<string>();
+        var stored = new JsonObject();
+        var known = Settings.ToDictionary(setting => setting.Name, StringComparer.Ordinal);
+
+        foreach (var (name, value) in overrides)
+        {
+            if (!known.TryGetValue(name, out var setting))
+            {
+                refused.Add($"{name} is not a setting.");
+                continue;
+            }
+
+            if (value is null)
+            {
+                continue;
+            }
+
+            if (Refusal(setting.Description, value) is { } reason)
+            {
+                refused.Add($"{name} {reason}.");
+                continue;
+            }
+
+            stored[name] = value.DeepClone();
+        }
+
+        issues = refused;
+        return stored.ToJsonString();
+    }
+
+    private static string? Refusal(GameplayServerSettingDescription description, JsonNode value)
+    {
+        var kind = value.GetValueKind();
+        return description.Kind switch
+        {
+            "text" when kind != JsonValueKind.String => "must be text",
+            "text" when value.GetValue<string>().Trim() is not { Length: > 0 and <= MaximumTextLength } =>
+                $"must be 1 to {MaximumTextLength} characters",
+            "number" when kind != JsonValueKind.Number || !value.AsValue().TryGetValue<int>(out _) => "must be a whole number",
+            "number" when value.GetValue<int>() < description.Minimum || value.GetValue<int>() > description.Maximum =>
+                $"must be between {description.Minimum} and {description.Maximum}",
+            "flag" when kind is not (JsonValueKind.True or JsonValueKind.False) => "must be true or false",
+            _ => null,
+        };
+    }
+
+    private static Setting Text(string name, Func<ServerOptions, string> read, Action<ServerOptions, string> write) =>
+        new(
+            name,
+            options => JsonValue.Create(read(options)),
+            (options, value) =>
+            {
+                if (value.GetValueKind() != JsonValueKind.String
+                    || value.GetValue<string>() is not { Length: > 0 and <= MaximumTextLength } text)
+                {
+                    return false;
+                }
+
+                write(options, text.Trim());
+                return true;
+            },
+            new GameplayServerSettingDescription(name, "text", null, null));
+
+    private static Setting Number(
+        string name,
+        int minimum,
+        int maximum,
+        Func<ServerOptions, int> read,
+        Action<ServerOptions, int> write) =>
+        new(
+            name,
+            options => JsonValue.Create(read(options)),
+            (options, value) =>
+            {
+                if (value.GetValueKind() != JsonValueKind.Number || !value.AsValue().TryGetValue<int>(out var number))
+                {
+                    return false;
+                }
+
+                write(options, Math.Clamp(number, minimum, maximum));
+                return true;
+            },
+            new GameplayServerSettingDescription(name, "number", minimum, maximum));
+
+    private static Setting Flag(string name, Func<ServerOptions, bool> read, Action<ServerOptions, bool> write) =>
+        new(
+            name,
+            options => JsonValue.Create(read(options)),
+            (options, value) =>
+            {
+                if (value.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    return false;
+                }
+
+                write(options, value.GetValue<bool>());
+                return true;
+            },
+            new GameplayServerSettingDescription(name, "flag", null, null));
+}

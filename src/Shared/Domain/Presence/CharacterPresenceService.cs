@@ -329,7 +329,7 @@ public sealed class CharacterPresenceService(IDbContextFactory<Mgo2DatabaseConte
 
         var rooms = await context.GamePlayers
             .AsNoTracking()
-            .Where(player => identifiers.Contains(player.CharacterIdentifier))
+            .Where(player => identifiers.Contains(player.CharacterIdentifier) && !player.IsBot)
             .Join(
                 context.Games,
                 player => player.GameIdentifier,

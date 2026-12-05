@@ -48,6 +48,7 @@ builder.Services.AddSingleton<HostIdentityService>();
 builder.Services.AddSingleton<AccountService>();
 builder.Services.AddSingleton<MatchService>();
 builder.Services.AddSingleton<MatchSettingsService>();
+builder.Services.AddSingleton<DedicatedSettingsService>();
 builder.Services.AddSingleton<RoomRosterService>();
 builder.Services.AddSingleton<LobbySlotService>();
 builder.Services.AddSingleton<EventRoomService>();
@@ -129,7 +130,7 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingCaptureRul
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BombRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleEngineService>();
-builder.Services.AddSingleton<BotPauseGrpcService>();
+builder.Services.AddSingleton<GameplayControlGrpcService>();
 builder.Services.AddSingleton<PeerCommandRegistry>();
 // The peer command handlers are registered beside the types their messages are
 // bound to, so a handler cannot be mapped without being resolvable.
@@ -147,6 +148,11 @@ var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Gam
 // Both are refused here, before a peer is answered, rather than by a round that
 // never opens: a named fault, in a process that has served nothing yet.
 MatchSettingsUtils.Validate(options);
+
+// The settings players changed from the web are applied before any service reads
+// the room's settings, and only when they pass the same validation.
+var dedicatedSettings = app.Services.GetRequiredService<DedicatedSettingsService>();
+await dedicatedSettings.ApplyAsync(options, controlPort, MatchSettingsUtils.Validate, CancellationToken.None);
 
 // The bots are configured the way the room is: a value that names no policy stops
 // the process before a peer is answered, rather than a room that silently holds
@@ -180,7 +186,7 @@ logger.LogInformation(
 
 var registry = app.Services.GetRequiredService<PeerCommandRegistry>();
 PeerCommandHandlerRegistration.RegisterCommandHandlers(registry);
-app.MapGrpcService<BotPauseGrpcService>();
+app.MapGrpcService<GameplayControlGrpcService>();
 
 var GameplayServer = app.Services.GetRequiredService<GameplayServerService>();
 
@@ -200,6 +206,11 @@ using var stopSignals = ShutdownSignalUtils.OnStopRequested(cancellation.Cancel,
 // the database can reach it immediately; the room identifier check still refuses
 // a command until the room itself exists.
 await app.StartAsync(cancellation.Token);
+
+// A change from the web ends this process: the HTTP API calls the control
+// channel once the notice is out, and the deployment starts it again on the new
+// settings.
+dedicatedSettings.OnRestart(cancellation.Cancel);
 
 try
 {
