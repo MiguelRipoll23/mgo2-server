@@ -121,21 +121,37 @@ public sealed class LobbyCommandApplyService(
         CancellationToken cancellationToken)
     {
         var line = new ChatRequest(ChatPayloadBuilder.PublicChannelDigit, message);
-        foreach (var session in sessions)
+        await Task.WhenAll(sessions.Select(session => WriteChatLinesAsync(session, line, cancellationToken)));
+    }
+
+    /// <summary>
+    /// Writes the lines of one notice to one session, a pause apart. The client keeps
+    /// the line to display in a single slot it empties as it draws, so a line that
+    /// arrives before the last was drawn replaces it and the notice loses its end.
+    /// </summary>
+    /// <param name="session">Session of the player the notice names.</param>
+    /// <param name="line">Notice to write.</param>
+    /// <param name="cancellationToken">Token that cancels the writes.</param>
+    private async Task WriteChatLinesAsync(TcpSession session, ChatRequest line, CancellationToken cancellationToken)
+    {
+        if (session.CharacterIdentifier is not { } character)
         {
-            if (session.CharacterIdentifier is not { } character)
+            return;
+        }
+
+        var first = true;
+        foreach (var payload in ChatPayloadBuilder.BuildServerReplies(character, line))
+        {
+            if (!first)
             {
-                continue;
+                await Task.Delay(ChatLineInterval, cancellationToken);
             }
 
-            foreach (var payload in ChatPayloadBuilder.BuildServerReplies(character, line))
-            {
-                await sessionHelper.SendPacketAsync(
-                    session,
-                    CommandConstants.SendChatResult,
-                    payload,
-                    cancellationToken);
-            }
+            first = false;
+            await sessionHelper.SendPacketAsync(session, CommandConstants.SendChatResult, payload, cancellationToken);
         }
     }
+
+    /// <summary>Time the client is given to draw one chat line before the next arrives.</summary>
+    private static readonly TimeSpan ChatLineInterval = TimeSpan.FromSeconds(1.5);
 }

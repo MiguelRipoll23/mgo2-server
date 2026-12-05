@@ -36,11 +36,9 @@ public sealed class GameplayServerSettingsUpdateService(
     ILogger<GameplayServerSettingsUpdateService> logger)
 {
     /// <summary>The notice the players of a changed server's room are sent.</summary>
-    /// <param name="roomName">Room the server publishes.</param>
-    /// <returns>The ticker text.</returns>
-    public static string MessageFor(string roomName) =>
-        $"A settings update for {(roomName.Length > 0 ? roomName : "this room")} is pending. "
-        + "It will be applied once all players leave the room.";
+    /// <remarks>It names no room: the players read it inside the game it is about.</remarks>
+    public const string PendingNotice =
+        "Settings update pending for this game. It will apply once all players leave.";
 
     /// <summary>Saves, announces and applies a change.</summary>
     /// <param name="characterName">Character the server plays as, which names it.</param>
@@ -74,7 +72,7 @@ public sealed class GameplayServerSettingsUpdateService(
         var players = result.Applied ? result.PlayerCharacterIdentifiers : [];
         if (players.Count > 0)
         {
-            flashNews.Dispatch(MessageFor(change.RoomName), players);
+            flashNews.Dispatch(PendingNotice, players);
         }
 
         logger.LogInformation(

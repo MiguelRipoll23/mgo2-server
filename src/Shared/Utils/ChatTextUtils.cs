@@ -13,7 +13,7 @@ namespace Mgo2Server.Shared.Utils;
 public static class ChatTextUtils
 {
     /// <summary>Longest message the client's chat line draws.</summary>
-    public const int VisibleLineWidth = 58;
+    public const int VisibleLineWidth = 44;
 
     /// <summary>
     /// Breaks server-authored chat text into the messages to send, one per line
