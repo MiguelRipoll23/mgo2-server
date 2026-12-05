@@ -10,11 +10,11 @@ namespace Mgo2Server.Shared.Persistence.Entities;
 [Table("gameplay_server_settings")]
 public sealed class GameplayServerSettings
 {
-    /// <summary>Account the gameplay server logs in with, which names the instance.</summary>
+    /// <summary>Character the gameplay server plays as, which names the instance: the hosts share one account, and each has a character of its own.</summary>
     [Key]
-    [Column("account_name")]
+    [Column("character_name")]
     [MaxLength(32)]
-    public required string AccountName { get; set; }
+    public required string CharacterName { get; set; }
 
     /// <summary>Name of the room the server publishes, for the notice and the web.</summary>
     [Column("room_name")]

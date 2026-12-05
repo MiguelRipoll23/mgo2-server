@@ -34,14 +34,14 @@ public sealed class GameplayServerControlClientService(
     /// <summary>Asks a server to restart onto a settings revision once its room is empty.</summary>
     /// <param name="address">Address of the server's control channel.</param>
     /// <param name="port">Port of the server's control channel.</param>
-    /// <param name="accountName">Account naming the server.</param>
+    /// <param name="characterName">Character the server plays as, which names it.</param>
     /// <param name="revision">Revision that was saved.</param>
     /// <param name="cancellationToken">Token that cancels the call.</param>
     /// <returns>Whether the server will restart, and the players it waits for.</returns>
     public async Task<GameplayServerApplyResult> ApplySettingsAsync(
         string address,
         int port,
-        string accountName,
+        string characterName,
         int revision,
         CancellationToken cancellationToken)
     {
@@ -60,7 +60,7 @@ public sealed class GameplayServerControlClientService(
             var response = await client.ApplySettingsAsync(
                 new ApplySettingsRequest
                 {
-                    AccountName = accountName,
+                    CharacterName = characterName,
                     Revision = revision,
                 },
                 deadline: DateTime.UtcNow.Add(Deadline),
@@ -74,8 +74,8 @@ public sealed class GameplayServerControlClientService(
         {
             logger.LogWarning(
                 exception,
-                "Dedicated server {AccountName} at {Address}:{Port} did not answer the settings change",
-                accountName,
+                "Dedicated server {CharacterName} at {Address}:{Port} did not answer the settings change",
+                characterName,
                 address,
                 port);
             return new GameplayServerApplyResult(

@@ -4,7 +4,7 @@ using Mgo2Server.Shared.Domain.GameplayServers;
 namespace Mgo2Server.Http.Contracts;
 
 /// <summary>One dedicated server's settings, as the web shows them.</summary>
-/// <param name="AccountName">Account naming the server, which the update route takes.</param>
+/// <param name="CharacterName">Character the server plays as, which the update route takes.</param>
 /// <param name="RoomName">Room the server publishes.</param>
 /// <param name="Defaults">The deployment's settings, by name.</param>
 /// <param name="Overrides">The settings changed from the web, by name.</param>
@@ -12,7 +12,7 @@ namespace Mgo2Server.Http.Contracts;
 /// <param name="UpdatedByAccountIdentifier">Account that last changed them, if any.</param>
 /// <param name="UpdatedAt">When they were last changed, if ever.</param>
 public sealed record GameplayServerSettingsContract(
-    string AccountName,
+    string CharacterName,
     string RoomName,
     JsonNode? Defaults,
     JsonNode? Overrides,

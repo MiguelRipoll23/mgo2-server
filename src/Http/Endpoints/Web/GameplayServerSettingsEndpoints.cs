@@ -21,7 +21,7 @@ internal static class GameplayServerSettingsEndpoints
             .ExcludeFromDescription();
 
         servers.MapGet("/", ListAsync);
-        servers.MapPut("/{accountName}/settings", UpdateAsync).DisableAntiforgery();
+        servers.MapPut("/{characterName}/settings", UpdateAsync).DisableAntiforgery();
     }
 
     private static async Task<IResult> ListAsync(
@@ -32,7 +32,7 @@ internal static class GameplayServerSettingsEndpoints
         return Results.Json(new GameplayServerSettingsListContract(
             GameplayServerSettingsUtils.Describe(),
             [.. servers.Select(server => new GameplayServerSettingsContract(
-                server.AccountName,
+                server.CharacterName,
                 server.RoomName,
                 JsonNode.Parse(server.Defaults),
                 JsonNode.Parse(server.Overrides),
@@ -42,7 +42,7 @@ internal static class GameplayServerSettingsEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(
-        string accountName,
+        string characterName,
         GameplayServerSettingsUpdateRequest request,
         GameplayServerSettingsUpdateService updates,
         CancellationToken cancellationToken)
@@ -52,7 +52,7 @@ internal static class GameplayServerSettingsEndpoints
             return RequestBodyValidation.Reject("accountIdentifier and overrides are required");
         }
 
-        var outcome = await updates.UpdateAsync(accountName, request.AccountIdentifier, request.Overrides, cancellationToken);
+        var outcome = await updates.UpdateAsync(characterName, request.AccountIdentifier, request.Overrides, cancellationToken);
         if (!outcome.Found)
         {
             return Results.NotFound();

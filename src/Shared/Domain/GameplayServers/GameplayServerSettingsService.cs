@@ -4,13 +4,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Mgo2Server.Shared.Domain.GameplayServers;
 
 /// <summary>What a gameplay server stores about itself when it starts.</summary>
-/// <param name="AccountName">Account the server logs in with, which names it.</param>
+/// <param name="CharacterName">Character the server plays as, which names it.</param>
 /// <param name="RoomName">Room the server publishes.</param>
 /// <param name="Defaults">The deployment's settings, as a stored JSON object.</param>
 /// <param name="ControlAddress">Address its control channel listens on.</param>
 /// <param name="ControlPort">Port its control channel listens on.</param>
 public sealed record GameplayServerRegistration(
-    string AccountName,
+    string CharacterName,
     string RoomName,
     string Defaults,
     string ControlAddress,
@@ -22,7 +22,7 @@ public sealed record GameplayServerRegistration(
 public sealed record GameplayServerStartSettings(string Overrides, int Revision);
 
 /// <summary>One dedicated server's settings as the web shows them.</summary>
-/// <param name="AccountName">Account naming the server.</param>
+/// <param name="CharacterName">Character the server plays as, which names it.</param>
 /// <param name="RoomName">Room the server publishes.</param>
 /// <param name="Defaults">The deployment's settings, as a stored JSON object.</param>
 /// <param name="Overrides">The settings changed from the web, as a stored JSON object.</param>
@@ -30,7 +30,7 @@ public sealed record GameplayServerStartSettings(string Overrides, int Revision)
 /// <param name="UpdatedByAccountIdentifier">Account that last changed them, if any.</param>
 /// <param name="UpdatedAt">When they were last changed, if ever.</param>
 public sealed record GameplayServerSettingsSummary(
-    string AccountName,
+    string CharacterName,
     string RoomName,
     string Defaults,
     string Overrides,
@@ -39,13 +39,13 @@ public sealed record GameplayServerSettingsSummary(
     DateTimeOffset? UpdatedAt);
 
 /// <summary>A saved change, with what is needed to announce it and reach the server.</summary>
-/// <param name="AccountName">Account naming the server.</param>
+/// <param name="CharacterName">Character the server plays as, which names it.</param>
 /// <param name="RoomName">Room the server publishes.</param>
 /// <param name="Revision">Revision the change raised the settings to.</param>
 /// <param name="ControlAddress">Address the server's control channel listens on.</param>
 /// <param name="ControlPort">Port the server's control channel listens on.</param>
 public sealed record GameplayServerSettingsChange(
-    string AccountName,
+    string CharacterName,
     string RoomName,
     int Revision,
     string ControlAddress,
@@ -77,17 +77,17 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(registration);
-        ArgumentException.ThrowIfNullOrWhiteSpace(registration.AccountName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(registration.CharacterName);
 
         await using var context = await CreateContextAsync(cancellationToken);
         await context.Database.ExecuteSqlAsync(
             $"""
              INSERT INTO gameplay_server_settings
-                 (account_name, room_name, defaults, control_address, control_port)
+                 (character_name, room_name, defaults, control_address, control_port)
              VALUES
-                 ({registration.AccountName}, {registration.RoomName}, CAST({registration.Defaults} AS jsonb),
+                 ({registration.CharacterName}, {registration.RoomName}, CAST({registration.Defaults} AS jsonb),
                   {registration.ControlAddress}, {registration.ControlPort})
-             ON CONFLICT (account_name) DO UPDATE
+             ON CONFLICT (character_name) DO UPDATE
              SET room_name = EXCLUDED.room_name,
                  defaults = EXCLUDED.defaults,
                  control_address = EXCLUDED.control_address,
@@ -97,19 +97,19 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
 
         var row = await context.GameplayServerSettings
             .AsNoTracking()
-            .FirstAsync(settings => settings.AccountName == registration.AccountName, cancellationToken);
+            .FirstAsync(settings => settings.CharacterName == registration.CharacterName, cancellationToken);
         return new GameplayServerStartSettings(row.Overrides, row.Revision);
     }
 
     /// <summary>The current revision of a server's settings, or null when it has no row.</summary>
-    /// <param name="accountName">Account naming the server.</param>
+    /// <param name="characterName">Character the server plays as, which names it.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    public async Task<int?> FindRevisionAsync(string accountName, CancellationToken cancellationToken = default)
+    public async Task<int?> FindRevisionAsync(string characterName, CancellationToken cancellationToken = default)
     {
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.GameplayServerSettings
             .AsNoTracking()
-            .Where(settings => settings.AccountName == accountName)
+            .Where(settings => settings.CharacterName == characterName)
             .Select(settings => (int?)settings.Revision)
             .FirstOrDefaultAsync(cancellationToken);
     }
@@ -122,9 +122,9 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
         return await context.GameplayServerSettings
             .AsNoTracking()
             .OrderBy(settings => settings.RoomName)
-            .ThenBy(settings => settings.AccountName)
+            .ThenBy(settings => settings.CharacterName)
             .Select(settings => new GameplayServerSettingsSummary(
-                settings.AccountName,
+                settings.CharacterName,
                 settings.RoomName,
                 settings.Defaults,
                 settings.Overrides,
@@ -137,13 +137,13 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
     /// <summary>
     /// Replaces a server's overrides and raises its revision.
     /// </summary>
-    /// <param name="accountName">Account naming the server.</param>
+    /// <param name="characterName">Character the server plays as, which names it.</param>
     /// <param name="overrides">The new overrides, as a stored JSON object.</param>
     /// <param name="accountIdentifier">Account of the player who made the change.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>The saved change, or null when no such server has started.</returns>
     public async Task<GameplayServerSettingsChange?> SaveOverridesAsync(
-        string accountName,
+        string characterName,
         string overrides,
         int accountIdentifier,
         CancellationToken cancellationToken = default)
@@ -152,7 +152,7 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
         // One statement raises the revision, so two saves at once still yield two revisions.
         var updatedAt = DateTimeOffset.UtcNow;
         var changed = await context.GameplayServerSettings
-            .Where(settings => settings.AccountName == accountName)
+            .Where(settings => settings.CharacterName == characterName)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(settings => settings.Overrides, overrides)
@@ -167,9 +167,9 @@ public sealed class GameplayServerSettingsService(IDbContextFactory<Mgo2Database
 
         var row = await context.GameplayServerSettings
             .AsNoTracking()
-            .FirstAsync(settings => settings.AccountName == accountName, cancellationToken);
+            .FirstAsync(settings => settings.CharacterName == characterName, cancellationToken);
         return new GameplayServerSettingsChange(
-            row.AccountName,
+            row.CharacterName,
             row.RoomName,
             row.Revision,
             row.ControlAddress,
