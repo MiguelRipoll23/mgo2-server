@@ -120,6 +120,9 @@ would have been a guess is left as `FUN_`.
 | `0x26b778` | `P2P_SendRecord` | the sender: builds the queued entry on its stack from the descriptor — handle word at `+0`, the `u16` at `+4`, the size from the cursor at `+6`, state `1` at `+9`, and **the fourth wire byte at `+10` from the descriptor's `+0xb`** — then refuses the write that would leave `writes − acked == 0xff`, advances `+0xb`, and hands the entry to the gate. The sequence byte is stamped in this call (`lbz r9,0xb(r31)` / `stb r9,0x7a(r1)` before `stb r11,0xb(r31)`) |
 | `0x26b2b0` | `P2P_SetRecordHeaderField` | writes one field of a record header; called with field `0` and value `3` where a channel is first registered |
 | `0x2692c0` | `P2P_MessageIdentifier` | the record's 16-bit identifier, class bits included |
+| `0x288820` | `P2P_RosterChannel_OpenAndSendProfile` | state 0 of the roster channel: adds channel `0x17`, registers its record, builds the `02 …` player profile (name, the 23-byte block, up to five optional bytes, the used entries of a 127-slot halfword table, two strings) and sends it, then moves to state 1 with a 60-tick wait |
+| `0x288160` | `P2P_RosterChannel_TickLobbySlotEchoFor` | states 1–3 of that channel: state 1 sends `0a` and waits 10 ticks; state 3, once operation field 0 is neither `0` nor `7`, sends `82 <slot>` and `84`, marks the player entry `0xfe` and moves to state 4 |
+| `0x288540` | `P2P_RosterChannel_TickLobbySlotEcho` | the same tick on the singleton channel |
 | `0x2692e0` | `P2P_MessageBodyLength` | the record's body length |
 | `0x261600` | `P2P_SessionTickNumber` | the session's tick number, `*(singleton + 8)`; `decode_p2p_datagram` times a record only while it is under `200` |
 | `0x26c9e0` | `P2P_ReadTimeBaseInto` | writes the current `TBLr` time base into the word it is handed |

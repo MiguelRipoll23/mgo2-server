@@ -162,23 +162,27 @@ public sealed partial class StreamRetransmitService
     /// this code.
     /// </para>
     /// <para>
-    /// <b>The number itself is not in the code.</b> A word scan of the data segment finds no
-    /// queue-sized value an instruction refers to, so the capacity is laid out with the buffer
-    /// the image gives the queue. <c>0x578</c> (1 400) is that size: it is what
-    /// <c>receive_p2p_datagrams</c> (<c>0x2622a0</c>) allocates and hands to <c>recvfrom</c>, so
-    /// it is the one buffer length the record path uses, and the entry accounting is the same
-    /// in each direction. The <i>rule</i> below — half, then a quarter, oldest first — is the
-    /// image's without qualification; the figure is its receive size applied to the same queue
-    /// header, and is stated as that rather than as a located write.
+    /// <b>The number is read from a live client, not the code.</b> The queue
+    /// <c>P2P_FlushChannelQueues</c> (<c>0x285b58</c>) drains is the session's sent-record
+    /// queue, the pointer at session <c>+0x34</c>, and its header reads capacity
+    /// <c>0x4000</c> in every one of the 24 sessions of an RPCS3 dump taken mid-briefing
+    /// (2026-12-05); the received-record queue beside it, at <c>+0x3c</c>, reads
+    /// <c>0x2000</c>. An earlier figure, <c>0x578</c>, was the receive buffer applied to this
+    /// queue by inference, and it drained at 700 bytes — a dozen records of the settings
+    /// burst, written before any answer could arrive. On a remote Survival join two of the
+    /// burst's datagrams were lost, the drain had already forgotten them, and the client's
+    /// <c>0x001</c> reader waited at <c>0x1c</c> for the rest of the session with the briefing
+    /// never built (<c>docs/analysis/join-stall-after-mode2.md</c> §95). The <i>rule</i> below
+    /// — half, then a quarter, oldest first — is the image's.
     /// </para>
     /// </remarks>
-    private const int WindowCapacityBytes = Mgo2Server.Shared.Udp.OutboundDatagramBufferService.PeerQueueCapacityBytes;
+    private const int WindowCapacityBytes = 0x4000;
 
-    /// <summary>Where a stream's window is drained: half its capacity, 700 bytes.</summary>
+    /// <summary>Where a stream's window is drained: half its capacity, 8 192 bytes.</summary>
     private const int DrainThresholdBytes = WindowCapacityBytes >> 1;
 
     /// <summary>
-    /// What a drain leaves: everything under a quarter of the capacity, 350 bytes.
+    /// What a drain leaves: everything under a quarter of the capacity, 4 096 bytes.
     /// </summary>
     /// <remarks>
     /// The image takes <c>used − (capacity &gt;&gt; 2)</c> as the amount to free and walks the

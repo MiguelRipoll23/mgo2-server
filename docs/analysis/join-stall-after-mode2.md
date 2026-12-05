@@ -6446,3 +6446,30 @@ The host therefore holds the count for a room of one client, bots or no bots
 (`MatchStartRunService.OnJoinReport` gates the start on the room's clients, and a bot never
 reports), and a held count ends on the briefing's own time (`BriefingCountdownService.Remaining`)
 so the room still writes its zero and opens its round when the minute runs out.
+
+## 95. The settings burst outran the retransmit window, and a lost datagram was never written again
+
+A remote Survival join of 5 December (14:07:57, one human at lobby slot 16 behind fifteen
+bots) loaded `n012a`, reported its map, took the countdown up to `0x1a54` ordinal `0x1b`,
+and never showed its briefing. The client repeated `0x8a5c` every 2.5 s until RPCS3 was
+paused.
+
+**What the client was waiting for, read from its own memory.** An RPCS3 guest dump taken
+paused (`.dumps/`, not committed) reads the inbound stream states at the registry
+`0x500CE4A0` (the table `udp-record-dispatch.md` §4.1 describes): `0xA54` expects `0x1c`,
+which is exactly where its answers stopped, and **`0x001` expects `0x1c`**. Session 0's
+received-record queue holds `0xaac` bytes, the later `0x001` records parked behind that
+byte.
+
+**Why the byte never came.** The settings burst is about seventy `0x001` records written
+in one pass at 14:08:00. `StreamRetransmitService.DrainIfFull` drained the window at
+half of `0x578` — 700 bytes — so four drains (`drains 6`, `5`, `8`, `10 record(s)`) forgot
+the oldest unanswered records before any answer could arrive. Ordinals `0x1c`…`0x3f`
+were in datagrams that never reached the client; nothing held them, so nothing wrote
+them again. Only `0x40`…`0x42`, still in the window, were re-sent (14:08:03). A LAN
+client loses no datagram, which is why local runs never showed it.
+
+**The capacity is measured now.** The same dump reads every session's sent-record queue
+(`+0x34`, the queue `P2P_FlushChannelQueues` `0x285b58` drains) at capacity `0x4000`, and
+the received-record queue (`+0x3c`) at `0x2000`. The window is measured against
+`0x4000`, so the drain fires at 8 192 bytes and a whole settings burst stays re-sendable.
