@@ -120,11 +120,11 @@ keyed by `MatchMapUtils`'s map id:
 
 | map | stage file | map | stage file |
 | --- | --- | --- | --- |
-| 1 | `n001a` Forest Firefight | 12 | `n012a` Midtown |
+| 1 | `n001a` Forest Firefight | 12 | `n012a` Midtown Maelstrom |
 | 2 | `n002a` Ambush Alley | 13 | `n013a` Winter Warehouse |
 | 3 | `n003a` Urban Ultimatum | 14 | `n014a` Virtuous Vista |
 | 4 | `n004a` Gronznyj Grad | 15 | `n015a` Outer Outlet |
-| 5 | `n005a` Coppertown | 17 | `sm_dd` Desert Duel (`n021a.geom`) |
+| 5 | `n005a` Coppertown Conflict | 17 | `sm_dd` Desert Duel (`n021a.geom`) |
 | 6 | `n006a` Hazard House | 18 | `sm_ll` Lethal Leviathan (`n019a.geom`) |
 | 7 | `n007a` Blood Bath | 19 | `n024a` Perilous Palace |
 | 8 | `n008a` Tomb of Tubes | 20 | `n022a` Quaint Quarrel |

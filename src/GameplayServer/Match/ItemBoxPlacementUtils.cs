@@ -41,7 +41,7 @@ public readonly record struct ItemBoxPlacement(ItemBoxPoint Envg, ItemBoxPoint D
 /// </para>
 /// <para>
 /// <b>The wire point is the prop's, scaled.</b> Every box event of the captures —
-/// fifteen distinct points over Blood Bath, Hazard House, Midtown and Virtuous
+/// fifteen distinct points over Blood Bath, Hazard House, Midtown Maelstrom and Virtuous
 /// Vista — is one of its stage's candidates as <c>(x / 10, y + 250, z / 10)</c>,
 /// each truncated toward zero, a value within a hundredth of a whole number taking
 /// that number (the props store <c>4999.999</c> for <c>5000</c>). Box 1 is always an
@@ -89,7 +89,7 @@ public static class ItemBoxPlacementUtils
         [4] = ( // n004a Gronznyj Grad
             [new(1199, 2250, -7757), new(3149, 3250, -7594), new(-2213, 1250, -4957), new(2336, 8250, -5963)],
             [new(1586, 4250, -8194), new(2474, 5250, -8025), new(6999, 8250, -10919), new(-75, 4250, -5963)]),
-        [5] = ( // n005a Coppertown
+        [5] = ( // n005a Coppertown Conflict
             [new(75, -4750, -4325), new(-1475, 4250, -1000), new(-900, 5079, 900), new(-1450, 4625, 2850)],
             [new(200, 365, 2675), new(1525, 5250, 1100), new(1025, 250, -2075), new(700, -4750, -2350)]),
         [6] = ( // n006a Hazard House
@@ -110,7 +110,7 @@ public static class ItemBoxPlacementUtils
         [11] = ( // n018a Icebound Inferno
             [new(2662, -2750, 5068), new(3840, -12900, 7796), new(6953, -12887, 11178), new(2909, -7750, 6684)],
             [new(8431, -11750, 4125), new(4050, -15975, 11600), new(-537, -12066, 4650), new(8625, -12750, 10175)]),
-        [12] = ( // n012a Midtown
+        [12] = ( // n012a Midtown Maelstrom
             [new(43, 250, -10093), new(-2762, 625, -11000), new(4950, 250, -9731), new(456, 8375, -11681)],
             [new(81, 250, -7243), new(-2762, 625, -11575), new(6368, 375, -6150), new(1406, 8375, -10368)]),
         [13] = ( // n013a Winter Warehouse

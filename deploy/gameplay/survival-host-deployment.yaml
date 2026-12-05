@@ -59,7 +59,7 @@ spec:
         # it the host plays the default rotation, whose objective rules (BASE,
         # BOMB, CAP, RACE, RES) leave a joining client's peer connection unformed.
         - name: GAMEPLAY_SERVER_ROTATION
-          value: 'TDM@Midtown:DREBIN, TDM@Gronznyj Grad:DREBIN, TDM@Coppertown:DREBIN, TDM@Ambush Alley:DREBIN, TDM@Blood Bath:DREBIN, TDM@Urban Ultimatum:DREBIN, TDM@Virtuous Vista:DREBIN, TDM@Forest Firefight:DREBIN, TDM@Hazard House:DREBIN'
+          value: 'TDM@Midtown Maelstrom:DREBIN, TDM@Gronznyj Grad:DREBIN, TDM@Coppertown Conflict:DREBIN, TDM@Ambush Alley:DREBIN, TDM@Blood Bath:DREBIN, TDM@Urban Ultimatum:DREBIN, TDM@Virtuous Vista:DREBIN, TDM@Forest Firefight:DREBIN, TDM@Hazard House:DREBIN'
         # The Survival join is dialled right after the 0x4961 push, which leaves the
         # client's room slot 0 (the host id it expects in the handshake reply) at
         # zero, so this host answers with peer id 0. See ServerOptions.

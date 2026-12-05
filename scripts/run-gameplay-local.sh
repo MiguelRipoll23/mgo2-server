@@ -44,7 +44,7 @@
 #   PI_DATABASE_HOST=192.168.1.20 scripts/run-gameplay-local.sh
 #   GAMEPLAY_LOG_LEVEL=Trace scripts/run-gameplay-local.sh
 #   GAMEPLAY_HOT_RELOAD=0 scripts/run-gameplay-local.sh
-#   GAMEPLAY_SERVER_ROTATION='CAP@Coppertown, TDM@Blood Bath' scripts/run-gameplay-local.sh
+#   GAMEPLAY_SERVER_ROTATION='CAP@Coppertown Conflict, TDM@Blood Bath' scripts/run-gameplay-local.sh
 #
 # The rotation and the round the run is staged at are meant to be edited in
 # scripts/gameplay-local-overrides.conf, which this run reads when it exists, so a

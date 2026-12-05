@@ -53,7 +53,7 @@ spec:
         # and a rotation that names only one round is refused at startup
         # (`MatchRotationUtils.MinimumRoundCount`).
         - name: GAMEPLAY_SERVER_ROTATION
-          value: 'TDM@Midtown:DREBIN, TDM@Gronznyj Grad:DREBIN, TDM@Coppertown:DREBIN, TDM@Ambush Alley:DREBIN, TDM@Blood Bath:DREBIN, TDM@Urban Ultimatum:DREBIN, TDM@Virtuous Vista:DREBIN, TDM@Forest Firefight:DREBIN, TDM@Hazard House:DREBIN'
+          value: 'TDM@Midtown Maelstrom:DREBIN, TDM@Gronznyj Grad:DREBIN, TDM@Coppertown Conflict:DREBIN, TDM@Ambush Alley:DREBIN, TDM@Blood Bath:DREBIN, TDM@Urban Ultimatum:DREBIN, TDM@Virtuous Vista:DREBIN, TDM@Forest Firefight:DREBIN, TDM@Hazard House:DREBIN'
         # The Free Battle room plays itself when nobody is in it. FILL hands a
         # bot's seat to a joining player, so the room is never advertised full;
         # BOTH is what puts the bots on either side, so a player who joins has a
