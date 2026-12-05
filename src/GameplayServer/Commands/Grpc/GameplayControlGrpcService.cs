@@ -71,7 +71,7 @@ public sealed class GameplayControlGrpcService(
         ServerCallContext context)
     {
         var outcome = await dedicatedSettings.RequestRestartAsync(
-            request.AccountName,
+            request.CharacterName,
             request.Revision,
             context.CancellationToken);
 

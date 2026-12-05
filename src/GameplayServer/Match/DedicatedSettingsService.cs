@@ -60,7 +60,7 @@ public sealed class DedicatedSettingsService(
     private static readonly TimeSpan EmptyRoomGrace = TimeSpan.FromSeconds(3);
 
     private readonly Lock gate = new();
-    private string accountName = string.Empty;
+    private string characterName = string.Empty;
     private int startRevision;
     private Action? stop;
     private bool restartScheduled;
@@ -84,14 +84,14 @@ public sealed class DedicatedSettingsService(
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(validate);
 
-        accountName = options.GameplayServerAccountName;
+        characterName = options.GameplayServerCharacterName;
         var defaults = GameplayServerSettingsUtils.Snapshot(options);
         GameplayServerStartSettings start;
         try
         {
             start = await settings.PublishDefaultsAsync(
                 new GameplayServerRegistration(
-                    options.GameplayServerAccountName,
+                    options.GameplayServerCharacterName,
                     options.GameplayServerRoomName,
                     defaults,
                     hostIdentity.PrivateAddress,
@@ -146,21 +146,21 @@ public sealed class DedicatedSettingsService(
     /// Restarts this server once its room holds no player, when the stored
     /// settings moved past the revision it started on.
     /// </summary>
-    /// <param name="requestedAccountName">Account the request names; it must be this server's.</param>
+    /// <param name="requestedCharacterName">Character the request names; it must be this server's.</param>
     /// <param name="revision">Revision the HTTP API saved.</param>
     /// <param name="cancellationToken">Token that cancels the revision read.</param>
     /// <returns>Whether the restart was scheduled, and the players it waits for.</returns>
     public async Task<DedicatedRestartOutcome> RequestRestartAsync(
-        string requestedAccountName,
+        string requestedCharacterName,
         int revision,
         CancellationToken cancellationToken)
     {
-        if (!string.Equals(requestedAccountName, accountName, StringComparison.Ordinal))
+        if (!string.Equals(requestedCharacterName, characterName, StringComparison.Ordinal))
         {
-            return new DedicatedRestartOutcome(false, "This server logs in with another account.", []);
+            return new DedicatedRestartOutcome(false, "This server plays as another character.", []);
         }
 
-        var stored = await settings.FindRevisionAsync(accountName, cancellationToken);
+        var stored = await settings.FindRevisionAsync(characterName, cancellationToken);
         if (stored is not { } current || current <= startRevision || current < revision)
         {
             logger.LogWarning(

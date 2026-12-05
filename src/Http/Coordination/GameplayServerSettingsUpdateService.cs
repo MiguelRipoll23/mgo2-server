@@ -43,13 +43,13 @@ public sealed class GameplayServerSettingsUpdateService(
         + "It will be applied once all players leave the room.";
 
     /// <summary>Saves, announces and applies a change.</summary>
-    /// <param name="accountName">Account naming the server.</param>
+    /// <param name="characterName">Character the server plays as, which names it.</param>
     /// <param name="accountIdentifier">Account of the player who made the change.</param>
     /// <param name="overrides">Setting name to value.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>What happened.</returns>
     public async Task<GameplayServerSettingsUpdateOutcome> UpdateAsync(
-        string accountName,
+        string characterName,
         int accountIdentifier,
         JsonObject overrides,
         CancellationToken cancellationToken)
@@ -60,7 +60,7 @@ public sealed class GameplayServerSettingsUpdateService(
             return new GameplayServerSettingsUpdateOutcome(true, issues, null);
         }
 
-        var change = await settings.SaveOverridesAsync(accountName, stored, accountIdentifier, cancellationToken);
+        var change = await settings.SaveOverridesAsync(characterName, stored, accountIdentifier, cancellationToken);
         if (change is null)
         {
             return new GameplayServerSettingsUpdateOutcome(false, [], null);
@@ -69,7 +69,7 @@ public sealed class GameplayServerSettingsUpdateService(
         var result = await control.ApplySettingsAsync(
             change.ControlAddress,
             change.ControlPort,
-            change.AccountName,
+            change.CharacterName,
             change.Revision,
             cancellationToken);
 
@@ -80,11 +80,11 @@ public sealed class GameplayServerSettingsUpdateService(
         }
 
         logger.LogInformation(
-            "Account {AccountIdentifier} changed the settings of {RoomName} ({AccountName}) to revision {Revision}; "
+            "Account {AccountIdentifier} changed the settings of {RoomName} ({CharacterName}) to revision {Revision}; "
             + "restart {Restart}, {Players} player(s) told: {Detail}",
             accountIdentifier,
             change.RoomName,
-            change.AccountName,
+            change.CharacterName,
             change.Revision,
             result.Applied ? "pending" : "not scheduled",
             players.Count,

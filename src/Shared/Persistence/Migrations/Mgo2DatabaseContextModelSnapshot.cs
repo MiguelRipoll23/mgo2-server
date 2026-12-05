@@ -1979,10 +1979,10 @@ namespace Mgo2Server.Shared.Persistence.Migrations
 
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.GameplayServerSettings", b =>
                 {
-                    b.Property<string>("AccountName")
+                    b.Property<string>("CharacterName")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
-                        .HasColumnName("account_name");
+                        .HasColumnName("character_name");
 
                     b.Property<string>("ControlAddress")
                         .IsRequired()
@@ -2034,7 +2034,7 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("updated_by_account_id");
 
-                    b.HasKey("AccountName");
+                    b.HasKey("CharacterName");
 
                     b.ToTable("gameplay_server_settings");
                 });
