@@ -83,13 +83,6 @@ public sealed class DiscordOptions
     /// </summary>
     public string PlayerCountChannelIdentifier { get; set; } = string.Empty;
 
-    /// <summary>
-    /// Identifier of the channel every login attempt is written in. Left empty,
-    /// no login is written anywhere: a deployment that configured no channel
-    /// loses nothing but the log.
-    /// </summary>
-    public string LoginsChannelIdentifier { get; set; } = string.Empty;
-
     /// <summary>Base URL of the Discord REST API, used for the one call the integration makes.</summary>
     public string ApiBaseUrl { get; set; } = "https://discord.com/api/v10";
 
@@ -102,14 +95,6 @@ public sealed class DiscordOptions
 
     /// <summary>How long one call to the Discord API may take before it is abandoned.</summary>
     public int RequestTimeoutMilliseconds { get; set; } = 10000;
-
-    /// <summary>
-    /// How long a connection or disconnection is held back before it is written
-    /// in the player count channel. A player who moves from one lobby to
-    /// another reports both a departure and an arrival in quick succession; the
-    /// window lets the two cancel out instead of cluttering the channel.
-    /// </summary>
-    public int PresenceCoalesceMilliseconds { get; set; } = 10000;
 
     /// <summary>
     /// Window Discord counts the renames of the player count channel in. The
@@ -125,10 +110,6 @@ public sealed class DiscordOptions
     /// <summary>Whether the integration can publish the player count.</summary>
     public bool IsPlayerCountConfigured =>
         Enabled && !string.IsNullOrWhiteSpace(BotToken) && !string.IsNullOrWhiteSpace(GuildIdentifier);
-
-    /// <summary>Whether the integration can write login attempts in a channel.</summary>
-    public bool IsLoginLogConfigured =>
-        Enabled && !string.IsNullOrWhiteSpace(BotToken) && !string.IsNullOrWhiteSpace(LoginsChannelIdentifier);
 
     /// <summary>
     /// Reports whether the roles of a command user allow the staff commands

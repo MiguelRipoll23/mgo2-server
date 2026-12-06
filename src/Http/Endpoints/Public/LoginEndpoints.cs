@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Mgo2Server.Http.Contracts;
-using Mgo2Server.Http.Discord;
 using Mgo2Server.Shared.Domain.Authentication;
 using Mgo2Server.Shared.Domain.Games;
 
@@ -9,12 +8,6 @@ namespace Mgo2Server.Http.Endpoints.Public;
 /// <summary>The login endpoint.</summary>
 internal static class LoginEndpoints
 {
-    /// <summary>
-    /// Header the client presents its host fingerprint in. It is the value the
-    /// mgo2-plugin sends, and it is reported to the logins channel unchanged.
-    /// </summary>
-    private const string AuthHeaderName = "auth";
-
     /// <summary>Maps the login endpoint.</summary>
     /// <param name="group">Group the endpoint is added to.</param>
     public static void MapLoginEndpoints(this RouteGroupBuilder group)
@@ -27,7 +20,6 @@ internal static class LoginEndpoints
     private static async Task<IResult> LoginAsync(
         AuthenticationService authenticationService,
         GameService gameService,
-        DiscordLoginNotificationService loginNotifications,
         ILoggerFactory loggerFactory,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -68,14 +60,6 @@ internal static class LoginEndpoints
                     written);
             }
         }
-
-        // Every credential attempt is written in the logins channel, the ones
-        // that failed included: a fingerprint that never reaches an account is
-        // exactly what a spoofed client is read for.
-        loginNotifications.LoginAttempted(
-            form.Name!,
-            context.Request.Headers[AuthHeaderName].ToString(),
-            attempt.Succeeded);
 
         // The login answers with a plain-text body, whatever the documented
         // description of the route says.

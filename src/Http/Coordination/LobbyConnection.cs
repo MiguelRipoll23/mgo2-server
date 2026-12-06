@@ -5,7 +5,7 @@ namespace Mgo2Server.Http.Coordination;
 
 /// <summary>
 /// One connected gameplay lobby: the stream the coordinator writes to, and the
-/// identity the lobby registered with.
+/// identifier the lobby registered with.
 /// </summary>
 /// <remarks>
 /// Only the pump that owns the stream writes to it, so the announcements wait
@@ -14,8 +14,7 @@ namespace Mgo2Server.Http.Coordination;
 /// the old announcements of such a lobby are the ones dropped.
 /// </remarks>
 /// <param name="lobbyIdentifier">Identifier the lobby registered with.</param>
-/// <param name="lobbyName">Name the lobby registered with.</param>
-public sealed class LobbyConnection(int lobbyIdentifier, string lobbyName)
+public sealed class LobbyConnection(int lobbyIdentifier)
 {
     /// <summary>Announcements a lobby may have queued before it is considered stuck.</summary>
     public const int OutgoingCapacity = 64;
@@ -29,9 +28,6 @@ public sealed class LobbyConnection(int lobbyIdentifier, string lobbyName)
 
     /// <summary>Identifier the lobby registered with.</summary>
     public int LobbyIdentifier { get; } = lobbyIdentifier;
-
-    /// <summary>Name the lobby registered with.</summary>
-    public string LobbyName { get; } = lobbyName;
 
     /// <summary>Announcements waiting to be written to the stream.</summary>
     public ChannelReader<HttpEvent> Outgoing => outgoing.Reader;

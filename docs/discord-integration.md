@@ -14,12 +14,9 @@ GameLobbyServer (one per lobby)                  Http (one)
   LobbyCoordinationClientService                   LobbyCoordinationGrpcService
    ├─ opens the stream, retries every minute       ├─ one stream per connected lobby
    ├─ reports connect / disconnect ───────────────▶├─ PlayerPresenceNotificationService
-   ├─ reports games opened / joined ─────────────▶│  ├─ LobbyPresenceService (global count)
+   │                                               │  ├─ LobbyPresenceService (global count)
    └─ writes the ticker to its own clients ◀───────┤  └─ IPlayerPresenceObserver
                                                     │     └─ DiscordPlayerCountService
-                                                    ├─ GameActivityNotificationService
-                                                    │  └─ IGameActivityObserver
-                                                    │     └─ DiscordGameEventService
                                                     └─ FlashNewsDispatcherService
                                                        ▲
                          Discord /flash command ────────┘
@@ -49,36 +46,23 @@ GameLobbyServer (one per lobby)                  Http (one)
 
 ### What a lobby reports
 
-Each connect and disconnect is an event that carries the lobby and the character
-(`PlayerPresenceChange`). The character name is not part of it: the API reads it
-from the database, and counts the character even when that read fails.
+Each connect and disconnect is an event that carries the character and whether
+it connected (`PlayerPresenceChange`). The lobby is not part of it: the
+registration of the stream names it once, and the coordinator counts the events
+of that stream against that lobby. The character name is not part of it either:
+the API reads it from the database, and counts the character even when that read
+fails.
 
-The first message of every stream is a registration that names the lobby and
-carries the players connected at that moment. The coordinator replaces what it
-knew about the lobby with it, which is what makes a reconnect (or an API
-restart) converge on the truth. A stream that ends releases the players of its
-lobby, because a lobby that is not connected cannot have anybody in it.
+The first message of every stream is a registration that names the lobby by its
+identifier and carries the players connected at that moment. The coordinator
+replaces what it knew about the lobby with it, which is what makes a reconnect
+(or an API restart) converge on the truth. A stream that ends releases the
+players of its lobby, because a lobby that is not connected cannot have anybody
+in it.
 
-### The games a lobby reports
-
-A game that is opened, and a player who enters one, travel up the same stream as
-a `GameActivityChange` and nowhere else. The lobby names the character by its
-identifier rather than by its name, for the same reason a presence change does:
-the coordinator already reads names from the database, and two ways of naming a
-character would be two ways of being wrong about it.
-
-Nothing of the coordinator changes because of a game, so nothing is counted and
-no state is kept: `GameActivityNotificationService` resolves the names and hands
-the event to `DiscordGameEventService`, which writes the line. An announcement
-lost to a lobby that is not coordinated costs a line in the channel rather than a
-discrepancy in the count.
-
-This is what the lobby-side announcements became. A gameplay lobby used to hold
-a `DiscordGameEventService` of the HTTP API and post to the channel itself, which
-resolved in neither container: the lobby never registered it, so the first
-player to enter the room failed to activate a handler. The project reference
-that made the dependency compile was removed with it, so the boundary holds on
-its own rather than by convention.
+The name a lobby serves under is not part of the registration: it is the
+lobby's own to log, and the lobby logs it when it opens and loses its stream, so
+the coordinator keeps no second copy of something only a human reads.
 
 ### Flash news
 
@@ -228,24 +212,22 @@ The bot has two ways to write a channel message:
 
 The channel is created once, when the integration is initialized, and is named
 `players [n]` with the number of players connected across every game lobby.
-Every connection and disconnection is also written in it as a message:
+
+The channel carries that count and nothing else. No message is ever written in
+it, so a deployment reads the population of the server from its name alone:
 
 ```
 players [42]
-**Snake** is online
-**Snake** is offline
 ```
 
 The channel is remembered by its name (`players [n]`), so a restart adopts the
 channel it created instead of adding a second one; setting
 `DISCORD_PLAYER_COUNT_CHANNEL_ID` skips the search entirely.
 
-A player who moves from one lobby to another is reported by both lobbies, so
-the move arrives as a departure and an arrival of the same character. The
-integration holds an event back for a few seconds: when the opposite event
-lands inside that window the two cancel out, so a move is neither written in the
-channel nor allowed to flip its name through the transient count. A genuine
-connection or disconnection still waits out the window and is then written.
+A player who moves from one lobby to another reports a departure and an arrival
+in quick succession, which is why the name follows the total the coordinator
+holds rather than each event: the transient count of a move is folded into the
+next rename instead of being published.
 
 Discord allows a channel to be renamed twice every ten minutes, and the count
 moves far more often than that. The integration therefore spends those two
@@ -255,6 +237,5 @@ when the window opens again. The name is published at once on startup, so a
 fresh deployment never waits for a window to name its channel.
 
 A rename Discord refuses is logged, and the count is applied again at the next
-change or at the next window. Nothing else waits on it: the arrival and
-departure messages are written whatever the name does, and the coordination
-stream that reported a change is not held up by a call to Discord.
+change or at the next window. Nothing else waits on it: the coordination stream
+that reported a change is not held up by a call to Discord.

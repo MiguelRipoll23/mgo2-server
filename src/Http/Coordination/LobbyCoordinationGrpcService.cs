@@ -17,12 +17,10 @@ namespace Mgo2Server.Http.Coordination;
 /// </remarks>
 /// <param name="registry">Registry the open streams are held in.</param>
 /// <param name="notifications">Service the presence events are applied to.</param>
-/// <param name="gameActivity">Service the games a lobby reports are announced by.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyCoordinationGrpcService(
     LobbyConnectionRegistryService registry,
     PlayerPresenceNotificationService notifications,
-    GameActivityNotificationService gameActivity,
     ILogger<LobbyCoordinationGrpcService> logger)
     : LobbyCoordination.LobbyCoordinationBase
 {
@@ -55,11 +53,10 @@ public sealed class LobbyCoordinationGrpcService(
 
             var registration = requestStream.Current.Registration;
             lobbyIdentifier = registration.LobbyIdentifier;
-            connection = registry.Open(lobbyIdentifier, registration.LobbyName);
+            connection = registry.Open(lobbyIdentifier);
 
             await notifications.RegisterLobbyAsync(
                 lobbyIdentifier,
-                registration.LobbyName,
                 registration.Players.Select(player => player.CharacterIdentifier),
                 cancellation.Token);
 
@@ -67,7 +64,7 @@ public sealed class LobbyCoordinationGrpcService(
 
             while (await requestStream.MoveNext(cancellation.Token))
             {
-                await ApplyAsync(requestStream.Current, cancellation.Token);
+                await ApplyAsync(lobbyIdentifier, requestStream.Current, cancellation.Token);
             }
 
             await cancellation.CancelAsync();
@@ -86,9 +83,8 @@ public sealed class LobbyCoordinationGrpcService(
             if (connection is not null && registry.Close(connection))
             {
                 logger.LogInformation(
-                    "Lobby {LobbyIdentifier} ({LobbyName}) is disconnected",
-                    connection.LobbyIdentifier,
-                    connection.LobbyName);
+                    "Lobby {LobbyIdentifier} is disconnected",
+                    connection.LobbyIdentifier);
 
                 await RemoveLobbyAsync(lobbyIdentifier);
             }
@@ -98,9 +94,13 @@ public sealed class LobbyCoordinationGrpcService(
     }
 
     /// <summary>Applies one event the lobby reported.</summary>
+    /// <param name="lobbyIdentifier">Identifier the stream registered with.</param>
     /// <param name="message">Event the lobby sent.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    private async Task ApplyAsync(LobbyEvent message, CancellationToken cancellationToken)
+    private async Task ApplyAsync(
+        int lobbyIdentifier,
+        LobbyEvent message,
+        CancellationToken cancellationToken)
     {
         switch (message.EventCase)
         {
@@ -109,36 +109,15 @@ public sealed class LobbyCoordinationGrpcService(
                 if (presence.Connected)
                 {
                     await notifications.PlayerConnectedAsync(
-                        presence.LobbyIdentifier,
+                        lobbyIdentifier,
                         presence.CharacterIdentifier,
                         cancellationToken);
                 }
                 else
                 {
                     await notifications.PlayerDisconnectedAsync(
-                        presence.LobbyIdentifier,
+                        lobbyIdentifier,
                         presence.CharacterIdentifier,
-                        cancellationToken);
-                }
-
-                break;
-
-            case LobbyEvent.EventOneofCase.GameActivity:
-                var activity = message.GameActivity;
-                if (activity.Created)
-                {
-                    await gameActivity.GameCreatedAsync(
-                        activity.LobbyIdentifier,
-                        activity.CharacterIdentifier,
-                        activity.GameName,
-                        cancellationToken);
-                }
-                else
-                {
-                    await gameActivity.GameJoinedAsync(
-                        activity.LobbyIdentifier,
-                        activity.CharacterIdentifier,
-                        activity.GameName,
                         cancellationToken);
                 }
 

@@ -17,7 +17,6 @@ public sealed class LobbyPresenceService
 {
     private readonly Lock gate = new();
     private readonly Dictionary<int, HashSet<int>> charactersByLobby = [];
-    private readonly Dictionary<int, string> namesByLobby = [];
     private int totalPlayerCount;
 
     /// <summary>Number of connected players across every lobby.</summary>
@@ -42,43 +41,16 @@ public sealed class LobbyPresenceService
         }
     }
 
-    /// <summary>Returns the name a lobby registered with.</summary>
-    /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
-    public string GetLobbyName(int lobbyIdentifier)
-    {
-        lock (gate)
-        {
-            return namesByLobby.TryGetValue(lobbyIdentifier, out var name) ? name : string.Empty;
-        }
-    }
-
-    /// <summary>Lists the lobbies the coordinator holds.</summary>
-    public List<LobbyPresenceSummary> ListLobbies()
-    {
-        lock (gate)
-        {
-            return
-            [
-                .. charactersByLobby.Select(pair => new LobbyPresenceSummary(
-                    pair.Key,
-                    namesByLobby.TryGetValue(pair.Key, out var name) ? name : string.Empty,
-                    pair.Value.Count)),
-            ];
-        }
-    }
-
     /// <summary>
     /// Replaces everything known about a lobby with the population its
     /// registration carries. A lobby that reconnects after the coordinator
     /// restarted is back at the truth instead of at the deltas it missed.
     /// </summary>
     /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
-    /// <param name="lobbyName">Name the lobby reports itself under.</param>
     /// <param name="characterIdentifiers">Characters connected to it.</param>
     /// <returns>The global total after the registration.</returns>
     public int RegisterLobby(
         int lobbyIdentifier,
-        string lobbyName,
         IEnumerable<int> characterIdentifiers)
     {
         lock (gate)
@@ -90,7 +62,6 @@ public sealed class LobbyPresenceService
 
             var characters = new HashSet<int>(characterIdentifiers);
             charactersByLobby[lobbyIdentifier] = characters;
-            namesByLobby[lobbyIdentifier] = lobbyName;
             totalPlayerCount += characters.Count;
 
             return totalPlayerCount;
@@ -157,7 +128,6 @@ public sealed class LobbyPresenceService
                 totalPlayerCount -= characters.Count;
             }
 
-            namesByLobby.Remove(lobbyIdentifier);
             totalPlayers = totalPlayerCount;
             return characters is not null;
         }
@@ -176,9 +146,3 @@ public sealed class LobbyPresenceService
         return characters;
     }
 }
-
-/// <summary>Population of one lobby.</summary>
-/// <param name="LobbyIdentifier">Identifier of the lobby.</param>
-/// <param name="LobbyName">Name the lobby reports itself under.</param>
-/// <param name="PlayerCount">Number of characters in it.</param>
-public sealed record LobbyPresenceSummary(int LobbyIdentifier, string LobbyName, int PlayerCount);

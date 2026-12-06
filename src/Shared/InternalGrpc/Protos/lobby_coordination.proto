@@ -18,20 +18,27 @@ service LobbyCoordination {
 
 // Everything a gameplay lobby reports to the coordinator.
 message LobbyEvent {
+  // Was the game activity of the lobby, which nothing outside the log of the API
+  // ever read. A lobby no longer reports a created or joined game.
+  reserved 3;
+
   oneof event {
     LobbyRegistration registration = 1;
     PlayerPresenceChange player_presence = 2;
-    GameActivityChange game_activity = 3;
   }
 }
 
-// First message of every stream. It names the lobby and carries the players
-// that are connected at the moment the stream opens, so a coordinator that was
-// restarted (or that never saw this lobby) starts from the truth instead of
-// from the deltas it missed.
+// First message of every stream. It names the lobby by its identifier and
+// carries the players that are connected at the moment the stream opens, so a
+// coordinator that was restarted (or that never saw this lobby) starts from the
+// truth instead of from the deltas it missed.
 message LobbyRegistration {
+  // Was the name the lobby serves under, which is the lobby's own to log: the
+  // coordinator counts players and never displays a lobby name.
+  reserved 2;
+  reserved "lobby_name";
+
   int32 lobby_identifier = 1;
-  string lobby_name = 2;
   repeated ConnectedPlayer players = 3;
 }
 
@@ -40,23 +47,18 @@ message ConnectedPlayer {
   int32 character_identifier = 1;
 }
 
-// A player entered or left the lobby.
+// A player entered or left the lobby. The lobby is the one the stream
+// registered, so the event does not name it a second time; the character is
+// named by its identifier rather than by its name, because the coordinator
+// reads names from the database itself.
 message PlayerPresenceChange {
-  int32 lobby_identifier = 1;
+  // Was the identifier of the lobby, which the registration of the stream
+  // already states once.
+  reserved 1;
+  reserved "lobby_identifier";
+
   int32 character_identifier = 2;
   bool connected = 3;
-}
-
-// A game was created in a lobby, or a player entered one. It is announced
-// rather than counted: nothing of the coordinator changes because of a game, so
-// only a destination that reports what the players are doing reacts to it. The
-// character is named by its identifier for the same reason a presence change
-// is: the coordinator already reads names from the database.
-message GameActivityChange {
-  int32 lobby_identifier = 1;
-  int32 character_identifier = 2;
-  string game_name = 3;
-  bool created = 4;
 }
 
 // Everything the coordinator pushes to a gameplay lobby.
