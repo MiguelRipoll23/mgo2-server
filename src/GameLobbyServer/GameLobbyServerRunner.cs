@@ -74,11 +74,15 @@ public sealed class GameLobbyServerRunner(
         // before any change can happen. Every join and leave publishes it again.
         serviceProvider.ActivateServerTelemetry();
         var lobbyTracker = serviceProvider.GetRequiredService<LobbyTrackerService>();
+        // Bound before the first join: every population this process publishes then
+        // carries the name this lobby registered with, never a second label for it.
+        lobbyTracker.SetLobby(lobby.Identifier, lobby.Name);
         var metricsService = serviceProvider.GetRequiredService<ServerMetricsService>();
         await StartupUtils.BestEffortAsync(
             "publish this lobby's totals",
             token => metricsService.ReportLobbyTotalsAsync(
                 lobby.Identifier,
+                lobby.Name,
                 lobbyTracker.GetPlayerCount(lobby.Identifier),
                 token),
             logger,

@@ -60,7 +60,7 @@ public sealed class GateLobbyServerRunner(
         var metricsService = serviceProvider.GetRequiredService<ServerMetricsService>();
         await StartupUtils.BestEffortAsync(
             "publish the gate's totals",
-            token => metricsService.ReportLobbyTotalsAsync(lobby.Identifier, 0, token),
+            token => metricsService.ReportLobbyTotalsAsync(lobby.Identifier, lobby.Name, 0, token),
             logger,
             cancellationToken);
 

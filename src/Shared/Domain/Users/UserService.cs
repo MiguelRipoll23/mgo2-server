@@ -53,7 +53,7 @@ public sealed class UserService(
 
         // The account count changed, so the new total is published rather than
         // polled for on a timer.
-        await metricsService.ReportTotalUsersAsync(cancellationToken);
+        await metricsService.ReportTotalAccountsAsync(cancellationToken);
         return created;
     }
 
