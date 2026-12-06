@@ -1,6 +1,7 @@
 using System.Diagnostics.Metrics;
 using Mgo2Server.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.Shared.Telemetry;
 
@@ -20,7 +21,7 @@ public sealed class ServerMetricsService : IDisposable
     public const string MeterName = "Mgo2Server";
 
     /// <summary>Name of the metric that carries the number of accounts.</summary>
-    public const string TotalUsersMetricName = "total_users";
+    public const string TotalAccountsMetricName = "total_accounts";
 
     /// <summary>Name of the metric that carries the players of a lobby.</summary>
     public const string TotalPlayersMetricName = "total_players";
@@ -28,23 +29,32 @@ public sealed class ServerMetricsService : IDisposable
     /// <summary>Name of the metric that carries the matches of a lobby.</summary>
     public const string TotalMatchesMetricName = "total_matches";
 
+    /// <summary>Name of the metric that carries the number of characters.</summary>
+    public const string TotalCharactersMetricName = "total_characters";
+
     /// <summary>Name of the attribute that carries the lobby of a total.</summary>
     public const string LobbyAttributeName = "lobby";
 
     private readonly IDbContextFactory<Mgo2DatabaseContext> contextFactory;
     private readonly Meter meter;
-    private readonly Gauge<long> totalUsers;
+    private readonly Gauge<long> totalAccounts;
     private readonly Gauge<long> totalPlayers;
     private readonly Gauge<long> totalMatches;
+    private readonly Gauge<long> totalCharacters;
+    private readonly ILogger<ServerMetricsService> logger;
 
     /// <summary>Creates the instruments of the server.</summary>
     /// <param name="contextFactory">Factory used to count the rows.</param>
-    public ServerMetricsService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
+    /// <param name="logger">Logger the characters total is reported to when it fails.</param>
+    public ServerMetricsService(
+        IDbContextFactory<Mgo2DatabaseContext> contextFactory,
+        ILogger<ServerMetricsService> logger)
     {
         this.contextFactory = contextFactory;
+        this.logger = logger;
         meter = new Meter(MeterName);
-        totalUsers = meter.CreateGauge<long>(
-            TotalUsersMetricName,
+        totalAccounts = meter.CreateGauge<long>(
+            TotalAccountsMetricName,
             unit: "{account}",
             description: "Number of registered accounts.");
         totalPlayers = meter.CreateGauge<long>(
@@ -55,11 +65,19 @@ public sealed class ServerMetricsService : IDisposable
             TotalMatchesMetricName,
             unit: "{match}",
             description: "Number of matches currently published in a lobby.");
+        totalCharacters = meter.CreateGauge<long>(
+            TotalCharactersMetricName,
+            unit: "{character}",
+            description: "Number of characters that have not been deleted.");
     }
 
     /// <summary>Records the number of accounts.</summary>
     /// <param name="value">New total.</param>
-    public void RecordTotalUsers(long value) => totalUsers.Record(value);
+    public void RecordTotalAccounts(long value) => totalAccounts.Record(value);
+
+    /// <summary>Records the number of characters.</summary>
+    /// <param name="value">New total.</param>
+    public void RecordTotalCharacters(long value) => totalCharacters.Record(value);
 
     /// <summary>Records the number of players in a lobby.</summary>
     /// <param name="value">New total.</param>
@@ -78,15 +96,45 @@ public sealed class ServerMetricsService : IDisposable
     /// collector is listening, so a server without telemetry pays no query.
     /// </summary>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    public async Task ReportTotalUsersAsync(CancellationToken cancellationToken = default)
+    public async Task ReportTotalAccountsAsync(CancellationToken cancellationToken = default)
     {
-        if (!totalUsers.Enabled)
+        if (!totalAccounts.Enabled)
         {
             return;
         }
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        RecordTotalUsers(await context.Accounts.LongCountAsync(cancellationToken));
+        RecordTotalAccounts(await context.Accounts.LongCountAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// Counts the characters that have not been deleted and records the total. A
+    /// deleted character keeps its row as a tombstone with its name released, so
+    /// the count excludes it rather than counting rows. The account server creates
+    /// and deletes characters, so it publishes this total when it starts and again
+    /// after either change; nothing is read while no collector is listening.
+    /// </summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task ReportTotalCharactersAsync(CancellationToken cancellationToken = default)
+    {
+        if (!totalCharacters.Enabled)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+            RecordTotalCharacters(
+                await context.Characters.LongCountAsync(character => character.Active, cancellationToken));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The character change has already been committed by the caller. A figure
+            // that cannot be counted is logged and left for the next change to publish,
+            // so the player's request does not fail after its change took effect.
+            logger.LogWarning(exception, "Could not publish the character total; the next change publishes it");
+        }
     }
 
     /// <summary>
@@ -95,10 +143,17 @@ public sealed class ServerMetricsService : IDisposable
     /// API's, so a lobby server does not report it.
     /// </summary>
     /// <param name="lobbyIdentifier">Identifier of the hosted lobby.</param>
+    /// <param name="lobbyName">
+    /// Name the lobby is published under: the one the server registered itself
+    /// with. It is passed in rather than read back, because a label that can change
+    /// between reports creates a second series, and a dashboard summing the metric
+    /// then counts that lobby twice.
+    /// </param>
     /// <param name="playerCount">Players currently in the hosted lobby.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task ReportLobbyTotalsAsync(
         long lobbyIdentifier,
+        string lobbyName,
         long playerCount,
         CancellationToken cancellationToken = default)
     {
@@ -107,9 +162,8 @@ public sealed class ServerMetricsService : IDisposable
             return;
         }
 
-        var lobby = await ResolveLobbyNameAsync(lobbyIdentifier, cancellationToken);
-        RecordTotalPlayers(playerCount, lobby);
-        await ReportTotalMatchesAsync(lobbyIdentifier, lobby, cancellationToken);
+        RecordTotalPlayers(playerCount, lobbyName);
+        await ReportTotalMatchesAsync(lobbyIdentifier, lobbyName, cancellationToken);
     }
 
     /// <summary>
@@ -122,7 +176,7 @@ public sealed class ServerMetricsService : IDisposable
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task ReportTotalMatchesAsync(
         long lobbyIdentifier,
-        string? lobbyName,
+        string lobbyName,
         CancellationToken cancellationToken = default)
     {
         if (!totalMatches.Enabled)
@@ -133,33 +187,8 @@ public sealed class ServerMetricsService : IDisposable
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         var count = await context.Games
             .LongCountAsync(game => game.LobbyIdentifier == lobbyIdentifier, cancellationToken);
-        RecordTotalMatches(count, lobbyName ?? FormatLobbyIdentifier(lobbyIdentifier));
+        RecordTotalMatches(count, lobbyName);
     }
-
-    /// <summary>
-    /// Reports the name a lobby is labelled with, falling back to its identifier
-    /// when the row is gone, so a total is always attributable to one lobby.
-    /// </summary>
-    /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>Name of the lobby.</returns>
-    public async Task<string> ResolveLobbyNameAsync(
-        long lobbyIdentifier,
-        CancellationToken cancellationToken = default)
-    {
-        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var name = await context.Lobbies
-            .AsNoTracking()
-            .Where(lobby => lobby.Identifier == lobbyIdentifier)
-            .Select(lobby => lobby.Name)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return name ?? FormatLobbyIdentifier(lobbyIdentifier);
-    }
-
-    /// <summary>Labels a total of a lobby that no longer has a row.</summary>
-    /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
-    public static string FormatLobbyIdentifier(long lobbyIdentifier) => $"lobby_{lobbyIdentifier}";
 
     /// <inheritdoc />
     public void Dispose() => meter.Dispose();

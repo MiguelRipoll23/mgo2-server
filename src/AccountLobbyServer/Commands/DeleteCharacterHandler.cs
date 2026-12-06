@@ -3,6 +3,7 @@ using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Domain.Clans;
 using Mgo2Server.Shared.Domain.Users;
 using Mgo2Server.Shared.Interfaces;
+using Mgo2Server.Shared.Telemetry;
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
@@ -19,12 +20,14 @@ namespace Mgo2Server.AccountLobbyServer.Commands;
 /// <param name="clanService">Service that owns the clans the character may lead.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 /// <param name="logger">Logger of this handler.</param>
+/// <param name="metricsService">Service the character total is published through.</param>
 public sealed class DeleteCharacterHandler(
     CharacterService characterService,
     UserService userService,
     ClanService clanService,
     SessionHelper sessionHelper,
-    ILogger<DeleteCharacterHandler> logger) : ICommandHandler
+    ILogger<DeleteCharacterHandler> logger,
+    ServerMetricsService metricsService) : ICommandHandler
 {
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
@@ -106,6 +109,9 @@ public sealed class DeleteCharacterHandler(
         }
 
         await characterService.SoftDeleteAsync(accountIdentifier, characterToDelete.Identifier, cancellationToken);
+
+        // The tombstone is no longer a character, so the total is published again.
+        await metricsService.ReportTotalCharactersAsync(cancellationToken);
 
         await sessionHelper.SendStartEndPacketAsync(session, 0x3106, cancellationToken);
     }

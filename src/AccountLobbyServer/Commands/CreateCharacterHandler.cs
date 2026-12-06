@@ -2,6 +2,7 @@ using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Domain.Users;
 using Mgo2Server.Shared.Interfaces;
+using Mgo2Server.Shared.Telemetry;
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Utils;
 
@@ -14,10 +15,12 @@ namespace Mgo2Server.AccountLobbyServer.Commands;
 /// <param name="characterService">Service that owns the characters.</param>
 /// <param name="userService">Service that owns the accounts.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
+/// <param name="metricsService">Service the character total is published through.</param>
 public sealed class CreateCharacterHandler(
     CharacterService characterService,
     UserService userService,
-    SessionHelper sessionHelper) : ICommandHandler
+    SessionHelper sessionHelper,
+    ServerMetricsService metricsService) : ICommandHandler
 {
     /// <summary>Field length of a character name.</summary>
     private const int CharacterNameLength = 16;
@@ -140,6 +143,10 @@ public sealed class CreateCharacterHandler(
                 appearance.FacePaint = facePaint;
             },
             cancellationToken);
+
+        // One more character exists, so the total is published here rather than
+        // polled for on a timer.
+        await metricsService.ReportTotalCharactersAsync(cancellationToken);
 
         var responseWriter = new PacketWriter();
         responseWriter.WritePadding(4);

@@ -61,7 +61,16 @@ public sealed class AccountLobbyServerRunner(
         var metricsService = serviceProvider.GetRequiredService<ServerMetricsService>();
         await StartupUtils.BestEffortAsync(
             "publish the account server's totals",
-            token => metricsService.ReportLobbyTotalsAsync(lobby.Identifier, 0, token),
+            token => metricsService.ReportLobbyTotalsAsync(lobby.Identifier, lobby.Name, 0, token),
+            logger,
+            cancellationToken);
+
+        // Characters are created and deleted by this server alone, so its start is
+        // where that total is first published. Every creation and deletion
+        // publishes it again; nothing polls the table on a timer.
+        await StartupUtils.BestEffortAsync(
+            "publish the character total",
+            token => metricsService.ReportTotalCharactersAsync(token),
             logger,
             cancellationToken);
 

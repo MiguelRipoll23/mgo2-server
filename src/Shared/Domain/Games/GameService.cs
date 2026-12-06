@@ -246,7 +246,15 @@ public sealed partial class GameService(
     private async Task ReportLobbyMatchesAsync(int lobbyIdentifier, CancellationToken cancellationToken)
     {
         var lobby = await FindLobbyAsync(lobbyIdentifier, cancellationToken);
-        await metricsService.ReportTotalMatchesAsync(lobbyIdentifier, lobby?.Name, cancellationToken);
+        if (lobby is null)
+        {
+            // No row to label the total with. Publishing it under an invented name
+            // would be a second series for a lobby that already has one, so this pass
+            // skips it and the next one publishes the count again.
+            return;
+        }
+
+        await metricsService.ReportTotalMatchesAsync(lobbyIdentifier, lobby.Name, cancellationToken);
     }
 
     /// <summary>Returns the lobby summary behind an identifier.</summary>

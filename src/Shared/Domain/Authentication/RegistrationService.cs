@@ -74,7 +74,7 @@ public sealed class RegistrationService(
 
         // The account count changed, so the new total is published here rather
         // than polled for on a timer.
-        await metricsService.ReportTotalUsersAsync(cancellationToken);
+        await metricsService.ReportTotalAccountsAsync(cancellationToken);
 
         return new RegistrationResponse(user.Identifier, user.DisplayName);
     }

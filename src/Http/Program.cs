@@ -214,7 +214,7 @@ app.MapGrpcService<GameplayCoordinationGrpcService>();
 // provider is built here because the API is the only entry point that starts
 // its host; the console servers activate it explicitly.
 app.Services.ActivateServerTelemetry();
-await app.Services.GetRequiredService<ServerMetricsService>().ReportTotalUsersAsync();
+await app.Services.GetRequiredService<ServerMetricsService>().ReportTotalAccountsAsync();
 
 if (tlsCertificate is null)
 {

@@ -35,6 +35,18 @@ public sealed class LobbyTrackerService(
     private readonly Dictionary<int, HashSet<TcpSession>> sessionsByLobby = [];
 
     /// <summary>
+    /// The lobby this process hosts, bound once at startup. Its population is
+    /// labelled with this name, so the label cannot change between reports.
+    /// </summary>
+    private (int Identifier, string Name)? hostedLobby;
+
+    /// <summary>Binds the lobby this server hosts, which fixes its metric label.</summary>
+    /// <param name="lobbyIdentifier">Identifier of the hosted lobby.</param>
+    /// <param name="lobbyName">Name the lobby is registered and published under.</param>
+    public void SetLobby(int lobbyIdentifier, string lobbyName) =>
+        hostedLobby = (lobbyIdentifier, lobbyName);
+
+    /// <summary>
     /// Records that a session joined a lobby. The session is removed from
     /// whatever lobby it was in first, so a move reports both populations, and
     /// the new population is published as it changes.
@@ -233,15 +245,38 @@ public sealed class LobbyTrackerService(
     {
         foreach (var (lobbyIdentifier, count) in changed)
         {
-            metricsService.RecordTotalPlayers(count, LobbyName(lobbyIdentifier));
+            var lobbyName = LobbyName(lobbyIdentifier);
+            if (lobbyName is null)
+            {
+                // No stable label for this lobby. A count published under an invented
+                // name would be a series of its own, and a dashboard summing the
+                // metric would then count the lobby twice, so this change is left out
+                // and the next one publishes it under the real name. Logged, because
+                // a lobby that never reaches the cache would otherwise vanish silently.
+                logger.LogWarning(
+                    "No registered name for lobby {LobbyIdentifier}; its population is not published",
+                    lobbyIdentifier);
+                continue;
+            }
+
+            metricsService.RecordTotalPlayers(count, lobbyName);
         }
     }
 
     /// <summary>
-    /// Reports the name a lobby is labelled with, falling back to its identifier
-    /// when the cache does not hold it yet.
+    /// Reports the name a lobby is labelled with: the one this server registered
+    /// itself with, or the cached row when the lobby is another one.
     /// </summary>
-    private string LobbyName(int lobbyIdentifier) =>
-        lobbyService.GetCached().FirstOrDefault(lobby => lobby.Identifier == lobbyIdentifier)?.Name
-            ?? ServerMetricsService.FormatLobbyIdentifier(lobbyIdentifier);
+    /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
+    /// <returns>Name the lobby is published under, or null when none is known.</returns>
+    private string? LobbyName(int lobbyIdentifier)
+    {
+        if (hostedLobby is { } hosted && hosted.Identifier == lobbyIdentifier)
+        {
+            return hosted.Name;
+        }
+
+        return lobbyService.GetCached()
+            .FirstOrDefault(lobby => lobby.Identifier == lobbyIdentifier)?.Name;
+    }
 }
