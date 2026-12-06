@@ -83,7 +83,6 @@ var discordOptions = new DiscordOptions
         : DiscordOptions.DefaultGatewayUrl,
     GuildIdentifier = builder.Configuration["DISCORD_GUILD_ID"] ?? string.Empty,
     PlayerCountChannelIdentifier = builder.Configuration["DISCORD_PLAYER_COUNT_CHANNEL_ID"] ?? string.Empty,
-    LoginsChannelIdentifier = builder.Configuration["DISCORD_LOGINS_CHANNEL_ID"] ?? string.Empty,
     ModeratorRoleIdentifier = builder.Configuration["DISCORD_MODERATOR_ROLE_ID"] ?? string.Empty,
     ManagerRoleIdentifier = builder.Configuration["DISCORD_MANAGER_ROLE_ID"] ?? string.Empty,
 };
@@ -107,7 +106,6 @@ builder.Services.AddSingleton<LobbyPresenceService>();
 builder.Services.AddSingleton<LobbyConnectionRegistryService>();
 builder.Services.AddSingleton<GameplayConnectionRegistryService>();
 builder.Services.AddSingleton<PlayerPresenceNotificationService>();
-builder.Services.AddSingleton<GameActivityNotificationService>();
 builder.Services.AddSingleton<FlashNewsDispatcherService>();
 builder.Services.AddSingleton<GameplayServerControlClientService>();
 builder.Services.AddSingleton<GameplayServerSettingsUpdateService>();
@@ -124,12 +122,8 @@ builder.Services.AddSingleton<IDiscordInteractionResponder>(
 builder.Services.AddSingleton<DiscordPlayerCountService>();
 builder.Services.AddSingleton<IPlayerPresenceObserver>(
     provider => provider.GetRequiredService<DiscordPlayerCountService>());
-builder.Services.AddSingleton<DiscordLoginNotificationService>();
 builder.Services.AddSingleton<DiscordChannelRenameService>();
 builder.Services.AddSingleton<DiscordEventScheduleCommandService>();
-builder.Services.AddSingleton<DiscordGameEventService>();
-builder.Services.AddSingleton<IGameActivityObserver>(
-    provider => provider.GetRequiredService<DiscordGameEventService>());
 builder.Services.AddSingleton<MaintenanceCommandService>();
 builder.Services.AddSingleton<DiscordCommandService>();
 builder.Services.AddSingleton<DiscordGatewayClientService>();

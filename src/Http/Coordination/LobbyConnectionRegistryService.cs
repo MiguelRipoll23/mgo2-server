@@ -24,18 +24,16 @@ public sealed class LobbyConnectionRegistryService(ILogger<LobbyConnectionRegist
     /// stream the lobby abandoned.
     /// </summary>
     /// <param name="lobbyIdentifier">Identifier the lobby registered with.</param>
-    /// <param name="lobbyName">Name the lobby registered with.</param>
     /// <returns>The connection the stream owns; it must be handed back on close.</returns>
-    public LobbyConnection Open(int lobbyIdentifier, string lobbyName)
+    public LobbyConnection Open(int lobbyIdentifier)
     {
-        var connection = new LobbyConnection(lobbyIdentifier, lobbyName);
+        var connection = new LobbyConnection(lobbyIdentifier);
 
         if (connections.TryGetValue(lobbyIdentifier, out var previous))
         {
             logger.LogInformation(
-                "Lobby {LobbyIdentifier} ({LobbyName}) reconnected; replacing the stream it had",
-                lobbyIdentifier,
-                lobbyName);
+                "Lobby {LobbyIdentifier} reconnected; replacing the stream it had",
+                lobbyIdentifier);
             previous.Complete();
         }
 

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Mgo2Server.GameLobbyServer.Commands.Game.Chat;
-using Mgo2Server.GameLobbyServer.Coordination;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.Automatch;
 using Mgo2Server.Shared.Domain.Characters;
@@ -44,14 +43,12 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Rooms;
     /// <param name="characterService">Service that owns the stored settings.</param>
     /// <param name="automatchService">Queue told about the new room.</param>
     /// <param name="sessionHelper">Helper used to write the replies.</param>/// <param name="externalJoinHintService">Service that raises the tailnet host's joinability line.</param>
-/// <param name="coordination">Stream the new room is announced on.</param>
 public sealed class CreateGameHandler(
     GameService gameService,
     CharacterService characterService,
     AutomatchService automatchService,
     SessionHelper sessionHelper,
-    ExternalJoinHintService externalJoinHintService,
-    LobbyCoordinationClientService coordination) : ICommandHandler
+    ExternalJoinHintService externalJoinHintService) : ICommandHandler
 {
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
@@ -133,10 +130,6 @@ public sealed class CreateGameHandler(
         // Raised once the room exists and the host is its first member, so the
         // line arrives in a room the client has already been placed in.
         await externalJoinHintService.SendAsync(session, characterIdentifier, cancellationToken);
-
-        // Announced up the coordination stream, where the HTTP API turns it into
-        // the channel message: a lobby knows nothing of Discord itself.
-        coordination.GameCreated(characterIdentifier, game.Name);
     }
 
     /// <summary>

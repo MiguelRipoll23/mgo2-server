@@ -5,13 +5,13 @@ namespace Mgo2Server.Http.Coordination;
 
 /// <summary>
 /// Keeps the coordinator's player count in step with the presence events the
-/// gameplay lobbies report, and tells every observer about the changes: a
-/// character that connected or disconnected, and a total that moved because a
-/// whole lobby went away.
+/// gameplay lobbies report, and tells every observer the total that follows a
+/// change: a character that connected or disconnected, a whole lobby that went
+/// away.
 /// </summary>
 /// <param name="presence">Counts the coordinator owns.</param>
 /// <param name="characterService">Service the character names are read from.</param>
-/// <param name="observers">Destinations the changes are reported to.</param>
+/// <param name="observers">Destinations the total is reported to.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class PlayerPresenceNotificationService(
     LobbyPresenceService presence,
@@ -24,20 +24,17 @@ public sealed class PlayerPresenceNotificationService(
 
     /// <summary>Replaces the population of a lobby with the one it registered.</summary>
     /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
-    /// <param name="lobbyName">Name the lobby reports itself under.</param>
     /// <param name="characterIdentifiers">Characters connected to it.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task RegisterLobbyAsync(
         int lobbyIdentifier,
-        string lobbyName,
         IEnumerable<int> characterIdentifiers,
         CancellationToken cancellationToken)
     {
-        var totalPlayers = presence.RegisterLobby(lobbyIdentifier, lobbyName, characterIdentifiers);
+        var totalPlayers = presence.RegisterLobby(lobbyIdentifier, characterIdentifiers);
         logger.LogInformation(
-            "Lobby {LobbyIdentifier} ({LobbyName}) is connected with {PlayerCount} players; {TotalPlayers} in total",
+            "Lobby {LobbyIdentifier} is connected with {PlayerCount} players; {TotalPlayers} in total",
             lobbyIdentifier,
-            lobbyName,
             presence.GetPlayerCount(lobbyIdentifier),
             totalPlayers);
 
@@ -114,44 +111,17 @@ public sealed class PlayerPresenceNotificationService(
             return;
         }
 
-        var notification = new PlayerPresenceNotification(
-            lobbyIdentifier,
-            presence.GetLobbyName(lobbyIdentifier),
-            characterIdentifier,
-            await CharacterNameAsync(characterIdentifier, cancellationToken),
-            connected,
-            totalPlayers);
-
         logger.LogInformation(
             "{CharacterName} {State} lobby {LobbyIdentifier}; {TotalPlayers} players in total",
-            notification.CharacterName,
+            await CharacterNameAsync(characterIdentifier, cancellationToken),
             connected ? "connected to" : "disconnected from",
             lobbyIdentifier,
             totalPlayers);
 
-        foreach (var observer in observers)
-        {
-            try
-            {
-                await observer.PlayerPresenceChangedAsync(notification, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception exception)
-            {
-                // A destination that fails is its own problem: the coordinator
-                // and the lobbies carry on counting.
-                logger.LogError(
-                    exception,
-                    "The player presence observer {Observer} failed",
-                    observer.GetType().Name);
-            }
-        }
+        await NotifyTotalAsync(totalPlayers, cancellationToken);
     }
 
-    /// <summary>Reports a total that moved on its own.</summary>
+    /// <summary>Reports a total that moved.</summary>
     /// <param name="totalPlayers">Total after the change.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     private async Task NotifyTotalAsync(int totalPlayers, CancellationToken cancellationToken)
