@@ -28,7 +28,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrate
-          image: ghcr.io/miguelripoll23/mgo2-server/mgo2-postgres:f91a84b92415f528fb35bdacf300b0430ecdc205
+          image: ghcr.io/miguelripoll23/mgo2-server/mgo2-postgres:ee59af62bee0aa9d05a8ee967ec0c523f59c4487
           imagePullPolicy: IfNotPresent
           workingDir: /bundle
           # The image's entrypoint starts PostgreSQL; this runs the bundle alone.
