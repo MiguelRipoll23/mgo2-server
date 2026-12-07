@@ -135,6 +135,40 @@ public sealed partial class CharacterService
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Finds which of the given characters are dedicated hosts, which are the ones
+    /// whose room holds a host seat that is not a player.
+    /// <para>
+    /// The flag is read off the settings row rather than the room's name: a
+    /// gameplay server publishes its room under the name it was configured with,
+    /// and the dedicated flag is the fact the server itself states.
+    /// </para>
+    /// </summary>
+    /// <param name="characterIdentifiers">Characters to check.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The identifiers of the characters that are dedicated hosts.</returns>
+    public async Task<HashSet<int>> FindDedicatedHostIdentifiersAsync(
+        IReadOnlyCollection<int> characterIdentifiers,
+        CancellationToken cancellationToken = default)
+    {
+        if (characterIdentifiers.Count == 0)
+        {
+            return [];
+        }
+
+        await using var context = await CreateContextAsync(cancellationToken);
+        var identifiers = await context.CharacterHostSettings
+            .AsNoTracking()
+            .Where(settings => settings.Dedicated
+                && settings.Type == HostSettingsType.Value
+                && characterIdentifiers.Contains(settings.CharacterIdentifier))
+            .Select(settings => settings.CharacterIdentifier)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return [.. identifiers];
+    }
+
     /// <summary>Creates or replaces the host settings of a dedicated host.</summary>
     /// <remarks>
     /// <para>
