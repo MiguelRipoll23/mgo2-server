@@ -1,7 +1,9 @@
 using System.Diagnostics.Metrics;
+using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Mgo2Server.Shared.Telemetry;
 
@@ -36,6 +38,7 @@ public sealed class ServerMetricsService : IDisposable
     public const string LobbyAttributeName = "lobby";
 
     private readonly IDbContextFactory<Mgo2DatabaseContext> contextFactory;
+    private readonly ServerOptions serverOptions;
     private readonly Meter meter;
     private readonly Gauge<long> totalAccounts;
     private readonly Gauge<long> totalPlayers;
@@ -45,12 +48,15 @@ public sealed class ServerMetricsService : IDisposable
 
     /// <summary>Creates the instruments of the server.</summary>
     /// <param name="contextFactory">Factory used to count the rows.</param>
+    /// <param name="serverOptions">Options that carry the window a room is published within.</param>
     /// <param name="logger">Logger the characters total is reported to when it fails.</param>
     public ServerMetricsService(
         IDbContextFactory<Mgo2DatabaseContext> contextFactory,
+        IOptions<ServerOptions> serverOptions,
         ILogger<ServerMetricsService> logger)
     {
         this.contextFactory = contextFactory;
+        this.serverOptions = serverOptions.Value;
         this.logger = logger;
         meter = new Meter(MeterName);
         totalAccounts = meter.CreateGauge<long>(
@@ -167,10 +173,18 @@ public sealed class ServerMetricsService : IDisposable
     }
 
     /// <summary>
-    /// Counts the matches of one lobby and records the total under that lobby, so
-    /// a dashboard can filter the metric by lobby. Nothing is read while no
-    /// collector is listening.
+    /// Counts the rooms of one lobby that are still being published and records the
+    /// total under that lobby, so a dashboard can filter the metric by lobby.
     /// </summary>
+    /// <remarks>
+    /// A room is published while its host keeps writing to it, and a client stops
+    /// seeing it the moment that stops. The rows of the rooms whose host went away
+    /// without quitting outlive that by a day, because the pass that deletes them
+    /// runs at midnight; counting rows rather than published rooms would report a
+    /// room nobody can join, and a restart of the hosts leaves exactly those rows
+    /// behind beside the ones the new hosts created. Nothing is read while no
+    /// collector is listening.
+    /// </remarks>
     /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
     /// <param name="lobbyName">Name the lobby is reported under.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -184,9 +198,13 @@ public sealed class ServerMetricsService : IDisposable
             return;
         }
 
+        var cutoff = DateTimeOffset.UtcNow.AddSeconds(-serverOptions.GameStaleSeconds);
+
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         var count = await context.Games
-            .LongCountAsync(game => game.LobbyIdentifier == lobbyIdentifier, cancellationToken);
+            .LongCountAsync(
+                game => game.LobbyIdentifier == lobbyIdentifier && game.UpdatedAt > cutoff,
+                cancellationToken);
         RecordTotalMatches(count, lobbyName);
     }
 
