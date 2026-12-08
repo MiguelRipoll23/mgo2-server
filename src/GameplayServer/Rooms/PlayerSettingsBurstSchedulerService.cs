@@ -98,6 +98,23 @@ public sealed class PlayerSettingsBurstSchedulerService(
         _ = SendAsync(context);
     }
 
+    /// <summary>
+    /// Lets a peer that left, or started its session over, be sent a burst again.
+    /// </summary>
+    /// <remarks>
+    /// The set is keyed by endpoint, and a player who leaves and joins again comes back
+    /// from the same endpoint. Without this the second join was answered with the roster
+    /// but never with the rotation and loadouts, so the client gave up on "no game data".
+    /// </remarks>
+    /// <param name="remote">The peer's endpoint.</param>
+    public void Forget(string remote)
+    {
+        lock (scheduledPeers)
+        {
+            scheduledPeers.Remove(remote);
+        }
+    }
+
     /// <summary>Allows the next room to send its one settings burst.</summary>
     public void Reset()
     {

@@ -231,6 +231,8 @@ public sealed partial class GameplayServerService
         inboundRecords.Forget(session.DialBack.ToString());
         rosterAnswers.Forget(session.RemoteAddress);
         rosterAnswers.Forget(session.DialBack.ToString());
+        settingsBurstScheduler.Forget(session.RemoteAddress);
+        settingsBurstScheduler.Forget(session.DialBack.ToString());
         var snapshots = serviceProvider.GetRequiredService<Rooms.SyncedTableSnapshotService>();
         snapshots.ForgetPeer(session.RemoteAddress);
         snapshots.ForgetPeer(session.DialBack.ToString());
