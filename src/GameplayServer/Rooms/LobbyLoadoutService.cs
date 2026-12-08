@@ -90,7 +90,7 @@ public sealed class LobbyLoadoutService(
         // not a mode, so the same map is a free-for-all under Deathmatch and a
         // two-sided round under Team Deathmatch. A body written as side zero in a
         // round that has none is one the client does not take, so such a round keeps
-        // the recorded unassigned byte for everyone.
+        // the no-team value for everyone (`LoadoutFramesUtils.TeamValueOf`).
         var rule = settings.CurrentRule;
         var hasTeams = MatchRuleUtils.HasTeams(rule);
 
@@ -101,11 +101,11 @@ public sealed class LobbyLoadoutService(
         // player, split as the replay's own red and blue teams — and a Survival
         // client has no team-select screen to correct a burst that put it on a side
         // the arrays then contradict, so it never picks a weapon and never spawns.
-        // A player the room holds on no side keeps the unassigned byte.
+        // A player the room holds on no side is written with no team.
         var sides = hasTeams ? await ReadSidesAsync(cancellationToken) : [];
         logger.LogDebug(
-            "Match {GameIdentifier}: rule {Rule} {Sides}, so {SidedCount} loadout(s) carry the room's own side "
-            + "and the rest the recorded unassigned byte",
+            "Match {GameIdentifier}: rule {Rule} {Sides}, so {SidedCount} loadout(s) carry the room's own team "
+            + "and the rest no team",
             matchIdentifier,
             MatchRuleUtils.Name(rule) ?? rule.ToString(),
             hasTeams ? "has sides" : "has no sides",

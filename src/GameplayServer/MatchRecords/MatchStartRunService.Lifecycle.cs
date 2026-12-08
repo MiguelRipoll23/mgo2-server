@@ -179,10 +179,9 @@ public sealed partial class MatchStartRunService
         // zero-clock stretch anywhere between them (docs/protocol/MATCH_FLOW.md §5).
         //
         // The round's own result and score graph come first, and they are the
-        // client's. The reference holds the zero clock while that client reads
-        // them, and opens the next round on the client's last post-screen report;
-        // the 24.0 s the capture shows is that client's pace, not a hold this host
-        // imposes (`MatchScreenTimingsUtils.RoundEndScreensMilliseconds`).
+        // client's. The reference announces the next round 21.192 s after the
+        // result; a client still on room state 6 past that point shows the stage
+        // result instead (`MatchScreenTimingsUtils.RoundEndScreensMilliseconds`).
         //
         // The ready set is rewritten between the rounds of one stage all the same:
         // the captures clear it at every round end and the round that follows opens
@@ -306,8 +305,8 @@ public sealed partial class MatchStartRunService
     {
         try
         {
-            // **The room's post-screen report ends the screens; the measured 24.0 s
-            // is the client's pace.** On 2026-11-26 the client reported its
+            // **The room's post-screen report ends the screens; the measured 21.192 s
+            // is the bound.** On 2026-11-26 the client reported its
             // map-loaded state at 16:08:01, and opening on a clock wrote the round's
             // state before that report, so the client never asked for its entry and
             // never spawned. The reference opens 0.19 s after the last report

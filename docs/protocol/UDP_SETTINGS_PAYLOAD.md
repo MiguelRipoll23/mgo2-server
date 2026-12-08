@@ -481,22 +481,30 @@ with zeros — no part ids and no voice, which reads on the wire as a body that
 never appears. The apply path, its sixteen-slot manager and its object budget
 are `docs/analysis/join-stall-after-mode2.md` §86.
 
-**The side byte is the lobby array's team group, doubled.** `rpdt.js` aligns the
-lobby-array team groups it reads from the indexed `0x85`/`0x86` pair against this
-byte over 30 recordings and reports group `0` as byte `0` and group `1` as byte
-`2` for **323 of 323** players carrying both, which is the mapping the live server
-writes from (`LoadoutFramesUtils.SideByteOf`). The same decoder warns that a body
-whose byte is uniform across every slot is the *unassigned default* rather than a
-real assignment — every loadout of `game1` carries `02` — so a player the room's
-rows put on no side keeps the recorded `02`, which is also what side `1` codes to.
-**[V]** for the mapping over the 30 files; **[I]** for reading this byte as the
-player's side in the room the record is sent to.
+**Byte `0x02` is not a side byte: it is the first byte of the record's field
+mask, and bit 1 is the player's team.** The body is the client's state-transfer
+record, `[slot + 1][field bitmask][one value per set bit]`, applied by
+`apply_state_transfer_record` (`0x27e8b0`) — the codec the scoreboard delta uses
+too. Bit 1's value is the byte at `0x17` that this page used to read as the skill
+region's leading marker. The five Survival replays settle it: the host's own slot
+`01` carries `fe`; a team-1 player carries mask `02` and value `01`; a team-0 player
+carries mask `00` **and no value byte**, a delta that leaves the field at zero.
+game1's Free Battle players, on no team, carry `ff`. rpdt.js's "group 0 is `00`,
+group 1 is `02`" is the same fact read from the mask side. **[V]**
+
+The live server once wrote that byte as `2 × side` and left the value byte in
+place, so a team-0 body cleared bit 1 while keeping its value: the client read the
+team byte as the first skill's id and every field behind it one off (2026-12-08: a
+player with CQC 3 and Assault Rifle 1 played with Assault Rifle at level 3). The
+mask bit is now always set and the team written as its value
+(`LoadoutFramesUtils.TeamValueOf`): the side when the room holds one, `fe` for the
+host's slot, `ff` for no team.
 
 The live server applies that reading: **the rule decides whether a round has
 sides at all** (`MatchRuleUtils.HasTeams`), because Blood Bath is a map and the
 same map is a free-for-all under Deathmatch and a two-sided round under Team
 Deathmatch. A rule with no sides assigns none, so `LobbyLoadoutService` reads no
-sides and the bodies carry the recorded `02` — which is what a Blood Bath room
+sides and the bodies carry no team (`ff`) — which is what a Blood Bath room
 was writing as `00` while its players were on the column's default slot.
 
 **A rule with sides writes each player's own.** The five survival-match replays
@@ -509,7 +517,7 @@ for everyone named the player blue while the lobby-slot arrays held it red,
 and the client never showed its weapon select or spawned (live, 2026-12-03).
 `LobbyLoadoutService` therefore takes each slot's side from the read the arrays
 are written from (`LobbySlotService`), and a player the room holds on no side
-keeps `02`.
+is written with no team.
 
 **Five shapes the captures hold, and two the captures do not.** The length rule
 above gives every pair count a body: no pair (`0b 01`, 50 B), one (52 B), two
@@ -593,7 +601,7 @@ The loadouts are written from the room's own players. A player's own fields are
 rows this server holds — the appearance block from `characters_appearance`
 (`CharacterService.GetAppearanceAsync`), the skill pairs from the character's
 equipped skills (`GetEquippedSkillsAsync`), the slot byte from the key the
-roster handed out, and the side byte from the team rows the lobby stored — so
+roster handed out, and the team field from the team rows the lobby stored — so
 the burst names the room's own faces, gear and skills instead of the recorded
 host's. The readers and writers are `LobbyLoadoutService` and
 `LoadoutFramesUtils.TryWrite`, and the body of a shape the player's skills do not

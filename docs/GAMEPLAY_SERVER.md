@@ -414,9 +414,11 @@ briefing the client draws no briefing at all — the live run of 2026-11-27 11:5
 answered a joining client with the briefing's run and state, added this record in
 front of the round, and the client showed no briefing screen and started no round.
 So the beat begins where a round does, and the briefing a round closes into keeps
-it. And the round opens on
-their measured pace, 24.0 s
-(`MatchScreenTimingsUtils.RoundEndScreensMilliseconds`). The dedicated capture
+it. And the next round is
+announced 21.192 s after the round's result, where the reference announces it
+(`MatchScreenTimingsUtils.RoundEndScreensMilliseconds`); a client still on room
+state 6 past that point shows the stage result, which a 24.0 s hold did to
+Survival's round 1 on 2026-12-08. The dedicated capture
 `rounded-ended-by-reaching-tickets-limit.pcapng` is the measurement: its first
 round's result is written at t+65.218 and the next round's full vector at
 t+88.163, 22.9 s later and with no client report in between. A post-screen
