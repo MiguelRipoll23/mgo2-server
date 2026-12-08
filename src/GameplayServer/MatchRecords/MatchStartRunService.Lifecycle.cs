@@ -173,9 +173,8 @@ public sealed partial class MatchStartRunService
         RecordClosedRound(round, openedAt, roundResult);
 
         // A round inside a stage is followed by the next round of that stage, not
-        // by a briefing. The rotation states a stage of several rounds as
-        // consecutive identical entries (MatchSettings.IsLastRoundOfGame), and the
-        // reference plays those rounds back to back: mgo2-started-on-game-round1
+        // by a briefing. Each rotation entry is a stage played for its rule's round
+        // count (MatchRoundPlanUtils), and the reference plays those rounds back to back: mgo2-started-on-game-round1
         // covers two whole five-minute rounds between t+601.4 and t+1238.2 with no
         // zero-clock stretch anywhere between them (docs/protocol/MATCH_FLOW.md §5).
         //

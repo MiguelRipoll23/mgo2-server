@@ -131,9 +131,11 @@ public sealed class MatchSettingsService(
     private int ActiveRotationIndex =>
         rotation.Count == 0
             ? 0
-            : roundState.IsOpen || roundState.IsStageEnding
-                ? (Math.Max(roundState.RoundNumber, 1) - 1) % rotation.Count
-                : roundState.RoundNumber % rotation.Count;
+            : MatchRoundPlanUtils.At(
+                rotations.Plan,
+                roundState.IsOpen || roundState.IsStageEnding
+                    ? roundState.RoundNumber
+                    : roundState.RoundNumber + 1).RotationIndex;
 
     /// <summary>The room's configured seventeen-word rule timer bank.</summary>
     public IReadOnlyList<int> RuleTimers => ruleTimers;
@@ -256,74 +258,32 @@ public sealed class MatchSettingsService(
     /// </summary>
     /// <returns>The room's settings, or <c>null</c> while it has none published.</returns>
     /// <summary>
-    /// Whether the round a number names is the last its game plays, read off the
-    /// rotation this instance plays.
+    /// Whether the round a number names is the final round of its stage, read off the
+    /// rounds this instance plays.
     /// </summary>
     /// <remarks>
     /// It resolves no room: the rotation is this instance's own and is known before
     /// the room is published, and a round end that waited on the row would leave a
-    /// game's boundary undecided while the lobby is unreachable. The rule is
-    /// <see cref="MatchSettings.IsLastRoundOfGame"/>'s, over the same list, and its
-    /// last entry ends its game instead of wrapping onto the first.
+    /// stage's boundary undecided while the lobby is unreachable. Each rotation entry
+    /// is a stage played for its rule's round count (<see cref="MatchRoundPlanUtils"/>).
     /// </remarks>
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
-    /// <returns><c>true</c> when the round is its game's last.</returns>
-    public bool IsLastRoundOfGame(int roundNumber)
-    {
-        if (rotation.Count == 0)
-        {
-            return true;
-        }
-
-        var index = (Math.Max(roundNumber, 1) - 1) % rotation.Count;
-        if (index == rotation.Count - 1)
-        {
-            return true;
-        }
-
-        return !SameRotationEntry(rotation[index], rotation[index + 1]);
-    }
+    /// <returns><c>true</c> when the round is its stage's last.</returns>
+    public bool IsLastRoundOfGame(int roundNumber) =>
+        MatchRoundPlanUtils.IsLastRoundOfStage(rotations.Plan, roundNumber);
 
     /// <summary>
-    /// How many rounds the game a round number belongs to plays: the run of
-    /// identical rotation entries that ends on that round.
+    /// How many rounds of its stage a round number has reached, counting itself.
     /// </summary>
     /// <remarks>
-    /// A game is that run (<see cref="IsLastRoundOfGame"/>), so the count is the walk
-    /// back from the round to the first entry it repeats. It is the number the stage
-    /// result states at <c>state[7]</c>, which a split game needs: its winner's rounds
-    /// are fewer than the stage's own.
+    /// It is the number the stage result states at <c>state[7]</c> once the final
+    /// round is reached, which a split game needs: its winner's rounds are fewer than
+    /// the stage's own.
     /// </remarks>
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
-    /// <returns>Rounds in the game, one at least.</returns>
-    public int RoundsInGame(int roundNumber)
-    {
-        if (rotation.Count == 0)
-        {
-            return 1;
-        }
-
-        var index = (Math.Max(roundNumber, 1) - 1) % rotation.Count;
-        var start = index;
-        while (start > 0 && SameRotationEntry(rotation[start - 1], rotation[start]))
-        {
-            start--;
-        }
-
-        return index - start + 1;
-    }
-
-    /// <summary>
-    /// Whether two rotation entries name the same game: the rule, the map and the
-    /// round's options all alike.
-    /// </summary>
-    /// <param name="left">Entry to compare.</param>
-    /// <param name="right">Entry to compare.</param>
-    /// <returns><c>true</c> when the two are one game's rounds.</returns>
-    private static bool SameRotationEntry(MatchRotationEntry left, MatchRotationEntry right) =>
-        left.Rule == right.Rule
-        && left.Map == right.Map
-        && left.RoundOptions == right.RoundOptions;
+    /// <returns>Rounds into the stage, one at least.</returns>
+    public int RoundsInGame(int roundNumber) =>
+        MatchRoundPlanUtils.RoundsIntoStage(rotations.Plan, roundNumber);
 
     /// <summary>
     /// Writes the rotation entry the briefing after a stage end plays into the
@@ -354,7 +314,10 @@ public sealed class MatchSettingsService(
             options.GameplayServerUniqueCharacters,
             options.GameplayServerMaxPlayers,
             options.GameplayServerTeamKillKick,
-            options.GameplayServerSnakeDefeats);
+            options.GameplayServerSnakeDefeats)
+        {
+            Plan = rotations.Plan,
+        };
         logger.LogDebug(
             "Room {GameIdentifier} ({GameName}) runs {RoundCount} round(s) on maps {Maps} with a "
             + "{BriefingTime}-minute briefing, from this instance's own settings",

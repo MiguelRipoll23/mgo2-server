@@ -73,6 +73,12 @@ So a rotation that reads "map 1 twice, map 2 three times, map 3 once" is the six
 entries `1,1,2,2,2,3` — the grouping exists on the wire as repetition, and a
 reader that only takes `triples[slot]` still gets the right round.
 
+**This host does not state a stage by repetition.** The field holds sixteen triples
+and the client walks fifteen, so a Free Battle rotation of nine maps played two
+rounds each could not be told one triple per round. A dedicated Free Battle host
+states one triple per map, plays it for its rule's round count (two at least), and
+moves the slot once the stage's final round is over (`MatchRoundPlanUtils`).
+
 ## 3. Briefing
 
 A briefing is a stretch in which the room writes the **operations clock as

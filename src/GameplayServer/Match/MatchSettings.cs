@@ -111,8 +111,15 @@ public sealed record MatchSettings(
     int SnakeDefeats = 3)
 {
     /// <summary>
-    /// The entry a round plays: the rotation is walked in order, so the first
-    /// round plays entry zero and a rotation that runs out starts again.
+    /// The rounds the room plays, built from <see cref="Rotation"/>: each entry a stage
+    /// of its rule's round count (<see cref="MatchRoundPlanUtils"/>). Empty plays each
+    /// entry as one round.
+    /// </summary>
+    public IReadOnlyList<MatchRoundPlanEntry> Plan { get; init; } = [];
+
+    /// <summary>
+    /// The entry a round plays: the plan is walked in order, so the first round plays
+    /// entry zero's first round and a plan that runs out starts again.
     /// </summary>
     /// <remarks>
     /// The walk is the round number rather than the room row's <c>current_game</c>:
@@ -126,59 +133,7 @@ public sealed record MatchSettings(
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
     /// <returns>The round's rule, map and length.</returns>
     public MatchRotationEntry Round(int roundNumber) =>
-        Rotation[(Math.Max(roundNumber, 1) - 1) % Rotation.Count];
-
-    /// <summary>
-    /// Whether the round a number names is the last its game plays.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>A game is a run of identical entries.</b> The rotation is a per-round
-    /// list, so a game played for several rounds appears as that many consecutive
-    /// triples of one rule on one map: `mgo2-started-on-game-round1` states slots
-    /// 8, 9 and 10 as `[6,1,0]` and its own round count as three
-    /// (`docs/protocol/MATCH_FLOW.md` §2). The entry after this round naming
-    /// another rule, map or flags is where the game ends, and that is where the
-    /// room returns to a briefing — not at every round, which is what the capture
-    /// shows: two whole five-minute rounds run back to back at t+601.4 and
-    /// t+1238.2 with no briefing between them (§5).
-    /// </para>
-    /// <para>
-    /// A rotation of distinct entries has every round as its game's last, which is
-    /// the shape a room plays a rule once in: one briefing per round, unchanged.
-    /// </para>
-    /// <para>
-    /// <b>The walk wraps; a game does not.</b> The last entry the rotation states
-    /// ends its game even when it repeats the first one byte for byte, because the
-    /// rounds after it are the next game and not this one: a rotation whose entries
-    /// are all identical is a game of as many rounds as it states. A rotation of a
-    /// single entry is refused at startup instead of played as a one-round game,
-    /// because a game is at least two rounds
-    /// (<see cref="MatchRotationUtils.MinimumRoundCount"/>). Comparing with
-    /// <see cref="Round"/>'s wrapped successor would read the repeated shape as a
-    /// game with no end.
-    /// </para>
-    /// </remarks>
-    /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
-    /// <returns><c>true</c> when the round is its game's last.</returns>
-    public bool IsLastRoundOfGame(int roundNumber)
-    {
-        if (Rotation.Count == 0)
-        {
-            return true;
-        }
-
-        var index = (Math.Max(roundNumber, 1) - 1) % Rotation.Count;
-        if (index == Rotation.Count - 1)
-        {
-            return true;
-        }
-
-        var current = Rotation[index];
-        var next = Rotation[index + 1];
-
-        return current.Rule != next.Rule
-            || current.Map != next.Map
-            || current.RoundOptions != next.RoundOptions;
-    }
+        Plan.Count > 0
+            ? MatchRoundPlanUtils.At(Plan, roundNumber).Entry
+            : Rotation[(Math.Max(roundNumber, 1) - 1) % Rotation.Count];
 }

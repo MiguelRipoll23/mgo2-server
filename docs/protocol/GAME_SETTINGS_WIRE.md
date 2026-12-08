@@ -29,7 +29,7 @@ from one source.
 | --- | --- | --- |
 | game id | `games.id`, the row this host publishes | none: the row is the room |
 | game name | this instance's own, and `server-<port>` when unset | `GAMEPLAY_SERVER_GAME_NAME` |
-| rotation (rule, map and optional Drebin or Headshots flag, one per round) | this instance's own, by the decoder's rule names and the room's map names | `GAMEPLAY_SERVER_ROTATION` — `TDM@Blood Bath:DREBIN, TDM@Blood Bath:DREBIN, …` |
+| rotation (rule, map and optional Drebin or Headshots flag, one per stage) | this instance's own, by the decoder's rule names and the room's map names | `GAMEPLAY_SERVER_ROTATION` — `TDM@Blood Bath:DREBIN, TDM@Ambush Alley:DREBIN, …` |
 | briefing time | this instance's own | `GAMEPLAY_SERVER_BRIEFING_MINUTES` |
 | max players | this instance's own | `GAMEPLAY_SERVER_MAX_PLAYERS` |
 | team-kill kick | this instance's own | `GAMEPLAY_SERVER_TEAM_KILL_KICK` |
@@ -148,8 +148,13 @@ Headshots Only (`RoundOption`), which the client draws pink and light blue
 the Drebin-disabled room carries `0x00` on all of its own, so the byte is a setting
 the host states. `0x20` rides beside the radio on two of one room's triples and is
 still unnamed. `GAMEPLAY_SERVER_ROTATION` writes `0x02` with a `:DREBIN` suffix and
-`0x04` with `:HEADSHOTS`; a rotation must state at least two rounds, because a game
-is at least two rounds.
+`0x04` with `:HEADSHOTS`. A dedicated Free Battle host plays each entry as a stage of
+its rule's round count — the bank's `r`, or the room's own DM, SDM, SCAP and RACE
+setting — and never fewer than two: the last is the final round, followed by the
+round result, the stage result and the next briefing (`MatchRoundPlanUtils`). The slot
+it states moves once per stage, so a rotation of nine maps fits the sixteen triples
+the field holds. A Survival or Tournament host's rotation is the current map stated
+twice, and there each entry is one round.
 
 **[U]** the meaning of the raw 14-byte tail at `0x166`–`0x173`. The native
 `0x4313` parser does not expose fields within it, and no field-level consumer

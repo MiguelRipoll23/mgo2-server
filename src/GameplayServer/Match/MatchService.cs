@@ -157,7 +157,7 @@ public sealed class MatchService(
     public Task PublishNextGameAsync(CancellationToken cancellationToken = default) =>
         rotationRoundCount == 0
             ? Task.CompletedTask
-            : PublishGameAsync(roundState.RoundNumber % rotationRoundCount, cancellationToken);
+            : PublishGameAsync(RotationIndexOfRound(roundState.RoundNumber + 1), cancellationToken);
 
     /// <summary>
     /// The rotation entry the room is playing: the round count it has opened,
@@ -171,9 +171,16 @@ public sealed class MatchService(
     /// other.
     /// </remarks>
     private int CurrentRotationIndex() =>
-        rotationRoundCount == 0
-            ? 0
-            : (Math.Max(roundState.RoundNumber, 1) - 1) % rotationRoundCount;
+        rotationRoundCount == 0 ? 0 : RotationIndexOfRound(roundState.RoundNumber);
+
+    /// <summary>
+    /// The rotation slot a round is played on: each entry is a stage of several
+    /// rounds (<see cref="MatchRoundPlanUtils"/>), so the slot moves once per stage.
+    /// </summary>
+    /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
+    /// <returns>The slot in the rotation the client is told.</returns>
+    private int RotationIndexOfRound(int roundNumber) =>
+        rotations.Plan is { Count: > 0 } plan ? MatchRoundPlanUtils.At(plan, roundNumber).RotationIndex : 0;
 
     private async Task PublishGameAsync(int index, CancellationToken cancellationToken)
     {
@@ -310,7 +317,7 @@ public sealed class MatchService(
                     // browse and to fill a join, so a row left at zero told every
                     // client the rotation's first round while this host played
                     // another.
-                    room.CurrentGame = (Math.Max(roundState.RoundNumber, 1) - 1) % rounds.Count;
+                    room.CurrentGame = RotationIndexOfRound(roundState.RoundNumber);
                 },
                 cancellationToken);
 
@@ -366,7 +373,7 @@ public sealed class MatchService(
 
             // The same staged round the restated branch writes, so a room created
             // now and a room restated after a restart state one current round.
-            room.CurrentGame = (Math.Max(roundState.RoundNumber, 1) - 1) % rounds.Count;
+            room.CurrentGame = RotationIndexOfRound(roundState.RoundNumber);
         }, cancellationToken);
 
         await gameService.AddPlayerAsync(game.Identifier, hostIdentifier, cancellationToken);

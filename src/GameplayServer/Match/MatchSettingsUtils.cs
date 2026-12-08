@@ -55,6 +55,37 @@ public static class MatchSettingsUtils
     }
 
     /// <summary>
+    /// The rounds a stage of an entry's rule plays, as the room is configured: the
+    /// bank's round count for the eight standard rules and the room's own setting for
+    /// DM, SDM, SCAP and RACE — the same values the room-state body tells the client.
+    /// </summary>
+    /// <remarks>
+    /// A rule with no round count of its own, or a count below two, plays
+    /// <see cref="MatchRoundPlanUtils.MinimumRoundsPerStage"/>: a first and a final round.
+    /// </remarks>
+    /// <param name="options">Options of this instance, which state the counts.</param>
+    /// <param name="entry">The rotation entry whose stage is played.</param>
+    /// <returns>The stage's round count.</returns>
+    public static int RoundsPerStage(ServerOptions options, MatchRotationEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(entry);
+
+        var index = MatchRotationUtils.RoundsIndex(entry.Rule);
+        var rounds = index >= 0
+            ? RuleTimers(options)[index]
+            : entry.Rule switch
+            {
+                MatchRuleUtils.Deathmatch => options.GameplayServerDeathmatchRounds,
+                MatchRuleUtils.StealthDeathmatch => options.GameplayServerStealthDeathmatchRounds,
+                MatchRuleUtils.SneakingCapture => options.GameplayServerSneakingCaptureRounds,
+                MatchRuleUtils.Race => options.GameplayServerRaceRounds,
+                _ => MatchRoundPlanUtils.MinimumRoundsPerStage,
+            };
+        return Math.Max(MatchRoundPlanUtils.MinimumRoundsPerStage, rounds);
+    }
+
+    /// <summary>
     /// The room's seventeen per-rule words, in the order the lobby's game-details
     /// reply states them.
     /// </summary>
