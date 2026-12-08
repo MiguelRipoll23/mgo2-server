@@ -296,22 +296,23 @@ public static class EventConstants
 
     /// <summary>
     /// Highest round number the client can address. Row <c>n</c> is written at
-    /// an offset of sixteen bytes per round, and a ninth row would land on the
-    /// snapshot the renderer diffs against, so this is a hard boundary rather
-    /// than a display preference.
+    /// an offset of thirty-two bytes per round, and a ninth row would land on the
+    /// snapshot the renderer diffs against (1.36 keeps the rows at
+    /// <c>session+0x265F8</c>, thirty-two bytes each, and its previous copy right
+    /// after), so this is a hard boundary rather than a display preference.
     /// </summary>
     public const int BracketMaximumRound = 8;
 
-    /// <summary>Words in one round's bracket bitmap, which is 128 bits.</summary>
-    public const int BracketBitmapWordCount = 4;
+    /// <summary>Words in one round's bracket bitmap, which is 256 bits (1.36 reads eight).</summary>
+    public const int BracketBitmapWordCount = 8;
 
     /// <summary>Size of one round's bracket bitmap row.</summary>
-    public const int BracketBitmapWireSize = 16;
+    public const int BracketBitmapWireSize = 32;
 
     /// <summary>Size of the round-result record before its per-entrant status column.</summary>
-    public const int RoundResultBaseWireSize = 32;
+    public const int RoundResultBaseWireSize = 16 + BracketBitmapWireSize;
 
-    /// <summary>Size of the bracket-state record before its rows and status column.</summary>
+    /// <summary>Size of a bracket-row record before its bitmap and status column: the event and the row.</summary>
     public const int BracketStateBaseWireSize = 6;
 
     /// <summary>
@@ -320,8 +321,11 @@ public static class EventConstants
     /// </summary>
     public const int BracketStandingWordCount = 8;
 
-    /// <summary>Size of the final standings record and its reward.</summary>
-    public const int BracketFinalStandingWireSize = 46;
+    /// <summary>
+    /// Size of the final standings record: team header, event, eight standings,
+    /// the reward and three trailing words.
+    /// </summary>
+    public const int BracketFinalStandingWireSize = 58;
 
     /// <summary>Size of the battle-list start marker.</summary>
     public const int BattleListStartWireSize = 270;

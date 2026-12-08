@@ -96,11 +96,22 @@ public static class MatchSettingsUtils
     /// </remarks>
     /// <param name="options">Options of this instance, which state the room.</param>
     /// <returns>The row to store.</returns>
-    public static CharacterHostSettings HostSettings(ServerOptions options)
+    public static CharacterHostSettings HostSettings(ServerOptions options) =>
+        HostSettings(options, Rotation(options));
+
+    /// <summary>
+    /// The host's settings row, stating a rotation other than the configured one: the
+    /// one a Survival host tells the client (<see cref="MatchRotationService.Exposed"/>).
+    /// </summary>
+    /// <param name="options">Options of this instance, which state the room.</param>
+    /// <param name="rotation">The rotation the row states.</param>
+    /// <returns>The row to store.</returns>
+    public static CharacterHostSettings HostSettings(
+        ServerOptions options,
+        IReadOnlyList<MatchRotationEntry> rotation)
     {
         ArgumentNullException.ThrowIfNull(options);
-
-        var rotation = Rotation(options);
+        ArgumentNullException.ThrowIfNull(rotation);
 
         return new CharacterHostSettings
         {

@@ -27,10 +27,12 @@ namespace Mgo2Server.GameplayServer.Match;
 /// <param name="match">Publisher of this host's room, which names the room to serve.</param>
 /// <param name="roundState">The room's round, which names the map the room stands on.</param>
 /// <param name="roster">The room's roster, which says whether the room holds one player.</param>
+/// <param name="rotations">The rotation the room plays and tells the client.</param>
 /// <param name="options">Options of this instance, which state what the room runs.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class MatchSettingsService(
     MatchService match,
+    MatchRotationService rotations,
     MatchRecords.MatchRoundStateService roundState,
     Rooms.RoomRosterService roster,
     IOptions<ServerOptions> options,
@@ -39,9 +41,10 @@ public sealed class MatchSettingsService(
     private readonly ServerOptions options = options.Value;
 
     /// <summary>
-    /// The rotation this instance's room plays, resolved once per process.
+    /// The rotation this instance's room plays: the one it tells the client, which for
+    /// a Survival or Tournament host is the current map's two rounds (<see cref="MatchRotationService"/>).
     /// </summary>
-    private readonly IReadOnlyList<MatchRotationEntry> rotation = MatchSettingsUtils.Rotation(options.Value);
+    private IReadOnlyList<MatchRotationEntry> rotation => rotations.Exposed;
 
     private readonly IReadOnlyList<int> ruleTimers = MatchSettingsUtils.RuleTimers(options.Value);
 

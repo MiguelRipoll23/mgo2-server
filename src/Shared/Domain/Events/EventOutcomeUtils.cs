@@ -140,9 +140,13 @@ public static class EventOutcomeUtils
     /// <summary>
     /// Resolves an authoritative terminal report to the team that won.
     /// <para>
-    /// A terminal report names the two teams by the identities the match-found
-    /// notification carried, which are the characters that represent them — the
-    /// teams' owners — in winner-then-loser order. The report is trusted only
+    /// A terminal report names the two teams by the identities the client holds
+    /// for them, in winner-then-loser order. The 1.36 client echoes the two
+    /// participant words of its event record (<c>rec+0x14</c> and <c>rec+0x4C</c>,
+    /// read by <c>P2P_EndSessionReportingEventTeams</c> at <c>0x274188</c>), and
+    /// this server writes those as the teams' own identifiers; a native host names
+    /// each team by the character that represents it, its owner. Either is
+    /// accepted, and the pair has to use one kind. The report is trusted only
     /// when both identities name the two teams of this match, in that order: a
     /// report naming anyone else would otherwise decide a match it was not played
     /// in.
@@ -168,12 +172,14 @@ public static class EventOutcomeUtils
             return 0;
         }
 
-        if (winnerIdentity == firstTeamOwnerIdentifier && loserIdentity == secondTeamOwnerIdentifier)
+        if ((winnerIdentity == firstTeamIdentifier && loserIdentity == secondTeamIdentifier)
+            || (winnerIdentity == firstTeamOwnerIdentifier && loserIdentity == secondTeamOwnerIdentifier))
         {
             return firstTeamIdentifier;
         }
 
-        return winnerIdentity == secondTeamOwnerIdentifier && loserIdentity == firstTeamOwnerIdentifier
+        return (winnerIdentity == secondTeamIdentifier && loserIdentity == firstTeamIdentifier)
+            || (winnerIdentity == secondTeamOwnerIdentifier && loserIdentity == firstTeamOwnerIdentifier)
             ? secondTeamIdentifier
             : 0;
     }

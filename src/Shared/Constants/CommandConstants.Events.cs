@@ -243,14 +243,33 @@ public static partial class CommandConstants
     /// <summary>Pushes a formed Survival match to both teams.</summary>
     public const ushort EventMatchFound = 0x4E20;
 
-    /// <summary>Returns the losing Survival team to the waiting state.</summary>
+    /// <summary>
+    /// Ends a Survival team's run in a loss. 1.36 raises UI event 49: the
+    /// "streak now stands / ends at %d wins" modal, then team entry again.
+    /// </summary>
     public const ushort EventMatchLoserReturn = 0x4E21;
 
-    /// <summary>Advances the winning Survival team to the next round.</summary>
+    /// <summary>
+    /// Sends the winning Survival team on to its next match. 1.36 raises UI
+    /// event 48: "Match #%d has ended. Please wait until the next match begins."
+    /// </summary>
     public const ushort EventMatchWinnerContinue = 0x4E22;
 
-    /// <summary>Pushes a Survival state update to one team.</summary>
+    /// <summary>
+    /// Ends a Survival run on its final win and clears the client's event record.
+    /// 1.36 raises UI event 50: "The final match has ended. You have set a new
+    /// record of %d wins in a row."
+    /// </summary>
     public const ushort EventStateUpdate = 0x4E23;
+
+    /// <summary>
+    /// Tells a Tournament team it has played all of its matches. Same 19-byte
+    /// event-state record as <see cref="EventMatchLoserReturn"/>'s siblings plus
+    /// the event identifier <see cref="ActiveEventStart"/> opened; 1.36 raises UI
+    /// event 36: "Good job. Your team has finished all of its matches." and the
+    /// team's placing.
+    /// </summary>
+    public const ushort EventTeamFinished = 0x4A29;
 
     /// <summary>
     /// Serves <see cref="EventMatchFound"/>'s sibling card: the two teams of the

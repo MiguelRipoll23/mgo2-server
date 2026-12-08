@@ -93,6 +93,14 @@ public sealed class EventOptions
     public int OutcomeSweepMilliseconds { get; set; } = 1000;
 
     /// <summary>
+    /// Consecutive wins that complete a Survival run, or zero for a run that only
+    /// ends in a loss. The win that reaches it is the run's final match: the
+    /// client is told so (<c>0x4E23</c>, "The final match has ended. You have set
+    /// a new record…") instead of being sent on to another opponent.
+    /// </summary>
+    public int SurvivalRunLength { get; set; } = 5;
+
+    /// <summary>
     /// Shortest time the client is given between two matchmaking screens. The
     /// client drops a screen that replaces the previous one too quickly, so
     /// "entered", "opponent found" and "game found" are each held on screen for at

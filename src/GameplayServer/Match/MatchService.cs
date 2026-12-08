@@ -19,6 +19,8 @@ namespace Mgo2Server.GameplayServer.Match;
 /// <param name="gameService">Service that owns the rooms.</param>
 /// <param name="lobbyService">Service that owns the lobby rows.</param>
 /// <param name="hostIdentity">Identity the gameplay server presents.</param>
+/// <param name="roundState">The room's round, which names the staged rotation entry.</param>
+/// <param name="rotations">The rotation the room plays and tells the client.</param>
 /// <param name="options">Options of this instance.</param>
 /// <param name="logger">Logger of the service.</param>
 public sealed class MatchService(
@@ -26,6 +28,7 @@ public sealed class MatchService(
     LobbyService lobbyService,
     HostIdentityService hostIdentity,
     MatchRoundStateService roundState,
+    MatchRotationService rotations,
     IOptions<ServerOptions> options,
     ILogger<MatchService> logger)
     : PeriodicWorker(
@@ -210,6 +213,15 @@ public sealed class MatchService(
             return 0;
         }
         LobbySubtype = (short)lobby.SubtypeIdentifier;
+
+        // The lobby decides what the client is told: a Survival or Tournament host states one map
+        // twice and keeps its rotation, so its settings row is restated before the
+        // room row below names the same rotation.
+        rotations.UseLobby(lobby.SubtypeIdentifier);
+        if (rotations.PlaysOneMapPerMatch)
+        {
+            await rotations.PublishHostSettingsAsync(cancellationToken);
+        }
         logger.LogDebug(
             "Found gameplay lobby {LobbyIdentifier} ({LobbyName}, subtype {SubtypeIdentifier})",
             lobby.Identifier,
@@ -262,7 +274,7 @@ public sealed class MatchService(
         // either branch below, and `MatchSettingsService` answers a round out of
         // the same setting, so what a client is handed and what this host plays
         // are one rotation.
-        var rounds = MatchSettingsUtils.Rotation(options);
+        var rounds = rotations.Exposed;
         var rotation = MatchSettingsUtils.StoredRotationJson(rounds);
         var first = rounds[0];
         rotationRoundCount = rounds.Count;

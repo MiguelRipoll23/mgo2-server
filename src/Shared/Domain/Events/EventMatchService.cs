@@ -77,6 +77,32 @@ public sealed partial class EventMatchService(IDbContextFactory<Mgo2DatabaseCont
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    /// <summary>Whether a character is a member of either team of a match.</summary>
+    /// <param name="matchIdentifier">Match to read the teams of.</param>
+    /// <param name="characterIdentifier">Character to look for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<bool> IsParticipantAsync(
+        int matchIdentifier,
+        int characterIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        var match = await context.EventMatches
+            .AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.Identifier == matchIdentifier, cancellationToken);
+        if (match is null || characterIdentifier <= 0)
+        {
+            return false;
+        }
+
+        return await context.EventTeams
+            .Where(team => team.Identifier == match.FirstTeamIdentifier
+                || team.Identifier == match.SecondTeamIdentifier)
+            .AnyAsync(
+                team => team.Members.Any(member => member.CharacterIdentifier == characterIdentifier),
+                cancellationToken);
+    }
+
     /// <summary>
     /// Moves a match to a new state.
     /// <para>

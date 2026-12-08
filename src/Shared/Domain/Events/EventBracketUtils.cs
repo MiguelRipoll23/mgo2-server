@@ -7,12 +7,12 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// the whole bracket state, and the final standings with the reward a team was
 /// paid.
 /// <para>
-/// The identity these records carry is the value <c>0x4A00</c> stamped for the
-/// recipient's team, not the identifier of the event row. The client validates
-/// the leading pair against the object it holds and the event field against the
-/// record that object belongs to, and it fills both slots from the same stored
-/// value — so the same correlation identifier is written into both rather than
-/// two different ones the client would have to reconcile.
+/// Layouts are the 1.36 parsers' (<c>0x4A20</c> at <c>0xF22688</c>, <c>0x4A21</c>
+/// at <c>0xF22328</c>, <c>0x4A28</c> at <c>0xF21738</c>). Each record echoes the
+/// event identifier <c>0x4A00</c> opened the event with (<c>session+0x22CF8</c>)
+/// and is dropped with -1106 when it names any other; the two that open with a
+/// team header also carry the team's identity and sequence, which the client
+/// checks against its team record.
 /// </para>
 /// <para>
 /// Two lengths on the wire come from the client's own state rather than from a
@@ -24,22 +24,26 @@ namespace Mgo2Server.Shared.Domain.Events;
 public static class EventBracketUtils
 {
     /// <summary>
-    /// Writes one round's result: the bitmap of the entrants that won it and the
-    /// status column of the whole field. The client advances its bracket by one
-    /// round from this record, which is why the round number is on the wire and
-    /// why it is validated here rather than clamped.
+    /// Writes one round's result (<c>0x4A20</c>): the bitmap of the entrants that
+    /// won it and the status column of the whole field. The client stores the
+    /// bitmap as row <c>round</c> of its bracket, which is why the round number is
+    /// validated here rather than clamped.
     /// </summary>
     /// <param name="writer">Writer to append to.</param>
-    /// <param name="correlationIdentifier">Team correlation the client holds; never zero.</param>
+    /// <param name="teamIdentifier">The recipient team's identity; never zero.</param>
     /// <param name="sequence">Sequence the client holds for that team.</param>
-    /// <param name="phase">Event phase byte, shared with the event record.</param>
+    /// <param name="eventIdentifier">Event identifier <c>0x4A00</c> opened the event with.</param>
+    /// <param name="teamState">The team's state byte, which the client stores at <c>team+0x04</c>.</param>
+    /// <param name="phase">Event phase byte.</param>
     /// <param name="round">Round the bracket advanced to, counted from one.</param>
-    /// <param name="bitmapWords">Four words of that round's 128-bit entrant bitmap.</param>
+    /// <param name="bitmapWords">The round's eight-word entrant bitmap.</param>
     /// <param name="entrantStatuses">One status byte per entrant of the field.</param>
     public static void WriteRoundResult(
         PacketWriter writer,
-        int correlationIdentifier,
+        int teamIdentifier,
         int sequence,
+        int eventIdentifier,
+        int teamState,
         int phase,
         int round,
         int[] bitmapWords,
@@ -48,19 +52,12 @@ public static class EventBracketUtils
         ArgumentNullException.ThrowIfNull(writer);
         RequireLength(bitmapWords, EventConstants.BracketBitmapWordCount, "round bitmap");
         ArgumentNullException.ThrowIfNull(entrantStatuses);
-        if (round < 1 || round > EventConstants.BracketMaximumRound)
-        {
-            // A round the client cannot address would write its bitmap over the
-            // snapshot the renderer diffs against.
-            throw new ArgumentOutOfRangeException(
-                nameof(round),
-                $"A bracket round is numbered from one to {EventConstants.BracketMaximumRound}.");
-        }
+        RequireRound(round);
 
         var start = writer.Size;
-        WriteIdentity(writer, correlationIdentifier, sequence);
-        writer.WriteInt32(correlationIdentifier);
-        writer.WriteUInt8(0);
+        WriteIdentity(writer, teamIdentifier, sequence);
+        writer.WriteInt32(eventIdentifier);
+        writer.WriteUInt8(teamState);
         writer.WriteUInt8(phase);
 
         // The half whose meaning is not established, and which the parser reads
@@ -79,59 +76,58 @@ public static class EventBracketUtils
     }
 
     /// <summary>
-    /// Writes the whole bracket state: one bitmap row per round, then the status
-    /// column of the field. It carries no identity header, so the echo identifier
-    /// is what tells the client the state belongs to the object it is showing.
+    /// Writes one row of the bracket state (<c>0x4A21</c>). 1.36 reads a single
+    /// row per record and stores it at the index the record names, so the whole
+    /// bracket is one record per round. It carries no team header.
     /// </summary>
     /// <param name="writer">Writer to append to.</param>
-    /// <param name="correlationIdentifier">Team correlation the client holds; never zero.</param>
-    /// <param name="bitmapRows">One four-word bitmap per round, from round one.</param>
+    /// <param name="eventIdentifier">Event identifier <c>0x4A00</c> opened the event with.</param>
+    /// <param name="round">Row the bitmap belongs to, counted from one as in <see cref="WriteRoundResult"/>.</param>
+    /// <param name="bitmapWords">That round's eight-word entrant bitmap.</param>
     /// <param name="entrantStatuses">One status byte per entrant of the field.</param>
-    public static void WriteBracketState(
+    public static void WriteBracketRow(
         PacketWriter writer,
-        int correlationIdentifier,
-        IReadOnlyList<int[]> bitmapRows,
+        int eventIdentifier,
+        int round,
+        int[] bitmapWords,
         byte[] entrantStatuses)
     {
         ArgumentNullException.ThrowIfNull(writer);
-        ArgumentNullException.ThrowIfNull(bitmapRows);
+        RequireLength(bitmapWords, EventConstants.BracketBitmapWordCount, "bracket row");
         ArgumentNullException.ThrowIfNull(entrantStatuses);
+        RequireRound(round);
 
         var start = writer.Size;
-        writer.WriteInt32(correlationIdentifier);
-        writer.WriteUInt16(bitmapRows.Count);
-        foreach (var row in bitmapRows)
-        {
-            RequireLength(row, EventConstants.BracketBitmapWordCount, "bracket row");
-            WriteBitmap(writer, row);
-        }
-
+        writer.WriteInt32(eventIdentifier);
+        writer.WriteUInt16(round);
+        WriteBitmap(writer, bitmapWords);
         writer.WriteBytes(entrantStatuses);
 
         AssertSize(
             writer,
             start,
-            EventConstants.BracketStateBaseWireSize
-                + (bitmapRows.Count * EventConstants.BracketBitmapWireSize)
-                + entrantStatuses.Length,
-            "bracket state");
+            EventConstants.BracketStateBaseWireSize + EventConstants.BracketBitmapWireSize + entrantStatuses.Length,
+            "bracket row");
     }
 
     /// <summary>
-    /// Writes the final standings and a reward. The client prints the first
-    /// standing as the winning team's name and the reward as the amount "you"
-    /// received, so the recipient's own payment is what belongs in the reward
-    /// field rather than the champion's.
+    /// Writes the final standings and a reward (<c>0x4A28</c>). The client prints
+    /// the first standing as the winning team's name and copies the reward into
+    /// its event record (<c>rec+0x8C</c>), the amount its result modal says "you"
+    /// received, so the recipient's own payment belongs there. Three more words
+    /// follow it into <c>rec+0x90..0x98</c>; nothing this server knows fills them.
     /// </summary>
     /// <param name="writer">Writer to append to.</param>
-    /// <param name="correlationIdentifier">Team correlation the client holds; never zero.</param>
+    /// <param name="teamIdentifier">The recipient team's identity; never zero.</param>
     /// <param name="sequence">Sequence the client holds for that team.</param>
+    /// <param name="eventIdentifier">Event identifier <c>0x4A00</c> opened the event with.</param>
     /// <param name="standings">Eight standing words; the first is the champion.</param>
     /// <param name="reward">Reward the recipient was paid.</param>
     public static void WriteFinalStandings(
         PacketWriter writer,
-        int correlationIdentifier,
+        int teamIdentifier,
         int sequence,
+        int eventIdentifier,
         int[] standings,
         int reward)
     {
@@ -139,14 +135,17 @@ public static class EventBracketUtils
         RequireLength(standings, EventConstants.BracketStandingWordCount, "final standings");
 
         var start = writer.Size;
-        WriteIdentity(writer, correlationIdentifier, sequence);
-        writer.WriteInt32(correlationIdentifier);
+        WriteIdentity(writer, teamIdentifier, sequence);
+        writer.WriteInt32(eventIdentifier);
         foreach (var standing in standings)
         {
             writer.WriteInt32(standing);
         }
 
         writer.WriteInt32(reward);
+        writer.WriteInt32(0);
+        writer.WriteInt32(0);
+        writer.WriteInt32(0);
 
         AssertSize(writer, start, EventConstants.BracketFinalStandingWireSize, "final standings");
     }
@@ -160,7 +159,7 @@ public static class EventBracketUtils
     /// <param name="tree">Bracket to read.</param>
     /// <param name="seedTeamIdentifiers">Entrants in seed order, one per bit.</param>
     /// <param name="round">Round to describe, counted from one.</param>
-    /// <returns>Four words of the round's bitmap.</returns>
+    /// <returns>The round's eight-word bitmap.</returns>
     public static int[] BuildRoundBitmap(
         TournamentBracketTree tree,
         IReadOnlyList<int> seedTeamIdentifiers,
@@ -243,17 +242,29 @@ public static class EventBracketUtils
         return -1;
     }
 
-    private static void WriteIdentity(PacketWriter writer, int correlationIdentifier, int sequence)
+    private static void WriteIdentity(PacketWriter writer, int teamIdentifier, int sequence)
     {
-        if (correlationIdentifier == 0)
+        if (teamIdentifier == 0)
         {
             throw new ArgumentException(
-                "A bracket record needs a nonzero team correlation identifier.",
-                nameof(correlationIdentifier));
+                "A bracket record needs a nonzero team identifier.",
+                nameof(teamIdentifier));
         }
 
-        writer.WriteInt32(correlationIdentifier);
+        writer.WriteInt32(teamIdentifier);
         writer.WriteUInt16(sequence);
+    }
+
+    private static void RequireRound(int round)
+    {
+        if (round < 1 || round > EventConstants.BracketMaximumRound)
+        {
+            // A round the client cannot address would write its bitmap over the
+            // snapshot the renderer diffs against.
+            throw new ArgumentOutOfRangeException(
+                nameof(round),
+                $"A bracket round is numbered from one to {EventConstants.BracketMaximumRound}.");
+        }
     }
 
     private static void WriteBitmap(PacketWriter writer, int[] words)

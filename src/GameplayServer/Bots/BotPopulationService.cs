@@ -51,6 +51,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     private readonly BotPlayService play;
     private readonly BotSideService sides;
     private readonly EventRoomService eventRooms;
+    private readonly MatchRotationService rotations;
     private readonly BotOptions botOptions;
     private readonly ServerOptions serverOptions;
     private readonly ILogger<BotPopulationService> logger;
@@ -77,6 +78,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <param name="play">Takes the bots' ticks.</param>
     /// <param name="sides">The slots and sides the lobby-slot arrays read.</param>
     /// <param name="eventRooms">The event match the room hosts, whose bot team keeps its own side.</param>
+    /// <param name="rotations">The rotation the room plays, whose entry names the round's rule.</param>
     /// <param name="botOptions">The deployment's bot settings.</param>
     /// <param name="serverOptions">This host's room settings.</param>
     /// <param name="logger">Logger of this service.</param>
@@ -93,6 +95,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         BotPlayService play,
         BotSideService sides,
         EventRoomService eventRooms,
+        MatchRotationService rotations,
         IOptions<BotOptions> botOptions,
         IOptions<ServerOptions> serverOptions,
         ILogger<BotPopulationService> logger)
@@ -113,6 +116,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         this.play = play;
         this.sides = sides;
         this.eventRooms = eventRooms;
+        this.rotations = rotations;
         this.botOptions = botOptions.Value;
         this.serverOptions = serverOptions.Value;
         this.logger = logger;
@@ -302,7 +306,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         var lineup = await eventRooms.FindAsync(matchIdentifier, cancellationToken);
         var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming);
 
-        var rotation = MatchSettingsUtils.Rotation(serverOptions);
+        var rotation = rotations.Exposed;
         var roundNumber = roundState.RoundNumber;
         var entry = rotation[Math.Max(0, roundNumber) % rotation.Count];
 

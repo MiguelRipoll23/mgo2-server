@@ -110,6 +110,34 @@ public sealed class EventRewardService(
         return payouts;
     }
 
+    /// <summary>
+    /// Ends a team's run: its streak and the reward the run has paid go back to
+    /// zero, so the next run the team enters is counted and shown from the start.
+    /// </summary>
+    /// <param name="teamIdentifier">Team whose run ended.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task EndRunAsync(int teamIdentifier, CancellationToken cancellationToken = default)
+    {
+        if (teamIdentifier <= 0)
+        {
+            return;
+        }
+
+        await using var context = await CreateContextAsync(cancellationToken);
+        var team = await context.EventTeams.FirstOrDefaultAsync(
+            candidate => candidate.Identifier == teamIdentifier,
+            cancellationToken);
+        if (team is null)
+        {
+            return;
+        }
+
+        team.ConsecutiveWins = 0;
+        team.PaidReward = 0;
+        team.UpdatedAt = DateTimeOffset.UtcNow;
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Lists the payments already recorded for a match.</summary>
     /// <param name="matchIdentifier">Match to read.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
