@@ -20,9 +20,12 @@ namespace Mgo2Server.Shared.Utils;
 /// Which half of a byte is the pixel on the left is not settled by the bytes — the
 /// two readings are exact horizontal mirrors — so this type reads and writes the
 /// nibbles in the order the block stores them and claims no order of its own. The
-/// emblem's colours are its palette's; index zero is whatever the clan drew as its
-/// background and is not a transparency, because guessing that would punch a hole
-/// in whichever clan used it as a colour.
+/// emblem's colours are its palette's, and index zero is the background. Whether
+/// that background is a hole is carried by the flag byte rather than guessed: bit
+/// <c>0x40</c> is the client's transparent-background state, which keys index zero
+/// out (<c>DecodeClanEmblemBlockToTextureWithTransparentIndex</c>, <c>0xc60848</c>,
+/// zeroes palette entry zero before drawing), while a block without that bit uses
+/// index zero as an ordinary colour — both emblems on the live server are <c>0x80</c>.
 /// </para>
 /// <para>
 /// <b>This block never travels on the peer-to-peer channel.</b> It is fetched by
