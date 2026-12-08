@@ -71,7 +71,10 @@ public sealed partial class GameplayServerService
             "[{LogPrefix}] Took {RemoteAddress} off the room roster: its session was reaped",
             LogPrefix,
             session.RemoteAddress);
-        if (clientJoinsAgain || member is not { IsBot: false })
+        // A peer starting its session over is announced as gone like one that left: it is
+        // announced again when it joins, and a room that never heard it leave reads that as
+        // a second player in a seat it already holds (the other client crashed on it).
+        if (member is not { IsBot: false })
         {
             return;
         }
