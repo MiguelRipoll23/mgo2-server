@@ -295,6 +295,12 @@ public sealed class BotBodyState
     public byte LastGrabPose { get; set; }
 
     /// <summary>
+    /// Monotonic milliseconds at which the grabber last changed its head or animation
+    /// while holding this body; the held pose lags each step by a beat or three.
+    /// </summary>
+    public long GrabStepStartedMilliseconds { get; set; }
+
+    /// <summary>
     /// Whether the body's stun came from a throw to the ground, which lies as
     /// <c>01 1B</c> rather than the stun's <c>C1 1A</c>.
     /// </summary>
