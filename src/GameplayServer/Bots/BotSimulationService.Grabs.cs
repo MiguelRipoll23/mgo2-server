@@ -110,6 +110,11 @@ public sealed partial class BotSimulationService
                 grab.Animation);
         }
 
+        if (opening || grab.Head != body.LastGrabHead || grab.Animation != body.LastGrabPose)
+        {
+            body.GrabStepStartedMilliseconds = now;
+        }
+
         body.LastGrabHead = grab.Head;
         body.LastGrabPose = grab.Animation;
 
@@ -156,11 +161,16 @@ public sealed partial class BotSimulationService
             }
         }
 
-        var (head, pose, turnedAbout) = CqcGrabUtils.VictimPoseOf(grab, stunned);
+        var (head, pose, turnedAbout) = CqcGrabUtils.VictimPoseOf(
+            grab,
+            stunned,
+            now - body.GrabStepStartedMilliseconds,
+            opening ? (byte)0 : body.HeldHead,
+            opening ? (byte)0 : body.HeldPose);
         var changed = head != body.HeldHead || pose != body.HeldPose;
         body.HeldHead = head;
         body.HeldPose = pose;
-        CqcGrabUtils.Place(body, grab, turnedAbout);
+        CqcGrabUtils.Place(body, grab, turnedAbout, pose);
 
         if (opening || changed)
         {
