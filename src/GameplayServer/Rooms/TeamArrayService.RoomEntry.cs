@@ -172,6 +172,7 @@ public sealed partial class TeamArrayService
             {
                 var side = slots.Find(slot => slot.Slot == player.SessionSlot);
                 player.SpawnEntryWritten = true;
+                player.SpawnIndex = index;
                 run.Add(
                     new(UdpCommandConstants.RoomRecord,
                         RoomPlayerEntryBodiesUtils.Build(

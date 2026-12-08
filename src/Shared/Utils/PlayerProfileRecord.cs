@@ -58,6 +58,20 @@ namespace Mgo2Server.Shared.Utils;
         public byte[] AnnouncedAppearance { get; init; } = [];
 
         /// <summary>
+        /// The experience a join request states for its own character, or <c>null</c>
+        /// on a roster entry and on a body too short to carry one.
+        /// </summary>
+        /// <remarks>
+        /// <b>The host copies it into the loadout it writes for that player.</b> The
+        /// 140-byte join request opens <c>02 78 05 78 05</c> in <c>pcapng1</c>,
+        /// <c>pcapng2</c> and <c>briefing-then-solo-game</c>, and every loadout the
+        /// working host writes for that player carries <c>78 05</c> — 1400 — as the
+        /// sixteen-bit value in front of its appearance block, from which the client
+        /// derives the LEVEL it shows.
+        /// </remarks>
+        public int? AnnouncedExperience { get; init; }
+
+        /// <summary>
         /// Clan id the record names, or zero when the player is in no clan. It is not
         /// the emblem: the client fetches that over TCP by this id.
         /// </summary>

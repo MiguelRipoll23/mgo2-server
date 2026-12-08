@@ -347,25 +347,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         positions.Forget(session.RemoteAddress);
         positions.Forget(session.DialBack.ToString());
 
-        // Both lookups are made: '|' and not '||', because the second endpoint
-        // has to be tried even when the first one found the entry.
-        var removedObservedEndpoint = roster.Remove(session.RemoteAddress);
-        var removedDialBackEndpoint = roster.Remove(session.DialBack.ToString());
-        if (removedObservedEndpoint | removedDialBackEndpoint)
-        {
-            logger.LogInformation(
-                "[{LogPrefix}] Took {RemoteAddress} off the room roster: its session was reaped",
-                LogPrefix,
-                session.RemoteAddress);
-        }
-        else
-        {
-            logger.LogDebug(
-                "[{LogPrefix}] Reaped peer {RemoteAddress} had no roster entry to remove",
-                LogPrefix,
-                session.RemoteAddress);
-        }
-
+        RemoveFromRoster(session, clientJoinsAgain);
         ResetEmptiedRoom(session, clientJoinsAgain);
     }
 

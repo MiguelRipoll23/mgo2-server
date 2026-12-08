@@ -433,6 +433,19 @@ level for each bot comes from that bot's row. Two things remain unmeasured: what
 does with an **odd** level, which this byte cannot state (it is written rounded down), and what
 the pair's first byte is.
 
+**Settled 2026-12-08: the pair is a little-endian sixteen-bit experience, not half a level.**
+The first byte is the low half. Over `pcapng1`, `pcapng2` and `pcapng3` the pair reads 1289
+to 4360 across the players, which is the range of real characters, and the working host
+copies it straight from the joiner's own 140-byte join request, whose bytes `0x01`–`0x02`
+(and again `0x03`–`0x04`) carry the same figure: `02 78 05 78 05 …` in, `… 78 05 <appearance>`
+out, 1400 both times, in all three captures that hold that joiner. Reading the pair as
+experience also accounts for the *two channels disagreeing*: the briefing's level comes from
+the figure the client puts in its join request, not from the lobby's. Writing half a level into
+the high byte alone left the template's low byte under it — a figure that matched neither
+— so a joiner showed at a level other than its own. The server now writes the join request's
+figure at `ExperienceOffsetFromEnd` (twenty-five from the end, two bytes), falling back to the
+character row's experience for the host's own character and a peer that states none.
+
 **The static lookup stops at the image boundary, and at two stale addresses.** The
 binary is not in question: `MGO2.ELF` is the file this document was read from, and its
 own anchor says so — `4d 25 8a b7` (`module_magic`) at vaddr `0x0122a5cc`, exactly where

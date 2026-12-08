@@ -45,6 +45,12 @@ public static class PlayerProfileRecordParseUtils
     public const int AnnouncedAppearanceLength = 23;
 
     /// <summary>
+    /// Offset of the experience a join request states for its own character: a
+    /// little-endian sixteen-bit value, written twice (<c>02 78 05 78 05</c>).
+    /// </summary>
+    public const int AnnouncedExperienceOffset = 0x01;
+
+    /// <summary>
     /// Parses a profile record body.
     /// </summary>
     /// <param name="body">Message body to parse.</param>
@@ -109,6 +115,7 @@ public static class PlayerProfileRecordParseUtils
             clan)
         {
             AnnouncedAppearance = AnnouncedAppearanceOf(body, isRosterEntry),
+            AnnouncedExperience = AnnouncedExperienceOf(body, isRosterEntry),
             ClanIdentifier = isRosterEntry ? ClanIdentifierOf(body, hasAddressData) : 0,
         };
     }
@@ -168,6 +175,17 @@ public static class PlayerProfileRecordParseUtils
             || body.Length < AnnouncedAppearanceOffset + AnnouncedAppearanceLength
             ? []
             : body.Slice(AnnouncedAppearanceOffset, AnnouncedAppearanceLength).ToArray();
+
+    /// <summary>
+    /// The experience a join request carries at <see cref="AnnouncedExperienceOffset"/>,
+    /// or <c>null</c> for a roster entry or a body that carries no appearance block,
+    /// which is the same test that says the body is a join request at all.
+    /// </summary>
+    private static int? AnnouncedExperienceOf(ReadOnlySpan<byte> body, bool isRosterEntry) =>
+        isRosterEntry
+            || body.Length < AnnouncedAppearanceOffset + AnnouncedAppearanceLength
+            ? null
+            : body[AnnouncedExperienceOffset] | (body[AnnouncedExperienceOffset + 1] << 8);
 
     /// <summary>
     /// Reads the names off the documented roster layout, or returns <c>null</c>

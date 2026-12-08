@@ -146,7 +146,7 @@ public sealed partial class PlayerSettingsBurstService
                         (byte)(loadout.Slot + 1),
                         loadout.Appearance,
                         PlayerGearBodiesUtils.PlayerStats.None,
-                        loadout.Level),
+                        loadout.Experience),
                     roster.TakeRunOrdinal()));
             }
         }

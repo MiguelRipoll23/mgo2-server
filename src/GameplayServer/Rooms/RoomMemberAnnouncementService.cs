@@ -220,12 +220,13 @@ public sealed class RoomMemberAnnouncementService(
         }
 
         var map = roundState.RoundSettings?.Map ?? matchSettings.Map;
+        member.SpawnIndex = (byte)roster.JoinerCount;
         return
         [
             new(
                 UdpCommandConstants.RoomRecord,
                 RoomPlayerEntryBodiesUtils.Build(
-                    (byte)roster.JoinerCount,
+                    member.SpawnIndex.Value,
                     member.SessionSlot,
                     RoomPlayerEntryBodiesUtils.TeamByteOf(side),
                     map),

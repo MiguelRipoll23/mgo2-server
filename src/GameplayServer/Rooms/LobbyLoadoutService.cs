@@ -122,6 +122,7 @@ public sealed class LobbyLoadoutService(
             (int)hostIdentity.PeerIdentifier,
             null,
             [],
+            null,
             isBot: false,
             cancellationToken);
 
@@ -133,6 +134,7 @@ public sealed class LobbyLoadoutService(
                 member.CharacterId,
                 sides.TryGetValue(member.SessionSlot, out var side) ? side : null,
                 member.AnnouncedAppearance,
+                member.AnnouncedExperience,
                 member.IsBot,
                 cancellationToken);
         }
@@ -161,16 +163,16 @@ public sealed class LobbyLoadoutService(
     }
 
     /// <summary>
-    /// Reads a player's level from its own character row, or nothing when the read
-    /// cannot state one.
+    /// Reads a player's experience from its own character row, or nothing when the
+    /// read cannot state one.
     /// </summary>
     /// <param name="characterIdentifier">Character whose experience is read.</param>
     /// <param name="cancellationToken">Token that cancels the read.</param>
-    /// <returns>The level the row's experience derives, or <c>null</c>.</returns>
-    private async Task<int?> ReadLevelAsync(int characterIdentifier, CancellationToken cancellationToken)
+    /// <returns>The row's experience, or <c>null</c>.</returns>
+    private async Task<int?> ReadExperienceAsync(int characterIdentifier, CancellationToken cancellationToken)
     {
         var character = await characterService.FindByIdAsync(characterIdentifier, cancellationToken);
-        return character is null ? null : LevelUtils.CalculateLevel(character.Experience);
+        return character?.Experience;
     }
 
     /// <summary>
@@ -183,6 +185,9 @@ public sealed class LobbyLoadoutService(
     /// <param name="announcedAppearance">
     /// The appearance block the player's own join request carried, or an empty array.
     /// </param>
+    /// <param name="announcedExperience">
+    /// The experience the player's own join request stated, or <c>null</c>.
+    /// </param>
     /// <param name="isBot">
     /// Whether the player is a bot this host added, which is announced at
     /// <see cref="BotLevel"/> instead of a level read from a row.
@@ -194,6 +199,7 @@ public sealed class LobbyLoadoutService(
         int characterIdentifier,
         short? side,
         byte[] announcedAppearance,
+        int? announcedExperience,
         bool isBot,
         CancellationToken cancellationToken)
     {
@@ -243,23 +249,25 @@ public sealed class LobbyLoadoutService(
             skills = [];
         }
 
-        // The briefing table's LEVEL column is read from the settings body, which
-        // carries the figure in halves (`PlayerGearBodiesUtils.LevelByteFromEnd`). A
-        // real player's level is its character's experience through the domain's own
-        // table, the derivation the lobby screens use; a bot has no progression to
-        // show and is announced at `BotLevel`.
-        var level = isBot
-            ? BotLevel
-            : await ReadLevelAsync(characterIdentifier, cancellationToken);
+        // The briefing table's LEVEL column is derived from the experience the
+        // settings body carries (`PlayerGearBodiesUtils.ExperienceOffsetFromEnd`). The
+        // recorded host writes the figure the player's own join request states, as it
+        // does its appearance; the character row is the fallback, for the host's own
+        // character and a peer that stated none. A bot has no progression to show and
+        // is announced at `BotLevel`.
+        var experience = isBot
+            ? LevelUtils.ExperienceAtLevel(BotLevel)
+            : announcedExperience ?? await ReadExperienceAsync(characterIdentifier, cancellationToken);
 
-        loadouts.Add(new LobbyLoadout(slot, side, block, level, skills));
+        loadouts.Add(new LobbyLoadout(slot, side, block, experience, skills));
         logger.LogDebug(
-            "Character {CharacterIdentifier} is announced in slot {Slot}, on side {Side}, at level {Level}, "
-            + "with {SkillCount} skill(s): {Skills}",
+            "Character {CharacterIdentifier} is announced in slot {Slot}, on side {Side}, at level {Level} "
+            + "({Experience} experience), with {SkillCount} skill(s): {Skills}",
             characterIdentifier,
             slot,
             side is null ? "none" : side,
-            level is null ? "unknown" : level,
+            experience is null ? "unknown" : LevelUtils.CalculateLevel(experience.Value),
+            experience is null ? "unknown" : experience,
             skills.Count,
             // Named, because a skill decides what the client can do: without CQC
             // equipped, the console resolves every CQC grab as a throw.

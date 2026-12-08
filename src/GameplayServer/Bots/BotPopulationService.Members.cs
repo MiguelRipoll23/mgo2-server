@@ -323,11 +323,11 @@ public sealed partial class BotPopulationService
     /// <param name="reason">Why it is being removed.</param>
     private void Remove(BotParticipant bot, string reason)
     {
-        var spawnIndex = roster.Snapshot()
-            .OrderBy(member => member.RosterIndex)
-            .Select((member, index) => (member, index))
-            .FirstOrDefault(entry => entry.member.RemoteAddress == bot.RosterKey)
-            .index;
+        // A bot seated into a live round has its entry at the index it was written
+        // with; the rest hold the place the round's placement answer gave them.
+        var ordered = roster.Snapshot().OrderBy(member => member.RosterIndex).ToList();
+        var seat = ordered.FindIndex(member => member.RemoteAddress == bot.RosterKey);
+        var spawnIndex = seat < 0 ? 0 : ordered[seat].SpawnIndex ?? seat;
         if (roster.Remove(bot.RosterKey))
         {
             roster.NoteVacatedSeat(bot.SessionSlot, (byte)spawnIndex);
