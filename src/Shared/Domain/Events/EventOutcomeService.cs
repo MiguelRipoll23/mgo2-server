@@ -58,8 +58,11 @@ public enum EventReportOutcome
 /// <param name="bracketPushService">Service that shows the advanced bracket to its entrants.</param>
 /// <param name="registrationService">Service that owns the places a field holds.</param>
 /// <param name="streakAnnouncementService">Service that announces a Survival winning streak.</param>
-/// <param name="options">Event configuration, which carries the settling grace.</param>
-public sealed class EventOutcomeService(
+/// <param name="teamService">Service that owns the teams, read for the streak a loser carried in.</param>
+/// <param name="matchmakingService">Service that queues a Survival winner for its next match.</param>
+/// <param name="rewardService">Service that ends a team's run.</param>
+/// <param name="options">Event configuration, which carries the settling grace and the run length.</param>
+public sealed partial class EventOutcomeService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     EventAssignmentService assignmentService,
     EventMatchService matchService,
@@ -68,6 +71,9 @@ public sealed class EventOutcomeService(
     EventBracketPushService bracketPushService,
     TournamentRegistrationService registrationService,
     SurvivalStreakAnnouncementService streakAnnouncementService,
+    EventTeamService teamService,
+    EventMatchmakingService matchmakingService,
+    EventRewardService rewardService,
     IOptions<EventOptions> options)
     : DomainService(contextFactory)
 {
@@ -284,60 +290,6 @@ public sealed class EventOutcomeService(
 
         var loser = winner == first.Identifier ? second.Identifier : first.Identifier;
         return await FinishAsync(matchIdentifier, winner, loser, cancellationToken);
-    }
-
-    /// <summary>
-    /// The single place a match is finished, whichever path decided it: pay both
-    /// teams, tell them, and let a Tournament match advance its bracket. Both
-    /// paths share it so a terminal result and an inferred one cannot drift apart.
-    /// </summary>
-    private async Task<EventOutcomeDecision> FinishAsync(
-        int matchIdentifier,
-        int winnerTeamIdentifier,
-        int loserTeamIdentifier,
-        CancellationToken cancellationToken)
-    {
-        await assignmentService.CompleteAsync(matchIdentifier, winnerTeamIdentifier, cancellationToken);
-
-        var delivered = await outcomePushService.PushOutcomeAsync(
-            winnerTeamIdentifier,
-            loserTeamIdentifier,
-            cancellationToken);
-
-        // A Survival team on a run is a lobby-wide story, so the streak is
-        // announced once the payment has moved it. It is inert for every other
-        // mode and for a streak too short to be news.
-        await streakAnnouncementService.AnnounceAsync(winnerTeamIdentifier, cancellationToken);
-
-        // A Survival match answers nothing here rather than freezing an event
-        // that never entered a team.
-        var bracket = await bracketService.AdvanceFromMatchAsync(
-            matchIdentifier,
-            winnerTeamIdentifier,
-            cancellationToken);
-        var bracketDelivered = 0;
-        if (bracket is { } advance)
-        {
-            // A decided bracket owes its field nothing further: the entries have
-            // all been drawn, so their places are released before the bracket is
-            // shown, and the seeds the bracket push reads outlive them.
-            if (advance.Outcome == TournamentResultOutcome.Recorded
-                && advance.ChampionTeamIdentifier != 0)
-            {
-                await registrationService.ReleaseEventAsync(
-                    advance.EventIdentifier,
-                    cancellationToken);
-            }
-
-            bracketDelivered = await bracketPushService.PushAdvanceAsync(advance, cancellationToken);
-        }
-
-        return new EventOutcomeDecision(
-            winnerTeamIdentifier,
-            loserTeamIdentifier,
-            delivered,
-            bracket,
-            bracketDelivered);
     }
 
     /// <summary>Lists the reports stored for a match.</summary>

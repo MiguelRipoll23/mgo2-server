@@ -98,7 +98,7 @@ public sealed class EventBracketPushService(
             }
 
             var snapshot = EventTeamService.BuildSnapshot(team);
-            var statePayload = BuildStatePayload(snapshot, rows, statuses);
+            var statePayloads = BuildStatePayloads(snapshot, rows, statuses);
             var roundPayload = advance.Round is >= 1 and <= EventConstants.BracketMaximumRound
                 ? BuildRoundPayload(snapshot, tree, seeds, statuses, advance.Round)
                 : null;
@@ -117,11 +117,14 @@ public sealed class EventBracketPushService(
                         cancellationToken);
                 }
 
-                await sessionHelper.SendPacketAsync(
-                    session,
-                    CommandConstants.EventBracketState,
-                    statePayload,
-                    cancellationToken);
+                foreach (var statePayload in statePayloads)
+                {
+                    await sessionHelper.SendPacketAsync(
+                        session,
+                        CommandConstants.EventBracketState,
+                        statePayload,
+                        cancellationToken);
+                }
 
                 if (standingsPayload is not null)
                 {
@@ -151,6 +154,8 @@ public sealed class EventBracketPushService(
             writer,
             snapshot.SnapshotIdentifier,
             snapshot.Sequence,
+            snapshot.EventIdentifier,
+            TeamStateByte(snapshot),
             EventConstants.ActiveEventAssignedState,
             round,
             EventBracketUtils.BuildRoundBitmap(tree, seeds, round),
@@ -158,15 +163,28 @@ public sealed class EventBracketPushService(
         return writer.Build();
     }
 
-    private static byte[] BuildStatePayload(
+    /// <summary>One <c>0x4A21</c> per round: 1.36 reads a single bracket row per record.</summary>
+    private static List<byte[]> BuildStatePayloads(
         EventSnapshot snapshot,
         IReadOnlyList<int[]> rows,
         byte[] statuses)
     {
-        var writer = new PacketWriter();
-        EventBracketUtils.WriteBracketState(writer, snapshot.SnapshotIdentifier, rows, statuses);
-        return writer.Build();
+        var payloads = new List<byte[]>(rows.Count);
+        for (var index = 0; index < rows.Count && index < EventConstants.BracketMaximumRound; index++)
+        {
+            var writer = new PacketWriter();
+            EventBracketUtils.WriteBracketRow(writer, snapshot.EventIdentifier, index + 1, rows[index], statuses);
+            payloads.Add(writer.Build());
+        }
+
+        return payloads;
     }
+
+    /// <summary>The team's state byte, never the client's automatic-formation literal.</summary>
+    private static int TeamStateByte(EventSnapshot snapshot) =>
+        snapshot.State == EventConstants.TeamAutoFormationState
+            ? EventConstants.TeamEnteredState
+            : snapshot.State;
 
     private static byte[] BuildStandingsPayload(
         EventSnapshot snapshot,
@@ -179,6 +197,7 @@ public sealed class EventBracketPushService(
             writer,
             snapshot.SnapshotIdentifier,
             snapshot.Sequence,
+            snapshot.EventIdentifier,
             standings,
             payments
                 .FirstOrDefault(payment => payment.TeamIdentifier == teamIdentifier)

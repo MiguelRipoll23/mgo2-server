@@ -72,6 +72,16 @@ public sealed partial class GameplayServerService
             matchStart.ForgetRecordStreams();
         }
 
+        // A client that is only starting its session over is coming straight back, so
+        // its room is not given back. Anything else is the end of the match this room
+        // hosted: a Survival or Tournament room moves to its next map and returns to
+        // the event pool. A Free Battle room is left to the reset above, which starts
+        // its rotation over at the first entry (EventRoomReleaseService ignores it).
+        if (!clientJoinsAgain)
+        {
+            serviceProvider.GetRequiredService<Rooms.EventRoomReleaseService>().ReleaseWhenEmptied();
+        }
+
         logger.LogInformation(
             "[{LogPrefix}] {RemoteAddress} was the room's last client; every in-memory room state was reset, "
             + "so the next player joins a fresh room",

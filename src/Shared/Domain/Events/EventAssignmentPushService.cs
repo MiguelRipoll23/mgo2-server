@@ -317,11 +317,12 @@ public sealed partial class EventAssignmentPushService(
             // (0xD51280) and re-seeds only the lobby triple, so the two team
             // names the client renders are gone and have to be written again.
             // Both 0x4A13 and 0x4E20 write them — the same rec+0x14/+0x18 and
-            // rec+0x4C/+0x50 slots — but only 0x4E20 ends in the UI event 36 that
-            // raises the "your next opponent has been determined" modal, so
+            // rec+0x4C/+0x50 slots — but only 0x4E20 raises the "your next
+            // opponent has been determined" modal (1.36: UI event 45, via
+            // Parse_4E20_EventNextOpponent 0xF2C144; release-day: event 36), so
             // refilling with it announced the opponent a second time, once per
-            // sweep. The card fires UI event 27 instead (0xD45174) and is
-            // silent on that screen.
+            // sweep. The card raises UI event 33 in 1.36 (0xF11D58; release-day
+            // 27, 0xD45174), which the event team screen ignores.
             //
             // It routes to Survival correctly: no 0x4Axx parser branches on
             // subtype — the split is consumer-side on rec+0x08, and this record

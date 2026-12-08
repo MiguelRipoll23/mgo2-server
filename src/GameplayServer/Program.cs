@@ -31,6 +31,7 @@ builder.Services.AddServerTelemetry(builder.Configuration, "mgo2-gameplay");
 
 builder.Services.AddSingleton<HostIdentityService>();
 builder.Services.AddSingleton<AccountService>();
+builder.Services.AddSingleton<MatchRotationService>();
 builder.Services.AddSingleton<MatchService>();
 builder.Services.AddSingleton<MatchSettingsService>();
 builder.Services.AddSingleton<DedicatedSettingsService>();
@@ -38,6 +39,7 @@ builder.Services.AddSingleton<GameplayCoordinationClientService>();
 builder.Services.AddSingleton<RoomRosterService>();
 builder.Services.AddSingleton<LobbySlotService>();
 builder.Services.AddSingleton<EventRoomService>();
+builder.Services.AddSingleton<EventRoomReleaseService>();
 
 // The roster entry's clan id is read through the characters domain's service, and
 // the handler that does it is resolved per datagram: a missing registration does

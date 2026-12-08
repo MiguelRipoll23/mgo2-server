@@ -65,6 +65,20 @@ public sealed class EventRoomService(
     private int cachedGameIdentifier;
     private EventRoomLineup? cachedLineup;
     private long cachedAt = long.MinValue;
+    private int hostedMatchIdentifier;
+
+    /// <summary>
+    /// Takes the event match the room has hosted since it was last emptied, and forgets
+    /// it: zero when the room hosted none.
+    /// </summary>
+    /// <remarks>
+    /// It is what tells an emptied room that it was emptied by a match ending rather
+    /// than by a lone visitor leaving, and it outlives the match's own row: a match
+    /// decided by its players' <c>0x43B0</c> reports gives the room back before the
+    /// last of them has left (<see cref="EventRoomReleaseService"/>).
+    /// </remarks>
+    /// <returns>The match, or zero.</returns>
+    public int TakeHostedMatch() => Interlocked.Exchange(ref hostedMatchIdentifier, 0);
 
     /// <summary>The lineup of the event match a room is hosting, or null for a room hosting none.</summary>
     /// <param name="gameIdentifier">The room.</param>
@@ -92,6 +106,11 @@ public sealed class EventRoomService(
         }
 
         var lineup = await ReadAsync(gameIdentifier, cancellationToken);
+        if (lineup is not null)
+        {
+            Volatile.Write(ref hostedMatchIdentifier, lineup.MatchIdentifier);
+        }
+
         lock (gate)
         {
             var changed = cachedLineup?.MatchIdentifier != lineup?.MatchIdentifier

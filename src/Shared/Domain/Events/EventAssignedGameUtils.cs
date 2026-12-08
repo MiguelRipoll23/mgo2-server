@@ -74,7 +74,13 @@ public static class EventAssignedGameUtils
         AssertSize(writer, start, EventConstants.AssignedGameDetailWireSize, "assigned game detail");
     }
 
-    /// <summary>Writes the successful assignment-confirmation reply.</summary>
+    /// <summary>
+    /// Writes the successful assignment-confirmation reply. It is also the
+    /// client's only source of the standing its result modals print: 1.36
+    /// (<c>0xF1CA2C</c>) copies the reward into <c>rec+0x8C</c> and the streak
+    /// into <c>rec+0x0C</c> or <c>rec+0x10</c> — whichever team block of the
+    /// event record names the identity in the reply's first word.
+    /// </summary>
     /// <param name="writer">Writer to append to.</param>
     /// <param name="recipientCharacterIdentifier">Character confirming the assignment.</param>
     /// <param name="team">Team that character belongs to.</param>
@@ -91,11 +97,32 @@ public static class EventAssignedGameUtils
                 "The confirmation reply requires a character in the confirmed team.");
         }
 
+        WriteStanding(writer, team.SnapshotIdentifier, team.PaidReward, team.ConsecutiveWins);
+    }
+
+    /// <summary>
+    /// Writes a team's standing in the confirmation reply's shape, which is how a
+    /// result modal is given the streak and reward it prints.
+    /// <para>
+    /// The first word is the team's identity, not a character's: the client
+    /// compares it with the two team identities of its event record
+    /// (<c>rec+0x14</c>, <c>rec+0x4C</c>) to choose the streak slot, and a word
+    /// that matches neither leaves the streak at whatever the record held.
+    /// </para>
+    /// </summary>
+    /// <param name="writer">Writer to append to.</param>
+    /// <param name="teamIdentity">The team's snapshot identity, as the event record names it.</param>
+    /// <param name="reward">Reward the modal prints.</param>
+    /// <param name="wins">Streak the modal prints.</param>
+    public static void WriteStanding(PacketWriter writer, int teamIdentity, int reward, int wins)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+
         var start = writer.Size;
         writer.WriteInt32(0);
-        writer.WriteInt32(recipientCharacterIdentifier);
-        writer.WriteInt32(Math.Max(0, team.PaidReward));
-        writer.WriteInt32(Math.Max(0, team.ConsecutiveWins));
+        writer.WriteInt32(teamIdentity);
+        writer.WriteInt32(Math.Max(0, reward));
+        writer.WriteInt32(Math.Max(0, wins));
 
         // The three remaining cache values have no established producer in
         // Survival, so they stay neutral rather than carrying invented ones.
