@@ -26,10 +26,10 @@ namespace Mgo2Server.GameplayServer.Match;
 /// first time and ends on its clock alone.
 /// </para>
 /// <para>
-/// <b>A game is at least two rounds.</b> The rotation must state at least
-/// <see cref="MinimumRoundCount"/> entries; a single entry is refused rather than
-/// played as a one-round game, and a game of several rounds is that round stated
-/// once per round it plays.
+/// <b>An entry is a stage, not a round.</b> Each entry is played for its rule's
+/// round count, two at least (<see cref="MatchRoundPlanUtils"/>), so a rotation of a
+/// single map is a whole game and the rotation must state at least
+/// <see cref="MinimumRoundCount"/> entry.
 /// </para>
 /// <para>
 /// A name that is no rule or no map is refused rather than mapped onto a nearby
@@ -55,10 +55,10 @@ public static class MatchRotationUtils
     public const int RuleTimerCount = 17;
 
     /// <summary>
-    /// Shortest rotation a room may state. A game is at least two rounds, so a
-    /// single-entry rotation is refused instead of played as a one-round game.
+    /// Shortest rotation a room may state: one stage, which plays its rule's round
+    /// count (<see cref="MatchRoundPlanUtils.MinimumRoundsPerStage"/> at least).
     /// </summary>
-    public const int MinimumRoundCount = 2;
+    public const int MinimumRoundCount = 1;
 
     /// <summary>Index of a rule's time within the bank, or <c>-1</c> when it has none.</summary>
     /// <remarks>
@@ -79,6 +79,25 @@ public static class MatchRotationUtils
         MatchRuleUtils.Base => 11,
         MatchRuleUtils.Bomb => 13,
         MatchRuleUtils.TeamSneaking => 15,
+        _ => -1,
+    };
+
+    /// <summary>
+    /// Index of a rule's round count within the bank, or <c>-1</c> when it has none:
+    /// the <c>r</c> after each rule's time. DM states no round count in the bank, and
+    /// SDM, SCAP and RACE state theirs outside it.
+    /// </summary>
+    /// <param name="rule">Rule id from a rotation triple.</param>
+    /// <returns>The index of the rule's round count, or -1 when the bank states none.</returns>
+    public static int RoundsIndex(int rule) => rule switch
+    {
+        MatchRuleUtils.Sneaking => 1,
+        MatchRuleUtils.Capture => 3,
+        MatchRuleUtils.Rescue => 5,
+        MatchRuleUtils.TeamDeathmatch => 7,
+        MatchRuleUtils.Base => 12,
+        MatchRuleUtils.Bomb => 14,
+        MatchRuleUtils.TeamSneaking => 16,
         _ => -1,
     };
 
@@ -151,9 +170,8 @@ public static class MatchRotationUtils
         if (entries.Count < MinimumRoundCount)
         {
             throw new InvalidOperationException(
-                $"GAMEPLAY_SERVER_ROTATION states {entries.Count} round(s); a game is at least "
-                + $"{MinimumRoundCount} rounds. State the round again for a two-round game, as in "
-                + "TDM@Blood Bath:DREBIN, TDM@Blood Bath:DREBIN.");
+                "GAMEPLAY_SERVER_ROTATION states no stage; it must name at least "
+                + $"{MinimumRoundCount} map, as in TDM@Blood Bath:DREBIN.");
         }
 
         return entries;

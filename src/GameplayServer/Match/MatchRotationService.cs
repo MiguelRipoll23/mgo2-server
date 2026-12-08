@@ -63,6 +63,10 @@ public sealed class MatchRotationService(
 
     private IReadOnlyList<MatchRotationEntry>? exposed;
 
+    private IReadOnlyList<MatchRotationEntry>? plannedFrom;
+
+    private IReadOnlyList<MatchRoundPlanEntry> plan = [];
+
     /// <summary>
     /// Whether this host plays one map per match: it publishes in the Survival or the
     /// Tournament hosts lobby.
@@ -81,6 +85,32 @@ public sealed class MatchRotationService(
             lock (gate)
             {
                 return exposed ??= Build();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The rounds the room plays from <see cref="Exposed"/>: each entry is a stage of its
+    /// rule's round count, and an event host's entries are its rounds
+    /// (<see cref="MatchRoundPlanUtils"/>).
+    /// </summary>
+    public IReadOnlyList<MatchRoundPlanEntry> Plan
+    {
+        get
+        {
+            lock (gate)
+            {
+                var rotation = exposed ??= Build();
+                if (!ReferenceEquals(rotation, plannedFrom))
+                {
+                    plan = MatchRoundPlanUtils.Build(
+                        rotation,
+                        entry => MatchSettingsUtils.RoundsPerStage(options, entry),
+                        EventHostEligibilityUtils.IsHostRoleMode(lobbySubtype));
+                    plannedFrom = rotation;
+                }
+
+                return plan;
             }
         }
     }
