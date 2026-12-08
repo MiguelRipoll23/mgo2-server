@@ -15,18 +15,23 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// keeping a number of its own.
 /// </para>
 /// <para>
-/// <b>The round's hold is 24.033 s, measured — and it is the client's pace, not
-/// a host timer.</b> The first round of <c>mgo2-started-on-game-round1</c> writes
-/// its zero at t+191.599 and its successor opens at t+215.632; through the stretch
-/// the reference repeats the zero every four seconds and opens 0.19 s after the
-/// last post-screen publication, which is the report that ends the wait
-/// (<c>docs/analysis/join-stall-after-mode2.md</c> §66). The image has no such
-/// constant: the screens are the stage script's own, driven by its round-over
-/// event. This host releases the next round on that pace: a client's post-screen
-/// report is sent only once the round it precedes has been told to it, so the
-/// report cannot be what opens the round. Measured twice on 2026-11-27 — the
-/// live client reported 2 s after a 30 s bound had opened round 2, and 2 s
-/// after a 60 s one.
+/// <b>The round's hold is 21.192 s, measured from the round's result write to
+/// the next round's announcement.</b> In
+/// <c>rounded-ended-by-reaching-tickets-limit.pcapng</c> round 1's result
+/// (<c>02 02 01 03</c>, room state 6) is written at t+74.571, <c>81 01</c> at
+/// t+95.763 and the hold transfer (room state 7, round 1 of the game) at
+/// t+96.112. That is the host's decision instant: the stage's own result is
+/// written 21.133 s behind its last round's result, the same point
+/// (<see cref="StageResultMilliseconds"/>), and in the image both are applied by
+/// one call, <c>Match_HostApplyRoundOutcome</c> (0x782350), which writes room
+/// state 7 for a round with another behind it and 0 for a stage's end. A client
+/// whose result screens reach that point with the room still on state 6 moves on
+/// to the stage result; on 2026-12-08 a 24.0 s hold showed Survival's stage
+/// result after round 1 and corrected itself when round 2 opened. The earlier
+/// 24.033 s reading (<c>mgo2-started-on-game-round1</c>) measured the zero-clock
+/// write to the next round's run, not the result to the announcement. A client's
+/// post-screen report is sent only once the next round has been told to it
+/// (measured twice on 2026-11-27), so the report cannot be what opens the round.
 /// </para>
 /// <para>
 /// <b>The stage's hold is 44.792 s, measured.</b> In
@@ -41,11 +46,11 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 public static class MatchScreenTimingsUtils
 {
     /// <summary>
-    /// The measured pace of a round's own result and score graph: the span the
-    /// screens are armed with, and the point at which the room stops waiting for a
-    /// post-screen report and opens the next round of the stage.
+    /// Delay from a round's result write to the next round's announcement inside
+    /// a stage: the span the screens are armed with, and the point at which the
+    /// room stops waiting for a post-screen report and opens the next round.
     /// </summary>
-    public const int RoundEndScreensMilliseconds = 24_000;
+    public const int RoundEndScreensMilliseconds = 21_192;
 
     /// <summary>
     /// Delay from the round's result write to the stage's, which is the stage

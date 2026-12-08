@@ -3,8 +3,8 @@ using Mgo2Server.Shared.Persistence.Entities;
 namespace Mgo2Server.GameplayServer.Rooms;
 
 /// <summary>
-/// Writes a player's own fields into a loadout record: the slot byte, the side,
-/// the trailing appearance block and the skill pairs, at the offsets the replay
+/// Writes a player's own fields into a loadout record: the slot byte, the
+/// trailing appearance block and the skill pairs, at the offsets the replay
 /// console's decoder reads them from (<c>rpdt.js</c>'s <c>appearanceRecord</c>
 /// and <c>skillRecord</c>, mapped in <c>docs/protocol/UDP_SETTINGS_PAYLOAD.md</c>).
 /// </summary>
@@ -33,23 +33,25 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// numbered the players itself would name slots they were not given.
 /// </para>
 /// <para>
-/// <b>The side is the one field here whose coding is measured across files.</b>
-/// rpdt.js aligns its lobby-array team groups against this byte over 30 recordings
-/// and reports group 0 as value <c>0</c> and group 1 as value <c>2</c> for 323 of
-/// 323 players that carry both, which is why the byte is written as twice the side
-/// the room's rows state and not as the side itself. The same decoder warns that a
-/// body whose byte is the same on every slot is the unassigned default rather than
-/// a real assignment — every captured loadout of game1 carries <c>02</c> — so a
-/// player the room's rows put on no side keeps that recorded default.
+/// <b>Byte <c>0x02</c> is not a side: it is the first byte of the record's field
+/// mask.</b> The body is the client's state-transfer record —
+/// <c>[slot + 1][field bitmask][one value per set bit]</c>, applied by
+/// <c>apply_state_transfer_record</c> (<c>0x27e8b0</c>) — the same codec
+/// <see cref="MatchRecords.MatchScoreboardFramesUtils"/> writes. Byte <c>0x02</c>
+/// is mask bits 0–7, and the template's <c>0x02</c> there is bit 1, whose one-byte
+/// value is the <c>0xff</c>/<c>0xfe</c> the skill region was read as opening with.
+/// An earlier reading took the byte for "twice the player's side" and wrote
+/// <c>0x00</c> for the blue side, which cleared bit 1: the client then read that
+/// <c>0xff</c> as the first skill's id, and every value behind it one field off
+/// (2026-12-08: a player with CQC 3 and Assault Rifle 1 played with Assault Rifle at
+/// level 3). Field 1 is the player's team: <see cref="TeamValueOf"/> writes it as
+/// a value behind a set bit (<see cref="TeamValueOffset"/>).
 /// </para>
 /// </remarks>
 public static class LoadoutFramesUtils
 {
     /// <summary>Offset of the record's slot byte, which is the player's key plus one.</summary>
     public const int SlotByteOffset = 0x01;
-
-    /// <summary>Offset of the record's side byte.</summary>
-    public const int SideByteOffset = 0x02;
 
     /// <summary>
     /// Offset of the byte the decoder reads as the region's size, which is the
@@ -58,8 +60,35 @@ public static class LoadoutFramesUtils
     /// </summary>
     public const int SkillCountOffset = 0x16;
 
-    /// <summary>Offset of the skill region's first byte, which a skills-bearing body opens with <c>0xff</c>.</summary>
+    /// <summary>
+    /// Offset of the skill region's first byte, which is not part of the skills: it is
+    /// the value of mask bit 1, the player's team (<see cref="TeamValueOffset"/>).
+    /// </summary>
     public const int SkillRegionOffset = 0x17;
+
+    /// <summary>Offset of the record's first field-mask byte, which carries bit 1 (the team).</summary>
+    public const int TeamMaskOffset = 0x02;
+
+    /// <summary>Bit 1 of the field mask: the team field is present.</summary>
+    public const byte TeamMaskBit = 0x02;
+
+    /// <summary>
+    /// Offset of the team field's one-byte value: the first value behind the mask.
+    /// </summary>
+    /// <remarks>
+    /// Read off the five Survival replays (<c>tools/replays/replay_3608*.dat</c>):
+    /// the host's own slot <c>01</c> carries <c>fe</c>, a player on team 1 carries
+    /// <c>01</c>, and a player on team 0 is written without the field — mask byte
+    /// <c>00</c> and no value byte, a delta that leaves the field at zero. game1's
+    /// Free Battle players, on no team, carry <c>ff</c>.
+    /// </remarks>
+    public const int TeamValueOffset = SkillRegionOffset;
+
+    /// <summary>The team value the recorded host writes for its own slot.</summary>
+    public const byte HostTeamValue = 0xfe;
+
+    /// <summary>The team value a player on no team carries.</summary>
+    public const byte NoTeamValue = 0xff;
 
     /// <summary>Byte the skill region ends on: the decoder's list end.</summary>
     public const byte SkillListEnd = 0xff;
@@ -137,14 +166,6 @@ public static class LoadoutFramesUtils
     public const int MaximumSkillLevel = 3;
 
     /// <summary>
-    /// The side byte a body carries when the room's rows state no side for the
-    /// player: the value every loadout of the dedicated host's own capture
-    /// carries, which the replay decoder reads as the unassigned default rather
-    /// than as a team.
-    /// </summary>
-    public const byte UnassignedSideByte = 0x02;
-
-    /// <summary>
     /// The number of skill pairs a template carries, read the way the decoder
     /// reads it: the byte at <see cref="SkillCountOffset"/> sizes the run before
     /// the appearance block, the list ends on <see cref="SkillListEnd"/>, an
@@ -181,7 +202,7 @@ public static class LoadoutFramesUtils
     /// Writes a player's own fields into a copy of a recorded body of the same
     /// shape.
     /// </summary>
-    /// <param name="loadout">The player's slot, side, appearance and skills.</param>
+    /// <param name="loadout">The player's slot, appearance, experience and skills.</param>
     /// <param name="template">
     /// A recorded body carrying the same number of skill pairs as the player has.
     /// It supplies everything the decoder does not name.
@@ -205,7 +226,14 @@ public static class LoadoutFramesUtils
 
         var built = template.ToArray();
         built[SlotByteOffset] = (byte)(loadout.Slot + 1);
-        built[SideByteOffset] = SideByteOf(loadout.Side);
+
+        // The team is written as a value and never by clearing its mask bit: a
+        // cleared bit with the value byte left in place shifts every later field
+        // by one, which is how a team-0 player came to read its own team byte as
+        // its first skill. Written explicitly rather than omitted for team 0, so a
+        // value left over from an earlier record cannot survive the delta.
+        built[TeamMaskOffset] |= TeamMaskBit;
+        built[TeamValueOffset] = TeamValueOf(loadout.Slot, loadout.Side);
 
         // The pairs sit directly behind the region's leading byte, which is what
         // the recorded bodies hold: a region of five bytes is `ff` and two pairs,
@@ -235,19 +263,16 @@ public static class LoadoutFramesUtils
     }
 
     /// <summary>
-    /// The side byte a body carries for a side the room's rows state, or the
-    /// recorded default when they state none.
+    /// The team field's value for a player: its side when the room holds one, the
+    /// host's own marker for the host's slot, and the no-team value otherwise.
     /// </summary>
-    /// <remarks>
-    /// The coding is <c>2 × side</c> over the sides of the match
-    /// (<see cref="RoomSideUtils"/>), so the orange side writes <c>4</c> where blue
-    /// writes <c>0</c> and red <c>2</c>. Measured over 323 players carrying both a
-    /// lobby-array group and this byte, in the rooms that had two sides.
-    /// </remarks>
+    /// <param name="slot">The player's key in the room's player table.</param>
     /// <param name="side">Side the room holds for the player, or <c>null</c>.</param>
     /// <returns>The byte to write.</returns>
-    public static byte SideByteOf(short? side) =>
-        RoomSideUtils.IsSide(side) ? (byte)(side!.Value * 2) : UnassignedSideByte;
+    public static byte TeamValueOf(byte slot, short? side) =>
+        RoomSideUtils.IsSide(side) ? (byte)side!.Value
+        : slot == RoomRosterService.HostSessionSlot ? HostTeamValue
+        : NoTeamValue;
 
     /// <summary>
     /// A character's saved appearance as the record's trailing block: the 23

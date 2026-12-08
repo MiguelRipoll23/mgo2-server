@@ -184,8 +184,10 @@ The model this file supports, and that the host now follows:
 - a **stage** is a maximal run of identical rotation triples, so
   `MatchSettings.IsLastRoundOfGame(n)` is "the entry after this round names a
   different rule or map";
-- a round that is **not** its stage's last opens the next round on its screens'
-  measured 24.0 s pace (`MatchScreenTimingsUtils.RoundEndScreensMilliseconds`),
+- a round that is **not** its stage's last announces the next round
+  21.192 s after its result (`MatchScreenTimingsUtils.RoundEndScreensMilliseconds`;
+  ticket-limit capture: result t+74.571, `81 01` t+95.763) — later than that, the
+  client leaves room state 6 for the stage result,
   and the round it opens is answered on the client's answer to the lobby-slot
   pair the open publishes: the state write goes out at the open, the pair
   (`85 NN`/`86 NN`) follows it, and the run — the vector, the spawn record and the

@@ -32,7 +32,7 @@ public sealed partial class MatchStartRunService
     /// 2026-11-27: the live client reported 2 s after a 30 s bound opened round 2,
     /// and 2 s after a 60 s one — never before the open. A bound longer than the
     /// screens therefore cannot produce the report it waits for, and the wait ends
-    /// where the screens do, on their measured 24.0 s pace
+    /// where the reference announces the next round, 21.192 s after the result
     /// (<see cref="MatchScreenTimingsUtils.RoundEndScreensMilliseconds"/>). The
     /// count is <see cref="roundDeparted"/>, which the close clears and the reports
     /// taken while <see cref="MatchRoundStateService.IsRoundEnding"/> route into
