@@ -140,12 +140,18 @@ public sealed partial class GameplayServerService
 
     /// <summary>
     /// Whether a record is a client's leave notice: the zero-length
-    /// <see cref="UdpCommandConstants.LeaveGame"/> record.
+    /// <see cref="UdpCommandConstants.LeaveGame"/> record, in either of the two classes
+    /// a client writes it in (<see cref="UdpCommandConstants.LeaveGameCompressed"/>).
     /// </summary>
+    /// <remarks>
+    /// It must never reach the relay: every other client reads a relayed record as its
+    /// host's own, and a leave notice from the host ends its game.
+    /// </remarks>
     /// <param name="message">Record to test.</param>
     /// <returns><c>true</c> when the record says the peer is leaving.</returns>
     private static bool IsLeaveNotice(UdpMessage message) =>
-        message.Type == UdpCommandConstants.LeaveGame && message.Body.Length == 0;
+        message.Body.Length == 0
+        && message.Type is UdpCommandConstants.LeaveGame or UdpCommandConstants.LeaveGameCompressed;
 
     /// <summary>
     /// Ends the session of a peer that has said it is leaving, and the room state

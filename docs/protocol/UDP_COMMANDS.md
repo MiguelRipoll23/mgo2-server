@@ -446,6 +446,18 @@ the high byte alone left the template's low byte under it — a figure that matc
 figure at `ExperienceOffsetFromEnd` (twenty-five from the end, two bytes), falling back to the
 character row's experience for the host's own character and a peer that states none.
 
+**The client's own reading agrees (Ghidra, 2026-12-08).** The pair is field 158 of the slot
+state: offset `+300`, two bytes, in the descriptor table at `0x01229DA6`. The briefing's
+LEVEL column calls `P2P_GetSlotLevel` (`0x00B175A0`), which reads that field from slot
+state `slot + 1` and passes it to `Level_FromExperience` (`0x0075DF20`). That function walks
+the 64-entry threshold table `Gcl_NewHeadUpDisplay` fills from its script's `-r` option and
+returns the count of thresholds at or below the figure: the walk and the table `LevelUtils`
+carries. `Level_ExperienceAtLevel` (`0x0075DF88`) is the inverse, and `P2P_GetLocalLevel`
+(`0x00B1E710`) is the local player's copy of the same read. The first live test after this
+change still showed a joiner stated at 1800 as level 15 rather than 12. The loadout records
+that test wrote held 1800 at this offset, and no capture of it exists yet, so the source of
+the 15 is still open.
+
 **The static lookup stops at the image boundary, and at two stale addresses.** The
 binary is not in question: `MGO2.ELF` is the file this document was read from, and its
 own anchor says so — `4d 25 8a b7` (`module_magic`) at vaddr `0x0122a5cc`, exactly where
