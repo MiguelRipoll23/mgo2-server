@@ -25,6 +25,22 @@ public static class UdpCommandConstants
     public const ushort LeaveGame = 0x0001;
 
     /// <summary>
+    /// The same leave notice with the <c>0x8000</c> class bit set, which is how a client
+    /// leaving mid-round writes it.
+    /// </summary>
+    /// <remarks>
+    /// <b>Relaying it ends the game for everyone else.</b> The wire type is a twelve-bit
+    /// id plus flag-derived class bits (<c>flags &amp; 0x20</c> → <c>0x8000</c>), so this
+    /// is id 1 like <see cref="LeaveGame"/>, not a record of the <c>0x1001</c> exchange. On
+    /// 2026-12-08 a joiner leaving mid-round wrote it with no body; this host had no handler
+    /// for <c>0x8001</c> and forwarded it to the other player. That client reads everything
+    /// it receives as coming from its host, files the notice on the supervisor's leave key
+    /// (<c>Supervisor_OnHostClosedSession</c>, <c>0x0077E510</c>: error <c>0x2005</c>), and
+    /// dropped out with "the host has ended the game".
+    /// </remarks>
+    public const ushort LeaveGameCompressed = 0x8001;
+
+    /// <summary>
     /// Keep-alive message mirrored back to the peer. It is id 0 in the
     /// keep-alive class: the serializer builds a wire type from a twelve-bit
     /// id plus flag-derived class bits, so this value is `0 | 0x5000`.
