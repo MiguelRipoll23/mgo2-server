@@ -2631,6 +2631,23 @@ error dialog, only a 6000-tick backoff at `0x9D4A34`.
 Verified against a live upload: the emblem stored for clan 2 begins `45 4D 42 44 80`, i.e. `EMBD`
 followed by `0x80`, and is exactly 768 bytes.
 
+**Bit `0x40` of the flag byte is the block's transparency switch, and palette index zero is the colour
+it keys out.** The decoders (`0xc5f160`, `0xc60400`) build every palette entry opaque, then read
+`flag >> 6 & 1`: with it clear they pass `0xff` to their two texture alpha parameters and clear bit 30
+of the renderer flags at `renderer+0x448`, with it set they pass `1` and set `0x40000000`. The texture
+decoder `DecodeClanEmblemBlockToTextureWithTransparentIndex` (`0xc60848`) goes further and zeroes
+palette entry zero outright before drawing. The encoder `DecodeClanEmblemBlockFromTexture`
+(`0xc61940`) writes the bit back from that same renderer state, `((bits >> 0x1e) & 1) << 6 | 0x80`, so
+it is the client's own record of the choice and not an inference: `0x80` means index zero is an
+ordinary colour, `0xc0` means it is a hole.
+
+**The stored rows are bottom-up.** The same decoder copies the packed indices into the texture buffer
+with no flip — `UploadClanEmblemTexturePixels` (`0xc5df80`) walks the index buffer and the destination
+linearly, one texel per byte — and that texture is drawn with its first row at the bottom of the
+plaque. Block row 0 is therefore the bottom row of the picture, and the columns keep their order. An
+emblem written top row first comes out vertically inverted in game (live 2026-12-06); an emblem whose
+rows are stored in reverse renders the right way up.
+
 **Do not confuse the `"%s/%s%d.emb"` string (`0xE1E680`) with a network path.** It sits in the emblem
 *editor*'s literal pool beside `"clanemblem"`, `"emblemeditor"` and `"brush_x1"`, and the errors
 around it are *"Not enough space on the hard disk. Could not save emblem"* (6561-6565). It is the
