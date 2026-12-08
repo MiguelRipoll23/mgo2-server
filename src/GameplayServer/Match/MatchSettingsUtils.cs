@@ -286,11 +286,11 @@ public static class MatchSettingsUtils
                 + "one-byte round count.");
         }
 
-        if (options.GameplayServerMinuteLimitMinutes is < 0 or > ushort.MaxValue / 60)
+        if (options.GameplayServerIdleKickMinutes is < 0 or > ushort.MaxValue / 60)
         {
             throw new InvalidOperationException(
-                "GAMEPLAY_SERVER_MINUTE_LIMIT_MINUTES must fit body 0x53's sixteen-bit seconds "
-                + $"(got {options.GameplayServerMinuteLimitMinutes}).");
+                "GAMEPLAY_SERVER_IDLE_KICK_MINUTES must fit body 0x53's sixteen-bit seconds "
+                + $"(got {options.GameplayServerIdleKickMinutes}).");
         }
 
         if (options.GameplayServerHostStance is < 0 or > 9 or 8)

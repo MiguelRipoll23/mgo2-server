@@ -252,9 +252,9 @@ appeared anywhere in the gameplay wire.
 **The briefing time is `0x61`–`0x62`, and the fill code settles it.** The builder loads
 the block's `+0x44` (`briefing_time`, wire `0x0ec`) and stores its low half at object
 `0x64`; the presence map puts object `0x64` at body `0x61`–`0x62`. The working capture's
-`01 00` is a one-minute briefing. **Body `0x53` is a different minute limit:** it holds
-`0`, `180`, `240` or `300` and no traced write gives it a source, so its name stays
-open. The round's own times are the seventeen-word bank at `0x65`, filled from the
+`01 00` is a one-minute briefing. **Body `0x53` is the Idle Kick:** the builder's
+`lhz +0x3a4` (block `+180`) is multiplied by sixty (`mulli 0x3c`, `0x9e8f08`) and stored at
+object key `0x50`, which is body `0x53`; it holds `0`, `180`, `240` or `300`. The round's own times are the seventeen-word bank at `0x65`, filled from the
 block's `+100`–`+164`.
 
 One caveat, stated rather than smoothed over: `+0x3ac`–`+0x3b7` corresponds to block
@@ -282,7 +282,7 @@ measured, **[I]** inferred from a shape or a label, **[U]** open.
 | `0x4d` | 5 | the room's phase, `2` and `20` at a briefing | [V] |
 | `0x4e` | 6 | `team_kill_kick` | [ELF] builder source `+0x3a6` |
 | `0x4f`–`0x52` | 7 | the common-settings switch word (above) | [V] bits 8-23 |
-| `0x53`–`0x54` | 8 | a whole number of minutes as seconds; a minute limit, not the briefing time (which is `0x61`–`0x62`) | [I] |
+| `0x53`–`0x54` | 8 | the idle kick, whole minutes as seconds (block `+180` × 60; the briefing time is `0x61`–`0x62`) | [ELF] |
 | `0x55` | 9 | the current rotation slot | [V] |
 | `0x56` | 10 | the room's population, host included | [V] |
 | `0x57` | 13 | the room's unique-character setting, repeated at `0xa0` | [V] |
@@ -613,7 +613,7 @@ per rule, TSNE's `01` is one, and `0x93`/`0x94` read `50`/`30` — TDM and DM ti
 
 Three corrections follow. **The briefing time is `0x61`–`0x62`, not `0x53`.** The
 builder stores block `+0x44` (`briefing_time`) into object `0x64` as a halfword; the
-`0x53` minute limit is a different field. **The tail is not unread, and it is not a tail.** The four bytes at `0x8f`–`0x92`
+`0x53` idle kick is a different field. **The tail is not unread, and it is not a tail.** The four bytes at `0x8f`–`0x92`
 are the second half of the settings' own byte-sized timer row at wire `0x166`–`0x16D`
 (SDM time/rounds, INT time, DM rounds, SCAP time/rounds, RACE time/rounds), so the body
 carries the **DM, SDM, SCAP and RACE round counts** at block `+0xC1`, `+0xBF`, `+0xC3`
@@ -988,7 +988,7 @@ and the client's reader at `0x8eb008` returns one bit of it as a boolean.
 | `0x4a` field 3 | `13`, `15`, `17`, per room | **`Max Number of Characters`** — settled by the builder (§ "The record the builder reads"): it writes the settings block's `+66` byte into this slot. The `Level-Limit` candidate is excluded, because the level limit is a different field of that block (`+95`/`+96`) which this path never reads |
 | `0x4d` field 5 | `02`, and `14` in one body | a **state** byte: it moves between bodies of one host while the settings around it do not. `14` = 20 is the shape of a countdown or a count remaining **[U]** |
 | `0x4e` field 6 | `2`, `3`, `6`, per room | The team-kill kick. The builder fills it from record `+0x3a6` = block `0xB6`, and `3` is the default every archived `0x4310` capture carries. The `Number of Rounds` reading came from the screen label and is superseded. **[ELF]** |
-| `0x53` field 8 | `0`, `180`, `240`, `300` | a whole-minute limit, but **not the briefing time**: the builder fills block `+0x44` into object `0x64`, which the presence map puts at body `0x61`–`0x62`. What the `0x53` limit is remains **[I]**. |
+| `0x53` field 8 | `0`, `180`, `240`, `300` | the **idle kick** in seconds (block `+180` × 60, `0x9e8f08`), **not the briefing time**, which the builder fills from block `+0x44` into object `0x64`, body `0x61`–`0x62`. **[ELF]** |
 | `0x4f` field 7 | 4 bytes, bit `0x02` in all 34 bodies | the **room's switch word**. The single-variable captures in `.pcapngs/settings` place Auto Assign Teams at `0x10000`, Teams Switch Positions at `0x20000`, Lock On (AUTO AIM) at `0x40000` and the Level Limit enable at `0x400000`; Friendly Fire moves `0x01` and `0x10` together. Bit `0x02` is set in every room including the Drebin-disabled one, so it is not the Drebin flag — that is the rotation triple's third byte. The earlier `0x40` = Auto Assign reading is superseded (`docs/protocol/UDP_SETTINGS_PAYLOAD.md`) |
 | `0x5a`, `0x5e` | `5/5`, `40/40`, `47/35`, `15/33`, … | each team's **remaining tickets**. `0x93` is the room's *starting* count and this pair never exceeds it, so direction is now measured rather than assumed: the pair equals `0x93` in the rooms whose round has not been spent (`40/40` with `0x28`, `50/50` with `0x32`, `55/55` with `0x37`) and sits below it once players have respawned (`30/32` and `5/5` against `50`; `5/5` against `20`). The TDM panel states the mechanic — "Each team starts with a set number of tickets… steal tickets" — and the tooltip at `0x0cee5e` says a ticket is spent on each respawn |
 | `0x93` | `20`, `40`, `50`, `51`, `55` | the **Team Deathmatch ticket count** — block rule timer index 8, the TDM tickets setting — in the rooms that play a ticketed rule: never below the pair at `0x5a`/`0x5e` in any of the 34 bodies, and equal to it in the thirteen whose round is untouched. The SNE/SCAP room carries `51` because the TDM setting is still 51 even when TDM is not played, which is why the count appears where no tickets are spent. **[ELF]** |

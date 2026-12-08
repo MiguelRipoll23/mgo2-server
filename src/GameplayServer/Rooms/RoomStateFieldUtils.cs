@@ -86,10 +86,10 @@ internal static class RoomStateFieldUtils
 
         StateBodyWriterUtils.WriteUInt32LittleEndian(body, (uint)switches);
 
-        // 0x53-0x54: a whole-minute limit in seconds; the briefing time is at 0x61-0x62.
+        // 0x53-0x54: the idle kick in seconds; the briefing time is at 0x61-0x62.
         StateBodyWriterUtils.WriteUInt16LittleEndian(
             body,
-            checked((ushort)(settings.MinuteLimitMinutes * 60)));
+            checked((ushort)(settings.IdleKickMinutes * 60)));
     }
 
     /// <summary>Body <c>0x57</c>: the room's unique-character setting.</summary>

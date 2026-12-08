@@ -34,7 +34,7 @@ from one source.
 | max players | this instance's own | `GAMEPLAY_SERVER_MAX_PLAYERS` |
 | team-kill kick | this instance's own | `GAMEPLAY_SERVER_TEAM_KILL_KICK` |
 | Sneaking SNAKE defeats | this instance's own | `GAMEPLAY_SERVER_SNAKE_DEFEATS` |
-| whole-minute limit | this instance's own | `GAMEPLAY_SERVER_MINUTE_LIMIT_MINUTES` |
+| idle kick | this instance's own | `GAMEPLAY_SERVER_IDLE_KICK_MINUTES` |
 | host stance | this instance's own | `GAMEPLAY_SERVER_HOST_STANCE` |
 | Capture extra time | this instance's own | `GAMEPLAY_SERVER_CAPTURE_EXTRA_TIME` |
 | unnamed host flags bits 0 and 2 | this instance's own | `GAMEPLAY_SERVER_HOST_FLAG0` / `GAMEPLAY_SERVER_HOST_FLAG2` |

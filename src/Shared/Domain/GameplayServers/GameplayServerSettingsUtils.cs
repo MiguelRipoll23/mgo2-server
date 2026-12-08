@@ -26,25 +26,29 @@ public static class GameplayServerSettingsUtils
 {
     /// <summary>How one setting is stored and applied.</summary>
     /// <param name="Name">Name the setting is stored under.</param>
-    /// <param name="Read">Reads the setting off the options, as its stored value.</param>
-    /// <param name="Write">Writes a stored value onto the options; false when the value is not of its kind.</param>
+    /// <param name="Read">Reads the setting off the target, as its stored value.</param>
+    /// <param name="Write">Writes a stored value onto the target; false when the value is not of its kind.</param>
     /// <param name="Description">How the web describes the setting.</param>
     private sealed record Setting(
         string Name,
-        Func<ServerOptions, JsonNode> Read,
-        Func<ServerOptions, JsonNode, bool> Write,
+        Func<GameplayServerSettingsTarget, JsonNode> Read,
+        Func<GameplayServerSettingsTarget, JsonNode, bool> Write,
         GameplayServerSettingDescription Description);
 
     /// <summary>The longest text a text setting holds.</summary>
     private const int MaximumTextLength = 1024;
 
+    /// <summary>The longest room password: the lobby's password field is sixteen bytes.</summary>
+    private const int MaximumPasswordLength = 16;
+
     private static readonly Setting[] Settings =
     [
         Text("gameName", options => options.GameplayServerRoomName, (options, value) => options.GameplayServerGameName = value, 16),
+        Text("roomPassword", options => options.GameplayServerPassword, (options, value) => options.GameplayServerPassword = value, MaximumPasswordLength, allowEmpty: true),
         Text("gameComment", options => options.GameplayServerGameComment, (options, value) => options.GameplayServerGameComment = value, 128),
         Text("rotation", options => options.GameplayServerRotation, (options, value) => options.GameplayServerRotation = value),
         Text("ruleTimers", options => options.GameplayServerRuleTimers, (options, value) => options.GameplayServerRuleTimers = value),
-        Number("maxPlayers", 2, 16, options => options.GameplayServerMaxPlayers, (options, value) => options.GameplayServerMaxPlayers = value),
+        Number("maxPlayers", 1, 16, options => options.GameplayServerMaxPlayers, (options, value) => options.GameplayServerMaxPlayers = value),
         Number("briefingMinutes", 1, 10, options => options.GameplayServerBriefingMinutes, (options, value) => options.GameplayServerBriefingMinutes = value),
         Number("hostStance", 0, 3, options => options.GameplayServerHostStance, (options, value) => options.GameplayServerHostStance = value),
         Number("teamKillKick", 0, 10, options => options.GameplayServerTeamKillKick, (options, value) => options.GameplayServerTeamKillKick = value),
@@ -58,7 +62,10 @@ public static class GameplayServerSettingsUtils
         Number("sneakingDogTags", 1, 10, options => options.GameplayServerSneakingDogTags, (options, value) => options.GameplayServerSneakingDogTags = value),
         Number("snakeDefeats", 1, 10, options => options.GameplayServerSnakeDefeats, (options, value) => options.GameplayServerSnakeDefeats = value),
         Number("checkpoints", 1, 10, options => options.GameplayServerCheckpoints, (options, value) => options.GameplayServerCheckpoints = value),
-        Number("minuteLimitMinutes", 1, 30, options => options.GameplayServerMinuteLimitMinutes, (options, value) => options.GameplayServerMinuteLimitMinutes = value),
+        Number("idleKickMinutes", 0, 30, options => options.GameplayServerIdleKickMinutes, (options, value) => options.GameplayServerIdleKickMinutes = value),
+        BotsEnabled(),
+        BotFlag("botsPermanent", bots => bots.PopulationMode.Trim().Equals("PERMANENT", StringComparison.OrdinalIgnoreCase), (bots, permanent) => bots.PopulationMode = permanent ? "PERMANENT" : "FILL"),
+        BotNumber("botCount", 0, 16, bots => bots.Count, (bots, value) => bots.Count = value),
         Flag("friendlyFire", options => options.GameplayServerFriendlyFire, (options, value) => options.GameplayServerFriendlyFire = value),
         Flag("autoAssignTeams", options => options.GameplayServerAutoAssignTeams, (options, value) => options.GameplayServerAutoAssignTeams = value),
         Flag("levelLimitEnabled", options => options.GameplayServerLevelLimitEnabled, (options, value) => options.GameplayServerLevelLimitEnabled = value),
@@ -67,9 +74,9 @@ public static class GameplayServerSettingsUtils
     ];
 
     /// <summary>The settings as they stand on the options, as a stored JSON object.</summary>
-    /// <param name="options">Options to read.</param>
+    /// <param name="options">Target to read.</param>
     /// <returns>The JSON object, compact.</returns>
-    public static string Snapshot(ServerOptions options)
+    public static string Snapshot(GameplayServerSettingsTarget options)
     {
         ArgumentNullException.ThrowIfNull(options);
         var snapshot = new JsonObject();
@@ -85,10 +92,10 @@ public static class GameplayServerSettingsUtils
     /// Writes a stored JSON object of settings onto the options, skipping any name
     /// that is no setting and any value that is not of its setting's kind.
     /// </summary>
-    /// <param name="options">Options to write onto.</param>
+    /// <param name="options">Target to write onto.</param>
     /// <param name="stored">Stored JSON object.</param>
     /// <returns>Names of the settings that were written.</returns>
-    public static IReadOnlyList<string> Apply(ServerOptions options, string stored)
+    public static IReadOnlyList<string> Apply(GameplayServerSettingsTarget options, string stored)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (string.IsNullOrWhiteSpace(stored)
@@ -160,8 +167,8 @@ public static class GameplayServerSettingsUtils
         {
             "text" when kind != JsonValueKind.String => "must be text",
             "text" when value.GetValue<string>().Trim().Length is var length
-                && (length < 1 || length > (description.Maximum ?? MaximumTextLength)) =>
-                $"must be 1 to {description.Maximum ?? MaximumTextLength} characters",
+                && (length < (description.Minimum ?? 1) || length > (description.Maximum ?? MaximumTextLength)) =>
+                $"must be {description.Minimum ?? 1} to {description.Maximum ?? MaximumTextLength} characters",
             "number" when kind != JsonValueKind.Number || !value.AsValue().TryGetValue<int>(out _) => "must be a whole number",
             "number" when value.GetValue<int>() < description.Minimum || value.GetValue<int>() > description.Maximum =>
                 $"must be between {description.Minimum} and {description.Maximum}",
@@ -174,23 +181,25 @@ public static class GameplayServerSettingsUtils
         string name,
         Func<ServerOptions, string> read,
         Action<ServerOptions, string> write,
-        int maximumLength = MaximumTextLength) =>
+        int maximumLength = MaximumTextLength,
+        bool allowEmpty = false) =>
         new(
             name,
-            options => JsonValue.Create(read(options)),
-            (options, value) =>
+            target => JsonValue.Create(read(target.Server)),
+            (target, value) =>
             {
                 if (value.GetValueKind() != JsonValueKind.String
-                    || value.GetValue<string>().Trim() is not { Length: > 0 } text
+                    || value.GetValue<string>().Trim() is not { } text
+                    || (text.Length == 0 && !allowEmpty)
                     || text.Length > maximumLength)
                 {
                     return false;
                 }
 
-                write(options, text);
+                write(target.Server, text);
                 return true;
             },
-            new GameplayServerSettingDescription(name, "text", null, maximumLength));
+            new GameplayServerSettingDescription(name, "text", allowEmpty ? 0 : null, maximumLength));
 
     private static Setting Number(
         string name,
@@ -198,33 +207,65 @@ public static class GameplayServerSettingsUtils
         int maximum,
         Func<ServerOptions, int> read,
         Action<ServerOptions, int> write) =>
+        NumberOn(name, minimum, maximum, target => read(target.Server), (target, value) => write(target.Server, value));
+
+    private static Setting BotNumber(
+        string name,
+        int minimum,
+        int maximum,
+        Func<BotOptions, int> read,
+        Action<BotOptions, int> write) =>
+        NumberOn(name, minimum, maximum, target => read(target.Bots), (target, value) => write(target.Bots, value));
+
+    private static Setting NumberOn(
+        string name,
+        int minimum,
+        int maximum,
+        Func<GameplayServerSettingsTarget, int> read,
+        Action<GameplayServerSettingsTarget, int> write) =>
         new(
             name,
-            options => JsonValue.Create(read(options)),
-            (options, value) =>
+            target => JsonValue.Create(read(target)),
+            (target, value) =>
             {
                 if (value.GetValueKind() != JsonValueKind.Number || !value.AsValue().TryGetValue<int>(out var number))
                 {
                     return false;
                 }
 
-                write(options, Math.Clamp(number, minimum, maximum));
+                write(target, Math.Clamp(number, minimum, maximum));
                 return true;
             },
             new GameplayServerSettingDescription(name, "number", minimum, maximum));
 
     private static Setting Flag(string name, Func<ServerOptions, bool> read, Action<ServerOptions, bool> write) =>
+        FlagOn(name, target => read(target.Server), (target, value) => write(target.Server, value));
+
+    private static Setting BotFlag(string name, Func<BotOptions, bool> read, Action<BotOptions, bool> write) =>
+        FlagOn(name, target => read(target.Bots), (target, value) => write(target.Bots, value));
+
+    /// <summary>Whether bots play: off writes the team <c>NONE</c>, on restores the sides the server started with.</summary>
+    private static Setting BotsEnabled() =>
+        FlagOn(
+            "botsEnabled",
+            target => !GameplayServerSettingsTarget.IsNoBots(target.Bots.Team),
+            (target, enabled) => target.Bots.Team = enabled ? target.StartedBotTeam : GameplayServerSettingsTarget.NoBots);
+
+    private static Setting FlagOn(
+        string name,
+        Func<GameplayServerSettingsTarget, bool> read,
+        Action<GameplayServerSettingsTarget, bool> write) =>
         new(
             name,
-            options => JsonValue.Create(read(options)),
-            (options, value) =>
+            target => JsonValue.Create(read(target)),
+            (target, value) =>
             {
                 if (value.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
                 {
                     return false;
                 }
 
-                write(options, value.GetValue<bool>());
+                write(target, value.GetValue<bool>());
                 return true;
             },
             new GameplayServerSettingDescription(name, "flag", null, null));

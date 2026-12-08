@@ -296,7 +296,7 @@ public sealed class MatchService(
                     room.LobbyIdentifier = lobby.Identifier;
                     room.Name = name;
                     room.LobbySubtype = lobby.SubtypeIdentifier;
-                    room.Password = string.Empty;
+                    room.Password = options.GameplayServerPassword;
                     room.Comment = options.GameplayServerGameComment;
                     room.MaximumPlayers = maximumPlayers;
                     room.Games = rotation;
@@ -346,7 +346,7 @@ public sealed class MatchService(
             // the Survival hosts lobby, so its room is a Survival room without
             // the name having to say so.
             room.LobbySubtype = lobby.SubtypeIdentifier;
-            room.Password = string.Empty;
+            room.Password = options.GameplayServerPassword;
             room.Comment = options.GameplayServerGameComment;
             // The room's size is the role's size. A Free Battle host advertises
             // the small cap it plays at; a host that serves an event has to seat
