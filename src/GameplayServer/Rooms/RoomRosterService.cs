@@ -158,6 +158,8 @@ public sealed partial class RoomRosterService(
                     existing.AnnouncedAppearance = profile.AnnouncedAppearance;
                 }
 
+                existing.AnnouncedExperience = profile?.AnnouncedExperience ?? existing.AnnouncedExperience;
+
                 // The character's endpoint pairs arrive in its handshake, not
                 // in the profile body. Keep that announced data across profile
                 // retries; a malformed endpoint set must not overwrite it.
@@ -182,6 +184,7 @@ public sealed partial class RoomRosterService(
                 ClanName = profile?.ClanName ?? string.Empty,
                 ClanIdentifier = clanIdentifier,
                 AnnouncedAppearance = profile?.AnnouncedAppearance ?? [],
+                AnnouncedExperience = profile?.AnnouncedExperience,
                 AddressData = peerAddressData.ToArray(),
             };
             members.Add(member);
@@ -337,24 +340,6 @@ public sealed partial class RoomRosterService(
             return pairSequences.TryGetValue(remoteAddress, out var sequence)
                 ? sequence
                 : TeamArrayFramesUtils.OpeningSequence;
-        }
-    }
-
-    /// <summary>Removes a peer from the roster. Called by the session reaper.</summary>
-    /// <param name="remoteAddress">Endpoint the peer was filed under.</param>
-    /// <returns>True when the peer was on the roster.</returns>
-    public bool Remove(string remoteAddress)
-    {
-        lock (gate)
-        {
-            var removed = members.RemoveAll(member => member.RemoteAddress == remoteAddress) > 0;
-            pairSequences.Remove(remoteAddress);
-            logger.LogDebug(
-                "Roster removal for {RemoteAddress}: removed={Removed}, remaining joiners={JoinerCount}",
-                remoteAddress,
-                removed,
-                members.Count);
-            return removed;
         }
     }
 

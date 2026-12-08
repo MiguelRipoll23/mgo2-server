@@ -98,7 +98,7 @@ public sealed class BotRosterPublishService(
                     (byte)(loadout.Slot + 1),
                     loadout.Appearance,
                     PlayerGearBodiesUtils.PlayerStats.None,
-                    loadout.Level),
+                    loadout.Experience),
                 takeOrdinal()));
 
             // The per-slot settings header, which is the record that gives a client

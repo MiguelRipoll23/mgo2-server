@@ -12,10 +12,11 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <remarks>
 /// <para>
 /// <b>A client reads a seat's name from the roster entry it was given and never again.</b> A
-/// player who leaves is not announced to the peers that stay, and the bot the fill seats in the
-/// freed slot between rounds is named only to a peer that reports afterwards
-/// (<c>SyncedTableRequestHandler.AnnounceBotsAsync</c>). A peer that was in the room throughout kept the
-/// leaver's entry at that slot, so the bot played under the leaver's character name.
+/// player's departure and the bot that takes its seat are written to the room the moment they
+/// happen (<c>GameplayServerService.RemoveFromRoster</c>), which notes every tracked peer's table
+/// (<see cref="NoteEveryPeer"/>). This is the net behind that for any seat changed another way —
+/// a fill between rounds, or a peer that was not tracked yet when the change was written — so a
+/// peer never keeps an entry for an occupant who is gone.
 /// </para>
 /// <para>
 /// Each peer is told once per change, against what it was last told: its table is noted when its
@@ -46,6 +47,28 @@ public sealed class BotSeatAnnouncementService(
         lock (gate)
         {
             told[session] = table;
+        }
+    }
+
+    /// <summary>
+    /// Notes the table every peer already tracked holds now, for a change the caller has
+    /// just written to all of them itself.
+    /// </summary>
+    /// <remarks>
+    /// A player's departure and the bot that takes its seat are written to the room the
+    /// moment they happen (<c>GameplayServerService.RemoveFromRoster</c>); without this
+    /// the next briefing tick would find the same change against the old table and write
+    /// it a second time. A peer this service is not tracking yet is left untracked.
+    /// </remarks>
+    public void NoteEveryPeer()
+    {
+        var table = Table();
+        lock (gate)
+        {
+            foreach (var session in told.Keys.ToList())
+            {
+                told[session] = new Dictionary<byte, Occupant>(table);
+            }
         }
     }
 

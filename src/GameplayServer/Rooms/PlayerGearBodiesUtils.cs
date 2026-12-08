@@ -25,12 +25,10 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// three again), so nothing there is written.
 /// </para>
 /// <para>
-/// <b>The level is a field, and it is the byte twenty-four from the body's end.</b> The client
-/// shows twice that byte: the recorded host's own body carries `0x05` there and its briefing
-/// showed 10, while this template carries `0x07` and every row of the 2026-11-09 13:25 screen
-/// showed 14. <see cref="Build(byte, ReadOnlySpan{byte}, PlayerStats, int?)"/> therefore writes
-/// the half of the level its caller states, and keeps the recorded one when the room can state
-/// none.
+/// <b>The level is shown from an experience field: the sixteen bits in front of the appearance
+/// block.</b> <see cref="Build(byte, ReadOnlySpan{byte}, PlayerStats, int?)"/> writes the
+/// experience its caller states there, and keeps the recorded one when the room can state none
+/// (<see cref="ExperienceOffsetFromEnd"/>).
 /// </para>
 /// <para>
 /// <b>The gear list is the recorded template's, and that is a known limit.</b>
@@ -83,18 +81,26 @@ public static class PlayerGearBodiesUtils
     public const int PointsOffsetInBlock = 4;
 
     /// <summary>
-    /// Offset of the level byte, counted back from the body's end: twenty-four.
+    /// Offset of the player's experience, counted back from the body's end: a
+    /// little-endian sixteen-bit value directly in front of the appearance block.
     /// </summary>
     /// <remarks>
-    /// <b>The client shows twice this byte, and that is what two screens measure.</b>
-    /// The recorded host's own fifty-byte body carries <c>0x05</c> at the same
-    /// distance from its end and its briefing showed **10**; this template carries
-    /// `0x07` and the screen of 2026-11-09 13:25 shows **14** on every row, because
-    /// every body was built from it. So the figure is twice the byte, and an odd
-    /// level is not a value this byte can state exactly — it is written rounded
-    /// down (`docs/protocol/UDP_COMMANDS.md`, “Where LEVEL and GRADE are not”).
+    /// <para>
+    /// <b>It is experience, not half a level.</b> This field was once read as a level
+    /// byte at twenty-four from the end, shown doubled, from two screens (<c>0x05</c>
+    /// shown as 10, <c>0x07</c> as 14). The captures hold more than that: across
+    /// <c>pcapng1</c>, <c>pcapng2</c> and <c>pcapng3</c> the two bytes read 1289 to
+    /// 4360, and the working host writes the joiner's own join request value into it
+    /// unchanged — <c>02 78 05 78 05</c> in, <c>… 78 05 &lt;appearance&gt;</c> out, 1400
+    /// both times. Writing half a level into the high byte alone left the recorded low
+    /// byte under it, which the client read as an experience that matched neither.
+    /// </para>
+    /// <para>
+    /// The value is clamped to sixteen bits; the level table tops out at 4 600
+    /// (<c>LevelUtils</c>), well inside it.
+    /// </para>
     /// </remarks>
-    public const int LevelByteFromEnd = 24;
+    public const int ExperienceOffsetFromEnd = AppearanceLength + 2;
 
     /// <summary>
     /// A player's figures in the body's two stats blocks.
@@ -139,17 +145,16 @@ public static class PlayerGearBodiesUtils
     /// length, which leaves the recorded one in place.
     /// </param>
     /// <param name="stats">The player's kills, deaths and points.</param>
-    /// <param name="level">
-    /// The player's character level, or <c>null</c> to keep the recorded one. It is
-    /// written as its half, which is the unit the client shows
-    /// (<see cref="LevelByteFromEnd"/>).
+    /// <param name="experience">
+    /// The player's experience, or <c>null</c> to keep the recorded one
+    /// (<see cref="ExperienceOffsetFromEnd"/>).
     /// </param>
     /// <returns>The record body.</returns>
     public static byte[] Build(
         byte slot,
         ReadOnlySpan<byte> appearance,
         PlayerStats stats,
-        int? level = null)
+        int? experience = null)
     {
         ArgumentNullException.ThrowIfNull(stats);
 
@@ -167,10 +172,9 @@ public static class PlayerGearBodiesUtils
             WriteValue(body, offset + PointsOffsetInBlock, stats.Points);
         }
 
-        if (level is { } stated)
+        if (experience is { } stated)
         {
-            body[body.Length - LevelByteFromEnd] =
-                (byte)Math.Clamp(stated / 2, 0, byte.MaxValue);
+            WriteValue(body, body.Length - ExperienceOffsetFromEnd, stated);
         }
 
         if (appearance.Length == AppearanceLength)
@@ -185,7 +189,7 @@ public static class PlayerGearBodiesUtils
     /// <param name="body">Body to write into.</param>
     /// <param name="offset">Offset of the value's low byte.</param>
     /// <param name="value">Value to write.</param>
-    private static void WriteValue(byte[] body, int offset, int value)
+    public static void WriteValue(byte[] body, int offset, int value)
     {
         var clamped = Math.Clamp(value, 0, ushort.MaxValue);
         body[offset] = (byte)(clamped & 0xff);

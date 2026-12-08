@@ -26,6 +26,24 @@ public sealed partial class RoomRosterService
         }
     }
 
+    /// <summary>Removes a peer from the roster. Called by the session reaper.</summary>
+    /// <param name="remoteAddress">Endpoint the peer was filed under.</param>
+    /// <returns>True when the peer was on the roster.</returns>
+    public bool Remove(string remoteAddress)
+    {
+        lock (gate)
+        {
+            var removed = members.RemoveAll(member => member.RemoteAddress == remoteAddress) > 0;
+            pairSequences.Remove(remoteAddress);
+            logger.LogDebug(
+                "Roster removal for {RemoteAddress}: removed={Removed}, remaining joiners={JoinerCount}",
+                remoteAddress,
+                removed,
+                members.Count);
+            return removed;
+        }
+    }
+
     /// <summary>Takes the seats given up since the last call.</summary>
     /// <returns>The seats, oldest first.</returns>
     public List<VacatedSeat> TakeVacatedSeats()

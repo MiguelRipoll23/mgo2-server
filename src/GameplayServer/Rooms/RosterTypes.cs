@@ -76,18 +76,18 @@ public sealed record LobbySkill(byte Identifier, byte Level);
 /// and this byte: group 0 is byte <c>0</c> and group 1 is byte <c>2</c>.
 /// </param>
 /// <param name="Appearance">The 23-byte appearance block, in wire order.</param>
-/// <param name="Level">
-/// Character level the room's rows state, or <c>null</c> when the read could state
-/// none. The settings body writes it as its half
-/// (<see cref="PlayerGearBodiesUtils.LevelByteFromEnd"/>), which is the unit the
-/// client's LEVEL column shows.
+/// <param name="Experience">
+/// Experience the player's level is shown from, or <c>null</c> when nothing states
+/// one. The settings body carries it as a sixteen-bit value in front of the
+/// appearance block (<see cref="PlayerGearBodiesUtils.ExperienceOffsetFromEnd"/>), and
+/// the client's LEVEL column is derived from it.
 /// </param>
 /// <param name="Skills">The player's equipped skills, in the order they load out.</param>
 public sealed record LobbyLoadout(
     byte Slot,
     short? Side,
     byte[] Appearance,
-    int? Level,
+    int? Experience,
     IReadOnlyList<LobbySkill> Skills);
 
 /// <summary>One joining player on the room roster.</summary>
@@ -153,6 +153,13 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     public byte[] AnnouncedAppearance { get; set; } = [];
 
     /// <summary>
+    /// The experience the player's join request stated, or <c>null</c> when it stated
+    /// none. The recorded host writes it into the player's loadout unchanged
+    /// (<see cref="Mgo2Server.Shared.Utils.PlayerProfileRecord.AnnouncedExperience"/>).
+    /// </summary>
+    public int? AnnouncedExperience { get; set; }
+
+    /// <summary>
     /// The peer's public/private endpoint pairs, copied from its handshake and
     /// written into the roster's twelve-byte endpoint field.
     /// </summary>
@@ -195,6 +202,14 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     /// (<c>repress_home.cc: double home</c>).
     /// </summary>
     public bool SpawnEntryWritten { get; set; }
+
+    /// <summary>
+    /// The index the member's spawn entry was written with, or <c>null</c> while none
+    /// has been. A departure names the entry by it: <c>pcapng1</c> writes slot
+    /// <c>0b</c>'s entry as <c>07 12 00 04 0f 0b …</c> and takes it out of the room
+    /// with <c>07 00 00 04 0f 0b 01 00 01</c> when that player leaves.
+    /// </summary>
+    public byte? SpawnIndex { get; set; }
 
     /// <summary>Builds the player-profile record that puts this player on a peer's roster.</summary>
     /// <remarks>
