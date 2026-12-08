@@ -23,9 +23,11 @@ lobby TCP packet
      LobbyDialog_SetTitleAndBody 0xA0ED68 is the yes/no dialog helper used elsewhere in the lobby.
 ```
 
-**Ordinal → text.** `resources.gcl` (`stage/lobby/scenerio/`) line index = `13377 + ordinal`.
-A dump that numbers rows from 13376 is one row ahead of the code: code ordinal `N` is that dump's
-row `N+1`. The format specifiers prove it (`0x369` takes a `%s` team name and is "Next match: vs. %s").
+**Ordinal → text.** `resources.gcl` (`stage/lobby/scenerio/`) record index = `13376 + ordinal`,
+where 13376 is the first record of the lobby set `[2f0293]`. The format specifiers prove it (`0x369`
+takes a `%s` team name and is "Next match: vs. %s"). `python3 tools/gcl_text.py lobby <ordinal>`
+prints all six languages. How the lookup works, and the in-game HUD notices, are in
+[`IN_GAME_MESSAGES.md`](IN_GAME_MESSAGES.md).
 
 ## Packet → UI event
 
