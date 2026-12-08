@@ -66,6 +66,25 @@ public static class CqcGrabUtils
     /// </summary>
     public const float HoldDistance = 430f;
 
+    /// <summary>
+    /// How far in front of the grabber a body stands while it is held for a front
+    /// hold, before the choke closes in: 61 to 62 tenths in the working host's
+    /// <c>c1 23</c> and <c>a1 23</c> holds (<c>cqc-hold-emulator</c>, <c>cqc</c>).
+    /// </summary>
+    public const float FrontHoldDistance = 610f;
+
+    /// <summary>
+    /// How far round from the grabber's heading the choked body stands: 30 degrees
+    /// in all 67 of the working host's <c>35</c> beats, <c>e1 35</c> and <c>01 35</c>.
+    /// </summary>
+    private const float ChokeBearingDegrees = 30f;
+
+    /// <summary>
+    /// How long a step of the grabber's lasts before the held body's pose follows,
+    /// in milliseconds: the working host writes the old pose for two or three beats.
+    /// </summary>
+    public const int PoseLagMilliseconds = 90;
+
     /// <summary>Stamina a choke takes off the held body on each of the grabber's beats.</summary>
     public const int ChokeStaminaPerBeat = 0x18;
 
@@ -113,6 +132,7 @@ public static class CqcGrabUtils
     private const byte ChokeAnimation = 0x21;
     private const byte FrontHoldAnimation = 0x23;
     private const byte FrontChokeAnimation = 0x24;
+    private const byte StrikeAnimation = 0x25;
     private const byte DragAnimation = 0x2a;
     private const byte DragWalkAnimation = 0x2b;
     private const byte ThrownAnimation = 0x33;
@@ -182,11 +202,29 @@ public static class CqcGrabUtils
     /// The head and pose bytes the held body answers a grab with, and whether it
     /// faces away from the grabber's heading.
     /// </summary>
+    /// <remarks>
+    /// Read off the working host's <c>cqc-hold-emulator.pcapng</c> and <c>cqc.pcapng</c>:
+    /// a front hold from <c>c1 23</c> is <c>21 36</c> and from <c>a1 23</c> it is
+    /// <c>01 36</c> turned about; the front choke <c>24</c> is <c>41 36</c> for a beat or
+    /// three, then <c>e1 36</c> while the grabber's head stays <c>e1</c> and <c>81 36</c>
+    /// once it is <c>01</c>; <c>25</c> is <c>01 37</c>; and <c>61 20</c> is <c>e1 35</c>
+    /// after its lag.
+    /// </remarks>
     /// <param name="grab">The grab.</param>
     /// <param name="stunned">Whether the held body is knocked out.</param>
+    /// <param name="sinceStep">Milliseconds since the grabber last changed head or animation.</param>
+    /// <param name="previousHead">The pose the body was held in a beat ago, or <c>0</c>.</param>
+    /// <param name="previousPose">The pose byte that goes with it.</param>
     /// <returns>The two pose bytes, and whether the heading is turned about.</returns>
-    public static (byte Head, byte Pose, bool TurnedAbout) VictimPoseOf(CqcGrab grab, bool stunned)
+    public static (byte Head, byte Pose, bool TurnedAbout) VictimPoseOf(
+        CqcGrab grab,
+        bool stunned,
+        long sinceStep = long.MaxValue,
+        byte previousHead = 0,
+        byte previousPose = 0)
     {
+        ArgumentNullException.ThrowIfNull(grab);
+
         if (grab.Animation is DragAnimation)
         {
             return (0x01, (byte)ActorAnimation.CqcThrow, true);
@@ -209,14 +247,41 @@ public static class CqcGrabUtils
             return (0x81, (byte)ActorAnimation.Stun, false);
         }
 
-        return grab.Animation switch
+        var lagging = sinceStep < PoseLagMilliseconds;
+        const byte chokeHold = (byte)ActorAnimation.ChokeHold;
+        switch (grab.Animation)
         {
-            ChokeAnimation => (0x01, (byte)ActorAnimation.Choke, false),
-            FrontChokeAnimation => (0xe1, (byte)ActorAnimation.ChokeHold, false),
-            FrontHoldAnimation => (0x21, (byte)ActorAnimation.ChokeHold, false),
-            GrabAnimation or HoldAnimation => (0x41, (byte)ActorAnimation.CqcHold, false),
-            _ => (0x41, (byte)ActorAnimation.CqcHold, false),
-        };
+            case ChokeAnimation:
+                return (0x01, (byte)ActorAnimation.Choke, false);
+            case FrontChokeAnimation:
+                if (lagging)
+                {
+                    return ((byte)0x41, chokeHold, false);
+                }
+
+                return (grab.Head == 0x01 ? (byte)0x81 : (byte)0xe1, chokeHold, false);
+            case FrontHoldAnimation:
+                if (grab.Head == 0xe1)
+                {
+                    // The grabber's head rises to `e1` as the choke starts: the held
+                    // body keeps the pose it had until the choke's own `41 36`.
+                    return previousPose == chokeHold && previousHead != 0
+                        ? (previousHead, chokeHold, previousHead == 0x01)
+                        : ((byte)0x41, chokeHold, false);
+                }
+
+                return grab.Head == 0xa1
+                    ? ((byte)0x01, chokeHold, true)
+                    : ((byte)0x21, chokeHold, false);
+            case StrikeAnimation:
+                return ((byte)0x01, (byte)ActorAnimation.CqcHold, false);
+            case HoldAnimation when grab.Head == 0x61:
+                return lagging
+                    ? ((byte)0x41, (byte)ActorAnimation.CqcHold, false)
+                    : ((byte)0xe1, (byte)ActorAnimation.Choke, false);
+            default:
+                return (0x41, (byte)ActorAnimation.CqcHold, false);
+        }
     }
 
     /// <summary>
@@ -226,7 +291,8 @@ public static class CqcGrabUtils
     /// <param name="body">The held body.</param>
     /// <param name="grab">The grab.</param>
     /// <param name="turnedAbout">Whether the body faces away from the grabber's heading.</param>
-    public static void Place(BotBodyState body, CqcGrab grab, bool turnedAbout)
+    /// <param name="pose">The pose byte the body is written in, which sets its distance and bearing.</param>
+    public static void Place(BotBodyState body, CqcGrab grab, bool turnedAbout, byte pose = 0)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(grab);
@@ -238,10 +304,17 @@ public static class CqcGrabUtils
         // that never came into place. Every capture's victim sits on its grabber's
         // floor, 11 to 20 tenths above the grabber's own height — the body's centre
         // the record writes (`BotPositionBodiesUtils`).
-        var angle = grab.Heading / 65536f * 2f * MathF.PI;
+        // **The distance and bearing follow the pose** (`cqc-hold-emulator`): a front
+        // hold `36` stands 61 tenths off until the choke pulls it to 43, and the choke's
+        // `35` beats stand 30 degrees round from the grabber's heading.
+        var distance = pose == (byte)ActorAnimation.ChokeHold && grab.Animation is FrontHoldAnimation
+            ? FrontHoldDistance
+            : HoldDistance;
+        var bearing = pose == (byte)ActorAnimation.Choke ? ChokeBearingDegrees : 0f;
+        var angle = (grab.Heading / 65536f * 2f * MathF.PI) + (bearing * MathF.PI / 180f);
         body.Y = grab.Y * 10f;
-        body.X = (grab.X * 10f) + (MathF.Sin(angle) * HoldDistance);
-        body.Z = (grab.Z * 10f) + (MathF.Cos(angle) * HoldDistance);
+        body.X = (grab.X * 10f) + (MathF.Sin(angle) * distance);
+        body.Z = (grab.Z * 10f) + (MathF.Cos(angle) * distance);
         body.Yaw = (ushort)(turnedAbout ? grab.Heading ^ 0x8000 : grab.Heading);
     }
 
