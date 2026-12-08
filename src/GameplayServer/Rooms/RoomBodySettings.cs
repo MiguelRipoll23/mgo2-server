@@ -27,7 +27,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="StealthDeathmatchRounds">SDM rounds, body <c>0x90</c>.</param>
 /// <param name="SneakingCaptureRounds">Sneaking Capture rounds, body <c>0x91</c>.</param>
 /// <param name="RaceRounds">Race rounds, body <c>0x92</c>.</param>
-/// <param name="MinuteLimitMinutes">The whole-minute limit at body <c>0x53</c>–<c>0x54</c>.</param>
+/// <param name="IdleKickMinutes">The idle-kick time, in minutes, at body <c>0x53</c>–<c>0x54</c>.</param>
 /// <param name="HostStance">The host's stance, body <c>0x60</c>.</param>
 /// <param name="CaptureExtraTime">Capture's extra time, body <c>0x97</c>.</param>
 /// <param name="HostFlag0">Unnamed host flag 0, body <c>0x98</c>.</param>
@@ -48,7 +48,7 @@ public sealed record RoomBodySettings(
     int StealthDeathmatchRounds,
     int SneakingCaptureRounds,
     int RaceRounds,
-    int MinuteLimitMinutes,
+    int IdleKickMinutes,
     RoomHostStance HostStance,
     bool CaptureExtraTime,
     bool HostFlag0,
@@ -70,7 +70,7 @@ public sealed record RoomBodySettings(
         RoomStateBodyConstants.DefaultStealthDeathmatchRounds,
         RoomStateBodyConstants.DefaultSneakingCaptureRounds,
         RoomStateBodyConstants.DefaultRaceRounds,
-        RoomStateBodyConstants.DefaultMinuteLimitMinutes,
+        RoomStateBodyConstants.DefaultIdleKickMinutes,
         RoomStateBodyConstants.DefaultHostStance,
         RoomStateBodyConstants.DefaultCaptureExtraTime,
         RoomStateBodyConstants.DefaultHostFlag0,

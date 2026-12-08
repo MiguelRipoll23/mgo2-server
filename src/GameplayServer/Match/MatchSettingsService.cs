@@ -155,7 +155,7 @@ public sealed class MatchSettingsService(
         options.GameplayServerStealthDeathmatchRounds,
         options.GameplayServerSneakingCaptureRounds,
         options.GameplayServerRaceRounds,
-        options.GameplayServerMinuteLimitMinutes,
+        options.GameplayServerIdleKickMinutes,
         (Rooms.RoomHostStance)options.GameplayServerHostStance,
         options.GameplayServerCaptureExtraTime,
         options.GameplayServerHostFlag0,

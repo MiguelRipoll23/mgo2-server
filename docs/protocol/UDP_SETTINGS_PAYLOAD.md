@@ -239,7 +239,7 @@ writes as `01 00`; it is not the field at `0x66`.
 | 0 | `0x09` | `u8` | `02` | Round-phase value, matching standalone field-0 updates. **[I]** |
 | 1 | `0x0a` | 16 bytes | all zero | Meaning unresolved. |
 | 2 | `0x1a` | 48 bytes | 16 rotation triples | Map, rule, third byte as above. |
-| 3–8 | `0x4a`–`0x54` | `u8`, `u16`, `u8`, `u8`, `u32`, `u16` | `11 b4 00 02 03 22 40 27 00 00 00` | Field 3 is the character cap, 4 a client constant, 5 the setup state (`0x02` in game, `0x14` at briefing), 6 the team-kill kick, 7 the room's switch word and 8 a minute limit — **not** the briefing time, which is `0x61`–`0x62` — see below. |
+| 3–8 | `0x4a`–`0x54` | `u8`, `u16`, `u8`, `u8`, `u32`, `u16` | `11 b4 00 02 03 22 40 27 00 00 00` | Field 3 is the character cap, 4 a client constant, 5 the setup state (`0x02` in game, `0x14` at briefing), 6 the team-kill kick, 7 the room's switch word and 8 the idle kick in seconds — **not** the briefing time, which is `0x61`–`0x62` — see below. |
 | 9 | `0x55` | `u8` | `04` | Current rotation-slot index; native readers use it to select a triple. **[V]** |
 | 10 | `0x56` | `u8` | `02` | Room population, host included, inferred from matched joins. **[I]** |
 | 13, 17–23, 25–27 | `0x57`–`0x64` | `u8` / `u16` | `00 00 00 05 00 00 00 05 00 00 01 00 00 00` | Field 13 at `0x57` is the room's unique-character setting and field 53 at `0xa0` repeats it in all fifteen captured bodies; `0x60` is the host stance, `0x61`–`0x62` the briefing time in minutes, `0x63`/`0x64` the level band (below), and `0x5a`/`0x5e` the teams' remaining tickets. |

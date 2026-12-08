@@ -106,7 +106,7 @@ internal static class RoomStateBodyConstants
         | (RoomCommonSettingsFlag)0x0000_622a;
 
     /// <summary>
-    /// Body <c>0x53</c>–<c>0x54</c>: the default whole-minute limit, in minutes.
+    /// Body <c>0x53</c>–<c>0x54</c>: the default idle-kick time, in minutes.
     /// </summary>
     /// <remarks>
     /// The body states seconds, so the writer multiplies this by sixty. The four
@@ -114,13 +114,15 @@ internal static class RoomStateBodyConstants
     /// </remarks>
     /// <remarks>
     /// Every captured room writes one of <c>0</c>, <c>180</c>, <c>240</c> or <c>300</c>
-    /// and holds it across all of that room's own bodies (<see cref="RoomMinuteLimit"/>).
-    /// <b>It is not the briefing time.</b> The builder fills block <c>+0x44</c>
-    /// (<c>briefing_time</c>) into object <c>0x64</c>, which the presence map puts at body
-    /// <c>0x61</c>–<c>0x62</c>; this offset is a different minute limit, whose source is
-    /// still open. The round's own times are the timer bank at <c>0x65</c>.
+    /// and holds it across all of that room's own bodies (<see cref="RoomIdleKick"/>).
+    /// <b>It is the idle kick, not the briefing time.</b> The builder loads the
+    /// game-settings block's <i>Idle Kick</i> halfword (record <c>+0x3a4</c>, block
+    /// <c>+180</c>), multiplies it by sixty and stores it at object key <c>0x50</c>
+    /// (<c>0x9e8f08</c>, <c>lhz</c> then <c>mulli 0x3c</c> then <c>sth r1+0x72</c>), which is
+    /// body <c>0x53</c>. The briefing is the block's <c>+0x44</c>, at <c>0x61</c>–<c>0x62</c>;
+    /// the round's own times are the timer bank at <c>0x65</c>.
     /// </remarks>
-    internal const int DefaultMinuteLimitMinutes = 3;
+    internal const int DefaultIdleKickMinutes = 3;
 
     /// <summary>
     /// Body <c>0x58</c>–<c>0x5f</c>: the ticket block — a zero word, then each team's

@@ -3,6 +3,7 @@ using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Domain.GameplayServers;
 using Mgo2Server.Shared.Options;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Mgo2Server.GameplayServer.Match;
 
@@ -44,10 +45,12 @@ public sealed record DedicatedRestartOutcome(bool Applied, string Detail, IReadO
 /// </remarks>
 /// <param name="settings">The gameplay servers domain's settings service.</param>
 /// <param name="roster">This room's roster, which says who is still playing.</param>
+/// <param name="botOptions">The bot options, which the web's bot settings are written onto.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class DedicatedSettingsService(
     GameplayServerSettingsService settings,
     RoomRosterService roster,
+    IOptions<BotOptions> botOptions,
     ILogger<DedicatedSettingsService> logger)
 {
     /// <summary>How often the roster is checked while a restart waits for the room to empty.</summary>
@@ -80,7 +83,8 @@ public sealed class DedicatedSettingsService(
         ArgumentNullException.ThrowIfNull(validate);
 
         characterName = options.GameplayServerCharacterName;
-        var defaults = GameplayServerSettingsUtils.Snapshot(options);
+        var target = new GameplayServerSettingsTarget(options, botOptions.Value);
+        var defaults = GameplayServerSettingsUtils.Snapshot(target);
         GameplayServerStartSettings start;
         try
         {
@@ -99,7 +103,7 @@ public sealed class DedicatedSettingsService(
         }
 
         startRevision = start.Revision;
-        var applied = GameplayServerSettingsUtils.Apply(options, start.Overrides);
+        var applied = GameplayServerSettingsUtils.Apply(target, start.Overrides);
         if (applied.Count == 0)
         {
             return;
@@ -116,7 +120,7 @@ public sealed class DedicatedSettingsService(
         }
         catch (InvalidOperationException exception)
         {
-            GameplayServerSettingsUtils.Apply(options, defaults);
+            GameplayServerSettingsUtils.Apply(target, defaults);
             logger.LogWarning(
                 "The settings changed from the web at revision {Revision} cannot be played, so the "
                 + "deployment's are kept: {Reason}",

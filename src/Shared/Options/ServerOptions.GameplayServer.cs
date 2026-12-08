@@ -31,11 +31,16 @@ public sealed partial class ServerOptions
     public int GameplayServerSnakeDefeats { get; set; } = 3;
 
     /// <summary>
-    /// Whole-minute limit of the room, in minutes, body <c>0x53</c>–<c>0x54</c>. The
-    /// body states seconds; the captured rooms state <c>0</c>, <c>3</c>, <c>4</c> or
-    /// <c>5</c> minutes.
+    /// Idle-kick time of the room, in minutes, body <c>0x53</c>–<c>0x54</c>: how long a
+    /// player may sit idle before the room removes them. The body states seconds; the
+    /// captured rooms state <c>0</c>, <c>3</c>, <c>4</c> or <c>5</c> minutes, and
+    /// <c>0</c> is the client's idle kick left off. It was called the minute limit
+    /// until the client's builder was read (<c>P2P_BuildRoomStateBody</c>,
+    /// <c>0x9e8b9c</c>): it loads the game-settings block's <i>Idle Kick</i> halfword
+    /// (<c>+0x3a4</c>), multiplies it by sixty (<c>mulli 0x3c</c>) and stores it as
+    /// object key <c>0x50</c>, which is body <c>0x53</c>.
     /// </summary>
-    public int GameplayServerMinuteLimitMinutes { get; set; } = 3;
+    public int GameplayServerIdleKickMinutes { get; set; } = 3;
 
     /// <summary>
     /// The host's stance, body <c>0x60</c>: the client's <c>HOST_STANCE_*</c> value,
@@ -195,6 +200,12 @@ public sealed partial class ServerOptions
     /// room-settings word); clear leaves it off. On by default.
     /// </summary>
     public bool GameplayServerFriendlyFire { get; set; } = true;
+
+    /// <summary>
+    /// Password of the room the gameplay server publishes; empty leaves the room open.
+    /// The lobby asks a joining player for it, and its password field is sixteen bytes.
+    /// </summary>
+    public string GameplayServerPassword { get; set; } = string.Empty;
 
     /// <summary>Display name of the account the gameplay server logs in with.</summary>
     public string GameplayServerAccountName { get; set; } = "server";
