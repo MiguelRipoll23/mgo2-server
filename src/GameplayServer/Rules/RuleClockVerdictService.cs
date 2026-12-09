@@ -26,16 +26,33 @@ public sealed class RuleClockVerdictService
     private readonly Lock gate = new();
     private int round;
     private RuleVerdict? verdict;
+    private bool holds;
 
     /// <summary>States the verdict a round's time-up would carry now.</summary>
     /// <param name="roundNumber">The round the verdict belongs to.</param>
     /// <param name="clockVerdict">The verdict, or <c>null</c> when the rule leaves it to the score.</param>
-    public void Note(int roundNumber, RuleVerdict? clockVerdict)
+    /// <param name="holdsOpen">
+    /// Whether the rule plays on past its clock: a burning bomb, or a level Race or
+    /// Capture round in extra time.
+    /// </param>
+    public void Note(int roundNumber, RuleVerdict? clockVerdict, bool holdsOpen = false)
     {
         lock (gate)
         {
             round = roundNumber;
             verdict = clockVerdict;
+            holds = holdsOpen;
+        }
+    }
+
+    /// <summary>Whether a round's rule keeps it open once its clock has run out.</summary>
+    /// <param name="roundNumber">The round whose clock ran out.</param>
+    /// <returns><c>true</c> while the rule plays on; the rule ends the round itself.</returns>
+    public bool Holds(int roundNumber)
+    {
+        lock (gate)
+        {
+            return round == roundNumber && holds;
         }
     }
 
@@ -57,6 +74,7 @@ public sealed class RuleClockVerdictService
         {
             round = 0;
             verdict = null;
+            holds = false;
         }
     }
 }

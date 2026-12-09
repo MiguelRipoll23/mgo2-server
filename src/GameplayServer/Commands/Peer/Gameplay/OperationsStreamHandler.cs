@@ -116,6 +116,7 @@ public sealed class OperationsStreamHandler(
                 return;
             }
 
+            rules.NoteKill(killer, victim);
             await publisher.PublishAsync(context);
 
             // A kill is one of the things that can reach a rule's ticket limit,

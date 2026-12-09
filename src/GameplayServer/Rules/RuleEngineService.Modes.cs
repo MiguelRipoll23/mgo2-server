@@ -61,10 +61,24 @@ public sealed partial class RuleEngineService
                 }
 
                 records.AddRange(bases.Advance(players, stage.Bases.Take(baseCount).ToList(), now));
-                if (destabilizers.Advance(players, now) is { } destabilizer)
+                var (destabilizer, defeated) = destabilizers.Advance(players, now);
+                if (destabilizer is not null)
                 {
                     records.Add(destabilizer);
                 }
+
+                // "Defeated %s, who has a %i!" to his enemies and "%s has been
+                // defeated! %s had a %i!" to his side: kind 7 under Base
+                // (HudNotice_OnObjectiveEvent, ELF 0xB9C408, item 0x44). **[I]** that
+                // the destabilizer's carrier falling is what raises it.
+                records.AddRange(defeated.Select(slot => Notice(RuleRecordBodiesUtils.FeedItemCarrierDefeated, slot)));
+
+                // "Your main base is under attack!" to the planter's enemies: kind 4
+                // with the planter's slot, as HomeBase_PostAttackedNotice (0x743638) raises
+                // it when the device's fuse runs out.
+                records.AddRange(destabilizers.Detonate(now)
+                    .Where(slot => slot < RuleObjectiveUtils.HolderNobody)
+                    .Select(slot => Notice(RuleRecordBodiesUtils.FeedMainBaseAttacked, slot)));
 
                 break;
 
@@ -153,11 +167,82 @@ public sealed partial class RuleEngineService
         await tickGate.WaitAsync();
         try
         {
-            return destabilizers.Request(slot, team) is { } record ? Stamp(generation, [record]) : [];
+            // The purchase is "%s bought a %i!" to the buyer's side and "A %i seen
+            // on enemy team!" to the other: kind 5 under Base (HUD 0x10C/0x10D).
+            return destabilizers.Request(slot, team) is { } record
+                ? Stamp(generation, [record, Notice(RuleRecordBodiesUtils.FeedItemBought, slot)])
+                : [];
         }
         finally
         {
             tickGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// A peer set the bomb down as a device: the plant. The time bomb's
+    /// constructor (ELF <c>0x7E7A10</c>) runs on every peer that learns of the
+    /// device and ends in <c>Bomb_MarkPlantedIfBombRule</c> (<c>0x7639E0</c>), which sets the
+    /// rule's planted flag, keeps the planter and starts the fuse; the host then
+    /// holds the target in its goal (<c>0x748978</c>), which feeds <c>04 0e</c>.
+    /// </summary>
+    /// <param name="slot">The planter's slot.</param>
+    /// <param name="at">Where the bomb was set down, when the event carried it.</param>
+    public async Task NoteBombSetDownAsync(byte slot, RuleStagePoint? at)
+    {
+        if (!roundState.IsOpen || rule != MatchRuleUtils.Bomb)
+        {
+            return;
+        }
+
+        await tickGate.WaitAsync();
+        try
+        {
+            if (targets.PlaceAsDevice(0, slot, at))
+            {
+                logger.LogInformation("Slot {Slot} planted the bomb", slot);
+            }
+        }
+        finally
+        {
+            tickGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// A peer set Base's destabilizer down as a device: its fuse starts
+    /// (<see cref="BaseDestabilizerService.NoteSetDown"/>).
+    /// </summary>
+    /// <param name="slot">The planter's slot.</param>
+    public async Task NoteDestabilizerSetDownAsync(byte slot)
+    {
+        if (!roundState.IsOpen || rule != MatchRuleUtils.Base)
+        {
+            return;
+        }
+
+        await tickGate.WaitAsync();
+        try
+        {
+            destabilizers.NoteSetDown(slot, Environment.TickCount64);
+        }
+        finally
+        {
+            tickGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// A kill the room counted. Sneaking Capture lowers the timer of a victim who did
+    /// not hold the frog (<see cref="SneakingCaptureRuleService.NoteDefeat"/>).
+    /// </summary>
+    /// <param name="killer">The killer's slot.</param>
+    /// <param name="victim">The victim's slot.</param>
+    public void NoteKill(byte killer, byte victim)
+    {
+        if (roundState.IsOpen && rule == MatchRuleUtils.SneakingCapture)
+        {
+            sneakingCapture.NoteDefeat(killer, victim);
         }
     }
 
@@ -209,6 +294,10 @@ public sealed partial class RuleEngineService
             if (bomb.NoteDefused(team) is { } record)
             {
                 pendingModeRecords.Add(record);
+
+                // Bomb_OnDefused (ELF 0x764D30) raises "A %i was removed!" (kind
+                // 0x0f) on the host's own HUD only; the room's readers need it fed.
+                pendingModeRecords.Add(Notice(RuleRecordBodiesUtils.FeedBombRemoved, defuser));
                 bombDefusePending = true;
                 targets.SendHome(0);
                 logger.LogInformation("Slot {Slot} defused the planted bomb", defuser);

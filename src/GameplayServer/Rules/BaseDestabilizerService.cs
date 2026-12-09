@@ -20,8 +20,19 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// <para>
 /// **[I]** a carrier's death loses it (5 of 6 replay losses are at the carrier's
 /// death) and the byte returns to <c>255</c> a second later so the side can buy
-/// again. **[U]** what sets <c>253</c>: the one detonation on record is credited to
-/// its planter, and the device's own effect on a base is not read.
+/// again.
+/// </para>
+/// <para>
+/// <b>Setting it down aims it at the enemy's main base.</b> The device's constructor
+/// (ELF <c>0x7DEC70</c>) keeps the planter's slot and looks up the other side's home base
+/// itself, wherever the device lies, and starts a <c>0x5DC</c> fuse (5 s **[I]**, the
+/// time bomb's 1/300 s unit). When it runs out (<c>0x7DD5D8</c>) the host raises kind 4
+/// with the planter's slot, "Your main base is under attack!" to the enemy
+/// (<c>HomeBase_PostAttackedNotice</c>, <c>0x743638</c>), and starts the planter's side's
+/// wait (<c>0x775220</c>): the Base config's <c>[316b66]</c> option × 3000, default 25 s
+/// (<c>0x75B150</c>; no stage sets it). The supervisor's tick (<c>0x7752A8</c>) keeps a
+/// living carrier's slot in the byte, and a lost one turns it to <c>0xfd</c> while the
+/// wait runs; only <c>0xff</c> lets a side buy (<c>0x7758D0</c>).
 /// </para>
 /// </remarks>
 /// <param name="logger">Logger of this service.</param>
@@ -36,12 +47,24 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
     /// <summary>The side's destabilizer was lost.</summary>
     public const byte Lost = 0xfe;
 
+    /// <summary>The side's destabilizer went off and its wait runs.</summary>
+    public const byte Spent = 0xfd;
+
     /// <summary>Milliseconds a lost destabilizer's byte stays at <see cref="Lost"/>.</summary>
     public const int LostMilliseconds = 1_000;
+
+    /// <summary>Milliseconds from setting the device down to its going off.</summary>
+    public const int FuseMilliseconds = 5_000;
+
+    /// <summary>Milliseconds a side waits after its destabilizer went off.</summary>
+    public const int WaitMilliseconds = 25_000;
 
     private readonly Lock gate = new();
     private readonly byte[] holders = [None, None];
     private readonly long?[] clearAt = new long?[2];
+    private readonly long?[] goesOffAt = new long?[2];
+    private readonly byte[] planters = [None, None];
+    private readonly long[] waitUntil = new long[2];
 
     /// <summary>Opens a round with neither side holding one.</summary>
     /// <returns>The opening record.</returns>
@@ -50,7 +73,10 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
         lock (gate)
         {
             Array.Fill(holders, None);
+            Array.Fill(planters, None);
             Array.Clear(clearAt);
+            Array.Clear(goesOffAt);
+            Array.Clear(waitUntil);
             return Record();
         }
     }
@@ -74,26 +100,85 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
         }
     }
 
-    /// <summary>Loses a destabilizer whose carrier fell or left, and frees a lost one after its second.</summary>
+    /// <summary>The carrier set the destabilizer down: its fuse starts.</summary>
+    /// <param name="slot">The planter.</param>
+    /// <param name="now">The record's time.</param>
+    /// <returns><c>true</c> when the slot carries its side's destabilizer.</returns>
+    public bool NoteSetDown(byte slot, long now)
+    {
+        lock (gate)
+        {
+            var team = Array.IndexOf(holders, slot);
+            if (slot >= RuleObjectiveUtils.HolderNobody || team < 0 || goesOffAt[team] is not null)
+            {
+                return false;
+            }
+
+            goesOffAt[team] = now + FuseMilliseconds;
+            planters[team] = slot;
+            logger.LogInformation("Slot {Slot} set team {Team}'s destabilizer down", slot, team);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Sets off the destabilizers whose fuse ran out: each starts its side's wait.
+    /// </summary>
+    /// <param name="now">The beat's time.</param>
+    /// <returns>The planters of the devices that went off.</returns>
+    public List<byte> Detonate(long now)
+    {
+        lock (gate)
+        {
+            var planted = new List<byte>();
+            for (var team = 0; team < goesOffAt.Length; team++)
+            {
+                if (goesOffAt[team] is { } due && now >= due)
+                {
+                    goesOffAt[team] = null;
+                    waitUntil[team] = now + WaitMilliseconds;
+                    planted.Add(planters[team]);
+                    planters[team] = None;
+                }
+            }
+
+            return planted;
+        }
+    }
+
+    /// <summary>
+    /// Loses a destabilizer whose carrier fell or left, and frees a lost one after its
+    /// second, or a spent one once its side's wait is over.
+    /// </summary>
     /// <param name="participants">The round's players.</param>
     /// <param name="now">The beat's time.</param>
-    /// <returns>The state write owed, or <c>null</c>.</returns>
-    public RuleRecord? Advance(IReadOnlyList<RuleParticipant> participants, long now)
+    /// <returns>
+    /// The state write owed, or <c>null</c>, and the carriers who fell holding one —
+    /// still seated, so a notice can name them; a carrier who left is not listed.
+    /// </returns>
+    public (RuleRecord? Record, List<byte> Defeated) Advance(IReadOnlyList<RuleParticipant> participants, long now)
     {
         lock (gate)
         {
             var changed = false;
+            var defeated = new List<byte>();
             for (var team = 0; team < holders.Length; team++)
             {
                 var holder = holders[team];
-                if (holder < RuleObjectiveUtils.HolderNobody
-                    && participants.FirstOrDefault(participant => participant.Slot == holder) is not { Alive: true })
+                var carrier = participants.FirstOrDefault(participant => participant.Slot == holder);
+                if (holder < RuleObjectiveUtils.HolderNobody && carrier is not { Alive: true })
                 {
-                    holders[team] = Lost;
-                    clearAt[team] = now + LostMilliseconds;
+                    if (carrier is not null)
+                    {
+                        defeated.Add(holder);
+                    }
+
+                    var waiting = waitUntil[team] > now;
+                    holders[team] = waiting ? Spent : Lost;
+                    clearAt[team] = waiting ? waitUntil[team] : now + LostMilliseconds;
                     changed = true;
                 }
-                else if (holder == Lost && clearAt[team] is { } due && now >= due)
+                else if (holder is Lost or Spent && clearAt[team] is { } due && now >= due)
                 {
                     holders[team] = None;
                     clearAt[team] = null;
@@ -101,7 +186,7 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
                 }
             }
 
-            return changed ? Record() : null;
+            return (changed ? Record() : null, defeated);
         }
     }
 

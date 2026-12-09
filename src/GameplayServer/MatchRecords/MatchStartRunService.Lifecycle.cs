@@ -370,11 +370,11 @@ public sealed partial class MatchStartRunService
             // anything.
             while (roundState.RoundNumber == roundNumber && roundState.IsOpen)
             {
+                // A rule that plays on past its clock (results.HoldsPastTimeUp) ends the round itself.
                 var remainingUnits = roundState.RemainingUnits;
-                if (remainingUnits > 0)
+                if (remainingUnits > 0 || results.HoldsPastTimeUp)
                 {
-                    var remainingMilliseconds = remainingUnits
-                        * MatchRecordBodiesUtils.ClockUnitMilliseconds;
+                    var remainingMilliseconds = remainingUnits * MatchRecordBodiesUtils.ClockUnitMilliseconds;
                     await Task.Delay(Math.Clamp(remainingMilliseconds, 250, 1_000));
                     continue;
                 }

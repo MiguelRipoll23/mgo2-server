@@ -451,7 +451,7 @@ they read:
 | entry | Ghidra name | props | stage gate |
 |---:|---|---|---:|
 | `0x00765EA8` | `Gcl_PlaceRugbyTargetObjects` | `PRP_RUGBY_TGT_00` | none |
-| `0x00766CD8` | `Gcl_RefreshRugbyTargetMarkers` | `PRP_RUGBY_TGT_00` | `0x11` |
+| `0x00766CD8` | `Gcl_CaptureSetParameters` (command `[43f375]`) | `PRP_RUGBY_TGT_00` | `0x11` |
 | `0x00767118` | `Gcl_PlaceRescueTargetObjects` | `PRP_RES_TGT_00` | none |
 | `0x00768578` | `Gcl_RefreshRescueTargetMarkers` | `PRP_RES_TGT_00` | `0x11` |
 | `0x0076C6F0` | `Gcl_UpdateRugbyTargetMarker` | `PRP_RUGBY_TGT_00` | none |
@@ -718,3 +718,29 @@ not assign meanings to them.
   the direct one, and the captures cannot separate them: the bytes sent are the
   same either way. Our host sends the capture's own body, and the label is the
   only thing left open.
+
+### Bomb plant and Capture reset (named while tracing the rules)
+
+| entry | Ghidra name | what it does |
+|---:|---|---|
+| `0x007E7A10` | `TimeBomb_Construct` | builds the placed time bomb on every peer; ends in the plant mark |
+| `0x007639E0` | `Bomb_MarkPlantedIfBombRule` | calls `Bomb_MarkPlanted` when the rule is Bomb |
+| `0x00762898` | `Bomb_MarkPlanted` | planted flag `0x80`, planter `+0x70`, fuse × 10 `+0x20`; host: hold the target in its goal |
+| `0x00748978` | `TargetManager_HoldTargetInGoal` | through the target manager's vtable `+0x20`, feeds `04 0e` |
+| `0x007E3EF8` | `Gcl_BombSetTimings` | `-put_time`, `-time_to_blast`, `-time_to_defuse`, `-defuse_help_rate`, `-defuse_keep_time`, `-defuse_clear_time` |
+| `0x00753B10` | `Operations_OnRoundClockRecord` | the `01` record: keeps the rule's synced clock |
+| `0x0077BBC0` | `RuleManager_GetSyncedClock` | reads rule `+0xAC` |
+| `0x0077BBD0` | `RuleManager_SetSyncedClock` | writes rule `+0xAC` |
+| `0x00748F00` | `Capture_ShouldResetClocks` | rules 3 and 15: no reset once the synced clock is at zero |
+| `0x00B9C1C0` | `HudNotice_ShowRoundOverReason` | the `0e` reason's banner: 0 enemy gone, 1/4 Time Up, 2 all bases, 3 main base, 6 text `0x16` |
+| `0x00B9C090` | `HudNotice_ShowBaseOutcomeLine` | picks the own-side or enemy form of the base lines (`0xFA`/`0xFC`, `0xFB`/`0xFD`) |
+| `0x00B9D1E0` | `HudNotice_Tick` | the notice's per-frame update and queue drain |
+| `0x00B6CB30` | `Hud_ShowRoundOverReason` | wrapper, called from the `0x160023` actor message |
+| `0x00B6CB08` | `Hud_ShowBaseOutcomeLine` | wrapper, called from the HUD queue's record `0x1d` |
+| `0x007DEC70` | `Destabilizer_Construct` | the SOP destabilizer device: planter at `+0x6DE`, the enemy's home base at `+0x6D4`, fuse `0x5DC` |
+| `0x007DD5D8` | `Destabilizer_TickFuse` | on fuse end: explosion, then `HomeBase_PostAttackedNotice` |
+| `0x00743638` | `HomeBase_PostAttackedNotice` | host: kind 4 with the planter, statistic `0x84`, the side's wait, `00 <slot>` on the base's channel |
+| `0x007438E0`, `0x00743C28` | `HomeBase_OnAttackedRecord_C/D` | a peer's handling of that `00 <slot>` record: kind 4 locally |
+| `0x00775220` | `Supervisor_StartTeamItemWait` | the side's wait at `+0x6BC + side × 4`; `0xFD` if no carrier |
+| `0x007752A8` | `Supervisor_TickTeamItemState` | per side: a lost carrier → `0xFD` while waiting, else `0xFE`/`0xFF` by the count at `0x3B + side` |
+| `0x0075B150` | `BaseConfig_ReadOptions` | Base options × 3000; `+0x18` the item wait, `[316b66]` default 25 |

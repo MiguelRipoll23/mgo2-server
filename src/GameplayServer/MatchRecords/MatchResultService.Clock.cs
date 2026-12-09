@@ -14,6 +14,12 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 public sealed partial class MatchResultService
 {
     /// <summary>
+    /// Whether the round's own rule plays on past its clock — a bomb still burning,
+    /// or a level Race or Capture round in extra time — and will end it itself.
+    /// </summary>
+    public bool HoldsPastTimeUp => ruleVerdicts.Holds(roundState.RoundNumber);
+
+    /// <summary>
     /// The result of a round that ended on its clock: the side ahead, the drawn code
     /// when no side is, or <c>null</c> when this host has no score to decide it with.
     /// </summary>

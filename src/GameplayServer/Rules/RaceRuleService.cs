@@ -22,6 +22,13 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// A side whose counter reaches zero feeds <c>04 15</c> and wins.
 /// </para>
 /// <para>
+/// <b>A level round with extra time on plays to the next goal.</b> At time-up with
+/// equal counters and the room's extra-time byte set (state block <c>0x9d</c>, room
+/// body <c>0x99</c>), <c>P2P_ResolveRoundOverByTeamCounters</c> (<c>0x7703E0</c>)
+/// feeds <c>04 14</c> — "Entering Extra Time! The first team to score a goal wins!" —
+/// and from then any goal feeds <c>04 15</c> and wins (<see cref="EnterExtraTime"/>).
+/// </para>
+/// <para>
 /// **[I]** the goals a side needs: <c>-ticket</c> is unset on every stage, so the
 /// count is the room's checkpoint setting, and the counter's byte order is the
 /// PS3's native big-endian one the state write copies.
@@ -41,6 +48,41 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
 
     /// <summary>The side that has scored its last goal, or <c>null</c>.</summary>
     public short? Finished { get; private set; }
+
+    /// <summary>Whether the round's stage has a course this host has read: goals it can score.</summary>
+    public bool HasCourse
+    {
+        get
+        {
+            lock (gate)
+            {
+                return points is not null;
+            }
+        }
+    }
+
+    /// <summary>Whether the round is in extra time, where the next goal wins.</summary>
+    public bool InExtraTime { get; private set; }
+
+    /// <summary>
+    /// Puts a level round into extra time once and returns the notice owed.
+    /// </summary>
+    /// <param name="noticeSlot">A seated player's slot: a reader drops a notice naming nobody.</param>
+    /// <returns>The <c>04 14</c> feed, or <c>null</c> when the round is already in extra time or decided.</returns>
+    public RuleRecord? EnterExtraTime(byte noticeSlot)
+    {
+        lock (gate)
+        {
+            if (InExtraTime || Finished is not null || points is null)
+            {
+                return null;
+            }
+
+            InExtraTime = true;
+            logger.LogInformation("The Race round is level at time-up; extra time: the next goal wins");
+            return Feed(RuleRecordBodiesUtils.FeedRaceExtraTime, noticeSlot);
+        }
+    }
 
     /// <summary>Goals each side still needs.</summary>
     /// <returns>Team 0's and team 1's.</returns>
@@ -62,6 +104,7 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
         lock (gate)
         {
             Finished = null;
+            InExtraTime = false;
             points = RuleRacePointTableUtils.TryFor(map, out var stage) ? stage : null;
             Array.Fill(remaining, Math.Max(goalsToWin, 1));
             if (points is not { } race)
@@ -118,7 +161,7 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
                 scorers.Add(carrier.Slot);
                 home.Add(target.Index);
                 records.Add(new RuleRecord(RuleRecordStream.Operations, 0, RuleRecordBodiesUtils.TeamCounter(team, remaining[team])));
-                if (remaining[team] == 0)
+                if (remaining[team] == 0 || InExtraTime)
                 {
                     Finished = team;
                     records.Add(Feed(RuleRecordBodiesUtils.FeedRaceFinished, carrier.Slot));

@@ -28,10 +28,19 @@ public sealed partial class RuleEngineService
         nextSecondAt = now + 1_000;
         nextRestateAt = now + RestateMilliseconds;
         Array.Fill(captureClocks, RuleObjectiveUtils.CaptureClockSeconds);
-        targets.Begin(roundRule);
+        lastBombCarrier = null;
+        targets.Begin(roundRule, points);
         bases.Begin(now);
         clockVerdicts.Note(round, null);
         var opening = BeginModes(map, now);
+
+        // Extra time only where a goal can end it: a stage whose placements this
+        // host has not read would hold a level round open for good.
+        var room = matchSettings.RoomBody;
+        extraTime = new RuleExtraTime(
+            room.CaptureExtraTime && points is not null,
+            room.HostFlag2 && race.HasCourse,
+            Playing: false);
 
         // The sides' swap is the state block's byte 0xa4, which every client's own
         // rule reads to place its goals and its attackers (Race's first goals,
@@ -63,13 +72,20 @@ public sealed partial class RuleEngineService
         return opening;
     }
 
-    /// <summary>Credits what the targets' changes are worth.</summary>
+    /// <summary>Credits what the targets' changes are worth, and owes the notices they raise.</summary>
     /// <param name="events">The changes since the last beat.</param>
+    /// <param name="players">The round's players.</param>
     /// <param name="now">The beat's time.</param>
+    /// <param name="owed">The records the beat owes, which the notices join.</param>
     /// <returns><c>true</c> when a score moved.</returns>
-    private bool Note(IReadOnlyList<ObjectiveEvent> events, long now)
+    private bool Note(IReadOnlyList<ObjectiveEvent> events, IReadOnlyList<RuleParticipant> players, long now, List<RuleRecord> owed)
     {
         var changed = false;
+        foreach (var change in events.Where(change => change.Kind == ObjectiveEventKind.Taken && rule == MatchRuleUtils.Bomb))
+        {
+            lastBombCarrier = change.Slot;
+        }
+
         foreach (var change in events.Where(change => change.Kind == ObjectiveEventKind.SentHome && rule == MatchRuleUtils.Bomb))
         {
             // A bomb that lay too long is one of the round's bombs gone; the one a
@@ -81,6 +97,16 @@ public sealed partial class RuleEngineService
             }
 
             bomb.NoteLost();
+
+            // "%i has been destroyed. Capture it again!" to the attackers and
+            // "... Continue to protect the target area!" to the defenders: kind 0x10
+            // in HudNotice_OnObjectiveEvent (ELF 0xB9C408), picked by the reader's
+            // own role (Hud_GetLocalObjectiveRole, 0xB1FCB0). **[I]** that a bomb
+            // lost to its timer is the one this notice is about.
+            if (NoticeSlot(players, lastBombCarrier) is { } slot)
+            {
+                owed.Add(Notice(RuleRecordBodiesUtils.FeedBombDestroyed, slot));
+            }
         }
 
         foreach (var change in events.Where(change => change.Kind == ObjectiveEventKind.Placed))
@@ -124,9 +150,19 @@ public sealed partial class RuleEngineService
         }
 
         var records = new List<RuleRecord>();
+
+        // Both goals holding a target sets both clocks back to -time: the goal tick
+        // (0x7653A8) nets team 0 as +1 and team 1 as -1 and, at zero, calls the rule's
+        // clock reset (0x7488C0) with the value Capture's setup stored (0x766CD8).
+        // The reset waits on the round clock (0x748F00 reads the synced clock at
+        // rule +0xAC, which the 01 record sets through 0x753B10): past time-up, in
+        // extra time, the clocks run on.
+        var bothHeld = placedTeams.Contains(0) && placedTeams.Contains(1) && roundState.RemainingUnits > 0;
         foreach (var team in placedTeams.Where(team => team is 0 or 1))
         {
-            captureClocks[team] = Math.Max(0, captureClocks[team] - 1);
+            captureClocks[team] = bothHeld
+                ? RuleObjectiveUtils.CaptureClockSeconds
+                : Math.Max(0, captureClocks[team] - 1);
             records.Add(new RuleRecord(
                 RuleRecordStream.Operations,
                 0,
@@ -166,7 +202,8 @@ public sealed partial class RuleEngineService
     /// </summary>
     /// <param name="players">The round's players.</param>
     /// <param name="now">The beat's time.</param>
-    private void Judge(IReadOnlyList<RuleParticipant> players, long now)
+    /// <returns>The notice the round's extra time opens with, when it opens on this beat.</returns>
+    private List<RuleRecord> Judge(IReadOnlyList<RuleParticipant> players, long now)
     {
         var owned = bases.Owned();
         var input = new RuleJudgeInput(
@@ -177,12 +214,15 @@ public sealed partial class RuleEngineService
             captureClocks,
             (owned.TeamZero, owned.TeamOne, baseCount),
             ModeState(now),
-            now - openedAt >= EliminationGraceMilliseconds);
+            now - openedAt >= EliminationGraceMilliseconds,
+            extraTime);
 
-        clockVerdicts.Note(round, RuleJudgeUtils.TimeUp(input));
+        var holds = RuleJudgeUtils.HoldsAtTimeUp(input);
+        clockVerdicts.Note(round, RuleJudgeUtils.TimeUp(input), holds);
+        var opening = OpenExtraTime(players, holds);
         if (endedRound == round || RuleJudgeUtils.Objective(input) is not { } verdict)
         {
-            return;
+            return opening;
         }
 
         endedRound = round;
@@ -193,6 +233,29 @@ public sealed partial class RuleEngineService
             verdict.Description,
             verdict.ResultCode);
         matchStart.End($"the round's rule decided it: {verdict.Description}", verdict.ResultCode, verdict.Reason);
+        return opening;
+    }
+
+    /// <summary>
+    /// Puts a level Race or Capture round into extra time once its clock has run out
+    /// with the rule holding it open; a burning bomb holds the round without one.
+    /// </summary>
+    /// <param name="players">The round's players.</param>
+    /// <param name="holds">Whether the rule holds the round past its clock.</param>
+    /// <returns>The notice owed: Race's <c>04 14</c>, or nothing.</returns>
+    private List<RuleRecord> OpenExtraTime(IReadOnlyList<RuleParticipant> players, bool holds)
+    {
+        if (!holds || extraTime.Playing || roundState.RemainingUnits > 0
+            || rule is not (MatchRuleUtils.Race or MatchRuleUtils.Capture))
+        {
+            return [];
+        }
+
+        extraTime = extraTime with { Playing = true };
+        logger.LogInformation("Round {RoundNumber} ({Rule}) is level at time-up and goes to extra time", round, MatchRuleUtils.Name(rule));
+        return rule == MatchRuleUtils.Race && NoticeSlot(players) is { } slot && race.EnterExtraTime(slot) is { } notice
+            ? [notice]
+            : [];
     }
 
     /// <summary>The side of the player a holder byte names.</summary>

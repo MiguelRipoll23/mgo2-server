@@ -16,15 +16,25 @@ public readonly record struct RuleStagePoint(int X, int Y, int Z);
 /// <param name="CaptureGoalB">Capture's <c>PRP_RUGBY_GOAL_B0</c>.</param>
 /// <param name="RescueGoal">Rescue's <c>PRP_RES_GOAL_00</c>.</param>
 /// <param name="TeamSneakingGoal">Team Sneaking's <c>PRP_TEAM_SNEAKING_GOAL_01</c>.</param>
-/// <param name="BombSite">Bomb's <c>PRP_TGT_BOMB</c>.</param>
+/// <param name="BombAreas">
+/// Bomb's two target areas, <c>PRP_BOMB_AREA01</c> and <c>PRP_BOMB_AREA02</c>: the
+/// stage script raises one <c>NewRepressBase</c> on each, and a bomb set down in
+/// either is planted. <c>PRP_TGT_BOMB</c> is where the bomb lies at the start, beside
+/// the attackers' spawn, and is not a site.
+/// </param>
 /// <param name="Bases">Base's <c>PRP_BASE01</c>…<c>PRP_BASE05</c>, in order.</param>
+/// <param name="BombResetSeconds">
+/// Seconds a lost bomb lies before the next one: the stage's
+/// <c>[79146e] -resettime</c> — 15, 20 or 30 by stage.
+/// </param>
 public readonly record struct RuleStagePoints(
     RuleStagePoint CaptureGoalA,
     RuleStagePoint CaptureGoalB,
     RuleStagePoint RescueGoal,
     RuleStagePoint TeamSneakingGoal,
-    RuleStagePoint BombSite,
-    RuleStagePoint[] Bases);
+    RuleStagePoint[] BombAreas,
+    RuleStagePoint[] Bases,
+    int BombResetSeconds);
 
 /// <summary>
 /// One player of the round as the rules read it: the slot, the side, whether the

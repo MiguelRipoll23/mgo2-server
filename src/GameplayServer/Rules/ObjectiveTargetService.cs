@@ -34,6 +34,7 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     private readonly List<RuleRecord> pending = [];
     private readonly List<ObjectiveEvent> events = [];
     private int rule = -1;
+    private int returnMilliseconds = RuleObjectiveUtils.ReturnMilliseconds;
 
     /// <summary>The round's targets, as they stand.</summary>
     /// <returns>A copy of the targets' holder bytes and carriers.</returns>
@@ -57,11 +58,13 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
 
     /// <summary>Places a round's targets, all free and untouched.</summary>
     /// <param name="roundRule">The round's rule.</param>
-    public void Begin(int roundRule)
+    /// <param name="points">The stage's placements, when the table holds the stage.</param>
+    public void Begin(int roundRule, RuleStagePoints? points)
     {
         lock (gate)
         {
             rule = roundRule;
+            returnMilliseconds = RuleObjectiveUtils.ReturnMillisecondsOf(roundRule, points);
             targets.Clear();
             pending.Clear();
             events.Clear();
@@ -107,6 +110,29 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     }
 
     /// <summary>
+    /// A player set a carried target down as a device: Bomb's plant, which the
+    /// planter's client decides itself (the bomb can only be placed in a target
+    /// area) and every peer learns from the device's set-down event.
+    /// </summary>
+    /// <param name="index">The target.</param>
+    /// <param name="slot">The planter's slot.</param>
+    /// <param name="at">Where it was set down, when known.</param>
+    /// <returns><c>true</c> when the target is now placed.</returns>
+    public bool PlaceAsDevice(int index, byte slot, RuleStagePoint? at)
+    {
+        lock (gate)
+        {
+            if (Find(index) is not { } target || target.IsPlaced)
+            {
+                return false;
+            }
+
+            Place(target, slot, at);
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Sends a target back where it started, whoever holds it: a Race target whose
     /// carrier just scored, or a used-up bomb.
     /// </summary>
@@ -129,11 +155,14 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// that lay too long.
     /// </summary>
     /// <param name="participants">The round's players.</param>
-    /// <param name="goalOf">The goal a side sets a target down in, or <c>null</c> when the rule has none.</param>
+    /// <param name="goalOf">
+    /// The goal a carrier standing where it stands sets a target down in, or
+    /// <c>null</c> when none is in reach.
+    /// </param>
     /// <param name="now">The beat's time.</param>
     public void Advance(
         IReadOnlyList<RuleParticipant> participants,
-        Func<short, RuleStagePoint?> goalOf,
+        Func<RuleParticipant, RuleStagePoint?> goalOf,
         long now)
     {
         lock (gate)
@@ -151,9 +180,8 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
                         continue;
                     }
 
-                    if (holder is { Team: { } team, Position: { } at }
-                        && goalOf(team) is { } goal
-                        && RuleObjectiveUtils.IsAt(at, goal))
+                    if (holder is { Team: not null, Position: not null }
+                        && goalOf(holder) is { } goal)
                     {
                         Place(target, carrier, goal);
                     }
@@ -232,7 +260,7 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
         target.Carrier = null;
         target.StateHolder = RuleObjectiveUtils.HolderDropped;
         target.LyingAt = position;
-        target.ReturnsAt = now + RuleObjectiveUtils.ReturnMillisecondsOf(rule);
+        target.ReturnsAt = now + returnMilliseconds;
         Write(target, ObjectiveEventKind.Dropped, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombDropped : RuleRecordBodiesUtils.FeedDropped);
         pending.Add(new RuleRecord(
             RuleRecordStream.Target,
@@ -246,7 +274,7 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
         logger.LogInformation("Slot {Slot} let target {Index} go", slot, target.Index);
     }
 
-    private void Place(ObjectiveTarget target, byte slot, RuleStagePoint goal)
+    private void Place(ObjectiveTarget target, byte slot, RuleStagePoint? goal)
     {
         // The carrier lets go of it in the goal: nobody carries it any more, and the
         // holder byte keeps the slot with the placed flag for as long as it stands
@@ -260,7 +288,11 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
             RuleRecordStream.Target,
             target.Index,
             RuleRecordBodiesUtils.TargetHolder(RuleRecordBodiesUtils.TargetNoHolder)));
-        pending.Add(new RuleRecord(RuleRecordStream.Target, target.Index, RuleRecordBodiesUtils.TargetLying(goal)));
+        if (goal is { } point)
+        {
+            pending.Add(new RuleRecord(RuleRecordStream.Target, target.Index, RuleRecordBodiesUtils.TargetLying(point)));
+        }
+
         logger.LogInformation("Slot {Slot} set target {Index} down in its goal", slot, target.Index);
     }
 

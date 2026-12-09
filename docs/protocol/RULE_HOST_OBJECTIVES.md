@@ -52,16 +52,28 @@ script event `0x15000b` (`P2P_HandleQueuedOpcode04`), the HUD notice. **[V]**
 
 | rule | class / entry | ends early | clock's end |
 | --- | --- | --- | --- |
-| CAP | `SRCap_Judge` `0x101F5070` | a side's capture clock reaches 0 → that side | lower clock wins, equal draws (`1`) |
+| CAP | `SRCap_Judge` `0x101F5070` | a side's capture clock reaches 0 → that side | lower clock wins, equal draws (`1`); with the room's Capture extra time (body `0x97`), equal clocks play on until they part **[I]** |
 | RES | `SRRes_Judge` `0x101F54F0` | GA-KO put in goal → attackers; a side with nobody standing loses | GA-KO held → attackers, else defenders |
 | TSNE | `SRTSne_Judge` `0x101F3F90` | a target put in goal → attackers; elimination as RES | defenders **[I]** (tail of the judge unread) |
 | BASE | ELF `P2P_ResolveBaseRoundOverVerdict` `0x7A58D0` | one side owns every base → it wins | more bases wins, equal draws |
+| RACE | ELF `Race_TickAndJudge` `0x7719C8` | a side's counter reaches 0, or any goal in extra time | fewer goals left wins; equal counters with block `0x9d` set → extra time (`04 14`), else a draw |
+| BOMB | ELF `Bomb_TickAndJudge` `0x764228` | fuse out → attackers; bombs used up → defenders | defenders; **a burning bomb holds the clock** (the fuse is swapped in for it) |
 | TDM | `SRTdm_Judge` `0x101F5BC0` | tickets | more tickets wins (unchanged in this host) |
 | DM / SDM | `SRDm_Judge` `0x101F6450` | — | result `1`, no side |
 | SNE | `SRSne_Judge` `0x101F4C90` | `SneManager` (dog tags) **[U]** | team record compare; this host keeps its score verdict |
 
 Capture's clocks start at 30 and lose one a second while that side has a target
-standing in its goal (63 of 63 replay ticks, 1.0 s apart). **[V]** In a game's
+standing in its goal (63 of 63 replay ticks, 1.0 s apart). **[V]** **Both goals holding a
+target sets both clocks back to 30** — the panel's "If both goals have a KEROTAN or
+GA-KO, the timer is reset". `Capture_TickGoalHolds` (`0x7653A8`) counts team 0's
+goal as +1 and team 1's as −1, and at a net of zero calls `Rule_ResetObjectiveClock`
+(`0x7488C0`) with the `-time 30` × 3000 that `Gcl_CaptureSetParameters`
+(`0x766CD8`) stored. The reset is gated by `Capture_ShouldResetClocks` (`0x748F00`):
+for rules 3 and 15 it reads the round clock the `01` operations record keeps in sync
+(`Operations_OnRoundClockRecord` `0x753B10` → `RuleManager_SetSyncedClock` `0x77BBD0`,
+rule `+0xAC`) and skips the reset once that clock is at zero, so in extra time the
+clocks run on. **[I]** that `+0xAC` is that clock: the setter's only callers are the
+two `01` record handlers, which store `units × 50` there. In a game's
 first round team 0 scores at goal A and team 1 at goal B; they swap every round
 (328 of 328 puts). **[V]** The attacker is team 0 unless the round's sides are
 swapped (`P2P_IsOperationStateSideSwapped`, state block byte `0xa4`). The host's round
@@ -86,6 +98,13 @@ The pace (one step per player per 250 ms) and the 3 m radius are this host's. **
   3 m of its side's goal (puts land 0–3 m from the goal, 13 of 14). **[V]**
 * `RuleJudgeUtils` holds the judges of §4.
 
+**Past the clock.** `RuleJudgeUtils.HoldsAtTimeUp` names the rounds that play on once
+their clock is out: a burning bomb, and a level Race or Capture round with its extra time
+on. `RuleClockVerdictService.Holds` carries that to the round's time limit
+(`MatchResultService.HoldsPastTimeUp`), which keeps waiting while the rule ends the round
+itself. Race and Capture only get extra time on a stage whose placements are read. The
+objective notices the server feeds are listed in `docs/IN_GAME_MESSAGES.md` §3.
+
 **Still open.** Sneaking's tag objects and alert (§7.5) and what a destabilizer does
 to a base (§7.4).
 
@@ -95,8 +114,27 @@ to a base (§7.4).
 `.geom` with `tools/stage-navigation/Stage/StageGeomFileUtils`, name the props
 through `.gametools/Haven/dictionary.txt`, and keep `PRP_RUGBY_GOAL_A0`,
 `PRP_RUGBY_GOAL_B0`, `PRP_RES_GOAL_00`, `PRP_TEAM_SNEAKING_GOAL_01`,
-`PRP_TGT_BOMB` and `PRP_BASE01`…`05`, truncated toward zero, keyed by the map ids
-of `docs/analysis/custom-points.md` §5.
+`PRP_BOMB_AREA01`/`02` and `PRP_BASE01`…`05`, truncated toward zero, keyed by the map ids
+of `docs/analysis/custom-points.md` §5. Each row also carries the stage's Bomb
+`-resettime`, read from its decompiled script
+(`node .gametools/gcl-vscode-0.1.7/bin/gcx.js decompile <stage>/scenerio.gcx <out> --key stage/<stage>`,
+then the `[79146e]` line).
+
+**The bomb is planted in an area, not where it lies.** `PRP_TGT_BOMB` is the bomb's
+start beside the attackers' spawn on every stage; the Bomb setup proc raises a
+`NewRepressBase` (`Gcl_NewRepressBase` `0x73F950`) on `PRP_BOMB_AREA01` and on
+`PRP_BOMB_AREA02`, and those two are the target areas the rule's panel names.
+
+**A player plants by setting the bomb down as a device.** Every peer that learns of the
+device builds the time bomb (`TimeBomb_Construct` `0x7E7A10`), which ends in
+`Bomb_MarkPlantedIfBombRule` (`0x7639E0` → `Bomb_MarkPlanted` `0x762898`: planted flag
+`0x80`, planter at `+0x70`, fuse × 10 at `+0x20`); on the host it then calls
+`TargetManager_HoldTargetInGoal` (`0x748978`), which feeds `04 0e`. The area check is
+the planter's own client's ("Bomb can only be placed in certain areas"). This host
+reads the plant from the world-object stream: a set-down head `00 65 <n> <slot << 3> …`
+followed by the item `01 2e …` (and the position record, which places the lying
+target). Its own bots, which write no device, still plant by standing within 3 m of
+an area.
 
 `RuleRacePointTableUtils` comes from the same props plus each stage's decompiled
 `scenerio/script.gcl` (the GCL extension's output beside `scenerio.gcx`): the Race
@@ -139,7 +177,11 @@ steps down, `04 12 <carrier>` is fed (the reader turns it into `0x12`/`0x13` by 
 side), and a new goal is drawn outside both goals, both spawns and the old goal's
 links; the side's spawn becomes its old goal and `12 <team | 0x80> <goal> <spawn>` goes
 out. The replays agree on the spawn rule, 14 of 14. A counter at zero feeds `04 15`
-and wins; at time-up the side with fewer goals left wins, equal draws. **[V]** The
+and wins; at time-up the side with fewer goals left wins. Equal counters draw unless block
+byte `0x9d` (room body `0x99`, `GameplayServerHostFlag2`, set by default) is set: then
+`P2P_ResolveRoundOverByTeamCounters` (`0x7703E0`) feeds `04 14 00` once ("Entering Extra
+Time!") and keeps the round open, and the next goal by either side feeds `04 15` and wins.
+**[V]** The
 goals a side needs: `-ticket` is unset on every stage, so this host uses the room's
 checkpoint count, written big-endian at `0x5c + 4·team`. Race's own start
 (`Race_InitTimeAndGoals`, `0x770700`) fills both counters from the room's byte at
@@ -150,17 +192,43 @@ unscored. The generic start (`Rule_InitTimeAndTicketsFromRoom`, `0x7A4A20`) read
 round time from block `0x68 + 2·rule` (field 29) and the other rules' counters from
 block `0x96` (33 when unset).
 
+**A lost target does not move the checkpoints on any stage.** The rule's note
+(lobby `0x061d5e`) says an unretrieved dropped target resets "and the checkpoint will
+change", and `Race_TickAndJudge` has that path: once `+0x630` (time since the last
+goal update) passes `+0x24`, the host redraws both goals unscored
+(`Race_ApplyGoalUpdate(…, 0)`). `+0x24` is `Race_ConfigureFromStage`'s (`0x772A00`)
+third option × 3000, and every stage writes `[75229f] -reset -1`, so the path never
+runs. **[V]** the third option is `-reset`: `Race_ConfigureFromStage` reads `ticket`,
+`time`, `reset`, `propA`, `propB` and `tgtReset` in that order. The lost target itself waits the sixth option, default
+30 s (`Rule_SetTargetReturnWait`), which is the replays' 30.0 s.
+
 ### 7.4 Base's destabilizer
 
 `1e <slot> <side>` when the side's byte (`0x37 + side`) is `0xff`; the host writes the
 slot there. The supervisor's own reset (`Supervisor_ResetTeamItemState`, `0x774F00`)
 gives each side a value at `0x3b + side` — 40 by default (`0x123E2B4`'s static
-`0x28`), 0 when a room flag clears it — and sets the byte to `0xff` while that value
-is non-zero, `0x00` when it is zero, and **`0xfd` while a per-side timer runs**: `253`
+`0x28`), 0 when bit 2 of the round's rule flags is set (`0x7501A8`: the state block's
+`+0x17 + 3 × block[0x52]`) — and sets the byte to `0xfe` while that value is non-zero,
+`0xff` when it is zero (`neg`/`srwi 31`/`nor`, **[V]**), and **`0xfd` while a per-side
+timer runs**: `253`
 is the side's wait after its destabilizer went off, not the blast itself. The replays
 read `254` lost (5 of 6 at the carrier's death). This host loses it at the carrier's
-death and frees it a second later **[I]**; the wait's length and the device's effect
-on a base are **[U]**. A Base stage places
+death and frees it a second later **[I]**. **[V]** Only `0xff` lets a side buy
+(`0x7758D0`), and `Supervisor_TickTeamItemState` (`0x7752A8`) keeps a living
+carrier's slot in the byte. **[V]** The device is aimed at the enemy's home base
+wherever it is set down (`Destabilizer_Construct` `0x7DEC70`, fuse `0x5DC`, 5 s **[I]**);
+when it goes off the host raises kind 4 with the planter's slot ("Your main base is
+under attack!" to the enemy) and starts the side's wait, the Base config's
+`[316b66]` × 3000 (default 25 s; `BaseConfig_ReadOptions` `0x75B150`). A carrier
+lost while the wait runs leaves `0xfd` until it ends. This host reads the set-down as
+the time bomb's (head `00 65`, item `01 44`) **[I]**, and does the same: the placed-device
+table (`PlacedDevice_SerializeAndSend`, `0x7315A8`) keeps `0x2e`, `0x44`, `0x71` and `0x8c`
+alike, never evicting them. **[U]** The count is constant in a round: its only writers are
+the reset, `Supervisor_SetTeamItemCount` (`0x7759C8`, Sneaking Capture's code) and the
+script command `[9e650f]` (`Gcl_SetTeamItemCount`, `0x775B78`), which no stage calls. So
+the replays' `255` at the open says the flag cleared it, and their `254` at a carrier's
+death does not fit the tick (`0xff` with a count of zero); this host keeps `254` for a
+second, as the replays show. A Base stage places
 three bases below ten stage players and five otherwise (`proc56`); one player fills a
 base's 37-step meter in the `-time 19` seconds at one step per 0.5 s **[I]**.
 
@@ -203,12 +271,22 @@ One frog. Every slot has a timer of `-time 60` seconds, published at write offse
 `63 + slot`; the carrier's runs down, a new carrier loses `-getReduce 3` on pickup, an
 empty slot is refilled, and the carrier whose timer reaches zero ends the round with
 result `1`. **[V]** `STATE_VECTOR.md`'s "briefing seconds limit" of `0x3c` over vector
-61–84 is this run in `mgo2-game2`, a Sneaking Capture round. `-timePenalty` and
-`-recovery` are not applied **[U]**.
+61–84 is this run in `mgo2-game2`, a Sneaking Capture round.
+
+**A defeat away from the frog lowers the victim's timer.** The rule's second panel
+reads, in all five languages, that defeating a player other than the carrier, while
+not carrying, "will reduce time on the defeated opponent's counter". The host's defeat
+handlers (`SneakingCapture_OnPlayerDefeated` `0x76E9D0` and its twin `0x76EB40`) take
+`-timePenalty` × 3000 ticks (2 s) off a victim who is not the carrier, stopping at
+3000 ticks (1 s). This host applies it to every kill it counts. **[V]** `-recovery`
+and `-respPenalty` are zero on every stage and are not applied.
 
 ### 7.7 Bomb (`Bomb_TickAndJudge` `0x764228`)
 
-`-resetcount 3` bombs; a lost one returns after `-resettime 15`; a plant burns
+`-resetcount 3` bombs; a lost one returns after the stage's `-resettime` — 20 s on
+most stages, 30 s on Gronznyj Grad, Virtuous Vista, Jade Junction and Perilous
+Palace, 15 s on Blood Bath and Silo Sunset (`Gcl_BombSetTarget` `0x7640C0` multiplies
+it by 3000 into `Rule_SetTargetReturnWait` `0x790FE8`); a plant in either bomb area burns
 `-time_to_blast 18000` (60 s). The fuse running out is the attackers' round (`0e 05`);
 the round's bombs used up — lost or defused — with none burning is the defenders'
 (`0e 06/07`); the clock running out with nothing planted is the defenders' (`0e 04`).
@@ -220,6 +298,13 @@ it against `-time_to_defuse 1200` (4 s in the bomb's 1/300 s unit, the unit that
 `0x764D30`: defused +1, defender statistics, the next bomb sent home with `fd`) and
 announces the device's removal (`PlacedDevice_PublishRemoved`, `0x736318`) — the
 replays' `0xa0` reason-3 record, 5 of 5. This host sums defenders' bomb updates
-(item `0x2e`) as continuous spraying while they arrive within 0.5 s, resets after
-`-defuse_clear_time` (7.5 s) without one **[I]**, and does not yet write the removal
-record, whose head and tail bytes are not read **[U]**.
+(item `0x2e`) as continuous spraying while they arrive within 0.5 s, and does not yet
+write the removal record, whose head and tail bytes are not read **[U]**. The bomb's
+timings come from `Gcl_BombSetTimings` (`0x7E3EF8`) into one global block, all in the
+1/300 s unit: `-put_time 1500` (5 s), `-time_to_blast`, `-time_to_defuse`,
+`-defuse_help_rate` (a float: the factor for each extra sprayer, averaged in the tick),
+`-defuse_keep_time 1500` and `-defuse_clear_time 2250`. **[V]** In the tick, progress is
+held for the keep time (5 s) after the last cooling, then drains at
+`time_to_defuse / clear_time` per unit of time — a full defuse empties in 7.5 s. The
+host does the same. **[U]** what `-put_time` paces: it is read into the block but the
+fuse tick does not use it.

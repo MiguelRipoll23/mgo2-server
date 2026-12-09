@@ -44,8 +44,16 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     public const int DefuseMilliseconds = 4_000;
 
     /// <summary>
-    /// Milliseconds without cooling after which a bomb's progress is lost: the stages'
-    /// <c>-defuse_clear_time 2250</c>.
+    /// Milliseconds a bomb keeps its cooling progress once the spraying stops: the
+    /// stages' <c>-defuse_keep_time 1500</c>. <c>TimeBomb_TickFuseAndDefuse</c>
+    /// (ELF <c>0x7E6270</c>) drains nothing until this long after the last cooling.
+    /// </summary>
+    public const int DefuseKeepMilliseconds = 5_000;
+
+    /// <summary>
+    /// Milliseconds a full defuse's progress takes to drain once the keep time is
+    /// over: the stages' <c>-defuse_clear_time 2250</c>. The tick takes
+    /// <c>frame × time_to_defuse / clear_time</c> off the progress each frame.
     /// </summary>
     public const int DefuseClearMilliseconds = 7_500;
 
@@ -147,9 +155,11 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
                 return false;
             }
 
-            if (now - lastCooledAt > DefuseClearMilliseconds)
+            var idle = now - lastCooledAt - DefuseKeepMilliseconds;
+            if (idle > 0)
             {
-                cooledMilliseconds = 0;
+                var drained = idle * DefuseMilliseconds / DefuseClearMilliseconds;
+                cooledMilliseconds = (int)Math.Max(0, cooledMilliseconds - drained);
             }
 
             if (lastCooling.TryGetValue(slot, out var previous))

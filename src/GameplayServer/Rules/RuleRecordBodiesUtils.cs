@@ -77,8 +77,32 @@ public static class RuleRecordBodiesUtils
     /// <summary>The objective feed: a Race goal was scored (relative to the reader's side, 0x12 or 0x13).</summary>
     public const byte FeedRaceGoal = 0x12;
 
-    /// <summary>The objective feed: a side scored its last Race goal.</summary>
+    /// <summary>The objective feed: a Race round tied at time-up plays on (HUD <c>0x12D</c>, "Entering Extra Time!").</summary>
+    public const byte FeedRaceExtraTime = 0x14;
+
+    /// <summary>The objective feed: a side scored its last Race goal (HUD <c>0x129</c>, "%s has scored a goal!").</summary>
     public const byte FeedRaceFinished = 0x15;
+
+    /// <summary>
+    /// The objective feed: a destabilizer went off at the enemy's main base (HUD
+    /// <c>0xF6</c> "Your main base is under attack!", enemies of the slot only).
+    /// </summary>
+    public const byte FeedMainBaseAttacked = 0x04;
+
+    /// <summary>The objective feed: Base's destabilizer was bought (HUD <c>0x10C</c> ally, <c>0x10D</c> enemy).</summary>
+    public const byte FeedItemBought = 0x05;
+
+    /// <summary>The objective feed: the destabilizer's carrier was defeated (HUD <c>0x111</c> ally, <c>0x110</c> enemy).</summary>
+    public const byte FeedItemCarrierDefeated = 0x07;
+
+    /// <summary>The objective feed: the planted bomb was defused (HUD <c>0x116</c>, "A %i was removed!").</summary>
+    public const byte FeedBombRemoved = 0x0f;
+
+    /// <summary>
+    /// The objective feed: a bomb lay too long and is one of the round's bombs gone
+    /// (HUD <c>0x122</c> for the attackers, <c>0x123</c> for the defenders).
+    /// </summary>
+    public const byte FeedBombDestroyed = 0x10;
 
     /// <summary>Write offset of team 0's counter record; team 1's is four bytes on.</summary>
     public const int TeamCounterOffset = 0x5c;

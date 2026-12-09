@@ -12,6 +12,7 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// <param name="Bases">How many bases each side owns, and how many the stage has.</param>
 /// <param name="Modes">Race's, Sneaking Capture's and Bomb's own state.</param>
 /// <param name="EliminationArmed">Whether the round is old enough for a side's fall to end it.</param>
+/// <param name="ExtraTime">The room's extra-time switches, and whether the round is already in extra time.</param>
 public sealed record RuleJudgeInput(
     int Rule,
     short Attacker,
@@ -20,7 +21,17 @@ public sealed record RuleJudgeInput(
     IReadOnlyList<int> CaptureClocks,
     (int TeamZero, int TeamOne, int Total) Bases,
     RuleModeState Modes,
-    bool EliminationArmed);
+    bool EliminationArmed,
+    RuleExtraTime ExtraTime = default);
+
+/// <summary>The room's extra-time switches and the round's own extra time.</summary>
+/// <param name="Capture">Capture's extra time, room body <c>0x97</c> (state block <c>0x9b</c>).</param>
+/// <param name="Race">
+/// Race's extra time, room body <c>0x99</c> (state block <c>0x9d</c>), the byte
+/// <c>P2P_ResolveRoundOverByTeamCounters</c> (ELF <c>0x7703E0</c>) reads.
+/// </param>
+/// <param name="Playing">Whether the round's clock has run out and the round plays on.</param>
+public readonly record struct RuleExtraTime(bool Capture, bool Race, bool Playing);
 
 /// <summary>The state of the rules whose objective is not a carried target alone.</summary>
 /// <param name="BombsLeft">Bombs the round still has.</param>
@@ -62,7 +73,8 @@ public static class RuleJudgeUtils
         return input.Rule switch
         {
             // SRCap_Judge (port 0x101f5070): a side whose capture clock reaches
-            // zero takes the round; team 0's clock is the first.
+            // zero takes the round; team 0's clock is the first. In extra time
+            // (this host's **[I]**) the first second the clocks part decides it.
             MatchRuleUtils.Capture => CaptureObjective(input),
 
             // SRRes_Judge (0x101f54f0) and SRTSne_Judge (0x101f3f90): a target set
@@ -83,7 +95,8 @@ public static class RuleJudgeUtils
                 RoundOverReason.SideWin,
                 "every bomb of the round was used up"),
 
-            // Race_TickAndJudge (0x7719C8): the side through its goals first.
+            // Race_TickAndJudge (0x7719C8): the side through its goals first, or
+            // the side that scores first in extra time (RaceRuleService).
             MatchRuleUtils.Race when input.Modes.RaceFinished is { } finished => Side(finished, RoundOverReason.SideWin, $"team {finished} scored its last goal"),
 
             // SRSne_Judge (port 0x101F4C90) asks SneManager first: a Snake holding
@@ -162,6 +175,14 @@ public static class RuleJudgeUtils
 
     private static RuleVerdict? CaptureObjective(RuleJudgeInput input)
     {
+        if (input.ExtraTime.Playing && input.CaptureClocks[0] != input.CaptureClocks[1])
+        {
+            return Side(
+                input.CaptureClocks[0] < input.CaptureClocks[1] ? (short)0 : (short)1,
+                RoundOverReason.SideWin,
+                "the capture clocks parted in extra time");
+        }
+
         for (short team = 0; team < input.CaptureClocks.Count; team++)
         {
             if (input.CaptureClocks[team] <= 0)
@@ -171,6 +192,41 @@ public static class RuleJudgeUtils
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether the round plays on once its clock has run out, the rule then ending it
+    /// itself.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A burning bomb stops the clock.</b> <c>Bomb_TickAndJudge</c> (ELF
+    /// <c>0x764228</c>) swaps the round's clock with the fuse while a bomb burns and
+    /// swaps it back on the defuse, so a planted bomb is never ended by the round's
+    /// clock: it goes off (attackers) or is defused.
+    /// </para>
+    /// <para>
+    /// <b>A level Race with extra time on plays to the next goal.</b>
+    /// <c>P2P_ResolveRoundOverByTeamCounters</c> (<c>0x7703E0</c>) feeds <c>04 14</c>
+    /// and keeps the round open when the counters are equal and block byte
+    /// <c>0x9d</c> is set; any goal then feeds <c>04 15</c> and wins.
+    /// </para>
+    /// </remarks>
+    /// <param name="input">The round's objectives.</param>
+    /// <returns><c>true</c> while the round plays past its clock.</returns>
+    public static bool HoldsAtTimeUp(RuleJudgeInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return input.Rule switch
+        {
+            MatchRuleUtils.Bomb => input.Modes.BombPlanted && !input.Modes.BombDetonated,
+            MatchRuleUtils.Race => input.ExtraTime.Race
+                && input.Modes.RaceFinished is null
+                && input.Modes.RaceRemaining.TeamZero == input.Modes.RaceRemaining.TeamOne,
+            MatchRuleUtils.Capture => input.ExtraTime.Capture
+                && input.CaptureClocks[0] == input.CaptureClocks[1],
+            _ => false,
+        };
     }
 
     private static RuleVerdict? TargetHome(RuleJudgeInput input) =>
