@@ -358,7 +358,7 @@ public sealed partial class EventAssignmentPushService(
             // modal, and a Survival pair already had it from the sweep that
             // paired it — so it is written only for a Tournament pair, which has
             // no pairing sweep and no other record naming the pair.
-            if (assignment.LobbySubtype != EventConstants.SurvivalSelector)
+            if (!assignment.IsQueued)
             {
                 var matchWriter = new PacketWriter();
                 EventAssignmentUtils.WriteMatchFound(
@@ -382,7 +382,7 @@ public sealed partial class EventAssignmentPushService(
             // — the state opens the event, this one names the room in the team
             // record the client reads to enter — so a pair told only the state
             // has nothing to enter.
-            if (assignment.LobbySubtype == EventConstants.SurvivalSelector)
+            if (assignment.IsQueued)
             {
                 await PushGameAssignedAsync(session, assignment, team, cancellationToken);
             }

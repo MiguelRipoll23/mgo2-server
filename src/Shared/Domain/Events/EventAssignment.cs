@@ -33,6 +33,19 @@ public sealed class EventAssignment
     /// <summary>Game type of the lobby.</summary>
     public int LobbySubtype { get; init; }
 
+    /// <summary>
+    /// Whether the pair came out of the lobby's waiting queue rather than out of
+    /// a bracket's draw. A Survival match always does; a Tournament match does
+    /// when neither team was drawn with a frozen roster, which is what a player
+    /// who entered alone has. A queued pair is told its opponent and its room by
+    /// the pairing sweep, because no bracket names them.
+    /// </summary>
+    public bool IsQueued =>
+        LobbySubtype == EventConstants.SurvivalSelector
+        || (LobbySubtype == EventConstants.TournamentSelector
+            && FirstRoster is null
+            && SecondRoster is null);
+
     /// <summary>First of the paired teams.</summary>
     public EventSnapshot FirstTeam { get; init; } = new();
 

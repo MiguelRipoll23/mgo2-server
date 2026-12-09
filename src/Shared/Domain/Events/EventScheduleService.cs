@@ -190,6 +190,53 @@ public sealed class EventScheduleService(
         return schedule;
     }
 
+    /// <summary>
+    /// Makes sure the Tournament has an event open to players, writing a
+    /// never-closing one when it has none. Survival is always open because its
+    /// window is the configured daily one; a Tournament is entered through a
+    /// stored schedule, so without this a Tournament whose last event was closed,
+    /// withdrawn or never written would turn every player away.
+    /// <para>
+    /// Modes that are not a Tournament are left alone, because their events are
+    /// an operator's to schedule. A mode that already has a published event is
+    /// left alone too, so an operator's own window is never replaced.
+    /// </para>
+    /// </summary>
+    /// <param name="mode">Lobby mode to keep open.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether an event was written.</returns>
+    public async Task<bool> EnsureTournamentOpenAsync(
+        int mode,
+        CancellationToken cancellationToken = default)
+    {
+        if (mode is not (EventConstants.TournamentSelector or EventConstants.TournamentRegistrationSelector))
+        {
+            return false;
+        }
+
+        if ((await ListPublishedAsync(mode, cancellationToken)).Count > 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            await ScheduleAsync(
+                mode,
+                EventConstants.BracketMaximumEntrants,
+                publishStart: 0,
+                publishEnd: 0,
+                enabled: true,
+                cancellationToken: cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            // Another lobby wrote it first, and that one is the open event.
+            return false;
+        }
+    }
+
     /// <summary>Name a lobby mode is written with in a schedule name.</summary>
     /// <param name="mode">Lobby mode to name.</param>
     public static string ModeName(int mode) => EventScheduleNameService.ModeName(mode);

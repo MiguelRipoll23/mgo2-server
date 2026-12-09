@@ -56,6 +56,7 @@ public sealed class GetEventListHandler(
             return;
         }
 
+        await scheduleService.EnsureTournamentOpenAsync(lobby.SubtypeIdentifier, cancellationToken);
         var schedules = await scheduleService.ListPublishedAsync(
             lobby.SubtypeIdentifier,
             cancellationToken);

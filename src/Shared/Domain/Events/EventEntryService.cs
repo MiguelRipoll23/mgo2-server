@@ -53,7 +53,6 @@ public readonly record struct EventEntryResult(EventEntryOutcome Outcome, int Te
 /// </summary>
 /// <param name="teamService">Service that owns the entrant teams.</param>
 /// <param name="memberService">Service that owns the rosters.</param>
-/// <param name="submissionService">Service that submits a team into the Tournament field.</param>
 /// <param name="matchmakingService">Service that pairs the Survival field.</param>
 /// <param name="characterService">Service that owns the characters entering.</param>
 /// <param name="informationService">Source of the configured event window.</param>
@@ -61,7 +60,6 @@ public readonly record struct EventEntryResult(EventEntryOutcome Outcome, int Te
 public sealed class EventEntryService(
     EventTeamService teamService,
     EventTeamMemberService memberService,
-    TournamentSubmissionService submissionService,
     EventMatchmakingService matchmakingService,
     CharacterService characterService,
     EventInformationService informationService,
@@ -140,9 +138,12 @@ public sealed class EventEntryService(
 
         await memberService.SetDecisionAsync(teamIdentifier, characterIdentifier, 1, cancellationToken);
 
-        return lobbySubtype == EventConstants.TournamentSelector
-            ? await EnterTournamentAsync(characterIdentifier, eventIdentifier, teamIdentifier, cancellationToken)
-            : await EnterSurvivalAsync(teamIdentifier, cancellationToken);
+        // The Tournament lobby is open at all times, so a player who enters it
+        // alone plays at once: the team is queued and paired, with a bot team as
+        // the fallback, exactly as in Survival, rather than waiting for a
+        // bracket to fill. A bracket is only for teams formed on the
+        // registration screens.
+        return await EnterQueuedAsync(teamIdentifier, lobbySubtype, cancellationToken);
     }
 
     /// <summary>Whether the configured event window is open at one moment.</summary>
@@ -156,38 +157,18 @@ public sealed class EventEntryService(
             end);
     }
 
-    private async Task<EventEntryResult> EnterTournamentAsync(
-        int characterIdentifier,
-        int eventIdentifier,
+    private async Task<EventEntryResult> EnterQueuedAsync(
         int teamIdentifier,
-        CancellationToken cancellationToken)
-    {
-        var outcome = await submissionService.SubmitTeamAsync(
-            eventIdentifier,
-            teamIdentifier,
-            characterIdentifier,
-            cancellationToken);
-
-        return outcome switch
-        {
-            TournamentSubmitOutcome.Registered =>
-                new EventEntryResult(EventEntryOutcome.Entered, teamIdentifier),
-            TournamentSubmitOutcome.AlreadyRegistered =>
-                new EventEntryResult(EventEntryOutcome.AlreadyEntered, teamIdentifier),
-            TournamentSubmitOutcome.TournamentFull =>
-                new EventEntryResult(EventEntryOutcome.FieldFull, teamIdentifier),
-            _ => new EventEntryResult(EventEntryOutcome.EventNotFound, teamIdentifier),
-        };
-    }
-
-    private async Task<EventEntryResult> EnterSurvivalAsync(
-        int teamIdentifier,
+        int lobbySubtype,
         CancellationToken cancellationToken)
     {
         // The team is the character's own and its only member was just marked
         // ready, so it is either queued, paired, or already one of the two —
         // there is no third state this can be read as.
-        var matchmaking = await matchmakingService.ReconcileAsync(teamIdentifier, cancellationToken);
+        var matchmaking = await matchmakingService.ReconcileAsync(
+            teamIdentifier,
+            cancellationToken,
+            queueTournament: lobbySubtype == EventConstants.TournamentSelector);
         var outcome = matchmaking.Status == MatchmakingStatus.Unchanged
             ? EventEntryOutcome.AlreadyEntered
             : EventEntryOutcome.Entered;

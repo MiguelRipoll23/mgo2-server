@@ -27,11 +27,13 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// </summary>
 /// <param name="assignmentService">Service that assigns and publishes a match.</param>
 /// <param name="matchmakingService">Service that gives up an abandoned match.</param>
+/// <param name="scheduleService">Service that keeps a Tournament event open.</param>
 /// <param name="options">Event configuration, which sets the tick interval.</param>
 /// <param name="logger">Logger of the worker.</param>
 public sealed class EventAssignmentTickerService(
     EventAssignmentService assignmentService,
     EventMatchmakingService matchmakingService,
+    EventScheduleService scheduleService,
     IOptions<EventOptions> options,
     ILogger<EventAssignmentTickerService> logger)
     : PeriodicWorker(Interval(options), logger, FailureBackoffCeiling)
@@ -43,6 +45,7 @@ public sealed class EventAssignmentTickerService(
     private static readonly TimeSpan FailureBackoffCeiling = TimeSpan.FromMinutes(1);
 
     private int lobbyIdentifier;
+    private int lobbySubtype;
 
     /// <summary>Starts the sweep for the lobby this instance registered.</summary>
     /// <param name="lobbyIdentifier">Identifier of the registered lobby.</param>
@@ -60,6 +63,7 @@ public sealed class EventAssignmentTickerService(
         }
 
         this.lobbyIdentifier = lobbyIdentifier;
+        this.lobbySubtype = lobbySubtype;
         Start();
     }
 
@@ -69,6 +73,16 @@ public sealed class EventAssignmentTickerService(
         if (lobbyIdentifier <= 0)
         {
             return;
+        }
+
+        // A Tournament lobby always has an event players can enter, the way
+        // Survival always has its window.
+        await scheduleService.EnsureTournamentOpenAsync(lobbySubtype, cancellationToken);
+        if (lobbySubtype == EventConstants.TournamentSelector)
+        {
+            await scheduleService.EnsureTournamentOpenAsync(
+                EventConstants.TournamentRegistrationSelector,
+                cancellationToken);
         }
 
         var joinWindow = TimeSpan.FromMilliseconds(options.Value.RoomJoinWindowMilliseconds);
