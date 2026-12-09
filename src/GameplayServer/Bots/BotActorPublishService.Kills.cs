@@ -154,6 +154,8 @@ public sealed partial class BotActorPublishService
                 continue;
             }
 
+            rules.NoteKill(kill.Killer, kill.Victim);
+
             // A death with nobody to credit is counted and not announced. A feed
             // whose killer is slot zero is drawn on the dedicated host's own
             // character — `server-99999` — which is where every kill this host could

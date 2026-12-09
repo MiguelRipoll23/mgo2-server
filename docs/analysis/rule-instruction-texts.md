@@ -38,7 +38,8 @@ German, Italian and Spanish translations.
 | TSNE | 7 | `0x05de19` | `0x0c8813` |
 | SDM | 12 | `0x05f648` | `0x0c8e44` |
 | INTERVAL | 13 | `0x06046c` | `0x0c906c` |
-| SCAP | 15 | `0x06189f` | `0x0c98b5` |
+| SCAP | 15 | `0x060f9d`, with `0x061379` | `0x0c95ec` |
+| RACE | 16 | `0x06189f`, with `0x061d5e` | `0x0c98b5` |
 | DM | 0 | `0x05fdac` **[I]** | — |
 
 The pairing is by wording for every row but DM, which shares the panel's "free-for-all"
@@ -171,7 +172,28 @@ and the second defenders' page at `0x05d502`:
 > will have no influence on Level, Score, Personal Stats, or
 > Skill development.
 
-### SCAP — `0x06189f`
+### SCAP — `0x060f9d`
+
+> A free-for-all match with no Teams.
+>
+> The first Player able to keep the target in their
+> possession until the counter reaches zero wins.
+
+and its scoring note at `0x061379`:
+
+> Points will not be awarded for defeating opponents.
+>
+> When the target is not in your possession,
+> defeating any Player other than the one with the target
+> will reduce time on the defeated opponent's counter.
+
+**This pairing was wrong before.** An earlier pass filed the checkpoints panel under
+SCAP and left this one as "a free-for-all target mode" with no rule. Rule 15's own
+setup (`[4b301d] -time 60 -timePenalty 2 -getReduce 3`, one target, one timer per
+player) and the HUD's "Hold on to KEROTAN until the time is up!" (`0x17B`) are this
+panel; the checkpoints are Race's (`[75229f]` and its twelve gates).
+
+### RACE — `0x06189f`
 
 > A Red Team Vs. Blue Team match.
 >
@@ -179,6 +201,11 @@ and the second defenders' page at `0x05d502`:
 > a certain number of times to win;
 > the Blue Team's target is KEROTAN,
 > the Red Team's target is GA-KO.
+
+and `0x061d5e`:
+
+> If a dropped target is not retrieved within a set period of time,
+> the target's position will be reset and the checkpoint will change.
 
 ### Panels that belong to no rule in the rotation
 
@@ -188,7 +215,6 @@ and the second defenders' page at `0x05d502`:
 | `0x05e711` | Practice the controls using targets and dolls placed throughout the stage. | Training |
 | `0x05e959` | Join a game in which you can receive instruction from the host player. | Combat Training |
 | `0x060c36` | Headshots settings will be ignored. Under this rule, headshots will do the same amount of damage as any other attack. | the rule modifier that clears the Headshots-Only penalty |
-| `0x060f9d` + `0x061379` | A free-for-all match with no Teams. The first Player able to keep the target in their possession until the counter reaches zero wins. / Points will not be awarded for defeating opponents… | a free-for-all target mode, paired with its own scoring note |
 
 ## The option notices — the Drebin and Headshots pages
 

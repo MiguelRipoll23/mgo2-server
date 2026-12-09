@@ -63,12 +63,6 @@ public static class RuleObjectiveUtils
     /// <summary>Milliseconds a Capture target lies before it is sent home: 60.0 s, 9 of 9.</summary>
     public const int CaptureReturnMilliseconds = 60_000;
 
-    /// <summary>
-    /// Milliseconds a lost bomb lies before the next one: the stage's
-    /// <c>[79146e] -resettime 15</c> (<c>Gcl_BombSetTarget</c>, ELF <c>0x7640C0</c>).
-    /// </summary>
-    public const int BombReturnMilliseconds = 15_000;
-
     /// <summary>Milliseconds any other rule's target lies before it is sent home: 30.0 s, 423 of 423 in Race.</summary>
     public const int ReturnMilliseconds = 30_000;
 
@@ -86,13 +80,19 @@ public static class RuleObjectiveUtils
         _ => 0,
     };
 
-    /// <summary>Milliseconds a dropped target of a rule lies before it goes home.</summary>
+    /// <summary>
+    /// Milliseconds a dropped target of a rule lies before it goes home. A lost bomb
+    /// waits the stage's <c>-resettime</c>, which <c>Gcl_BombSetTarget</c>
+    /// (ELF <c>0x7640C0</c>) multiplies by 3000 ticks a second into
+    /// <c>Rule_SetTargetReturnWait</c> (<c>0x790FE8</c>).
+    /// </summary>
     /// <param name="rule">Rule id.</param>
+    /// <param name="points">The stage's placements, when the table holds the stage.</param>
     /// <returns>The wait.</returns>
-    public static int ReturnMillisecondsOf(int rule) => rule switch
+    public static int ReturnMillisecondsOf(int rule, RuleStagePoints? points) => rule switch
     {
         MatchRuleUtils.Capture => CaptureReturnMilliseconds,
-        MatchRuleUtils.Bomb => BombReturnMilliseconds,
+        MatchRuleUtils.Bomb when points is { } stage => stage.BombResetSeconds * 1_000,
         _ => ReturnMilliseconds,
     };
 

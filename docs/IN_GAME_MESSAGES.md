@@ -140,7 +140,7 @@ and `Rule_HoldTargetInGoal` `0x780058` call `P2P_PublishOpcode04` (`0x756718`). 
 Other local raisers of `0x15000B`:
 
 * kind 3, no player: `Base_PostKind3Notice_A/B` (`0x7407E8`, `0x741710`)
-* kind 4 `<slot>`: `Base_PostSeizedNotice_A–D` (`0x742E98`, `0x743638`, `0x7438E0`, `0x743C28`).
+* kind 4 `<slot>`: `HomeBase_PostAttackedNotice_A, HomeBase_PostAttackedNotice, HomeBase_OnAttackedRecord_C/D` (`0x742E98`, `0x743638`, `0x7438E0`, `0x743C28`).
   Each also sends `00 <slot>` and, under Base, counts statistic `0x84` [I: a base changing hands].
 * `Bomb_OnDefused` (`0x764D30`) and `0x762560` (Bomb module, not named).
 
@@ -176,7 +176,7 @@ Other local raisers of `0x15000B`:
 | | 0x0E | `0x10E` A %i placed by %s! | `0x10F` A %i placed on %s! |
 | | 0x0F / 0x10 / 0x11 | `0x116` A %i was removed! / `0x122`–`0x123` %i has been destroyed… / `0x121` %i has returned to its original position! | |
 | SDM (12) | 0x0B | `0x11C` Battle Area has begun to constrict! | |
-| BASE (5), rule 14 | 4 | — | `0xF6` Your main base is under attack! |
+| BASE (5), rule 14 | 4 | — | `0xF6` Your main base is under attack! (the destabilizer going off; see §4) |
 | | 5 | `0x10C` %s bought a %i! | `0x10D` A %i seen on enemy team! (item `0x44`) |
 | | 6 / 7 / 8 | `0x10E`/`0x10F`, `0x110`/`0x111` Defeated %s, who has a %i!, `0x116`/`0x117` A %i was removed! | |
 | | 0x0A, other team | `0x11B` (Japanese only: dog tags taken from the base; English is empty) | |
@@ -207,3 +207,41 @@ client looks up the rule and the team relation itself. To make "*X* has captured
 show for everyone, the host sends `04 00 <slot of X>` while the rule is CAP. Teammates of `X`
 see `0xEB` and the other team sees `0xEC`. The feed body and the holder bytes are in
 [`protocol/RULE_HOST_OBJECTIVES.md`](protocol/RULE_HOST_OBJECTIVES.md) §3.
+
+### The notices this server feeds
+
+A reader drops a `04` record whose slot has no player entry (`P2P_HandleOpcode04Record`
+`0x753938` checks `Match_GetPlayerEntryBySlot` first). So a notice that names nobody must still
+carry a seated slot. The client's own host sends Race's extra time as `04 14 00` for this reason.
+`RuleEngineService.NoticeSlot` picks the player the notice is about while that player is still
+in the round. Otherwise it picks the lowest seated slot, people before bots.
+
+| Rule | Record | When | Source |
+| --- | --- | --- | --- |
+| CAP, RES, TSNE, SCAP, RACE | `04 00/01/02 <carrier>` | take / drop / put | `Rule_TakeTarget` etc. [V] |
+| BOMB | `04 0c/0d/0e <carrier>` | take / drop / plant | the same, Bomb kinds [V] |
+| BOMB | `04 0f <defuser>` | the host counts a defuse | `Bomb_OnDefused` `0x764D30` posts `{0x0F, 0xFF}` on the host's HUD only [V]. Feeding it is this server's choice. |
+| BOMB | `04 10 <last carrier>` | a bomb lay too long and is one of the round's bombs gone | `0x122` to attackers, `0x123` to defenders (`Hud_GetLocalObjectiveRole` `0xB1FCB0`) [I] |
+| RACE | `04 12 <scorer>` / `04 15 <scorer>` | a goal / the last goal, or any goal in extra time | `Race_TickAndJudge` `0x7719C8` [V] |
+| RACE | `04 14 <seated slot>` | time-up with level counters and block byte `0x9d` set | `P2P_ResolveRoundOverByTeamCounters` `0x7703E0` [V] |
+| BASE | `04 05 <buyer>` | a destabilizer is bought | `0x10C` to the buyer's side, `0x10D` to the other [I]: no 1.36 caller of `P2P_PublishOpcode04Second` was found |
+| BASE | `04 07 <carrier>` | the destabilizer's carrier falls | `0x111` to his side, `0x110` to the other [I] |
+
+The kind-0 slot in Sneaking Capture names the taker. The taker sees `0x125`/`0x126` and everyone
+else sees CAP's enemy lines (`P2P_GetLocalSlot` `0x26D588` is compared with the slot).
+
+
+## 4. What the texts settle about the rules
+
+Every English line of the HUD set (`0x000`–`0x208`) and of the lobby's sets was read
+against the rules this server hosts. Where a line decided a question, the code was read
+to confirm it:
+
+| Question | The text | What the code shows |
+| --- | --- | --- |
+| Where Bomb is planted | item `TIME BOMB`: "Bomb can only be placed in certain areas"; stats "%d bases destroyed in BOMB" | the areas are the two `NewRepressBase` actors on `PRP_BOMB_AREA01/02` (`Gcl_NewRepressBase` `0x73F950`), not `PRP_TGT_BOMB` |
+| Capture with a target in each goal | panel: "If both goals have a KEROTAN or GA-KO, the timer is reset" | `Capture_TickGoalHolds` `0x7653A8` resets the clocks to `-time 30` at a net of zero |
+| Rule 15's kill rule | panel `0x061379`: defeating a non-carrier "will reduce time on the defeated opponent's counter" (same in all five languages) | `SneakingCapture_OnPlayerDefeated` `0x76E9D0` takes `-timePenalty` 2 s off, down to 1 s |
+| Which panel is rule 15 and which is Race | rule 15 is the free-for-all "keep the target" panel and HUD `0x17B`; Race is the checkpoints panel and HUD `0x17C`–`0x17E` | `docs/analysis/rule-instruction-texts.md` had them crossed; fixed |
+| Race's checkpoint after a lost target | note `0x061d5e`: the checkpoint "will change" | the redraw is gated on `-reset`, `-1` on every stage: off |
+| Base's "main base destroyed" (`0xFB`/`0xFD`) | Base's panel names only "capture all bases" or "most bases at time-up"; the destabilizer "renders opposing force's SOP system temporarily inoperative" | **[V]** never shown by a game the client hosts. The line is the round-over banner for reason **3**: `0e <reason>` (`P2P_PublishOpcode0E` `0x754F18`) raises actor message `0x160023`, which reaches `HudNotice_ShowRoundOverReason` (`0xB9C1C0`): 0 → `0xF8` enemy team gone, 1 and 4 → `0xF9` Time Up, 2 → `0xFA`/`0xFC` all bases captured, 3 → `0xFB`/`0xFD` main base destroyed, 5 → nothing, 6 → text `0x16` with item `0x2E`. `HudNotice_ShowBaseOutcomeLine` (`0xB9C090`) picks the "enemy" or "by the enemy" form from the local team and the round's winner (`0x748FE0`: 2 for team 0, 3 for team 1). The 13 calls to `P2P_PublishOpcode0E` pass 0, 1, 2, 4, 5, 6 and 7, never 3. **[V]** The main base itself is Base's: under rule 5 the stage's `proc 60` calls `proc 62`, which raises both home bases (`chara [bed7a5]`, `-life 32000`, `PRP_HOMEBASE_A`/`_B`) on every stage. Its one shipped line is kind 4, `0xF6` "Your main base is under attack!": the SOP destabilizer's device (`Destabilizer_Construct` `0x7DEC70`) aims itself at the enemy's home base wherever it is set down, and when its fuse runs out (`Destabilizer_TickFuse` `0x7DD5D8`) the host calls `HomeBase_PostAttackedNotice` (`0x743638`): kind 4 with the planter's slot, the planter's statistic `0x84`, and the side's wait (`Supervisor_StartTeamItemWait` `0x775220`). Only the "destroyed" round end (reason 3) is never sent |

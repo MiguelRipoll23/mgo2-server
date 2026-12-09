@@ -68,6 +68,8 @@ public sealed partial class RuleEngineService(
     private int endedRound;
     private DateTimeOffset? roundOpenedAt;
     private IReadOnlyDictionary<byte, short?> sides = new Dictionary<byte, short?>();
+    private RuleExtraTime extraTime;
+    private byte? lastBombCarrier;
 
     /// <summary>
     /// Advances the round's rule one beat and returns the records it owes the room.
@@ -110,7 +112,7 @@ public sealed partial class RuleEngineService(
             targets.Advance(players, GoalOf, now);
             var (targetRecords, events) = targets.Drain();
             owed.AddRange(targetRecords);
-            var scoreChanged = Note(events, now);
+            var scoreChanged = Note(events, players, now, owed);
 
             owed.AddRange(AdvanceClocks(now));
             owed.AddRange(AdvanceModes(players, now, ref scoreChanged));
@@ -121,7 +123,7 @@ public sealed partial class RuleEngineService(
                 owed.AddRange(Restate());
             }
 
-            Judge(players, now);
+            owed.AddRange(Judge(players, now));
             return (Stamp(generation, owed), scoreChanged);
         }
         finally
@@ -180,24 +182,61 @@ public sealed partial class RuleEngineService(
         clockVerdicts.Reset();
     }
 
-    /// <summary>The goal a side sets a carried target down in, by rule.</summary>
+    /// <summary>
+    /// The slot an objective notice names: the one asked for while that player is
+    /// still in the round, otherwise the lowest seated player, people before bots.
+    /// </summary>
+    /// <remarks>
+    /// A reader drops a <c>04 &lt;kind&gt; &lt;slot&gt;</c> whose slot has no player
+    /// entry (<c>P2P_HandleOpcode04Record</c>, ELF <c>0x753938</c>), so a notice that
+    /// names nobody — Race's extra time, which the client's own host sends with slot
+    /// 0 — still has to carry a seated slot.
+    /// </remarks>
+    /// <param name="players">The round's players.</param>
+    /// <param name="preferred">The player the notice is about, when it has one.</param>
+    /// <returns>The slot, or <c>null</c> when the round has nobody.</returns>
+    private static byte? NoticeSlot(IReadOnlyList<RuleParticipant> players, byte? preferred = null) =>
+        preferred is { } wanted && players.Any(player => player.Slot == wanted)
+            ? wanted
+            : players.OrderBy(player => player.IsBot).ThenBy(player => player.Slot).Select(player => (byte?)player.Slot).FirstOrDefault();
+
+    /// <summary>An objective notice: <c>04 &lt;kind&gt; &lt;slot&gt;</c> on the operations stream.</summary>
+    /// <param name="kind">The notice's kind.</param>
+    /// <param name="slot">The seated slot it names.</param>
+    /// <returns>The record.</returns>
+    private static RuleRecord Notice(byte kind, byte slot) =>
+        new(RuleRecordStream.Operations, 0, RuleRecordBodiesUtils.ObjectiveFeed(kind, slot));
+
+    /// <summary>
+    /// The goal in reach of a carrier, by rule. Bomb's areas count only for this
+    /// host's bots: a player plants by setting the bomb down as a device
+    /// (<see cref="NoteBombSetDownAsync"/>), which a bot cannot write.
+    /// </summary>
+    /// <param name="carrier">The carrier, with a side and a position.</param>
+    /// <returns>The goal, or <c>null</c> when none is in reach.</returns>
+    private RuleStagePoint? GoalOf(RuleParticipant carrier) =>
+        carrier is { Team: { } team, Position: { } at } && (rule != MatchRuleUtils.Bomb || carrier.IsBot)
+            ? GoalsOf(team).Cast<RuleStagePoint?>().FirstOrDefault(goal => RuleObjectiveUtils.IsAt(at, goal!.Value))
+            : null;
+
+    /// <summary>The goals a side sets a carried target down in, by rule.</summary>
     /// <param name="team">The carrier's side.</param>
-    /// <returns>The goal, or <c>null</c> when this side has none in this rule.</returns>
-    private RuleStagePoint? GoalOf(short team)
+    /// <returns>The goals, empty when this side has none in this rule.</returns>
+    private RuleStagePoint[] GoalsOf(short team)
     {
         if (points is not { } stage)
         {
-            return null;
+            return [];
         }
 
         var attacker = RuleObjectiveUtils.AttackerOf(roundInGame);
         return rule switch
         {
-            MatchRuleUtils.Capture or MatchRuleUtils.Interval => RuleObjectiveUtils.CaptureGoalOf(stage, team, roundInGame),
-            MatchRuleUtils.Rescue when team == attacker => stage.RescueGoal,
-            MatchRuleUtils.TeamSneaking when team == attacker => stage.TeamSneakingGoal,
-            MatchRuleUtils.Bomb when team == attacker => stage.BombSite,
-            _ => null,
+            MatchRuleUtils.Capture or MatchRuleUtils.Interval => [RuleObjectiveUtils.CaptureGoalOf(stage, team, roundInGame)],
+            MatchRuleUtils.Rescue when team == attacker => [stage.RescueGoal],
+            MatchRuleUtils.TeamSneaking when team == attacker => [stage.TeamSneakingGoal],
+            MatchRuleUtils.Bomb when team == attacker => stage.BombAreas,
+            _ => [],
         };
     }
 

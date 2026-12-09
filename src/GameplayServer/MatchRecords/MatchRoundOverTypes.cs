@@ -5,7 +5,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </summary>
 /// <remarks>
 /// The image's <c>P2P_PublishOpcode0E</c> passes one of these literals; there is
-/// no <c>3</c> in its callers. The code is rule-specific, so it is selected by
+/// no <c>3</c> in its callers. The HUD's banner for <c>3</c>
+/// (<c>HudNotice_ShowRoundOverReason</c>, <c>0xB9C1C0</c>) is "main base destroyed",
+/// a line no shipped rule reaches. The code is rule-specific, so it is selected by
 /// <see cref="MatchRoundOverBodiesUtils.VerdictFor"/> rather than written at a
 /// call site.
 /// </remarks>

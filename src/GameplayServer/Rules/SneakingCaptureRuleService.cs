@@ -24,9 +24,13 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// is these timers at sixty.
 /// </para>
 /// <para>
-/// **[U]** <c>-recovery</c>, <c>-timePenalty</c> and <c>-respPenalty</c>: every stage
-/// sets the first and last to zero, and where the image applies the penalty is not
-/// read; it is not applied here.
+/// <b>Killing a player who does not hold the frog helps that player.</b> The rule's
+/// panel says so in all five languages ("defeating any Player other than the one with
+/// the target will reduce time on the defeated opponent's counter"), and the host's
+/// two defeat handlers (<c>0x76E9D0</c>, <c>0x76EB40</c>) take <c>-timePenalty</c>
+/// (2 s on every stage) off the victim's timer when the victim is not the carrier,
+/// never below one second. **[U]** <c>-recovery</c> and <c>-respPenalty</c>: every
+/// stage sets both to zero.
 /// </para>
 /// </remarks>
 /// <param name="logger">Logger of this service.</param>
@@ -43,6 +47,12 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
 
     /// <summary>Milliseconds a player loses on taking the frog: the stages' <c>-getReduce 3</c>.</summary>
     public const int TakeReduceMilliseconds = 3_000;
+
+    /// <summary>Milliseconds a player without the frog loses on being defeated: the stages' <c>-timePenalty 2</c>.</summary>
+    public const int DefeatPenaltyMilliseconds = 2_000;
+
+    /// <summary>The least a defeat leaves on a timer: the handlers stop at 3000 ticks, one second.</summary>
+    public const int DefeatPenaltyFloorMilliseconds = 1_000;
 
     private readonly Lock gate = new();
     private readonly int[] timers = new int[SlotCount];
@@ -123,6 +133,29 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
             }
 
             return records;
+        }
+    }
+
+    /// <summary>
+    /// A player was defeated: a victim who does not hold the frog, killed by someone
+    /// who does not hold it either, loses <see cref="DefeatPenaltyMilliseconds"/>,
+    /// down to <see cref="DefeatPenaltyFloorMilliseconds"/>. The change is written on
+    /// the next beat.
+    /// </summary>
+    /// <param name="killer">The killer's slot.</param>
+    /// <param name="victim">The victim's slot.</param>
+    public void NoteDefeat(byte killer, byte victim)
+    {
+        lock (gate)
+        {
+            if (Winner is not null || victim >= SlotCount || killer == victim
+                || victim == lastCarrier || killer == lastCarrier
+                || timers[victim] <= DefeatPenaltyFloorMilliseconds)
+            {
+                return;
+            }
+
+            timers[victim] = Math.Max(DefeatPenaltyFloorMilliseconds, timers[victim] - DefeatPenaltyMilliseconds);
         }
     }
 
