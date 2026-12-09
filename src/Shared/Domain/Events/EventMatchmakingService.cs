@@ -81,9 +81,11 @@ public sealed partial class EventMatchmakingService(
     /// </summary>
     /// <param name="teamIdentifier">Team to reconcile.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <param name="queueTournament">Whether a Tournament team that entered alone is queued like a Survival one.</param>
     public async Task<MatchmakingResult> ReconcileAsync(
         int teamIdentifier,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool queueTournament = false)
     {
         if (teamIdentifier <= 0)
         {
@@ -97,12 +99,15 @@ public sealed partial class EventMatchmakingService(
             return new MatchmakingResult(MatchmakingStatus.Unchanged, 0, 0);
         }
 
-        if (team.MatchType != EventConstants.SurvivalSelector)
+        var queueable = team.MatchType == EventConstants.SurvivalSelector
+            || (queueTournament && team.MatchType == EventConstants.TournamentSelector);
+        if (!queueable)
         {
-            // This queue pairs Survival teams. A Tournament team is paired by its
-            // bracket's own draw, so queueing it here would hand it an opponent
-            // the draw never named — and neither is a team from any other lobby
-            // one of these matches.
+            // This queue pairs Survival teams, and the Tournament teams that
+            // entered alone and asked to be queued. A formed Tournament team is
+            // paired by its bracket's own draw, so queueing it here would hand it
+            // an opponent the draw never named — and neither is a team from any
+            // other lobby one of these matches.
             return new MatchmakingResult(MatchmakingStatus.Unchanged, 0, 0);
         }
 

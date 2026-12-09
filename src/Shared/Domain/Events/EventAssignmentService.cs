@@ -264,7 +264,7 @@ public sealed partial class EventAssignmentService(
             // bracket family rather than to this record, so only a Survival
             // assignment is a target at all.
             var teardownTarget = assignment is not null
-                && assignment.LobbySubtype == EventConstants.SurvivalSelector
+                && assignment.IsQueued
                     ? assignment
                     : null;
 

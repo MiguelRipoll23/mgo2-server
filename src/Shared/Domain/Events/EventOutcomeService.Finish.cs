@@ -75,7 +75,19 @@ public sealed partial class EventOutcomeService
             .FirstOrDefault();
         var runLength = options.Value.SurvivalRunLength;
         var isSurvival = loser?.MatchType == EventConstants.SurvivalSelector;
-        var winnerRunComplete = isSurvival && runLength > 0 && winnerStreak >= runLength;
+
+        // A Tournament match with no bracket behind it was queued like a Survival
+        // one and is a single match: its winner is the champion of it, so both
+        // teams are told they finished and both may enter again.
+        var isQueuedTournament = loser?.MatchType == EventConstants.TournamentSelector
+            && bracket is null;
+        if (isQueuedTournament)
+        {
+            winnerIsChampion = true;
+        }
+
+        var winnerRunComplete = (isSurvival && runLength > 0 && winnerStreak >= runLength)
+            || isQueuedTournament;
 
         var delivered = await outcomePushService.PushOutcomeAsync(
             new EventOutcomeNotice(
@@ -91,7 +103,7 @@ public sealed partial class EventOutcomeService
         // mode and for a streak too short to be news.
         await streakAnnouncementService.AnnounceAsync(winnerTeamIdentifier, cancellationToken);
 
-        if (isSurvival)
+        if (isSurvival || isQueuedTournament)
         {
             await matchmakingService.ContinueAfterOutcomeAsync(
                 winnerTeamIdentifier,
