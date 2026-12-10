@@ -36,11 +36,9 @@ container_names=(
     mgo2-survival
     mgo2-basic-training
     mgo2-combat-training
-    mgo2-survival-hosts
     mgo2-automatching
     mgo2-registration
     mgo2-tournament
-    mgo2-tournament-hosts
     mgo2-gameplay-1
     mgo2-tournament-host-1
     mgo2-http

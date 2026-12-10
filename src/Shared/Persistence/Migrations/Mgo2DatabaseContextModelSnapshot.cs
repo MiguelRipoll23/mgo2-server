@@ -2253,18 +2253,6 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         },
                         new
                         {
-                            Identifier = 5,
-                            GameIdentifier = 5,
-                            Name = "Survival Hosts"
-                        },
-                        new
-                        {
-                            Identifier = 6,
-                            GameIdentifier = 6,
-                            Name = "Tournament Hosts"
-                        },
-                        new
-                        {
                             Identifier = 7,
                             GameIdentifier = 7,
                             Name = "Basic Training"

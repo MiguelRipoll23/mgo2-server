@@ -46,11 +46,11 @@ spec:
         - name: GAMEPLAY_SERVER_FRIENDLY_FIRE
           value: 'true'
         - name: GAMEPLAY_SERVER_LOBBY_NAME
-          value: Survival Hosts
+          value: Survival
         # Names this host's room Survival instead of the default server-{port}.
         # The name is only a display name: the room is a host because its host
         # says it is dedicated and because it runs the mode of the lobby it
-        # publishes in, the Survival Hosts game type.
+        # publishes in, the Survival game type.
         - name: GAMEPLAY_SERVER_GAME_NAME
           value: Survival
         - name: GAMEPLAY_SERVER_ACCOUNT_NAME

@@ -3,8 +3,8 @@
 # Runs the whole deployment with the .NET SDK instead of containers.
 #
 # Runs the gate, the account server, one gameplay lobby per process (Free
-# Battle, Replays, Survival, Basic Training, Combat Training, Survival Hosts,
-# Tournament Hosts, Automatching, Registration, Tournament), a gameplay server,
+# Battle, Replays, Survival, Basic Training, Combat Training,
+# Automatching, Registration, Tournament), a gameplay server,
 # the HTTP API, the name server and the port-check responder: the same servers
 # compose.yaml starts, minus PostgreSQL.
 #
@@ -347,13 +347,11 @@ lobbies=(
     'Survival|SURVIVAL|5735'
     'Basic Training|BASIC TRAINING|5737'
     'Combat Training|COMBAT TRAINING|5738'
-    'Survival Hosts|SURVIVAL HOSTS|5739'
     'Automatching|AUTOMATCHING|5740'
     'Registration|TOURNAMENT REGISTRATION|5741'
     'Tournament|TOURNAMENT|5742'
     # 5744, not 5743: the HTTP server's internal gRPC endpoint has 5743
     # (INTERNAL_GRPC_PORT), and this runs on the same host.
-    'Tournament Hosts|TOURNAMENT HOSTS|5744'
 )
 
 for lobby in "${lobbies[@]}"; do

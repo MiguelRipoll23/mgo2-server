@@ -46,11 +46,11 @@ spec:
         - name: GAMEPLAY_SERVER_FRIENDLY_FIRE
           value: 'true'
         - name: GAMEPLAY_SERVER_LOBBY_NAME
-          value: Tournament Hosts
+          value: Tournament
         # Names this host's room Tournament instead of the default
         # server-{port}. The name is only a display name: the room is a host
         # because its host says it is dedicated and because it runs the mode of
-        # the lobby it publishes in, the Tournament Hosts game type. It is the
+        # the lobby it publishes in, the Tournament game type. It is the
         # mode, not the role: the room's own subtype is what makes it a host.
         - name: GAMEPLAY_SERVER_GAME_NAME
           value: Tournament
