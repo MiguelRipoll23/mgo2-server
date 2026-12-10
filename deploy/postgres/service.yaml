@@ -17,7 +17,7 @@ metadata:
     # that changes nothing but the Job's image would never run the Job. The
     # postgres pipeline moves this value with the Job's image, which is what
     # makes every new bundle an out-of-sync Application and so a sync.
-    mgo2.dev/migration-bundle: "04d1dc96ff856dc6ee585e43e946fcfc43c85b9d"
+    mgo2.dev/migration-bundle: "94dc9783bcab5d94e8f2d72df5900496531e1be3"
 spec:
   internalTrafficPolicy: Cluster
   ipFamilies:
