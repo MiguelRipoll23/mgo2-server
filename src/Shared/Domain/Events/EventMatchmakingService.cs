@@ -50,6 +50,7 @@ public readonly record struct MatchmakingResult(
 /// <param name="pushService">Service that tells the team its lifecycle state changed.</param>
 /// <param name="assignmentPushService">Service that announces a pairing to both teams.</param>
 /// <param name="botTeamService">Service that forms the bot team a lone team falls back to.</param>
+/// <param name="sweepSignal">Signal that wakes this process's sweeps when a team is queued or paired.</param>
 public sealed partial class EventMatchmakingService(
     EventMatchService matchService,
     EventTeamService teamService,
@@ -57,7 +58,8 @@ public sealed partial class EventMatchmakingService(
     EventAssignmentService assignmentService,
     EventTeamPushService pushService,
     EventAssignmentPushService assignmentPushService,
-    EventBotTeamService botTeamService)
+    EventBotTeamService botTeamService,
+    EventSweepSignalService sweepSignal)
 {
     private readonly Lock gate = new();
     private readonly Dictionary<(int Lobby, int MatchType), Queue<int>> waiting = [];
@@ -154,6 +156,10 @@ public sealed partial class EventMatchmakingService(
             enteredAt[teamIdentifier] = DateTimeOffset.UtcNow;
         }
 
+        // The pairing sweep may be asleep on its idle cadence; the team it now has
+        // to pair is what wakes it.
+        sweepSignal.Raise();
+
         // Entering is the whole of this call: the team is marked and told it is
         // waiting, and the opponent is found by the pairing sweep rather than
         // here. The push carries the entered state, which is the one state change
@@ -186,6 +192,21 @@ public sealed partial class EventMatchmakingService(
         }
 
         return new MatchmakingResult(MatchmakingStatus.Waiting, 0, 0);
+    }
+
+    /// <summary>
+    /// Whether a team of the lobby is waiting in, or being paired from, this
+    /// process's queue. Read from memory, so the pairing sweep can ask it every run
+    /// to decide whether to keep its fast cadence.
+    /// </summary>
+    /// <param name="lobbyIdentifier">Lobby whose field is asked about.</param>
+    public bool HasWaitingTeams(int lobbyIdentifier)
+    {
+        lock (gate)
+        {
+            return pairing.Count > 0
+                || waiting.Any(entry => entry.Key.Lobby == lobbyIdentifier && entry.Value.Count > 0);
+        }
     }
 
     /// <summary>Cancels a team's registration and safely returns it to the joinable state.</summary>

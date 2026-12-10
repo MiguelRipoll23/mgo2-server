@@ -37,10 +37,18 @@ namespace Mgo2Server.Shared.Utils;
 /// timing allows, or <see cref="NoBackoff"/> when no delay beyond the interval is
 /// safe.
 /// </param>
+/// <param name="idleInterval">
+/// Time between two runs while the worker has nothing in flight, or <c>null</c>
+/// for a worker that always runs on <paramref name="interval"/>. A worker given
+/// one runs on <paramref name="interval"/> only while it is awake: for one idle
+/// interval after a run calls <see cref="StayAwake"/> or anything calls
+/// <see cref="Wake"/>. Never shorter than the interval.
+/// </param>
 public abstract class PeriodicWorker(
     TimeSpan interval,
     ILogger logger,
-    TimeSpan? failureBackoffCeiling = null)
+    TimeSpan? failureBackoffCeiling = null,
+    TimeSpan? idleInterval = null)
 {
     /// <summary>Longest a worker waits between attempts unless it says otherwise.</summary>
     private static readonly TimeSpan DefaultBackoffCeiling = TimeSpan.FromMinutes(5);
@@ -61,6 +69,16 @@ public abstract class PeriodicWorker(
 
     /// <summary>Longest this worker waits between two attempts while it keeps failing.</summary>
     private readonly TimeSpan backoffCeiling = ResolveCeiling(failureBackoffCeiling, interval);
+
+    /// <summary>Cadence while asleep, never below the interval; <c>null</c> when the worker never sleeps.</summary>
+    private readonly TimeSpan? sleepingInterval =
+        idleInterval is { } idle ? (idle > interval ? idle : interval) : null;
+
+    /// <summary>Released by <see cref="Wake"/> to cut the wait that is running short.</summary>
+    private readonly SemaphoreSlim wakeSignal = new(0, 1);
+
+    /// <summary>Moment, in <see cref="Environment.TickCount64"/> milliseconds, the worker falls asleep.</summary>
+    private long awakeUntil;
 
     private CancellationTokenSource? cancellation;
     private Task? loop;
@@ -116,6 +134,44 @@ public abstract class PeriodicWorker(
     /// <param name="cancellationToken">Token that stops the run.</param>
     protected abstract Task RunOnceAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Keeps the worker on its interval for one more idle interval. A run calls it
+    /// when it saw work in flight, so the cadence stays fast for as long as there
+    /// is something to follow and falls back to the idle interval once there is not.
+    /// </summary>
+    protected void StayAwake()
+    {
+        if (sleepingInterval is { } idle)
+        {
+            Interlocked.Exchange(ref awakeUntil, Environment.TickCount64 + (long)idle.TotalMilliseconds);
+        }
+    }
+
+    /// <summary>
+    /// Runs the worker as soon as possible and keeps it awake. Something that
+    /// creates work for the worker calls it, so an idle worker answers the change
+    /// at once rather than at the end of its idle wait. A wake that arrives during
+    /// a run makes the next wait end immediately.
+    /// </summary>
+    public void Wake()
+    {
+        StayAwake();
+
+        if (wakeSignal.CurrentCount > 0)
+        {
+            return;
+        }
+
+        try
+        {
+            wakeSignal.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Another wake released it first, which wakes the worker just the same.
+        }
+    }
+
     private async Task RunAsync(CancellationToken cancellationToken)
     {
         var failures = 0;
@@ -169,7 +225,8 @@ public abstract class PeriodicWorker(
     {
         try
         {
-            await Task.Delay(ResolveWait(failures), cancellationToken);
+            // A wake ends the wait early; either way the next run follows.
+            await wakeSignal.WaitAsync(ResolveWait(failures), cancellationToken);
             return true;
         }
         catch (OperationCanceledException)
@@ -193,12 +250,18 @@ public abstract class PeriodicWorker(
     /// <param name="failures">Consecutive failures the run left behind.</param>
     protected virtual TimeSpan ResolveWait(int failures)
     {
-        var wait = failures == 0 ? interval : DelayAfterFailure(failures);
+        var wait = failures == 0 ? CurrentInterval() : DelayAfterFailure(failures);
 
         // Upward only, so the interval stays a floor: a worker that is keeping up
         // never runs more often than it was configured to.
         return wait + (wait * (Random.Shared.NextDouble() * JitterFraction));
     }
+
+    /// <summary>The interval while awake, the idle interval once the worker has fallen asleep.</summary>
+    private TimeSpan CurrentInterval() =>
+        sleepingInterval is { } idle && Environment.TickCount64 >= Interlocked.Read(ref awakeUntil)
+            ? idle
+            : interval;
 
     /// <summary>How long a worker waits after the given number of consecutive failures.</summary>
     /// <param name="failures">Consecutive failures the worker has had.</param>

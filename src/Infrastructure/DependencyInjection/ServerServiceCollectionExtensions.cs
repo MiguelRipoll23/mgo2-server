@@ -210,6 +210,9 @@ public static class ServerServiceCollectionExtensions
             options.MatchmakingSweepMilliseconds = configuration.ReadNumber(
                 "EVENT_MATCHMAKING_SWEEP_MILLISECONDS",
                 options.MatchmakingSweepMilliseconds);
+            options.IdleSweepMilliseconds = configuration.ReadNumber(
+                "EVENT_IDLE_SWEEP_MILLISECONDS",
+                options.IdleSweepMilliseconds);
             options.BotFallbackMilliseconds = configuration.ReadNumber(
                 "EVENT_BOT_FALLBACK_MILLISECONDS",
                 options.BotFallbackMilliseconds);
@@ -272,6 +275,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<EventInvitationService>();
         services.AddSingleton<EventSessionDirectoryService>();
         services.AddSingleton<EventMatchService>();
+        services.AddSingleton<EventSweepSignalService>();
         services.AddSingleton<EventMatchmakingService>();
         services.AddSingleton<EventAssignmentService>();
         services.AddSingleton<EventAssignmentPushService>();

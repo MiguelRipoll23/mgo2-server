@@ -16,19 +16,31 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// at the exact moment it was needed, and a match nobody is left to decide stays
 /// unplayed.
 /// </para>
+/// <para>
+/// The fast cadence is kept only while the lobby has a live match or the draw has
+/// just paired fixtures. Otherwise the sweep runs every
+/// <see cref="EventOptions.IdleSweepMilliseconds"/>, and a match created in this
+/// process wakes it through <see cref="EventSweepSignalService"/>.
+/// </para>
 /// </summary>
 /// <param name="matchService">Service that lists the lobby's live matches.</param>
 /// <param name="outcomeService">Service that decides, completes and reports a match.</param>
 /// <param name="tournamentMatchService">Service that pairs a bracket's ready fixtures.</param>
+/// <param name="sweepSignal">Signal that wakes the sweep when a match is created.</param>
 /// <param name="options">Event configuration, which sets the tick interval and the sweep.</param>
 /// <param name="logger">Logger of the worker.</param>
 public sealed class EventOutcomeTickerService(
     EventMatchService matchService,
     EventOutcomeService outcomeService,
     TournamentMatchService tournamentMatchService,
+    EventSweepSignalService sweepSignal,
     IOptions<EventOptions> options,
     ILogger<EventOutcomeTickerService> logger)
-    : PeriodicWorker(Interval(options), logger, FailureBackoffCeiling)
+    : PeriodicWorker(
+        Interval(options),
+        logger,
+        FailureBackoffCeiling,
+        TimeSpan.FromMilliseconds(options.Value.IdleSweepMilliseconds))
 {
     /// <summary>
     /// Longest a failing sweep waits before trying again. Short, because a match
@@ -58,6 +70,7 @@ public sealed class EventOutcomeTickerService(
         }
 
         this.lobbyIdentifier = lobbyIdentifier;
+        sweepSignal.Subscribe(Wake);
         Start();
     }
 
@@ -80,7 +93,16 @@ public sealed class EventOutcomeTickerService(
             logger.LogInformation("Tournament draw paired {PairedCount} fixtures", paired);
         }
 
-        foreach (var match in await matchService.FindActiveByLobbyAsync(lobbyIdentifier, cancellationToken))
+        var active = await matchService.FindActiveByLobbyAsync(lobbyIdentifier, cancellationToken);
+
+        // A live match is one whose reports this sweep has to answer within the
+        // grace, and a fresh draw may have opened a round the next run decides.
+        if (paired > 0 || active.Count > 0)
+        {
+            StayAwake();
+        }
+
+        foreach (var match in active)
         {
             if (match.State != EventConstants.MatchAssignedState)
             {

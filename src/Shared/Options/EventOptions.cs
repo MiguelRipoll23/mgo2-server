@@ -121,6 +121,18 @@ public sealed class EventOptions
     public int MatchmakingSweepMilliseconds { get; set; } = 1_000;
 
     /// <summary>
+    /// How often the event sweeps run while they have nothing in flight: no team
+    /// waiting in the field and no live match in the lobby. They go back to
+    /// <see cref="MatchmakingSweepMilliseconds"/> and
+    /// <see cref="OutcomeSweepMilliseconds"/> as soon as a team enters or a match
+    /// is created in this process, and stay there while work is in flight. The
+    /// idle run is what still picks up work another process created, such as a
+    /// Tournament fixture paired by another lobby's draw, so this is the longest
+    /// that work can wait to be noticed.
+    /// </summary>
+    public int IdleSweepMilliseconds { get; set; } = 15_000;
+
+    /// <summary>
     /// How long a Survival team waits alone for a human opponent, counted from
     /// its entry, before it is paired with a bot team instead.
     /// </summary>

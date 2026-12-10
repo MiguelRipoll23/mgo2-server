@@ -24,19 +24,33 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// the host back to the next pair instead of holding it forever. The pool is
 /// then read fresh, so a released room is available on the same run.
 /// </para>
+/// <para>
+/// Both steps start from the lobby's live matches, so the run reads them once
+/// and stops there when there are none: an idle lobby costs one read per
+/// <see cref="EventOptions.IdleSweepMilliseconds"/>, and a match created in this
+/// process wakes the sweep through <see cref="EventSweepSignalService"/>.
+/// </para>
 /// </summary>
 /// <param name="assignmentService">Service that assigns and publishes a match.</param>
 /// <param name="matchmakingService">Service that gives up an abandoned match.</param>
+/// <param name="matchService">Service that lists the lobby's live matches.</param>
 /// <param name="scheduleService">Service that keeps a Tournament event open.</param>
+/// <param name="sweepSignal">Signal that wakes the sweep when a match is created.</param>
 /// <param name="options">Event configuration, which sets the tick interval.</param>
 /// <param name="logger">Logger of the worker.</param>
 public sealed class EventAssignmentTickerService(
     EventAssignmentService assignmentService,
     EventMatchmakingService matchmakingService,
+    EventMatchService matchService,
     EventScheduleService scheduleService,
+    EventSweepSignalService sweepSignal,
     IOptions<EventOptions> options,
     ILogger<EventAssignmentTickerService> logger)
-    : PeriodicWorker(Interval(options), logger, FailureBackoffCeiling)
+    : PeriodicWorker(
+        Interval(options),
+        logger,
+        FailureBackoffCeiling,
+        TimeSpan.FromMilliseconds(options.Value.IdleSweepMilliseconds))
 {
     /// <summary>
     /// Longest a failing sweep waits before trying again. Short, because two
@@ -64,6 +78,7 @@ public sealed class EventAssignmentTickerService(
 
         this.lobbyIdentifier = lobbyIdentifier;
         this.lobbySubtype = lobbySubtype;
+        sweepSignal.Subscribe(Wake);
         Start();
     }
 
@@ -84,6 +99,15 @@ public sealed class EventAssignmentTickerService(
                 EventConstants.TournamentRegistrationSelector,
                 cancellationToken);
         }
+
+        // Abandoned and waiting matches are both live matches of the lobby, so a
+        // lobby with none has nothing below to do.
+        if ((await matchService.FindActiveByLobbyAsync(lobbyIdentifier, cancellationToken)).Count == 0)
+        {
+            return;
+        }
+
+        StayAwake();
 
         var joinWindow = TimeSpan.FromMilliseconds(options.Value.RoomJoinWindowMilliseconds);
         foreach (var match in await assignmentService.FindAbandonedAsync(lobbyIdentifier, joinWindow, cancellationToken))

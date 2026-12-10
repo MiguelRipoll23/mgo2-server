@@ -17,6 +17,16 @@ public sealed partial class BotPopulationService
     private string? storedSeatsSignature;
 
     /// <summary>
+    /// Whether the room holds no bot and an empty seat list has already been
+    /// stored for it, which is what lets an empty room's pass skip the database:
+    /// a process that has just started has stored nothing yet, so its first pass
+    /// still clears the seats a previous one left.
+    /// </summary>
+    /// <param name="matchIdentifier">Room the seats belong to.</param>
+    private bool AreSeatsSettledEmpty(int matchIdentifier) =>
+        Bots.Count == 0 && storedSeatsSignature == SeatsSignature(matchIdentifier, []);
+
+    /// <summary>
     /// Writes the room's bot seats when they differ from what was last written.
     /// </summary>
     /// <remarks>
@@ -44,8 +54,7 @@ public sealed partial class BotPopulationService
                 bot.Team))
             .Where(seat => seat.CharacterIdentifier > 0)
             .ToList();
-        var signature = $"{matchIdentifier}:" +
-            string.Join(',', seats.Select(seat => $"{seat.CharacterIdentifier}={seat.Team}"));
+        var signature = SeatsSignature(matchIdentifier, seats);
         if (signature == storedSeatsSignature)
         {
             return;
@@ -64,4 +73,11 @@ public sealed partial class BotPopulationService
                 matchIdentifier);
         }
     }
+
+    /// <summary>Names a room's seats as one string, so two seat lists compare by value.</summary>
+    /// <param name="matchIdentifier">Room the seats belong to.</param>
+    /// <param name="seats">Seats, in slot order.</param>
+    private static string SeatsSignature(int matchIdentifier, IEnumerable<GameBotSeat> seats) =>
+        $"{matchIdentifier}:" +
+        string.Join(',', seats.Select(seat => $"{seat.CharacterIdentifier}={seat.Team}"));
 }
