@@ -72,6 +72,14 @@ public sealed partial class LobbyService(
     private DateTimeOffset cacheReadAt = DateTimeOffset.MinValue;
 
     /// <summary>
+    /// How long a lobby list read is served before it is read again. Short,
+    /// because the list is read only when a client asks for it, so an idle gate
+    /// reads nothing whatever this is, and a lobby that stops or starts should
+    /// reach the next client within a minute rather than within an hour.
+    /// </summary>
+    private static readonly TimeSpan CacheLife = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// Returns the lobbies as of the last read, without reading them. For a caller
     /// that wants a list it can afford to be late — a label, a fallback — rather
     /// than the list a client is waiting for.
@@ -168,13 +176,10 @@ public sealed partial class LobbyService(
     }
 
     /// <summary>
-    /// Whether the list that is held is still within its life. That life is the
-    /// heartbeat interval, which is the rate at which the rows themselves can
-    /// change: a gameplay lobby that stopped is not dropped until its heartbeat ages
-    /// out, and a list read between two heartbeats finds the same rows.
+    /// Whether the list that is held is still within its <see cref="CacheLife"/>.
     /// </summary>
     private bool IsFresh() =>
-        DateTimeOffset.UtcNow - cacheReadAt < TimeSpan.FromSeconds(options.LobbyHeartbeatIntervalSeconds);
+        DateTimeOffset.UtcNow - cacheReadAt < CacheLife;
 
     /// <summary>
     /// Lists every lobby that is still being served, ordered by identifier. This

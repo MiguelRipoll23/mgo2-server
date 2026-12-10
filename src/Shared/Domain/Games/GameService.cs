@@ -269,26 +269,4 @@ public sealed partial class GameService(
             .Select(lobby => new LobbySummary(lobby.Identifier, lobby.SubtypeIdentifier, lobby.Name))
             .FirstOrDefaultAsync(cancellationToken);
     }
-
-    /// <summary>Returns the room a character is currently in, whichever slot it occupies.</summary>
-    /// <param name="characterIdentifier">Identifier of the character.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    public async Task<Game?> GameContainingAsync(int characterIdentifier, CancellationToken cancellationToken = default)
-    {
-        if (characterIdentifier <= 0)
-        {
-            return null;
-        }
-
-        await using var context = await CreateContextAsync(cancellationToken);
-        return await context.GamePlayers
-            .AsNoTracking()
-            .Where(player => player.CharacterIdentifier == characterIdentifier && !player.IsBot)
-            .Join(
-                context.Games,
-                player => player.GameIdentifier,
-                game => game.Identifier,
-                (_, game) => game)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
 }

@@ -194,8 +194,9 @@ public sealed class GameLobbyServerRunner(
         // let the players in this lobby leave on their own. It is the long wait of
         // the four: a player can sit in a lobby for hours, and a rollout that ended
         // this instance on the spot would drop every one of them mid-room. The
-        // workers stay up for the duration, so the lobby still answers with the
-        // population it has while it waits to be replaced.
+        // workers other than the lobby heartbeat stay up for the duration, so the
+        // lobby still answers with the population it has while it waits to be
+        // replaced.
         //
         // The notice is written before that wait and not after it: the players the
         // drain is holding are the players it is for, and it is what tells one of
@@ -205,6 +206,14 @@ public sealed class GameLobbyServerRunner(
         // is abandoned on the way out is a rollout nobody was warned about.
         var rolloutNotice = serviceProvider.GetRequiredService<RolloutNoticeService>();
         await rolloutNotice.AnnounceAsync();
+
+        // A lobby whose listener is closed cannot be joined, so it comes off the
+        // lists now rather than when its heartbeat ages out — up to two hours later,
+        // for the whole of a drain that can itself last hours.
+        if (heartbeat is not null)
+        {
+            await heartbeat.RetireAsync();
+        }
 
         await server.WaitForConnectionsToLeaveAsync();
         server.CloseConnections();
@@ -224,7 +233,7 @@ public sealed class GameLobbyServerRunner(
 
         if (heartbeat is not null)
         {
-            await heartbeat.StopAsync();
+            await heartbeat.RetireAsync();
             heartbeat = null;
         }
 

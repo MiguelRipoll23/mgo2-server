@@ -66,6 +66,7 @@ public sealed partial class LobbyService
         registered.UpdatedAt = now;
 
         await context.SaveChangesAsync(cancellationToken);
+        lastOwnStamp = now;
 
         return ToResponse(registered, null);
     }
@@ -127,6 +128,9 @@ public sealed partial class LobbyService
         return ToResponse(registered, null);
     }
 
+    /// <summary>The last heartbeat stamp this process wrote to its own lobby row.</summary>
+    private DateTimeOffset? lastOwnStamp;
+
     /// <summary>Refreshes the heartbeat of a lobby, which keeps it served.</summary>
     /// <param name="lobbyIdentifier">Identifier of the lobby.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -140,6 +144,50 @@ public sealed partial class LobbyService
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(lobby => lobby.UpdatedAt, now),
                 cancellationToken);
+        lastOwnStamp = now;
+    }
+
+    /// <summary>
+    /// Takes a gameplay lobby off every list as its process shuts down, instead of
+    /// leaving it listed until its heartbeat ages out of the stale window.
+    /// <para>
+    /// <b>Only while the row is still this process's.</b> A rolling update starts
+    /// the replacement before it stops this one, and the replacement registers the
+    /// same row (it is keyed by port) with a newer stamp. The update therefore
+    /// matches only a row whose stamp is no newer than the last one this process
+    /// wrote, so a stopping pod never hides the pod that replaced it.
+    /// </para>
+    /// <para>
+    /// The row is aged rather than deleted: the daily cleanup removes it, with its
+    /// rooms, if nothing registers the port again before then.
+    /// </para>
+    /// </summary>
+    /// <param name="lobbyIdentifier">Identifier of the lobby this process hosts.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether the lobby was taken off the lists.</returns>
+    public async Task<bool> RetireGameLobbyAsync(int lobbyIdentifier, CancellationToken cancellationToken = default)
+    {
+        if (lastOwnStamp is not { } stamp)
+        {
+            return false;
+        }
+
+        // The column keeps microseconds and the clock carries ticks, so the stored
+        // stamp can read as a hair earlier than the one held; the millisecond of
+        // slack covers that and is far shorter than any replacement's startup.
+        var ownedUntil = stamp.AddMilliseconds(1);
+
+        await using var context = await CreateContextAsync(cancellationToken);
+        var retired = await context.Lobbies
+            .Where(lobby =>
+                lobby.Identifier == lobbyIdentifier &&
+                lobby.Type == LobbyType.Game &&
+                lobby.UpdatedAt <= ownedUntil)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(lobby => lobby.UpdatedAt, DateTimeOffset.UnixEpoch),
+                cancellationToken);
+
+        return retired > 0;
     }
 
     /// <summary>
