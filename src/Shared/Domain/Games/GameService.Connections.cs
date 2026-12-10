@@ -74,6 +74,8 @@ public sealed partial class GameService
             return false;
         }
 
+        await LeaveUnpublishedRoomsAsync(characterIdentifier, gameIdentifier, cancellationToken);
+
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.Database.ExecuteSqlAsync(
             $"""

@@ -1,3 +1,4 @@
+using Mgo2Server.Shared.Domain.Games;
 using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,10 @@ namespace Mgo2Server.Shared.Domain.Presence;
 /// </para>
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
-public sealed class CharacterPresenceService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
+/// <param name="gameService">Service that owns the rooms, asked which room each character is in.</param>
+public sealed class CharacterPresenceService(
+    IDbContextFactory<Mgo2DatabaseContext> contextFactory,
+    GameService gameService)
 {
     /// <summary>
     /// How long a row may go untouched before it is taken for stale, and the only
@@ -327,21 +331,9 @@ public sealed class CharacterPresenceService(IDbContextFactory<Mgo2DatabaseConte
                 })
             .ToListAsync(cancellationToken);
 
-        var rooms = await context.GamePlayers
-            .AsNoTracking()
-            .Where(player => identifiers.Contains(player.CharacterIdentifier) && !player.IsBot)
-            .Join(
-                context.Games,
-                player => player.GameIdentifier,
-                game => game.Identifier,
-                (player, game) => new
-                {
-                    player.CharacterIdentifier,
-                    game.Identifier,
-                    game.Name,
-                    game.LobbyIdentifier,
-                })
-            .ToListAsync(cancellationToken);
+        // The rooms are the game service's, and so is the window a room is listed
+        // within: a player whose host died is not shown in a room nobody can see.
+        var rooms = await gameService.FindRoomsOfAsync(identifiers, cancellationToken);
 
         var locations = new Dictionary<int, CharacterLocation>();
         foreach (var presence in presences)
@@ -355,14 +347,14 @@ public sealed class CharacterPresenceService(IDbContextFactory<Mgo2DatabaseConte
                 .Where(candidate =>
                     candidate.CharacterIdentifier == presence.CharacterIdentifier &&
                     candidate.LobbyIdentifier == presence.LobbyIdentifier)
-                .OrderBy(candidate => candidate.Identifier)
+                .OrderBy(candidate => candidate.GameIdentifier)
                 .FirstOrDefault();
 
             locations[presence.CharacterIdentifier] = new CharacterLocation(
                 presence.LobbyIdentifier,
                 presence.Name,
                 presence.SubtypeIdentifier,
-                room?.Identifier ?? 0,
+                room?.GameIdentifier ?? 0,
                 room?.Name ?? string.Empty);
         }
 

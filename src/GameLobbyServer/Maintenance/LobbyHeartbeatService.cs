@@ -31,6 +31,7 @@ public sealed class LobbyHeartbeatService(
         PeriodicWorker.NoBackoff)
 {
     private int lobbyIdentifier;
+    private bool retired;
 
     /// <summary>Starts the heartbeat for the lobby this instance registered.</summary>
     /// <param name="lobbyIdentifier">Identifier of the registered lobby.</param>
@@ -50,4 +51,41 @@ public sealed class LobbyHeartbeatService(
 
         await lobbyService.HeartbeatAsync(lobbyIdentifier, cancellationToken);
     }
+
+    /// <summary>
+    /// Stops the heartbeat and takes the lobby off every list, for a process that
+    /// is shutting down. A failure is logged rather than raised: the lobby then
+    /// leaves the lists when its heartbeat ages out, as it did before.
+    /// </summary>
+    public async Task RetireAsync()
+    {
+        await StopAsync();
+
+        if (lobbyIdentifier <= 0 || retired)
+        {
+            return;
+        }
+
+        retired = true;
+
+        // Bounded, because nothing must hold a shutdown on a database that is away.
+        using var timeout = new CancellationTokenSource(RetireTimeout);
+        try
+        {
+            if (await lobbyService.RetireGameLobbyAsync(lobbyIdentifier, timeout.Token))
+            {
+                logger.LogInformation("Lobby {LobbyIdentifier} taken off the lobby lists", lobbyIdentifier);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Lobby {LobbyIdentifier} could not be taken off the lobby lists; it leaves them when its heartbeat ages out",
+                lobbyIdentifier);
+        }
+    }
+
+    /// <summary>Longest a shutdown waits for the lobby row to be retired.</summary>
+    private static readonly TimeSpan RetireTimeout = TimeSpan.FromSeconds(5);
 }

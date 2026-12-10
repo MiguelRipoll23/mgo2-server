@@ -48,16 +48,29 @@ window, whatever the cleanup has not yet got round to *removing*.
 | Gate lobby list (request `0x2005`, entries `0x2003`), player counts included | a gameplay lobby's `updated_at` is inside `LobbyStaleSeconds` (2 h) | `LobbyService.ReadLobbiesAsync`, `GetLobbiesAsync` |
 | Lobby a dedicated host publishes its match in | the same window | `LobbyService.FindActiveGameLobbiesAsync` (`MatchService`) |
 | Room browser (request `0x4300`, entries `0x4302`), automatch lookups | `games.updated_at` is inside `GameStaleSeconds` (60 s) | `GameService.FindByLobbyAsync` |
-| Friend, search and clan rosters (location block) | `character_presence.last_seen` is inside `CharacterPresenceService.StaleAfter` (1 min) | `CharacterPresenceService.FindLocationsAsync` |
+| Friend, search and clan rosters (location block) | `character_presence.last_seen` is inside `CharacterPresenceService.StaleAfter` (1 min); the room shown with it, `games.updated_at` inside `GameStaleSeconds` | `CharacterPresenceService.FindLocationsAsync`, `GameService.FindRoomsOfAsync` |
+| The room a character is in (failed-join cleanup, host rating) | `games.updated_at` is inside `GameStaleSeconds` | `GameService.GameContainingAsync` |
 
 The gate and the account server are the exception in the other direction: they
 are permanent endpoints, carry no heartbeat of their own, and are always listed.
 
 The gate's entry is the one that is not simply a query: it serves the list from an
-in-memory cache for `LobbyHeartbeatIntervalSeconds` (an hour) and answers a failed
-read with the list it still holds, so what a client is shown can be up to that much
-older than the window by itself implies. Every other read above goes to the
-database each time.
+in-memory cache for a minute and answers a failed read with the list it still
+holds. The list is read only when a client asks for it, so an idle gate reads
+nothing. Every other read above goes to the database each time.
+
+Two writes keep the rows the windows filter from lingering where it matters:
+
+- **A lobby that shuts down retires its own row.** When its listener closes, the
+  lobby process stops its heartbeat and ages its row out of the window
+  (`LobbyService.RetireGameLobbyAsync`), so it leaves the gate's list within the
+  cache's minute instead of up to two hours later. It does so only while the row
+  still carries the last stamp it wrote itself, so a stopping pod never hides the
+  replacement a rolling update has already registered on the same port.
+- **A player joining a room leaves the rosters of rooms that are no longer
+  published** (`GameService.AddPlayerAsync`), crediting the training time each
+  one held, so a leftover row from a room whose host died cannot make them a
+  member of two rooms until midnight.
 
 ## Workers that write to the database
 
@@ -131,7 +144,7 @@ run within the same day on a 5 min-to-1 h ladder instead of waiting a whole one.
 | Worker | Interval | Default | Work against the database |
 | --- | --- | --- | --- |
 | `BotPopulationService` | `BotOptions.PopulationIntervalSeconds` | 5 s | Reads the room's teams and event lineup, and rewrites the bot seats when they changed. A Fill room with no player in it or on the way, no bot seated and an empty seat list already stored ends the pass before the database. |
-| `MatchService` | `ServerOptions.MatchHeartbeatIntervalSeconds` | 1800 s | Ensures the host's account row exists, finds or creates its `games` row plus the host's `game_players` row, then `UPDATE`s `games.updated_at`. |
+| `MatchService` | `ServerOptions.MatchHeartbeatIntervalSeconds` | 30 s (half of `GameStaleSeconds`) | Ensures the host's account row exists, finds or creates its `games` row plus the host's `game_players` row, then `UPDATE`s `games.updated_at`. |
 
 `MatchService` refuses to back off, for the same reason as the lobby heartbeat:
 the row it stamps leaves the window it is listed within on the same order as the
@@ -145,7 +158,7 @@ process that may still be starting.
 Listed so they are not mistaken for database load when reading thread or CPU
 profiles:
 
-- `PeerSessionService` — a 15 s timer that reaps idle UDP sessions, in memory.
+- `PeerSessionService` — a 5 s timer that reaps UDP sessions idle for 30 s, in memory.
 - `DiscordGatewayClientService` / `DiscordStartupService` — the HTTP server's
   hosted services. The gateway heartbeat is driven by Discord's own
   `heartbeat_interval` from the Hello frame, not by a fixed period.
