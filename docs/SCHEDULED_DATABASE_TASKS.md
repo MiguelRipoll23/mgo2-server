@@ -171,6 +171,12 @@ profiles:
 
 These run once per process start and are easy to mistake for timers:
 
+- **Removing the Survival lobby's orphaned teams**
+  (`EventOrphanedTeamService.RemoveOrphanedSurvivalTeamsAsync`): teams of this
+  lobby with no connected member and no live match, which a crashed lobby never
+  got to remove on disconnect. It runs before the presence clear below, because
+  presence is what keeps a team whose members are still on the instance a rolling
+  update is replacing. Bot teams are left to their own idle sweep.
 - **Clearing this lobby's presence rows** (`ClearLobbyAsync`) and resetting its
   published population to zero, both before the listener opens. The comment
   above the latter explains why: a restart lands on the previous instance's row,
