@@ -88,6 +88,31 @@ public sealed class GameLobbyServerRunner(
             logger,
             cancellationToken);
 
+        // A Survival team is removed when its members disconnect, which a lobby
+        // that crashed never got to process, so its teams stay behind. They are
+        // cleared before this lobby's presence is: presence is what says a team's
+        // members are still connected — to the instance a rolling update is
+        // replacing, say — and a team any of them is connected to is kept.
+        if (lobby.SubtypeIdentifier == EventConstants.SurvivalSelector)
+        {
+            var orphanedTeamService = serviceProvider.GetRequiredService<EventOrphanedTeamService>();
+            await StartupUtils.BestEffortAsync(
+                "clear this lobby's orphaned Survival teams",
+                async token =>
+                {
+                    var removed = await orphanedTeamService.RemoveOrphanedSurvivalTeamsAsync(lobby.Identifier, token);
+                    if (removed > 0)
+                    {
+                        logger.LogWarning(
+                            "Removed {TeamCount} Survival teams left behind in lobby {LobbyIdentifier}",
+                            removed,
+                            lobby.Identifier);
+                    }
+                },
+                logger,
+                cancellationToken);
+        }
+
         // Nobody is connected to a process that has just started, so every
         // presence row naming this lobby is stale by definition: they are
         // cleared exactly, rather than left for the sweep to time out. A count

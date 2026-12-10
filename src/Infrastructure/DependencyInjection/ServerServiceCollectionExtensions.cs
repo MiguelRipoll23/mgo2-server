@@ -268,6 +268,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<EventInformationService>();
         services.AddSingleton<EventTeamService>();
         services.AddSingleton<EventBotTeamService>();
+        services.AddSingleton<EventOrphanedTeamService>();
         services.AddSingleton<EventTeamMemberService>();
         services.AddSingleton<EventHostRoomPoolService>();
         services.AddSingleton<EventTeamStateService>();
