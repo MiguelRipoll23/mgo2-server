@@ -131,12 +131,20 @@ public sealed partial class GameService
     /// rooms whose server died. Missing any one of them loses the interval for good,
     /// because the roster row's join time is the only record of it.
     /// </para>
+    /// <para>
+    /// <b>A credit ends when the room stopped being listed, not when it is read.</b>
+    /// A room whose host died is only deleted by the daily cleanup, so ending the
+    /// interval at <c>now()</c> would credit the hours the dead room sat in the
+    /// table. The end is therefore the room's last stamp plus the stale window:
+    /// for a live room that is later than now, so a player who leaves is credited
+    /// to the second, and for a dead room it is the moment the room left the list.
+    /// </para>
     /// </summary>
     /// <param name="context">Context holding the open transaction.</param>
     /// <param name="gameIdentifiers">Rooms whose rosters are credited.</param>
     /// <param name="characterIdentifier">Character to credit, or zero for everyone present.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    private static async Task CreditTrainingTimeAsync(
+    private async Task CreditTrainingTimeAsync(
         Mgo2DatabaseContext context,
         IReadOnlyCollection<int> gameIdentifiers,
         int characterIdentifier,
@@ -145,6 +153,7 @@ public sealed partial class GameService
         // One statement per room: the filter stays a plain integer parameter, which
         // keeps the statement free of a nullable parameter whose type the provider
         // would have to guess at.
+        var staleSeconds = options.GameStaleSeconds;
         foreach (var gameIdentifier in gameIdentifiers)
         {
             await context.Database.ExecuteSqlAsync(
@@ -165,7 +174,9 @@ public sealed partial class GameService
                  JOIN lobbies lobby ON lobby.id = room.lobby_id
                  CROSS JOIN LATERAL (
                      SELECT greatest(0,
-                         floor(extract(epoch from (now() - player.joined_at))))::bigint AS seconds
+                         floor(extract(epoch from (
+                             least(now(), room.updated_at + make_interval(secs => {staleSeconds}))
+                             - player.joined_at))))::bigint AS seconds
                  ) AS presence
                  WHERE lobby.subtype_id IN ({LobbySubtypeConstants.BasicTraining},
                          {LobbySubtypeConstants.CombatTraining})

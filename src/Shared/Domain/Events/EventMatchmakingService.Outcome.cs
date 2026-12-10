@@ -75,13 +75,20 @@ public sealed partial class EventMatchmakingService
             await teamStateService.SetAsync(teamIdentifier, EventTeamRegistrationUtils.EnteredState, cancellationToken);
         }
 
+        bool queued;
         lock (gate)
         {
-            if (!IsWaitingLocked(teamIdentifier))
+            queued = !IsWaitingLocked(teamIdentifier);
+            if (queued)
             {
                 EnqueueLocked(team.LobbyIdentifier, team.MatchType, teamIdentifier);
                 enteredAt[teamIdentifier] = DateTimeOffset.UtcNow;
             }
+        }
+
+        if (queued)
+        {
+            sweepSignal.Raise();
         }
     }
 

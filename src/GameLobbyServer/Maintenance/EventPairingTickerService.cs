@@ -19,15 +19,27 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// still alone after <see cref="EventOptions.BotFallbackMilliseconds"/> is paired
 /// with bots.
 /// </para>
+/// <para>
+/// The fast cadence is kept only while a team is waiting in the field. With the
+/// field empty the sweep runs every <see cref="EventOptions.IdleSweepMilliseconds"/>,
+/// which still removes the bot teams whose match is over, and a team entering
+/// wakes it through <see cref="EventSweepSignalService"/>.
+/// </para>
 /// </summary>
 /// <param name="matchmakingService">Service that owns the queue and the pairing.</param>
+/// <param name="sweepSignal">Signal that wakes the sweep when a team enters.</param>
 /// <param name="options">Event configuration, which sets the tick interval.</param>
 /// <param name="logger">Logger of the worker.</param>
 public sealed class EventPairingTickerService(
     EventMatchmakingService matchmakingService,
+    EventSweepSignalService sweepSignal,
     IOptions<EventOptions> options,
     ILogger<EventPairingTickerService> logger)
-    : PeriodicWorker(Interval(options), logger, FailureBackoffCeiling)
+    : PeriodicWorker(
+        Interval(options),
+        logger,
+        FailureBackoffCeiling,
+        TimeSpan.FromMilliseconds(options.Value.IdleSweepMilliseconds))
 {
     /// <summary>
     /// Longest a failing sweep waits before trying again. Short, because two
@@ -53,6 +65,7 @@ public sealed class EventPairingTickerService(
         }
 
         this.lobbyIdentifier = lobbyIdentifier;
+        sweepSignal.Subscribe(Wake);
         Start();
     }
 
@@ -78,6 +91,13 @@ public sealed class EventPairingTickerService(
                 match.FirstTeamIdentifier,
                 match.SecondTeamIdentifier,
                 match.Identifier);
+        }
+
+        // A team still waiting — for its phrase gap, an opponent or the bot
+        // fallback — is a deadline this sweep has to meet on its fast cadence.
+        if (matchmakingService.HasWaitingTeams(lobbyIdentifier))
+        {
+            StayAwake();
         }
     }
 

@@ -25,11 +25,13 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// <param name="bracketService">Service that owns the seeds and the bracket.</param>
 /// <param name="matchService">Service that persists the pairings.</param>
 /// <param name="scheduleService">Service that states each event's field size.</param>
+/// <param name="sweepSignal">Signal that wakes this process's sweeps when a fixture becomes a match.</param>
 public sealed class TournamentMatchService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     TournamentBracketService bracketService,
     EventMatchService matchService,
-    EventScheduleService scheduleService)
+    EventScheduleService scheduleService,
+    EventSweepSignalService sweepSignal)
     : DomainService(contextFactory)
 {
     /// <summary>Pairs every fixture the brackets of every field are ready to play.</summary>
@@ -41,6 +43,11 @@ public sealed class TournamentMatchService(
         foreach (var eventIdentifier in await ListFieldEventsAsync(cancellationToken))
         {
             paired += await PairEventAsync(eventIdentifier, cancellationToken);
+        }
+
+        if (paired > 0)
+        {
+            sweepSignal.Raise();
         }
 
         return paired;

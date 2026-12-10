@@ -74,6 +74,16 @@ this section runs nine times concurrently, once per lobby process.**
 | `CharacterPresenceTickerService` | `CharacterPresenceService.HeartbeatInterval` | 30 s | `UPDATE character_presence SET last_seen` for this lobby's connected characters; `INSERT`s any row that went missing. |
 | `CharacterPresenceCleanupService` | `DailyWorker.MidnightUtc` | 00:00 UTC | `DELETE`s every presence row whose `last_seen` is older than `StaleAfter` (60 s) **cluster-wide**. |
 | `AutomatchTickerService` | `AutomatchOptions.Tick` | 5 s | **None.** It drains an in-memory queue and pushes packets; the matchmaker holds no database rows. |
+| `EventPairingTickerService` (event lobbies only) | `MatchmakingSweepMilliseconds` while a team waits, else `IdleSweepMilliseconds` | 1 s / 15 s | Removes the bot teams whose match is over; pairs the in-memory queue into `event_matches`. Whether a team waits is read from memory, so an empty field costs the one bot-team read per idle run. |
+| `EventAssignmentTickerService` (event lobbies only) | `MatchmakingSweepMilliseconds` while the lobby has a live match, else `IdleSweepMilliseconds` | 1 s / 15 s | Keeps a Tournament event open, then reads the lobby's live matches once and stops there when there are none; otherwise releases abandoned rooms and assigns hosts. |
+| `EventOutcomeTickerService` (event lobbies only) | `OutcomeSweepMilliseconds` while the lobby has a live match or the draw just paired, else `IdleSweepMilliseconds` | 1 s / 15 s | Pairs every bracket's ready fixtures, then decides the live matches whose reports have settled. |
+
+The three event sweeps sleep on `IdleSweepMilliseconds` (`EVENT_IDLE_SWEEP_MILLISECONDS`)
+while they have nothing in flight, and `EventSweepSignalService` wakes them at once
+when this process queues a team or creates a match. Work another process creates —
+a Tournament fixture paired by another lobby's draw — waits at most one idle run to
+be noticed; from then on the sweep stays on its fast cadence for as long as it sees
+work, and for one idle interval after.
 
 The published population (`Lobby.PlayersCount`) is deliberately absent from that
 table: it is written when it *changes* — on a join, on a leave, and once after a
@@ -120,6 +130,7 @@ run within the same day on a 5 min-to-1 h ladder instead of waiting a whole one.
 
 | Worker | Interval | Default | Work against the database |
 | --- | --- | --- | --- |
+| `BotPopulationService` | `BotOptions.PopulationIntervalSeconds` | 5 s | Reads the room's teams and event lineup, and rewrites the bot seats when they changed. A Fill room with no player in it or on the way, no bot seated and an empty seat list already stored ends the pass before the database. |
 | `MatchService` | `ServerOptions.MatchHeartbeatIntervalSeconds` | 1800 s | Ensures the host's account row exists, finds or creates its `games` row plus the host's `game_players` row, then `UPDATE`s `games.updated_at`. |
 
 `MatchService` refuses to back off, for the same reason as the lobby heartbeat:
@@ -177,4 +188,6 @@ Two consequences of the design are worth holding in mind:
    process is compared against a cutoff taken by another, and process skew would
    otherwise evict connected players. The one exception is the training-time
    credit, whose SQL computes the interval with the database's `now()`, since it
-   is comparing two columns inside a single statement.
+   is comparing two columns inside a single statement. It ends the interval at
+   `least(now(), games.updated_at + GameStaleSeconds)`, so a room collected by the
+   midnight cleanup is credited up to when it left the list, not up to midnight.

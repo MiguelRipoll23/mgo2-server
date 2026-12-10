@@ -101,6 +101,13 @@ public sealed partial class EventMatchmakingService
             }
         }
 
+        // A new match is work for the host search and the outcome sweep, which
+        // may be asleep on their idle cadence.
+        if (matches.Count > 0)
+        {
+            sweepSignal.Raise();
+        }
+
         return matches;
     }
 

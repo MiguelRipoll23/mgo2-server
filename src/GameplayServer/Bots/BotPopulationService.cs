@@ -277,14 +277,23 @@ public sealed partial class BotPopulationService : PeriodicWorker
 
         var members = roster.Snapshot();
         var humans = members.Where(member => !member.IsBot).ToList();
+        var mode = BotOptionsUtils.PopulationMode(botOptions);
+        var incoming = IncomingPlayerCount(members);
+        var waitingForPlayer = mode == BotPopulationMode.Fill && humans.Count == 0 && incoming == 0;
+
+        // An empty fill room with no bot seated and none stored has nothing for
+        // this pass to read or write, so the pass ends before the database.
+        if (waitingForPlayer && AreSeatsSettledEmpty(matchIdentifier))
+        {
+            return;
+        }
+
         var teams = await gameService.GetPlayerTeamsAsync(matchIdentifier, cancellationToken);
         var humanSides = humans
             .Select(human => teams.TryGetValue(human.CharacterId, out var side) ? side : (short?)null)
             .Where(RoomSideUtils.IsSide)
             .Select(side => side!.Value)
             .ToList();
-
-        var mode = BotOptionsUtils.PopulationMode(botOptions);
 
         // An empty room is nobody's to fill, and it stops being empty at the profile:
         // the fill seats its bots as soon as a player is on the roster, before that
@@ -300,9 +309,6 @@ public sealed partial class BotPopulationService : PeriodicWorker
         // ran in that gap read an empty room, trimmed every bot the answer was about
         // to name and seated them again seconds later, after the client had been told
         // a room of one (live Survival join, 2026-12-03 16:12:56).
-        var incoming = IncomingPlayerCount(members);
-        var waitingForPlayer = mode == BotPopulationMode.Fill && humans.Count == 0 && incoming == 0;
-
         var lineup = await eventRooms.FindAsync(matchIdentifier, cancellationToken);
         var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming);
 
