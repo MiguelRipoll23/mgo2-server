@@ -61,6 +61,8 @@ x-database: &database
   depends_on:
     postgres:
       condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
   restart: unless-stopped
   volumes:
     - ./appsettings.json:/app/appsettings.json:ro
@@ -84,29 +86,35 @@ x-gameplay-server: &gameplay-server
   image: ${MGO2_IMAGE_PREFIX:-ghcr.io/miguelripoll23/mgo2-server/}mgo2-gameplay-server:${MGO2_IMAGE_TAG:-latest}
 
 services:
-  # The postgres container applies the schema migrations on startup, before it
-  # accepts connections, so every database-backed server starts against a schema
-  # that is already up to date. Its healthcheck fires only once PostgreSQL is
-  # accepting connections, which is after the migration bundle has run.
+  # The stock PostgreSQL image; it carries nothing of the project's.
   postgres:
-    image: ${MGO2_IMAGE_PREFIX:-ghcr.io/miguelripoll23/mgo2-server/}mgo2-postgres:${MGO2_IMAGE_TAG:-latest}
+    image: postgres:19
     container_name: mgo2-postgres
-    # The migration bundle in the entrypoint and the servers that share the
-    # database read this. PostgreSQL itself is not a .NET process, so it cannot
-    # read the mounted appsettings.json and this setting comes from here.
     environment:
-      DATABASE_CONNECTION_STRING: Host=postgres;Port=5432;Database=mgo2;Username=postgres
       POSTGRES_DB: mgo2
       POSTGRES_USER: postgres
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "/usr/local/bin/healthcheck-postgres.sh"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mgo2"]
       interval: 5s
       timeout: 5s
       retries: 20
     restart: unless-stopped
+
+  # Applies the schema migrations and exits. It is the only thing that changes
+  # the schema, and every database-backed server waits for it to succeed, so
+  # they start against a schema that is already up to date.
+  migrate:
+    image: ${MGO2_IMAGE_PREFIX:-ghcr.io/miguelripoll23/mgo2-server/}mgo2-migrate:${MGO2_IMAGE_TAG:-latest}
+    container_name: mgo2-migrate
+    environment:
+      DATABASE_CONNECTION_STRING: Host=postgres;Port=5432;Database=mgo2;Username=postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   # First connection point of the game: the lobby list and the news. It is a
   # permanent endpoint, so it needs no game type.

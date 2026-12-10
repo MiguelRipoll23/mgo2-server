@@ -34,12 +34,12 @@ x-gameplay-build: &gameplay-build
     ASSEMBLY: Mgo2Server.GameplayServer
 
 services:
-  postgres:
+  migrate:
     build:
       context: .
       dockerfile: docker/Dockerfile
-      target: postgres
-    image: mgo2-postgres:dev
+      target: migrate
+    image: mgo2-migrate:dev
 
   mgo2-gate:
     build:

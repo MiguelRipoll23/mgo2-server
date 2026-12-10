@@ -57,7 +57,7 @@ src/
 
 | Image                        | Project                              |
 | ---------------------------- | ------------------------------------ |
-| `mgo2-postgres`              | custom image; carries the migration bundle |
+| `mgo2-migrate`               | the migration bundle; the database is the stock `postgres` image |
 | `mgo2-gate-lobby-server`     | `src/GateLobbyServer`                |
 | `mgo2-account-lobby-server`  | `src/AccountLobbyServer`             |
 | `mgo2-game-lobby-server`     | `src/GameLobbyServer`                |

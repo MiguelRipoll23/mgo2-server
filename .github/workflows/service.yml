@@ -385,13 +385,14 @@ jobs:
           set -euo pipefail
           file="deploy/${MANIFESTS}/kustomization.yaml"
 
-          # The database runs on the node rather than in the cluster, so its pin
-          # is the image line of the host's compose file. The rule below is the
-          # same one for a different line: record the SHA, and never let an
-          # older run overwrite a newer pin.
+          # The database runs on the node rather than in the cluster, as the
+          # stock postgres image, so what the pipeline publishes for it is the
+          # migration image, and its pin is the image line of the migration Job.
+          # The rule below is the same one for a different line: record the SHA,
+          # and never let an older run overwrite a newer pin.
           if [ -f "deploy/${MANIFESTS}/compose.yaml" ]; then
             file="deploy/${MANIFESTS}/compose.yaml"
-            pinned="$(sed -n "s|^ *image: .*/${IMAGE}:\(.*\)$|\1|p" "$file" | head -n 1)"
+            pinned="$(sed -n "s|^ *image: .*/${IMAGE}:\(.*\)$|\1|p" "deploy/${MANIFESTS}/migrate-job.yaml" | head -n 1)"
           else
             pinned="$(sed -n 's/^ *newTag: *//p' "$file")"
           fi
@@ -405,15 +406,12 @@ jobs:
             exit 0
           fi
 
-          # A folder may carry a migration Job beside the compose file; it runs the
-          # same image, so it is pinned to the same commit and committed with it.
+          # The Job carries the pin. It is committed with the service annotation
+          # below, which is what makes Argo sync.
           job="deploy/${MANIFESTS}/migrate-job.yaml"
           if [ "${file##*/}" = "compose.yaml" ]; then
-            sed -i "s|^\( *image: .*/${IMAGE}:\).*$|\1${SHA}|" "$file"
-            if [ -f "$job" ]; then
-              sed -i "s|^\( *image: .*/${IMAGE}:\).*$|\1${SHA}|" "$job"
-              file="$file $job"
-            fi
+            sed -i "s|^\( *image: .*/${IMAGE}:\).*$|\1${SHA}|" "$job"
+            file="$job"
             # Moves with the Job's image: it is what makes Argo see a change and
             # sync, since a hook alone never does.
             service="deploy/${MANIFESTS}/service.yaml"

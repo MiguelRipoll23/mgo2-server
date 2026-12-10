@@ -1,7 +1,7 @@
-# The database image's pipeline. mgo2-postgres carries the EF Core bundle and
-# is the database workload itself: its entrypoint applies the schema before it
-# accepts a connection, so publishing a new bundle and pinning it is the whole
-# of a schema change. There is no separate migration job to keep in step.
+# The migration image's pipeline. The database is the stock postgres image and
+# carries nothing of ours; mgo2-migrate carries the EF Core bundle, which the
+# Argo PreSync Job runs against it. Publishing a new bundle and pinning it is the
+# whole of a schema change.
 #
 # `dotnet-ef` is what builds the bundle, so a change to the tool manifest has to
 # wake this pipeline; the bundle stage is the only consumer of it.
@@ -16,8 +16,6 @@ on:
       - "Directory.Build.props"
       - "Mgo2Server.slnx"
       - "docker/Dockerfile"
-      - "docker/entrypoint-postgres.sh"
-      - "docker/healthcheck-postgres.sh"
       - ".config/**"
       - ".github/workflows/service.yml"
       - ".github/workflows/postgres.yml"
@@ -29,8 +27,6 @@ on:
       - "Directory.Build.props"
       - "Mgo2Server.slnx"
       - "docker/Dockerfile"
-      - "docker/entrypoint-postgres.sh"
-      - "docker/healthcheck-postgres.sh"
       - ".config/**"
       - ".github/workflows/service.yml"
       - ".github/workflows/postgres.yml"
@@ -46,12 +42,12 @@ jobs:
     uses: ./.github/workflows/service.yml
     with:
       service: postgres
-      image: mgo2-postgres
+      image: mgo2-migrate
       # The bundle is built from the model in Shared, so that is the project
       # whose changes decide whether there is a new bundle to publish.
       context: src/Shared/Mgo2Server.Shared.csproj
       manifests: postgres
-      target: postgres
-      # No PROJECT or ASSEMBLY: the postgres stage is built from the bundle
+      target: migrate
+      # No PROJECT or ASSEMBLY: the migrate stage is built from the bundle
       # stage alone.
       test_filter: "(Category=Shared)"

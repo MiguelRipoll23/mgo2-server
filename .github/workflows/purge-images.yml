@@ -91,6 +91,7 @@ jobs:
           - mgo2-http
           - mgo2-dns
           - mgo2-stun
+          - mgo2-migrate
           - mgo2-postgres
     steps:
       - name: Check out the repository

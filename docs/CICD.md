@@ -39,7 +39,7 @@ anything about another service's pipeline.
 | `http.yml`                    | `src/Http`                 | `mgo2-http`                 | `deploy/http`           | Http + Shared             |
 | `dns.yml`                     | `src/Dns`                  | `mgo2-dns`                  | `deploy/dns`            | Dns + Shared              |
 | `stun.yml`                    | `src/Stun`                 | `mgo2-stun`                 | `deploy/stun`           | Stun + Shared             |
-| `postgres.yml`                | the EF Core bundle and the database | `mgo2-postgres`      | `deploy/postgres`       | Shared                    |
+| `postgres.yml`                | the EF Core migration bundle        | `mgo2-migrate`       | `deploy/postgres`       | Shared                    |
 | `release.yml`                 | all of the above, forced    | —                           | every folder            | —                         |
 
 Every service workflow calls the same reusable workflow,
@@ -326,12 +326,12 @@ The spec this implements left four questions open. They are settled:
   plain kustomizations rather than Kustomization objects, and because an
   ordered sync — a wave that must be healthy before the next one starts — is
   what a schema change needs to stay ahead of the workloads.
-- **Database**: PostgreSQL 18, outside the cluster, as a Docker container on
-  the node — defined in `deploy/postgres/compose.yaml` and reached inside the
-  cluster through the `mgo2-postgres` Service and its EndpointSlice. It is the
-  same image the migration hook runs, so the database a release starts and the
-  schema that release applies are one artifact. The bundle is
-  `dotnet ef migrations bundle`, verified in the `postgres` Dockerfile stage.
+- **Database**: the stock `postgres:19` image, outside the cluster, as a Docker
+  container on the node — defined in `deploy/postgres/compose.yaml` and reached
+  inside the cluster through the `mgo2-postgres` Service and its EndpointSlice.
+  The schema is applied by the `mgo2-migrate` image, which the PreSync hook
+  runs; the bundle is `dotnet ef migrations bundle`, built in the `bundle`
+  Dockerfile stage.
 - **Replicas**: one per service (`replicas: 1` in every deployment). Expand and
   contract still applies: a rollout runs the old and the new pod together even
   at one replica, so the discipline is about the rollout window, not about
