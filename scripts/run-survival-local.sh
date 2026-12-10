@@ -3,7 +3,7 @@
 # Runs a Survival host on this machine, in place of the deployed one, so a Survival
 # match is played against the local build.
 #
-# The matchmaker leases a Survival match to a free host in the Survival Hosts lobby,
+# The matchmaker leases a Survival match to a free host in the Survival lobby,
 # and a host room with a password is not free (EventHostEligibilityUtils.IsFreeHost).
 # So for as long as this run is up, the deployed host's room carries a password of
 # its own and only the local room is left to lease:

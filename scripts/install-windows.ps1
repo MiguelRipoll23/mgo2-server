@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Installs the gate, the account server, one gameplay lobby per container (Free
-    Battle, Replays, Survival, Basic Training, Combat Training, Survival Hosts,
-    Tournament Hosts, Automatching, Registration, Tournament), a gameplay server,
+    Battle, Replays, Survival, Basic Training, Combat Training,
+    Automatching, Registration, Tournament), a gameplay server,
     the HTTP API, the name server, the port-check responder and PostgreSQL.
 
     Running it again installs the update: it refreshes the compose file, pulls

@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Runs the gate, the account server, one gameplay lobby per process (Free
-    Battle, Replays, Survival, Basic Training, Combat Training, Survival Hosts,
-    Tournament Hosts, Automatching, Registration, Tournament), a gameplay server,
+    Battle, Replays, Survival, Basic Training, Combat Training,
+    Automatching, Registration, Tournament), a gameplay server,
     the HTTP API, the name server and the port-check responder: the same servers
     compose.yaml starts, minus PostgreSQL.
 
@@ -400,13 +400,11 @@ try {
             @{ Name = 'Survival'; Subtype = 'SURVIVAL'; Port = '5735' }
             @{ Name = 'Basic Training'; Subtype = 'BASIC TRAINING'; Port = '5737' }
             @{ Name = 'Combat Training'; Subtype = 'COMBAT TRAINING'; Port = '5738' }
-            @{ Name = 'Survival Hosts'; Subtype = 'SURVIVAL HOSTS'; Port = '5739' }
             @{ Name = 'Automatching'; Subtype = 'AUTOMATCHING'; Port = '5740' }
             @{ Name = 'Registration'; Subtype = 'TOURNAMENT REGISTRATION'; Port = '5741' }
             @{ Name = 'Tournament'; Subtype = 'TOURNAMENT'; Port = '5742' }
             # 5744, not 5743: the HTTP server's internal gRPC endpoint has 5743
             # (INTERNAL_GRPC_PORT), and this runs on the same host.
-            @{ Name = 'Tournament Hosts'; Subtype = 'TOURNAMENT HOSTS'; Port = '5744' }
         )
 
         foreach ($lobby in $lobbies) {
