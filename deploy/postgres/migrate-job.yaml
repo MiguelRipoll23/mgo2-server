@@ -2,13 +2,14 @@
 #
 # Argo runs this Job before it syncs the Application, and the workloads of wave 2
 # are only synced after wave 1 is healthy, so a release's schema is in place
-# before any pod of that release starts. It runs the EF Core bundle the
-# database image carries, against the database that is already running, over
-# the same connection string the servers use. Nothing restarts, and the same
-# bundle is idempotent, so a sync with no new migration is a no-op.
+# before any pod of that release starts. It runs the EF Core bundle of the
+# mgo2-migrate image against the database that is already running, over the same
+# connection string the servers use. Nothing restarts, and the bundle is
+# idempotent, so a sync with no new migration is a no-op. The database is the
+# stock postgres image and is not involved in building or applying the bundle.
 #
-# The image line is pinned by the postgres pipeline together with
-# compose.yaml, to the commit that built the bundle.
+# The image line is pinned by the postgres pipeline, to the commit that built the
+# bundle.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -28,11 +29,9 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrate
-          image: ghcr.io/miguelripoll23/mgo2-server/mgo2-postgres:aa0e7deabf82b1660b3aee00b09ca49ddc7e1404
+          image: ghcr.io/miguelripoll23/mgo2-server/mgo2-migrate:aa0e7deabf82b1660b3aee00b09ca49ddc7e1404
           imagePullPolicy: IfNotPresent
-          workingDir: /bundle
-          # The image's entrypoint starts PostgreSQL; this runs the bundle alone.
-          command: ["sh", "-c", 'exec ./efbundle --connection "$DATABASE_CONNECTION_STRING"']
+          # The image's entrypoint runs the bundle over DATABASE_CONNECTION_STRING.
           env:
             # A single-file bundle unpacks itself on start; the image's home
             # directory is not writable for this user.
@@ -44,7 +43,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             runAsNonRoot: true
-            runAsUser: 999
+            runAsUser: 1654
             capabilities:
               drop: ["ALL"]
             seccompProfile:

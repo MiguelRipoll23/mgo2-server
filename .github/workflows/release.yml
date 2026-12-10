@@ -88,10 +88,10 @@ jobs:
             assembly: Mgo2Server.Stun
             test_filter: "(Category=Stun|Category=Shared)"
           - service: postgres
-            image: mgo2-postgres
+            image: mgo2-migrate
             context: src/Shared/Mgo2Server.Shared.csproj
             manifests: postgres
-            target: postgres
+            target: migrate
             project: ""
             assembly: ""
             test_filter: "(Category=Shared)"

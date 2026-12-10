@@ -24,8 +24,9 @@ and writes an image tag here, and Argo does the rest. No workflow runs
 Each service folder is a kustomization with exactly one `images:` entry, and
 that entry's `newTag` is the only thing a deploy changes there. Ten lobby
 deployments share one image, so they share one tag and move together.
-`postgres/` is the exception: its pin is the `image:` line in `compose.yaml`,
-because the database runs on the node rather than in the cluster.
+`postgres/` is the exception: the database is the stock `postgres` image running
+on the node rather than in the cluster, so the pin there is the `image:` line of
+`migrate-job.yaml`, the migration image.
 
 ## How a change reaches the cluster
 
@@ -37,16 +38,16 @@ because the database runs on the node rather than in the cluster.
 3. The pipeline's last step rewrites `newTag` in that service's
    `kustomization.yaml` and commits it. That is the whole deploy: one line in
    one folder, on `main`. A schema change has that same shape — the moving
-   pin is `postgres`'s, and the database it names applies the bundle on
-   startup — so there is no second folder to keep in step and no marker
-   resource to compare.
+   pin is `postgres`'s, the migration Job's image, which Argo runs before it
+   syncs the workloads.
 4. ArgoCD notices the commit and syncs the Application for that folder. Sync is
    automated and self-healing, so the folder and the cluster cannot drift.
 
-The database is the one thing outside that loop. Its pin is committed like the
-others, but nothing Argo reconciles runs it: the container on the node has to
-pull the new image itself. That is the price of the data outliving the cluster,
-and it is one command on the node — see [Migrations](#migrations).
+The database is the one thing outside that loop. It is the stock image, so no
+pipeline publishes it and a schema change never touches it; only a PostgreSQL
+update does, and nothing Argo reconciles runs that: the container on the node
+has to be pulled by hand. That is the price of the data outliving the cluster
+— see [Upgrading PostgreSQL](#upgrading-postgresql).
 
 Nothing in that sequence reads anything a previous run wrote. A run that failed
 a week ago cannot stop this one, and two services never wait on each other.
@@ -99,11 +100,8 @@ because they carry environment-specific values that do not belong in git:
   `/web/...` routes, which let players change the dedicated servers' game
   settings; without it those routes answer 503;
 - the `mgo2-postgres` Secret, which the database container alone reads:
-  `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` for the server itself,
-  and a `DATABASE_CONNECTION_STRING` naming `localhost`, because that is the
-  instance the entrypoint's migration bundle connects to before the server
-  starts. On the node it is written to `~/.mgo2-postgres.env`, which
-  `postgres/compose.yaml` reads;
+  `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`. On the node it is
+  written to `~/.mgo2-postgres.env`, which `postgres/compose.yaml` reads;
 - the `mgo2-appsettings` ConfigMap, which every deployment mounts as
   `/app/appsettings.json`;
 - the `mgo2-tls` Secret, which the HTTP API alone mounts, as the certificate its
@@ -221,7 +219,7 @@ at startup — so the mount being current is not the same as the listener being.
 ## Migrations
 
 The schema is applied by the pipeline. `deploy/postgres/migrate-job.yaml` is an
-Argo `PreSync` Job that runs the EF Core bundle from the `mgo2-postgres` image
+Argo `PreSync` Job that runs the EF Core bundle from the `mgo2-migrate` image
 against the running database, over the `DATABASE_CONNECTION_STRING` of
 `mgo2-secrets`. Argo runs it before it syncs the database's Application, and the
 wave-2 workloads wait for that wave, so a release's schema is in place before any
@@ -233,17 +231,38 @@ starts a sync only when a tracked resource differs, and a hook is not one, so
 without the annotation a new bundle would leave the Application Synced and the
 Job would never run.
 
-The image's entrypoint still applies the bundle when the container starts, so a
-node that pulls a new database image is migrated as well. That pull is only
-needed for a PostgreSQL upgrade now, and Argo does not apply it:
+The database image is stock PostgreSQL and knows nothing about migrations, so
+the Job is the only thing that applies them, including on a fresh data
+directory: the first sync after one creates the whole schema.
+
+### Upgrading PostgreSQL
+
+A minor update is a pull on the node, and Argo does not apply it:
 
 ```sh
 docker compose -f deploy/postgres/compose.yaml pull
 docker compose -f deploy/postgres/compose.yaml up -d
 ```
 
-The healthcheck makes that wait observable: it passes only once PostgreSQL is
-accepting connections and the migration history table exists.
+A **major** version is not a pull. The data directory is
+`/var/lib/postgresql/<major>/docker`, and the image **refuses to start** while
+another major's directory sits under the mount. Upgrade by dump and restore,
+from the node, while the old container still runs and with the servers not
+writing:
+
+```sh
+docker exec mgo2-postgres pg_dump -U postgres -Fc mgo2 > ~/mgo2.dump
+# change the image tag in deploy/postgres/compose.yaml, copy it to the node, then:
+docker compose -f ~/mgo2-postgres/compose.yaml stop
+docker run --rm -v mgo2-postgres-data:/v alpine \
+  sh -c 'mkdir -p /v/old-pg18 && mv /v/18 /v/old-pg18/18'
+docker compose -f ~/mgo2-postgres/compose.yaml up -d --wait
+docker exec -i mgo2-postgres pg_restore -U postgres -d mgo2 --clean --if-exists < ~/mgo2.dump
+```
+
+The old data is kept in `old-pg18/` inside the volume. Rolling back is reverting
+the tag and moving that directory back; delete it once the new version has been
+serving for a while. This was done for 18 to 19 on 2026-12-10.
 
 One consequence is worth stating plainly. **The migration runs while the old
 pods are still serving.** Expand-then-contract is what keeps that from being a
@@ -252,9 +271,9 @@ breaking window.
 The schema rules the migration has to obey:
 
 1. **The servers never migrate, and cannot.** No server image carries the
-   bundle. It lives in `mgo2-postgres`, and only the migration Job and the
-   database container's entrypoint run it.
-2. **The bundle is versioned with the commit that built it.** `mgo2-postgres`
+   bundle. It lives in `mgo2-migrate`, and only the migration Job
+   (and the `migrate` service of the compose files) runs it.
+2. **The bundle is versioned with the commit that built it.** `mgo2-migrate`
    carries the EF Core bundle built from that revision, and `deploy/postgres/`
    pins the image tag, so the schema a release applies is the schema its code
    was built against.
