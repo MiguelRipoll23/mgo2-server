@@ -61,7 +61,7 @@ public sealed partial class BriefingStateService(
     /// One player's map-loaded report: the byte it reported and its place in the
     /// publication.
     /// </summary>
-    /// <param name="RemoteAddress">Endpoint the player is reached at.</param>
+    /// <param name="CharacterId">Character of the player that reported.</param>
     /// <param name="RosterIndex">
     /// Slot the player fills on the room roster, or <c>null</c> when the report
     /// arrived from an endpoint the roster has no entry for.
@@ -69,7 +69,7 @@ public sealed partial class BriefingStateService(
     /// <param name="Value">Byte the player reported, which is its own slot.</param>
     /// <param name="PublicationIndex">Its place in the publication, which orders the set.</param>
     public sealed record SyncedTableRequest(
-        string RemoteAddress,
+        int CharacterId,
         sbyte? RosterIndex,
         byte Value,
         int PublicationIndex);
@@ -79,14 +79,16 @@ public sealed partial class BriefingStateService(
     /// carried. The slot is the player's own, and it is the bit this player
     /// contributes to <see cref="ReadyMask"/>.
     /// </summary>
-    /// <param name="RemoteAddress">Endpoint the player is reached at.</param>
+    /// <param name="CharacterId">Character of the player, or of the bot.</param>
     /// <param name="Slot">Slot the record named, which is the player's own.</param>
     /// <param name="State">Briefing state the record carried.</param>
-    public sealed record BriefingReady(string RemoteAddress, byte Slot, byte State);
+    public sealed record BriefingReady(int CharacterId, byte Slot, byte State);
 
     private readonly Lock gate = new();
-    private readonly Dictionary<string, SyncedTableRequest> syncedTableRequests = [];
-    private readonly Dictionary<string, BriefingReady> readies = [];
+    // Filed by character, the one key a player's report, its ready and its roster
+    // entry share whatever endpoint each of them arrived from.
+    private readonly Dictionary<int, SyncedTableRequest> syncedTableRequests = [];
+    private readonly Dictionary<int, BriefingReady> readies = [];
 
     private int nextPublicationIndex;
 
@@ -125,7 +127,7 @@ public sealed partial class BriefingStateService(
 
             lock (gate)
             {
-                return members.All(member => HasReadied(member.RemoteAddress));
+                return members.All(member => HasReadied(member.CharacterId));
             }
         }
     }
@@ -252,11 +254,10 @@ public sealed partial class BriefingStateService(
             lock (gate)
             {
                 return syncedTableRequests.Keys.Count(key => members.Any(
-                    member => !member.IsBot && member.RemoteAddress == key));
+                    member => !member.IsBot && member.CharacterId == key));
             }
         }
     }
-
 
     /// <summary>
     /// The room's reporting players as the join state answer's bit set: one bit
@@ -314,87 +315,5 @@ public sealed partial class BriefingStateService(
                 return (byte)mask;
             }
         }
-    }
-
-    /// <summary>Whether a player has reported the map it loaded.</summary>
-    /// <param name="remoteAddress">Endpoint the player is filed under.</param>
-    /// <returns><c>true</c> when the player has a report recorded.</returns>
-    public bool HasJoined(string remoteAddress)
-    {
-        lock (gate)
-        {
-            return syncedTableRequests.ContainsKey(remoteAddress);
-        }
-    }
-
-    /// <summary>
-    /// The byte a player reported, which is the byte the round's payload record
-    /// echoes back to it.
-    /// </summary>
-    /// <param name="remoteAddress">Endpoint the player is filed under.</param>
-    /// <param name="value">The byte the player reported.</param>
-    /// <returns><c>true</c> when the player has a state recorded.</returns>
-    public bool TryGetReported(string remoteAddress, out byte value)
-    {
-        lock (gate)
-        {
-            if (syncedTableRequests.TryGetValue(remoteAddress, out var state))
-            {
-                value = state.Value;
-                return true;
-            }
-        }
-
-        value = MatchStartBodiesUtils.DefaultSyncedTableRequestValue;
-        return false;
-    }
-
-    /// <summary>
-    /// Whether a player's ready record says it is ready.
-    /// </summary>
-    /// <remarks>
-    /// <b>A state this server has not measured is not a ready, and the player it
-    /// belongs to is not counted as one.</b> The captures hold one state and one
-    /// transition — the ready — so the gate reading any other value as a ready
-    /// would open a round on a byte nothing measured, and reading it as a wait is
-    /// the safe end of that: the room's briefing still ends on its own deadline
-    /// (<see cref="MatchRecords.MatchStartRunService"/>).
-    /// </remarks>
-    /// <param name="ready">The player's ready record.</param>
-    /// <returns><c>true</c> when the record reports the ready state.</returns>
-    private static bool IsReady(BriefingReady ready) =>
-        ready.State == MatchRecords.BriefingReadyBodiesUtils.ReadyState;
-
-    /// <summary>
-    /// Whether an endpoint has readied: a ready record filed under it whose state
-    /// is the ready.
-    /// </summary>
-    /// <param name="remoteAddress">Endpoint the player is filed under.</param>
-    /// <returns><c>true</c> when the player has readied.</returns>
-    private bool HasReadied(string remoteAddress) =>
-        readies.TryGetValue(remoteAddress, out var ready) && IsReady(ready);
-
-    /// <summary>
-    /// The roster slot a report's endpoint fills, or <c>null</c> when the roster
-    /// has no entry for it.
-    /// </summary>
-    /// <param name="remoteAddress">Endpoint the report came from.</param>
-    /// <returns>The slot, or <c>null</c>.</returns>
-    private sbyte? FindRosterIndex(string remoteAddress)
-    {
-        var member = roster.Find(remoteAddress);
-        if (member is not null)
-        {
-            return member.RosterIndex;
-        }
-
-        // A report from an endpoint the roster never registered is still
-        // counted: the client is in the room's channel, and dropping its state
-        // would leave the room waiting on a player that has already answered.
-        logger.LogWarning(
-            "Map-loaded state from {RemoteAddress} has no roster entry; it is counted but its slot is "
-            + "unknown",
-            remoteAddress);
-        return null;
     }
 }

@@ -94,9 +94,11 @@ public sealed partial class GameplayServerService
 
         // The briefing state the peer reported goes with it. A ready state kept
         // for a player who has left would hold a round shut on somebody who is
-        // never going to report, which is a room waiting for nothing.
-        if (briefingStates.Forget(session.RemoteAddress, clientJoinsAgain)
-            | briefingStates.Forget(session.DialBackAddress, clientJoinsAgain))
+        // never going to report, which is a room waiting for nothing. It is filed
+        // by character, so a session that goes while the same player is here on
+        // another one leaves it alone, as the values below do.
+        if ((clientJoinsAgain || !HasOtherSessionOf(session))
+            && briefingStates.Forget(session.CharacterId, clientJoinsAgain))
         {
             logger.LogDebug(
                 "[{LogPrefix}] Cleared the briefing state of peer {RemoteAddress}",

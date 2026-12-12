@@ -142,7 +142,7 @@ public sealed partial class SyncedTableRequestHandler(
             return;
         }
 
-        briefingStates.NoteSyncedTableRequest(player, reported);
+        briefingStates.NoteSyncedTableRequest(context.Session.CharacterId, reported);
 
         // The join state record the client sends in the same datagram as its report
         // is answered here as well as inside the round's run. Both captures write

@@ -192,7 +192,7 @@ public sealed partial class MatchStartRunService
         // with no 3-byte clock and no second pair.
         var carriesRoundState = !briefing;
 
-        var reported = briefingStates.TryGetReported(context.Session.RemoteAddress, out var value)
+        var reported = briefingStates.TryGetReported(context.Session.CharacterId, out var value)
             ? value
             : MatchStartBodiesUtils.DefaultSyncedTableRequestValue;
 
