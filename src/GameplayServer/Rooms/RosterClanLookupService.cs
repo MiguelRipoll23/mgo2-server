@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Mgo2Server.Shared.Domain.Characters;
 using Microsoft.Extensions.Logging;
 
@@ -30,12 +31,43 @@ public sealed class RosterClanLookupService(
     ILogger<RosterClanLookupService> logger)
 {
     /// <summary>
+    /// Reads started at a peer's handshake, taken by the profile that follows it.
+    /// </summary>
+    /// <remarks>
+    /// The profile is answered on the receive path, so a read started there is time
+    /// every other peer's datagrams wait behind. The character is known from the
+    /// handshake, a moment before, so the read starts then and the profile usually
+    /// finds it done. Each entry is taken once, which keeps a joining-again peer's
+    /// clan as fresh as its new handshake.
+    /// </remarks>
+    private readonly ConcurrentDictionary<uint, Task<int>> prefetched = new();
+
+    /// <summary>
+    /// Starts reading a character's clan id ahead of the profile that will need it.
+    /// </summary>
+    /// <param name="characterIdentifier">Character id the peer's handshake announced.</param>
+    public void Prefetch(uint characterIdentifier)
+    {
+        if (characterIdentifier is 0 or > int.MaxValue)
+        {
+            return;
+        }
+
+        prefetched[characterIdentifier] = ReadAsync(characterIdentifier);
+    }
+
+    /// <summary>
     /// The clan id a character belongs to, or zero when it is in none or the read
-    /// fails.
+    /// fails. A read the handshake started is taken rather than repeated.
     /// </summary>
     /// <param name="characterIdentifier">Character id the peer's handshake announced.</param>
     /// <returns>The clan id, or zero.</returns>
-    public async Task<int> FindAsync(uint characterIdentifier)
+    public Task<int> FindAsync(uint characterIdentifier) =>
+        prefetched.TryRemove(characterIdentifier, out var started)
+            ? started
+            : ReadAsync(characterIdentifier);
+
+    private async Task<int> ReadAsync(uint characterIdentifier)
     {
         if (characterIdentifier is 0 or > int.MaxValue)
         {

@@ -111,33 +111,38 @@ public sealed class LobbyLoadoutService(
             hasTeams ? "has sides" : "has no sides",
             sides.Count);
         var members = roster.Snapshot();
-        var loadouts = new List<LobbyLoadout>(members.Count + 1);
 
-        // The host announces no appearance of its own: its character is created
-        // without one, so it is the one player whose block falls back to the
-        // capture's.
-        await AddAsync(
-            loadouts,
-            RoomRosterService.HostSessionSlot,
-            (int)hostIdentity.PeerIdentifier,
-            null,
-            [],
-            null,
-            isBot: false,
-            cancellationToken);
-
+        // **Each player's rows are read at once, and kept in the room's order.** A
+        // player's reads depend on nothing another player's return, and each runs on
+        // a context of its own, so a room of sixteen is one round of reads rather than
+        // up to three per player in a row — time the join that asked for this burst,
+        // and every datagram behind it, spent waiting. The host comes first: it
+        // announces no appearance of its own, since its character is created without
+        // one, so it is the one player whose block falls back to the capture's.
+        var reads = new List<Task<LobbyLoadout>>(members.Count + 1)
+        {
+            ReadLoadoutAsync(
+                RoomRosterService.HostSessionSlot,
+                (int)hostIdentity.PeerIdentifier,
+                null,
+                [],
+                null,
+                isBot: false,
+                cancellationToken),
+        };
         foreach (var member in members)
         {
-            await AddAsync(
-                loadouts,
+            reads.Add(ReadLoadoutAsync(
                 member.SessionSlot,
                 member.CharacterId,
                 sides.TryGetValue(member.SessionSlot, out var side) ? side : null,
                 member.AnnouncedAppearance,
                 member.AnnouncedExperience,
                 member.IsBot,
-                cancellationToken);
+                cancellationToken));
         }
+
+        var loadouts = new List<LobbyLoadout>(await Task.WhenAll(reads));
 
         logger.LogDebug(
             "Match {GameIdentifier}: {LoadoutCount} of {PlayerCount} player(s) of the room have their own "
@@ -176,9 +181,8 @@ public sealed class LobbyLoadoutService(
     }
 
     /// <summary>
-    /// Reads one player and files its loadout, or logs why it cannot be read.
+    /// Reads one player's loadout, logging what could not be read.
     /// </summary>
-    /// <param name="loadouts">List the loadout is added to.</param>
     /// <param name="slot">Key the player holds in the room's player table.</param>
     /// <param name="characterIdentifier">Character whose rows are read.</param>
     /// <param name="side">The side the room puts the player on, or <c>null</c> for none.</param>
@@ -193,8 +197,8 @@ public sealed class LobbyLoadoutService(
     /// <see cref="BotLevel"/> instead of a level read from a row.
     /// </param>
     /// <param name="cancellationToken">Token that cancels the reads.</param>
-    private async Task AddAsync(
-        List<LobbyLoadout> loadouts,
+    /// <returns>The player's loadout.</returns>
+    private async Task<LobbyLoadout> ReadLoadoutAsync(
         byte slot,
         int characterIdentifier,
         short? side,
@@ -259,7 +263,12 @@ public sealed class LobbyLoadoutService(
             ? LevelUtils.ExperienceAtLevel(BotLevel)
             : announcedExperience ?? await ReadExperienceAsync(characterIdentifier, cancellationToken);
 
-        loadouts.Add(new LobbyLoadout(slot, side, block, experience, skills));
+        var loadout = new LobbyLoadout(slot, side, block, experience, skills);
+        if (!logger.IsEnabled(LogLevel.Debug))
+        {
+            return loadout;
+        }
+
         logger.LogDebug(
             "Character {CharacterIdentifier} is announced in slot {Slot}, on side {Side}, at level {Level} "
             + "({Experience} experience), with {SkillCount} skill(s): {Skills}",
@@ -274,5 +283,6 @@ public sealed class LobbyLoadoutService(
             string.Join(
                 ", ",
                 skills.Select(skill => $"{(Mgo2Server.Shared.Types.SkillIdentifier)skill.Identifier}/{skill.Level}")));
+        return loadout;
     }
 }
