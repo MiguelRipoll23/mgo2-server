@@ -56,6 +56,15 @@ public sealed partial class ServerOptions
     public bool GameplayServerCaptureExtraTime { get; set; }
 
     /// <summary>
+    /// Whether the room runs on one game thread: every datagram handler, publisher,
+    /// timer and worker the gameplay server starts continues on a single dedicated
+    /// thread, so room state has one writer, the way a game server's simulation
+    /// thread does. Off runs them on the thread pool, guarded by their locks. Off by
+    /// default until it has been played against a client.
+    /// </summary>
+    public bool GameplayServerSingleThread { get; set; }
+
+    /// <summary>
     /// The first unnamed host flag, body <c>0x98</c>. It is bit 0 of the settings
     /// block's byte at <c>+0xC7</c>; the client neither reads nor writes that byte.
     /// </summary>

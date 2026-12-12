@@ -201,7 +201,16 @@ var coordination = app.Services.GetRequiredService<GameplayCoordinationClientSer
 
 try
 {
-    await GameplayServer.RunAsync(cancellation.Token);
+    // One game thread for the room, when asked for (GameThreadService); otherwise
+    // the room's coroutines run on the thread pool, guarded by their locks.
+    if (options.GameplayServerSingleThread)
+    {
+        await new GameThreadService(logger).RunAsync(() => GameplayServer.RunAsync(cancellation.Token));
+    }
+    else
+    {
+        await GameplayServer.RunAsync(cancellation.Token);
+    }
 }
 catch (OperationCanceledException)
 {

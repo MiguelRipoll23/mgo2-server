@@ -232,7 +232,7 @@ public sealed partial class BotActorPublishService(
                 writing.Remove(session);
             }
 
-            ForgetBeatCursor(session);
+            await ForgetBeatCursorAsync(session);
             seats.Forget(session);
         }
     }
