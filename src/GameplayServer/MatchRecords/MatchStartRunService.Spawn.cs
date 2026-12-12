@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -129,7 +130,7 @@ public sealed partial class MatchStartRunService
             return;
         }
 
-        var elapsed = (int)(DateTimeOffset.UtcNow - openedAt).TotalMilliseconds;
+        var elapsed = (int)(GameClockUtils.Now - openedAt).TotalMilliseconds;
         var remaining = MatchRecordTimingUtils.RoundStartRunGapMilliseconds - elapsed;
         if (remaining > 0 && MatchRecordPeerUtils.IsAlive(context.Session) && roundState.IsOpen)
         {

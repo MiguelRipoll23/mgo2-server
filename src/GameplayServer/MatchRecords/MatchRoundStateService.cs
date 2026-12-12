@@ -1,6 +1,7 @@
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -126,115 +127,6 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     }
 
     /// <summary>
-    /// The state the room states about itself, from the round it has and whether
-    /// the room holds one player or more.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>It is a state and not the round counter.</b> The value repeats while the
-    /// phase it names lasts — a room of one plays a whole round on
-    /// <see cref="Rooms.RoomState.RoundStartSolo"/> — where the counter moved at
-    /// every round. The values and the flow they are written in are
-    /// <see cref="Rooms.RoomState"/>'s.
-    /// </para>
-    /// <para>
-    /// <b>The screens between two rounds of one game are not a briefing.</b> A game
-    /// of several rounds is stated as consecutive identical rotation entries, and the
-    /// captures play those rounds back to back with no briefing between them
-    /// (<c>docs/protocol/MATCH_FLOW.md</c> §5), so the room states the boundary it is
-    /// passing through — <see cref="Rooms.RoomState.Transition"/>, the value the
-    /// reference writes as a round closes, in front of the next round's own — and not
-    /// <see cref="Rooms.RoomState.Briefing"/>. Read as a briefing there, the room body
-    /// a peer joining across that stretch is answered with tells its client the room
-    /// is on the screen a round is briefed on, which is the screen this host's
-    /// between-rounds briefing used to draw. A round that was its game's last is the
-    /// case that does brief, and it keeps <see cref="Rooms.RoomState.Briefing"/>.
-    /// </para>
-    /// </remarks>
-    /// <param name="solo">
-    /// Whether the room holds one player and no bots, the roster's own count.
-    /// </param>
-    /// <returns>The room state.</returns>
-    public Rooms.RoomState State(bool solo)
-    {
-        lock (gate)
-        {
-            if (!isOpen)
-            {
-                return hasRoundEnded && !lastRoundClosedGame
-                    ? Rooms.RoomState.Transition
-                    : Rooms.RoomState.Briefing;
-            }
-
-            return solo ? Rooms.RoomState.RoundStartSolo : Rooms.RoomState.RoundStart;
-        }
-    }
-
-    /// <summary>
-    /// Whether the round's clock is being held because the room holds one player.
-    /// </summary>
-    public bool IsClockFrozen
-    {
-        get
-        {
-            lock (gate)
-            {
-                return clockFrozenAt is not null;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Notes whether the room now holds one player and no bots: a solo round's
-    /// clock is held where it stood, and the clock a room of more players plays is
-    /// given back the time it was held for.
-    /// </summary>
-    /// <remarks>
-    /// <b>The time held is time that does not count.</b> The clock is measured from
-    /// when it started counting, so a thaw moves that instant forward by the stretch
-    /// it stood still: a second player joining a solo round is handed the round with
-    /// the time its first player had, and not the time the room was alone. Nothing is
-    /// moved while no round is open — a briefing holds its own clock, which is the
-    /// round's whole time until its report opens one
-    /// (<see cref="RemainingUnits"/>).
-    /// </remarks>
-    /// <param name="solo">Whether the room holds one player and no bots.</param>
-    public void NoteSolo(bool solo)
-    {
-        lock (gate)
-        {
-            if (solo == isSolo)
-            {
-                return;
-            }
-
-            isSolo = solo;
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-            if (solo)
-            {
-                if (isOpen)
-                {
-                    clockFrozenAt = now;
-                }
-
-                return;
-            }
-
-            if (clockFrozenAt is { } frozenAt)
-            {
-                clockStartsAt += now - frozenAt;
-                clockFrozenAt = null;
-            }
-
-            logger.LogInformation(
-                "The room holds more than its one player now, so round {RoundNumber}'s clock counts "
-                + "again from where it was held",
-                roundNumber);
-        }
-    }
-
-    /// <summary>
     /// The identifier set the round now playing is written under, or the first
     /// set while no round is open.
     /// </summary>
@@ -306,85 +198,6 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     }
 
     /// <summary>
-    /// Units of the round clock still to run, in the stream's own 125 ms ticks,
-    /// counted from the round's own rule time and the moment it opened.
-    /// </summary>
-    /// <remarks>
-    /// <b>The clock is the round's, and it counts.</b> A recorded host writes the
-    /// round's remaining time under the operations clock opcode and moves it by a
-    /// tick every 125 ms; the two captured rooms that play a round through both do
-    /// it, from 3 360 and from 2 400, and a host that wrote the opening value for
-    /// the life of the round would show its clients a timer that never moves — the
-    /// shape of a replayed byte rather than a running round.
-    /// <para>
-    /// <b>It is held at its whole length while the round's own briefing runs.</b>
-    /// A round the report opens inside a briefing is a round whose client is still
-    /// in that briefing: the captures write the run while the clock stays whole and
-    /// only move it once the briefing's time is out
-    /// (<c>mgo2-started-briefing-then-solo-game</c> t+57.6 s to the end of its
-    /// capture, <c>mgo2-game-started-on-briefing</c> t+198.4 s), so the clock counts
-    /// from <see cref="clockStartsAt"/> rather than from the open. A clock that
-    /// counted from the open would run the round out while the client was still
-    /// being briefed.
-    /// </para>
-    /// <para>
-    /// <b>While the room is briefed it is held whole, and not zero.</b> A room
-    /// being briefed has a round in front of it and no round playing: the
-    /// reference writes that round's whole clock from the briefing's own run
-    /// onward and leaves it there until the round opens —
-    /// <c>mgo2-started-briefing-then-solo-game</c> writes <c>01 60 09</c> (2 400
-    /// units, five minutes) from t+65 to t+170, and the round the report opens at
-    /// t+174.371 is the one that clock belongs to. Zero is therefore the reading
-    /// for a room with nothing in front of it rather than for a briefing
-    /// (<see cref="BriefingClockUnits"/>).
-    /// </para>
-    /// </remarks>
-    public int RemainingUnits
-    {
-        get
-        {
-            lock (gate)
-            {
-                if (roundSettings is not { } settings || !isOpen)
-                {
-                    // **A round whose screens are up holds the clock it stopped
-                    // on.** The beat re-states the round's clock in every state
-                    // block it writes and the clock record re-sends it every four
-                    // seconds, and both read this value until the next round's
-                    // clock replaces it: `rounded-ended-by-reaching-tickets-limit`
-                    // writes `01 c7 07` from t+65.497 to t+85.495, unchanged. The
-                    // briefing's held value was read here instead, which is the
-                    // whole clock for a briefing and zero for a round whose
-                    // screens followed it — so every state block the screens
-                    // carried said the clock had run out, and the client drew a
-                    // clock still running against a round that had stopped (the
-                    // live session of 2026-11-28 00:34:53).
-                    if (roundScreensAt is not null || stageEndAt is not null)
-                    {
-                        return screensClockUnits;
-                    }
-
-                    // The room is briefed and no round plays yet. The clock is
-                    // still a clock: the reference holds it whole — the same
-                    // value the briefing's own run carries — so the beat's
-                    // insertions are the round's whole time until the round
-                    // opens and not a zero the client would read as a round
-                    // that is over (BriefingClockUnits).
-                    return BriefingClockUnits;
-                }
-
-                // A held clock is read at the instant it stopped: that is the
-                // time the room still holds for a solo round, whatever the wall
-                // clock has done since (NoteSolo).
-                var now = clockFrozenAt ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                return now >= clockStartsAt
-                    ? RoundClockUtils.RemainingUnits(settings, clockStartsAt, now)
-                    : settings.TimeLimitUnits;
-            }
-        }
-    }
-
-    /// <summary>
     /// Opens a round for the room, under the identifier set the report that
     /// asked for it arrived on and on the round the room's own rotation names.
     /// </summary>
@@ -439,7 +252,7 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
             stageEndVersion++;
             ClearRoundScreens();
             vitalsArrived = false;
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var now = GameClockUtils.Now.ToUnixTimeMilliseconds();
             openedAt = now;
             clockStartsAt = now + Math.Max(0, clockHoldMilliseconds);
 

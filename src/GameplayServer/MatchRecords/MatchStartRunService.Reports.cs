@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -188,7 +189,7 @@ public sealed partial class MatchStartRunService
                 // as well as from the entry (EntryRunDwellRemaining): a client
                 // may enter before it reports.
                 briefingGeneration = generation;
-                briefingReportInstant = DateTimeOffset.UtcNow;
+                briefingReportInstant = GameClockUtils.Now;
 
                 // A new briefing's own reports: the last one's departures do not
                 // open this one's round.

@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.Match;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -28,7 +29,7 @@ public sealed partial class MatchStartRunService
         }
 
         var seconds = openedAt is { } start
-            ? (int)Math.Max(0, Math.Round((DateTimeOffset.UtcNow - start).TotalSeconds))
+            ? (int)Math.Max(0, Math.Round((GameClockUtils.Now - start).TotalSeconds))
             : 0;
         _ = persistence.RecordRoundAsync(round, roundResult, seconds);
     }

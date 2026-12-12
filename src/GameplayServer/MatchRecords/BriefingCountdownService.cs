@@ -1,6 +1,7 @@
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -146,7 +147,7 @@ public sealed partial class BriefingCountdownService(
 
         while (MatchRecordPeerUtils.IsAlive(session) && !roundState.IsOpen)
         {
-            if (!Remaining(DateTimeOffset.UtcNow, out var remaining))
+            if (!Remaining(GameClockUtils.Now, out var remaining))
             {
                 // The briefing's own time is out, so the briefing is over whether
                 // or not the round has opened: it closes on the zero below, which
@@ -355,7 +356,7 @@ public sealed partial class BriefingCountdownService(
     /// <returns>The record, or <c>null</c> when no briefing is current.</returns>
     public Rooms.RosterRecord? AnswerRecord()
     {
-        if (!Remaining(DateTimeOffset.UtcNow, out var remaining))
+        if (!Remaining(GameClockUtils.Now, out var remaining))
         {
             return null;
         }
