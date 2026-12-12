@@ -57,7 +57,7 @@ public sealed partial class GameplayServerService
     {
         var member = DepartingMemberOf(session);
         var removedObservedEndpoint = roster.Remove(session.RemoteAddress);
-        var removedDialBackEndpoint = roster.Remove(session.DialBack.ToString());
+        var removedDialBackEndpoint = roster.Remove(session.DialBackAddress);
         if (!(removedObservedEndpoint | removedDialBackEndpoint))
         {
             logger.LogDebug(
@@ -193,7 +193,7 @@ public sealed partial class GameplayServerService
     private RosterMember? DepartingMemberOf(PeerSession session)
     {
         var observed = session.RemoteAddress;
-        var dialBack = session.DialBack.ToString();
+        var dialBack = session.DialBackAddress;
         return roster.Snapshot().FirstOrDefault(
             candidate => candidate.RemoteAddress == observed || candidate.RemoteAddress == dialBack);
     }
@@ -208,5 +208,5 @@ public sealed partial class GameplayServerService
         sessions.Snapshot().Count(other => other.Established
             && !ReferenceEquals(other, session)
             && (roster.Find(other.RemoteAddress) is not null
-                || roster.Find(other.DialBack.ToString()) is not null));
+                || roster.Find(other.DialBackAddress) is not null));
 }

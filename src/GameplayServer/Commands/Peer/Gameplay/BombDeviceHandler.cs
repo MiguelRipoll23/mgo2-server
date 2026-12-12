@@ -106,7 +106,7 @@ public sealed class BombDeviceHandler(
     {
         var body = context.Message.Body;
         var sender = context.Remote.ToString();
-        var member = roster.Find(sender) ?? roster.Find(context.Session.DialBack.ToString());
+        var member = roster.Find(sender) ?? roster.Find(context.Session.DialBackAddress);
 
         // A plant waits for the position behind its item; anything else first
         // plants it where it is unknown.

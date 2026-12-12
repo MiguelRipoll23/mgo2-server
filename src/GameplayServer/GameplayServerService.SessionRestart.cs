@@ -226,16 +226,16 @@ public sealed partial class GameplayServerService
         }
 
         inboundGate.Forget(session.RemoteAddress);
-        inboundGate.Forget(session.DialBack.ToString());
+        inboundGate.Forget(session.DialBackAddress);
         inboundRecords.Forget(session.RemoteAddress);
-        inboundRecords.Forget(session.DialBack.ToString());
+        inboundRecords.Forget(session.DialBackAddress);
         rosterAnswers.Forget(session.RemoteAddress);
-        rosterAnswers.Forget(session.DialBack.ToString());
+        rosterAnswers.Forget(session.DialBackAddress);
         settingsBurstScheduler.Forget(session.RemoteAddress);
-        settingsBurstScheduler.Forget(session.DialBack.ToString());
+        settingsBurstScheduler.Forget(session.DialBackAddress);
         var snapshots = serviceProvider.GetRequiredService<Rooms.SyncedTableSnapshotService>();
         snapshots.ForgetPeer(session.RemoteAddress);
-        snapshots.ForgetPeer(session.DialBack.ToString());
+        snapshots.ForgetPeer(session.DialBackAddress);
 
         // These two are keyed by the session rather than by an endpoint, so the session is what
         // is named; the entry note's own map is dropped with `ForgetEntry` behind it.

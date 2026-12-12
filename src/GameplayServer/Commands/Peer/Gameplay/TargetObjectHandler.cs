@@ -44,7 +44,7 @@ public sealed class TargetObjectHandler(
     {
         var body = context.Message.Body;
         var member = roster.Find(context.Remote.ToString())
-            ?? roster.Find(context.Session.DialBack.ToString());
+            ?? roster.Find(context.Session.DialBackAddress);
         if (RuleRecordBodiesUtils.TargetIndexOf(context.Message.Type) is { } index && member is not null)
         {
             RuleStagePoint? position = positions.TryGet(member.RemoteAddress, out var reported)

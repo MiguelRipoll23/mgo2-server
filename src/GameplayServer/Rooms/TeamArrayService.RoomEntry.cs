@@ -137,7 +137,7 @@ public sealed partial class TeamArrayService
         // the session answers at the one the peer advertised. The two are one for
         // a peer out on the internet.
         var member = roster.Find(context.Remote.ToString())
-            ?? roster.Find(context.Session.DialBack.ToString());
+            ?? roster.Find(context.Session.DialBackAddress);
 
         // A briefing's answer is the countdown and the player's own settings
         // header: the entry and the close that follow them in a round are the

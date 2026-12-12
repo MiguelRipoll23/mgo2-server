@@ -82,7 +82,7 @@ public sealed class RoomMemberAnnouncementService(
         // filed under the endpoint its profile arrived from, while the session answers at
         // the one the peer advertised, and the broadcast leaves out the session either way.
         var answering = context.Remote.ToString();
-        var dialBack = context.Session.DialBack.ToString();
+        var dialBack = context.Session.DialBackAddress;
         var otherPeers = roster.Snapshot()
             .Where(member => !member.IsBot
                 && member.RemoteAddress != answering

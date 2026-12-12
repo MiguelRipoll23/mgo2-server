@@ -114,7 +114,7 @@ public sealed partial class MatchStartRunService
                 // the client's dispatcher picks the state block the fields belong
                 // to (Rooms.PeerRoundStateBodiesUtils).
                 var member = roster.Find(context.Remote.ToString())
-                    ?? roster.Find(context.Session.DialBack.ToString());
+                    ?? roster.Find(context.Session.DialBackAddress);
                 if (member is null)
                 {
                     return;

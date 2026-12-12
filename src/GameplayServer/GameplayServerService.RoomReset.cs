@@ -46,7 +46,7 @@ public sealed partial class GameplayServerService
     /// </param>
     private void ResetEmptiedRoom(PeerSession session, bool clientJoinsAgain = false)
     {
-        if (!matchStart.ResetWhenEmpty(clientJoinsAgain ? session.DialBack.ToString() : null))
+        if (!matchStart.ResetWhenEmpty(clientJoinsAgain ? session.DialBackAddress : null))
         {
             return;
         }

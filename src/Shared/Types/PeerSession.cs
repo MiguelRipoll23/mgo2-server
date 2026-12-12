@@ -13,7 +13,24 @@ public sealed class PeerSession
     public required string RemoteAddress { get; init; }
 
     /// <summary>Endpoint frames are sent back to, which may differ from <see cref="RemoteAddress"/>.</summary>
-    public required IPEndPoint DialBack { get; set; }
+    public required IPEndPoint DialBack
+    {
+        get => dialBack;
+        set
+        {
+            dialBack = value;
+            DialBackAddress = value.ToString();
+        }
+    }
+
+    /// <summary>
+    /// <see cref="DialBack"/> formatted as "address:port", the key the room's per-peer
+    /// state is filed under. It is formatted once when the endpoint is set rather than
+    /// on every lookup, because the relay and the beat look it up for every record.
+    /// </summary>
+    public string DialBackAddress { get; private set; } = string.Empty;
+
+    private IPEndPoint dialBack = null!;
 
     /// <summary>Counter base the peer announced in its handshake.</summary>
     public required uint CounterBase { get; set; }
