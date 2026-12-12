@@ -124,10 +124,15 @@ public sealed partial class BotActorPublishService
     }
 
     /// <summary>Forgets a writer that has stopped.</summary>
+    /// <remarks>
+    /// The gate is waited for and not blocked on: a beat holds it across the awaits
+    /// that build it, and on the single game thread a blocking wait for it would
+    /// stop the very thread that has to finish that beat and release it.
+    /// </remarks>
     /// <param name="session">Peer whose writer ended.</param>
-    private void ForgetBeatCursor(PeerSession session)
+    private async Task ForgetBeatCursorAsync(PeerSession session)
     {
-        beatGate.Wait();
+        await beatGate.WaitAsync();
         try
         {
             beatCursors.Remove(session);
