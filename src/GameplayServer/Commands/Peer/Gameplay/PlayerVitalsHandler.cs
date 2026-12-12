@@ -87,8 +87,9 @@ public sealed class PlayerVitalsHandler(
             return;
         }
 
-        var alive = vitals.TryGet(player, out var previous) && !previous.IsDead;
-        vitals.Note(player, value);
+        var character = context.Session.CharacterId;
+        var alive = vitals.TryGet(character, out var previous) && !previous.IsDead;
+        vitals.Note(character, value);
         roundState.NoteVitalsArrived();
         logger.LogDebug(
             "UDP {LocalPort}: {RemoteAddress} reports {Health} health and {Stamina} stamina under 0x{MessageType:x4}",

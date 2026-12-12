@@ -301,8 +301,8 @@ public sealed partial class GameplayServerService
                 if (message.Flags == PlayerPosition.AttributeClass &&
                     message.Body.Length is PlayerPosition.BodyLength or Bots.CqcGrabUtils.GrabBodyLength)
                 {
-                    firstPosition = !positions.TryGet(session.RemoteAddress, out _);
-                    positions.Note(session.RemoteAddress, PlayerPosition.FromBody(message.Body));
+                    firstPosition = !positions.TryGet(session.CharacterId, out _);
+                    positions.Note(session.CharacterId, PlayerPosition.FromBody(message.Body));
                 }
 
                 if (message.Type < UdpCommandConstants.TickRecordThreshold &&
@@ -324,7 +324,7 @@ public sealed partial class GameplayServerService
                     // records this host acts on rather than relays; the relay below writes
                     // them on to the room either way (`GameplayServerService.TickCombat.cs`).
                     // A hit goes to the room through its echo instead.
-                    var answeredByEcho = NoteCombatTickRecord(message, session.RemoteAddress);
+                    var answeredByEcho = NoteCombatTickRecord(message, session);
 
                     if (session.Established && !answeredByEcho)
                     {

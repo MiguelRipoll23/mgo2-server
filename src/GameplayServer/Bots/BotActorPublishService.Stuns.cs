@@ -50,7 +50,7 @@ public sealed partial class BotActorPublishService
     public bool StunPlayer(DamageHit hit, byte? shooterSlot, long now)
     {
         var slot = hit.VictimSlot;
-        if (HumanEndpoint(slot) is null)
+        if (HumanMember(slot) is null)
         {
             return false;
         }

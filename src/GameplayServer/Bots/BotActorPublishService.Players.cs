@@ -119,7 +119,7 @@ public sealed partial class BotActorPublishService
     {
         ArgumentNullException.ThrowIfNull(hit);
 
-        if (IsBotSlot(hit.VictimSlot) || HumanEndpoint(hit.VictimSlot) is null)
+        if (IsBotSlot(hit.VictimSlot) || HumanMember(hit.VictimSlot) is null)
         {
             return false;
         }
@@ -204,10 +204,10 @@ public sealed partial class BotActorPublishService
             // actor identifier, so the value held there is what the client's bar
             // reads. A constant full health on that record is a bar that never
             // moves, which is the room of 2026-11-11.
-            if (HumanEndpoint(slot) is { } hitEndpoint)
+            if (HumanCharacter(slot) is { } hitCharacter)
             {
                 vitals.NoteDamage(
-                    hitEndpoint,
+                    hitCharacter,
                     new PlayerVitals(health, ActorStaminaUtils.MaximumStamina));
             }
 
@@ -328,9 +328,9 @@ public sealed partial class BotActorPublishService
                 humanRespawn.Remove(slot);
                 humanHealth[slot] = ActorHealthUtils.MaximumHealth;
                 ClearPlayerStun(slot);
-                if (HumanEndpoint(slot) is { } respawnEndpoint)
+                if (HumanCharacter(slot) is { } respawnCharacter)
                 {
-                    vitals.Restore(respawnEndpoint);
+                    vitals.Restore(respawnCharacter);
                 }
                 records.Add(new UdpMessage(
                     PlayerVitalsFramesUtils.IdentifierFor(generation, slot),
@@ -383,13 +383,15 @@ public sealed partial class BotActorPublishService
     }
 
     /// <summary>
-    /// The endpoint of the player holding a slot, which is how the vitals service
+    /// The character of the player holding a slot, which is how the vitals service
     /// files a player.
     /// </summary>
     /// <param name="slot">Slot to name.</param>
-    /// <returns>The endpoint, or <c>null</c> when no player holds the slot.</returns>
-    private string? HumanEndpoint(byte slot) =>
-        roster.Snapshot()
-            .FirstOrDefault(member => !member.IsBot && member.SessionSlot == slot)
-            ?.RemoteAddress;
+    /// <returns>The character, or <c>null</c> when no player holds the slot.</returns>
+    private int? HumanCharacter(byte slot) => HumanMember(slot)?.CharacterId;
+
+    /// <summary>The player holding a slot, when a player and not a bot holds it.</summary>
+    /// <param name="slot">Slot to name.</param>
+    private Rooms.RosterMember? HumanMember(byte slot) =>
+        roster.Snapshot().FirstOrDefault(member => !member.IsBot && member.SessionSlot == slot);
 }

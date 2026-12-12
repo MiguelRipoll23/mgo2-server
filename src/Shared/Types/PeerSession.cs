@@ -32,6 +32,14 @@ public sealed class PeerSession
 
     private IPEndPoint dialBack = null!;
 
+    /// <summary>
+    /// <see cref="PeerIdentifier"/> as the character id the room files a player's
+    /// own values under. It is the one key a player keeps across every endpoint it is
+    /// known by: the handshake's source, the dial-back, the profile's source, and the
+    /// new source port of a client that joins again.
+    /// </summary>
+    public int CharacterId => (int)PeerIdentifier;
+
     /// <summary>Counter base the peer announced in its handshake.</summary>
     public required uint CounterBase { get; set; }
 

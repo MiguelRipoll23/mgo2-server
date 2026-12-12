@@ -58,13 +58,13 @@ public sealed class RuleParticipantService(
         var participants = new List<RuleParticipant>();
         foreach (var member in roster.Snapshot().Where(member => !member.IsBot))
         {
-            RuleStagePoint? position = positions.TryGet(member.RemoteAddress, out var reported)
+            RuleStagePoint? position = positions.TryGet(member.CharacterId, out var reported)
                 ? new RuleStagePoint(reported.X * WireScale, reported.Y * WireScale, reported.Z * WireScale)
                 : null;
 
             // A player this host has no health for has not been hurt: the record is
             // only written when it moves, so its absence is a standing body.
-            var alive = !vitals.TryGet(member.RemoteAddress, out var health) || health.Health > 0;
+            var alive = !vitals.TryGet(member.CharacterId, out var health) || health.Health > 0;
             participants.Add(new RuleParticipant(
                 member.SessionSlot,
                 teams.GetValueOrDefault(member.SessionSlot),

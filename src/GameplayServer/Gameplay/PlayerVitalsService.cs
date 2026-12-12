@@ -4,8 +4,9 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Gameplay;
 
 /// <summary>
-/// Holds the health and stamina each player last reported, keyed by the endpoint
-/// the report arrived from.
+/// Holds the health and stamina each player last reported, keyed by the player's
+/// character id: a player writes from more than one endpoint, and the roster files
+/// it under another, so the character is the key every reader and writer shares.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -34,7 +35,7 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
 {
     private readonly Lock gate = new();
-    private readonly Dictionary<string, PlayerVitals> lastReported = [];
+    private readonly Dictionary<int, PlayerVitals> lastReported = [];
 
     /// <summary>
     /// Players whose health this host has set itself, with a hit it landed. A
@@ -42,7 +43,7 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// not know about the hit yet, and its own <c>fa fa</c> would put the bar back
     /// to full on the next tick — the room of 2026-11-11, whose player never fell.
     /// </summary>
-    private readonly HashSet<string> held = [];
+    private readonly HashSet<int> held = [];
 
     /// <summary>
     /// Records a player's vitals, and reports whether that is news.
@@ -53,32 +54,31 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// first report of a player is news as well, because it is the point from
     /// which the host knows anything at all about the player's health.
     /// </remarks>
-    /// <param name="remoteAddress">Endpoint the report came from.</param>
+    /// <param name="characterId">Character of the player that reported them.</param>
     /// <param name="vitals">Health and stamina the report carried.</param>
     /// <returns><c>true</c> when the value differs from the one held.</returns>
-    public bool Note(string remoteAddress, PlayerVitals vitals)
+    public bool Note(int characterId, PlayerVitals vitals)
     {
-        ArgumentNullException.ThrowIfNull(remoteAddress);
         ArgumentNullException.ThrowIfNull(vitals);
 
         lock (gate)
         {
-            if (held.Contains(remoteAddress))
+            if (held.Contains(characterId))
             {
                 return false;
             }
 
-            if (lastReported.TryGetValue(remoteAddress, out var existing))
+            if (lastReported.TryGetValue(characterId, out var existing))
             {
                 if (existing == vitals)
                 {
                     return false;
                 }
 
-                lastReported[remoteAddress] = vitals;
+                lastReported[characterId] = vitals;
                 logger.LogInformation(
-                    "{RemoteAddress} is now at {Health} health and {Stamina} stamina, from {PreviousHealth}/{PreviousStamina}",
-                    remoteAddress,
+                    "Character {CharacterId} is now at {Health} health and {Stamina} stamina, from {PreviousHealth}/{PreviousStamina}",
+                    characterId,
                     vitals.Health,
                     vitals.Stamina,
                     existing.Health,
@@ -86,10 +86,10 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
                 return true;
             }
 
-            lastReported[remoteAddress] = vitals;
+            lastReported[characterId] = vitals;
             logger.LogInformation(
-                "{RemoteAddress} first reported {Health} health and {Stamina} stamina",
-                remoteAddress,
+                "Character {CharacterId} first reported {Health} health and {Stamina} stamina",
+                characterId,
                 vitals.Health,
                 vitals.Stamina);
             return true;
@@ -106,38 +106,36 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// <c>fa fa</c> written there every 33 ms is a health bar that never moves. The
     /// value held here is what that record carries while a hit stands.
     /// </remarks>
-    /// <param name="remoteAddress">Endpoint of the player that was hit.</param>
+    /// <param name="characterId">Character of the player that was hit.</param>
     /// <param name="vitals">Health the hit leaves.</param>
-    public void NoteDamage(string remoteAddress, PlayerVitals vitals)
+    public void NoteDamage(int characterId, PlayerVitals vitals)
     {
-        ArgumentNullException.ThrowIfNull(remoteAddress);
         ArgumentNullException.ThrowIfNull(vitals);
 
         lock (gate)
         {
-            if (lastReported.TryGetValue(remoteAddress, out var existing)
+            if (lastReported.TryGetValue(characterId, out var existing)
                 && existing.Health <= vitals.Health)
             {
                 return;
             }
 
-            lastReported[remoteAddress] = vitals;
-            held.Add(remoteAddress);
+            lastReported[characterId] = vitals;
+            held.Add(characterId);
         }
     }
 
     /// <summary>
     /// Clears a held hit, because the player has stood up again at full health.
     /// </summary>
-    /// <param name="remoteAddress">Endpoint of the player that respawned.</param>
-    public void Restore(string remoteAddress)
+    /// <param name="characterId">Character of the player that respawned.</param>
+    public void Restore(int characterId)
     {
-        ArgumentNullException.ThrowIfNull(remoteAddress);
 
         lock (gate)
         {
-            held.Remove(remoteAddress);
-            lastReported[remoteAddress] = PlayerVitals.Full;
+            held.Remove(characterId);
+            lastReported[characterId] = PlayerVitals.Full;
         }
     }
 
@@ -157,9 +155,9 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     {
         lock (gate)
         {
-            foreach (var address in held)
+            foreach (var character in held)
             {
-                lastReported[address] = PlayerVitals.Full;
+                lastReported[character] = PlayerVitals.Full;
             }
 
             held.Clear();
@@ -169,14 +167,14 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// <summary>
     /// The vitals a player last reported.
     /// </summary>
-    /// <param name="remoteAddress">Endpoint the player is filed under.</param>
+    /// <param name="characterId">Character of the player.</param>
     /// <param name="vitals">The value held, when there is one.</param>
     /// <returns><c>true</c> when the player has reported vitals.</returns>
-    public bool TryGet(string remoteAddress, out PlayerVitals vitals)
+    public bool TryGet(int characterId, out PlayerVitals vitals)
     {
         lock (gate)
         {
-            return lastReported.TryGetValue(remoteAddress, out vitals!);
+            return lastReported.TryGetValue(characterId, out vitals!);
         }
     }
 
@@ -194,21 +192,21 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// Drops a player's vitals, because the player has left the room. Called by
     /// the session reaper.
     /// </summary>
-    /// <param name="remoteAddress">Endpoint the player was filed under.</param>
+    /// <param name="characterId">Character of the player that left.</param>
     /// <returns><c>true</c> when the player had reported a value.</returns>
-    public bool Forget(string remoteAddress)
+    public bool Forget(int characterId)
     {
         lock (gate)
         {
-            held.Remove(remoteAddress);
-            if (!lastReported.Remove(remoteAddress))
+            held.Remove(characterId);
+            if (!lastReported.Remove(characterId))
             {
                 return false;
             }
 
             logger.LogDebug(
-                "{RemoteAddress} left with vitals held; {PlayerCount} player(s) still have a value",
-                remoteAddress,
+                "Character {CharacterId} left with vitals held; {PlayerCount} player(s) still have a value",
+                characterId,
                 lastReported.Count);
             return true;
         }
