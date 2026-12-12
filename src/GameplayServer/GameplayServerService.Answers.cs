@@ -115,12 +115,16 @@ public sealed partial class GameplayServerService
             var answeredNow = matchStart.NoteEntryAnswers(session, entryAnswers);
             if (answeredNow.Count > 0)
             {
-                logger.LogDebug(
-                    "[{LogPrefix}] OUT {RemoteAddress} answering {AnswerCount} lobby-slot echo record(s) no run will carry: {MessageTypes}",
-                    LogPrefix,
-                    session.DialBack,
-                    answeredNow.Count,
-                    string.Join(", ", answeredNow.Select(message => $"0x{message.Type:x4}/{message.Flags:x2}")));
+                if (logger.IsEnabled(LogLevel.Debug))
+                {
+                    logger.LogDebug(
+                        "[{LogPrefix}] OUT {RemoteAddress} answering {AnswerCount} lobby-slot echo record(s) no run will carry: {MessageTypes}",
+                        LogPrefix,
+                        session.DialBack,
+                        answeredNow.Count,
+                        string.Join(", ", answeredNow.Select(message => $"0x{message.Type:x4}/{message.Flags:x2}")));
+                }
+
                 SendMessages(session, answeredNow);
             }
         }
@@ -145,12 +149,17 @@ public sealed partial class GameplayServerService
             return;
         }
 
-        logger.LogDebug(
-            "[{LogPrefix}] OUT {RemoteAddress} answering {AnswerCount} reliable records: {MessageTypes}",
-            LogPrefix,
-            session.DialBack,
-            answers.Count,
-            string.Join(", ", answers.Select(message => $"0x{message.Type:x4}")));
+        // Most inbound frames carry a record to answer, so the list is only rendered
+        // when Debug is on.
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            logger.LogDebug(
+                "[{LogPrefix}] OUT {RemoteAddress} answering {AnswerCount} reliable records: {MessageTypes}",
+                LogPrefix,
+                session.DialBack,
+                answers.Count,
+                string.Join(", ", answers.Select(message => $"0x{message.Type:x4}")));
+        }
 
         // Written in this pass, not scheduled off it: the answers carry the same
         // fourth byte as the records they answer, so a peer matches them against
