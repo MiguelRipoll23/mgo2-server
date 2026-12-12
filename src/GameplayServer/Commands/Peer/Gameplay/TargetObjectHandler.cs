@@ -47,7 +47,7 @@ public sealed class TargetObjectHandler(
             ?? roster.Find(context.Session.DialBackAddress);
         if (RuleRecordBodiesUtils.TargetIndexOf(context.Message.Type) is { } index && member is not null)
         {
-            RuleStagePoint? position = positions.TryGet(member.RemoteAddress, out var reported)
+            RuleStagePoint? position = positions.TryGet(member.CharacterId, out var reported)
                 ? new RuleStagePoint(reported.X * WireScale, reported.Y * WireScale, reported.Z * WireScale)
                 : null;
             if (rules.NoteTargetRecord(index, member.SessionSlot, body, position))

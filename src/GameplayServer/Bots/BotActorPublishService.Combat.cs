@@ -273,7 +273,7 @@ public sealed partial class BotActorPublishService
             // point — and a bot that aims at them then damages and names the slot
             // that is not there, which the feed cannot resolve.
             if (!sides.TryGetValue(member.SessionSlot, out var side)
-                || !positions.TryGet(member.RemoteAddress, out var reported)
+                || !positions.TryGet(member.CharacterId, out var reported)
                 || IsVictimDown(member.SessionSlot))
             {
                 continue;

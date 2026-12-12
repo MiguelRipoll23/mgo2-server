@@ -20,13 +20,14 @@ public sealed partial class GameplayServerService
     /// the actor a client's CQC hold names, and a magazine a client sets down.
     /// </summary>
     /// <param name="message">The record as it arrived.</param>
-    /// <param name="remoteAddress">Endpoint of the peer that wrote it.</param>
+    /// <param name="session">Session of the peer that wrote it.</param>
     /// <returns>
     /// <c>true</c> when the record is a hit, which reaches the room through its echo
     /// and is not relayed.
     /// </returns>
-    private bool NoteCombatTickRecord(UdpMessage message, string remoteAddress)
+    private bool NoteCombatTickRecord(UdpMessage message, PeerSession session)
     {
+        var remoteAddress = session.RemoteAddress;
         var answered = false;
 
         // A client's hit is a class-0x00 damage record: the identifier names the
@@ -97,7 +98,7 @@ public sealed partial class GameplayServerService
         if (message.Flags == Bots.BotActorRecordUtils.WeaponPairAttributeClass
             && roster.Find(remoteAddress)?.SessionSlot is { } placer and > 0)
         {
-            var standing = positions.TryGet(remoteAddress, out var position) ? position : null;
+            var standing = positions.TryGet(session.CharacterId, out var position) ? position : null;
             botSimulation.NoteWeaponPair(placer, message.Body, standing);
         }
 
@@ -109,7 +110,7 @@ public sealed partial class GameplayServerService
         if (message.Flags == Bots.BotActorRecordUtils.StateAttributeClass
             && Bots.BotIncomingFireUtils.AimOf(message.Body) is { } aim)
         {
-            var eye = positions.TryGet(remoteAddress, out var shooter)
+            var eye = positions.TryGet(session.CharacterId, out var shooter)
                 ? Bots.BotIncomingFireUtils.EyeOf(shooter)
                 : null;
             botSimulation.NoteIncomingFire(

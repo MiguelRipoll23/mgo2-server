@@ -61,8 +61,8 @@ public sealed record PlayerPosition(short X, short Y, short Z, short Heading)
 }
 
 /// <summary>
-/// Holds the actor position each player last reported, keyed by the endpoint the
-/// report arrived from.
+/// Holds the actor position each player last reported, keyed by the player's
+/// character id, which every endpoint the player is known by shares.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -84,32 +84,31 @@ public sealed record PlayerPosition(short X, short Y, short Z, short Heading)
 public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
 {
     private readonly Lock gate = new();
-    private readonly Dictionary<string, PlayerPosition> lastReported = [];
+    private readonly Dictionary<int, PlayerPosition> lastReported = [];
 
     /// <summary>
     /// Records a player's position, and reports whether it moved.
     /// </summary>
-    /// <param name="remoteAddress">Endpoint the report came from.</param>
+    /// <param name="characterId">Character of the player that reported it.</param>
     /// <param name="position">Position the report carried.</param>
     /// <returns><c>true</c> when the value differs from the one held.</returns>
-    public bool Note(string remoteAddress, PlayerPosition position)
+    public bool Note(int characterId, PlayerPosition position)
     {
-        ArgumentNullException.ThrowIfNull(remoteAddress);
         ArgumentNullException.ThrowIfNull(position);
 
         lock (gate)
         {
-            if (lastReported.TryGetValue(remoteAddress, out var existing))
+            if (lastReported.TryGetValue(characterId, out var existing))
             {
                 if (existing == position)
                 {
                     return false;
                 }
 
-                lastReported[remoteAddress] = position;
+                lastReported[characterId] = position;
                 logger.LogDebug(
-                    "{RemoteAddress} moved to {X},{Y},{Z} heading {Heading}, from {PreviousX},{PreviousY},{PreviousZ}",
-                    remoteAddress,
+                    "Character {CharacterId} moved to {X},{Y},{Z} heading {Heading}, from {PreviousX},{PreviousY},{PreviousZ}",
+                    characterId,
                     position.X,
                     position.Y,
                     position.Z,
@@ -120,10 +119,10 @@ public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
                 return true;
             }
 
-            lastReported[remoteAddress] = position;
+            lastReported[characterId] = position;
             logger.LogDebug(
-                "{RemoteAddress} first reported a position: {X},{Y},{Z} heading {Heading}",
-                remoteAddress,
+                "Character {CharacterId} first reported a position: {X},{Y},{Z} heading {Heading}",
+                characterId,
                 position.X,
                 position.Y,
                 position.Z,
@@ -135,14 +134,14 @@ public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
     /// <summary>
     /// The position a player last reported.
     /// </summary>
-    /// <param name="remoteAddress">Endpoint the player is filed under.</param>
+    /// <param name="characterId">Character of the player.</param>
     /// <param name="position">The value held, when there is one.</param>
     /// <returns><c>true</c> when the player has reported a position.</returns>
-    public bool TryGet(string remoteAddress, out PlayerPosition position)
+    public bool TryGet(int characterId, out PlayerPosition position)
     {
         lock (gate)
         {
-            return lastReported.TryGetValue(remoteAddress, out position!);
+            return lastReported.TryGetValue(characterId, out position!);
         }
     }
 
@@ -158,13 +157,13 @@ public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
     /// <summary>
     /// Drops a player's position, because the player has left the room.
     /// </summary>
-    /// <param name="remoteAddress">Endpoint the player was filed under.</param>
+    /// <param name="characterId">Character of the player that left.</param>
     /// <returns><c>true</c> when the player had reported a value.</returns>
-    public bool Forget(string remoteAddress)
+    public bool Forget(int characterId)
     {
         lock (gate)
         {
-            return lastReported.Remove(remoteAddress);
+            return lastReported.Remove(characterId);
         }
     }
 }

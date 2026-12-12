@@ -330,26 +330,37 @@ public sealed partial class GameplayServerService : IAsyncDisposable
                 session.RemoteAddress);
         }
 
-        // The vitals it last reported go with it, for the same reason: a health
-        // kept for a player who has left is a value about nobody, and a reader
-        // that took it for a live one would be reading the round before.
-        if (vitals.Forget(session.RemoteAddress) | vitals.Forget(session.DialBackAddress))
+        // The vitals and position it last reported go with it, for the same reason: a
+        // value kept for a player who has left is a value about nobody, and a reader
+        // that took it for a live one would be reading the round before, or writing a
+        // bot at a point where no one stands. Both are filed by character rather than
+        // by endpoint, so a session that goes while the same player is still here on
+        // another one — the old port of a client that joined again, reaped after it —
+        // leaves them alone. A client starting over drops them either way.
+        if (clientJoinsAgain || !HasOtherSessionOf(session))
         {
-            logger.LogDebug(
-                "[{LogPrefix}] Cleared the vitals of peer {RemoteAddress}",
-                LogPrefix,
-                session.RemoteAddress);
+            var hadVitals = vitals.Forget(session.CharacterId);
+            positions.Forget(session.CharacterId);
+            if (hadVitals)
+            {
+                logger.LogDebug(
+                    "[{LogPrefix}] Cleared the vitals of peer {RemoteAddress}",
+                    LogPrefix,
+                    session.RemoteAddress);
+            }
         }
-
-        // The position it last reported goes with it for the same reason: a point
-        // kept for a player who has left is a point about nobody, and a bot written
-        // at it would stand where no one is.
-        positions.Forget(session.RemoteAddress);
-        positions.Forget(session.DialBackAddress);
 
         RemoveFromRoster(session, clientJoinsAgain);
         ResetEmptiedRoom(session, clientJoinsAgain);
     }
+
+    /// <summary>
+    /// Whether another live session belongs to the same character as this one.
+    /// </summary>
+    /// <param name="session">Session that is going.</param>
+    private bool HasOtherSessionOf(PeerSession session) =>
+        sessions.Snapshot().Exists(other =>
+            !ReferenceEquals(other, session) && other.PeerIdentifier == session.PeerIdentifier);
 
     private async Task ReceiveLoopAsync(CancellationToken cancellationToken)
     {

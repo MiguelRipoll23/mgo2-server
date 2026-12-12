@@ -282,7 +282,7 @@ public sealed partial class MatchRecordService
         var member = roster.Find(context.Remote.ToString())
             ?? roster.Find(context.Session.DialBackAddress);
         if (member is null
-            || !playerVitals.TryGet(member.RemoteAddress, out var held)
+            || !playerVitals.TryGet(member.CharacterId, out var held)
             || held.Health >= PlayerVitals.MaximumValue)
         {
             return MatchRecordBodiesUtils.Vitals();
