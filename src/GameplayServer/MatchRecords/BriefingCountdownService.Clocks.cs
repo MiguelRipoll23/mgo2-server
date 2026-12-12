@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -145,7 +146,7 @@ public sealed partial class BriefingCountdownService
         {
             lock (gate)
             {
-                return countingFrom is { } from && from <= DateTimeOffset.UtcNow;
+                return countingFrom is { } from && from <= GameClockUtils.Now;
             }
         }
     }

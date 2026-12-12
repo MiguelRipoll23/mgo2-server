@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -112,7 +113,7 @@ public sealed partial class MatchStartRunService
     {
         lock (gate)
         {
-            stageOpeningPublished[session] = DateTimeOffset.UtcNow;
+            stageOpeningPublished[session] = GameClockUtils.Now;
             stageOpeningEchoes[session] = echoesBefore;
         }
     }
@@ -209,7 +210,7 @@ public sealed partial class MatchStartRunService
             // (`rounded-ended-by-reaching-tickets-limit` t+212.886 and t+213.207);
             // counting the dwell from the report puts it 2.5 s behind, on a screen
             // the client has already drawn.
-            briefingReportInstant = afterStageScreens ? DateTimeOffset.UtcNow : null;
+            briefingReportInstant = afterStageScreens ? GameClockUtils.Now : null;
             countStartedBriefing = null;
         }
 
@@ -330,7 +331,7 @@ public sealed partial class MatchStartRunService
         // it is left. It is the seven-byte 0x0b operations record, counting this
         // same briefing time down in seconds (<see cref="BriefingCountdownBodiesUtils"/>),
         // and it rides the generation this report named rather than a fixed one.
-        countdown.Begin(DateTimeOffset.UtcNow, settings.BriefingTimeMinutes, generation.Operations);
+        countdown.Begin(GameClockUtils.Now, settings.BriefingTimeMinutes, generation.Operations);
 
         logger.LogDebug(
             "The room's briefing heard its first synced-table request, so its {BriefingTime}-minute count is "
@@ -377,7 +378,7 @@ public sealed partial class MatchStartRunService
             return;
         }
 
-        countdown.StartCounting(DateTimeOffset.UtcNow);
+        countdown.StartCounting(GameClockUtils.Now);
 
         logger.LogInformation(
             "The room's reports are complete at {ReportedCount} of {PlayerCount} player(s), so its "

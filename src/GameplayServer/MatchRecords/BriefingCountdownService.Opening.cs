@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -30,7 +31,7 @@ public sealed partial class BriefingCountdownService
     /// <param name="context">Context the record is written through.</param>
     public async Task PublishStageOpeningAsync(PeerContext context)
     {
-        if (!Remaining(DateTimeOffset.UtcNow, out var remaining))
+        if (!Remaining(GameClockUtils.Now, out var remaining))
         {
             return;
         }

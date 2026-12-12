@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -138,7 +139,7 @@ public sealed partial class MatchStartRunService
             {
                 entrySequences[context.Session] =
                     Rooms.TeamArrayFramesUtils.SequenceOf(context.Message.Body);
-                entryInstants[context.Session] = DateTimeOffset.UtcNow;
+                entryInstants[context.Session] = GameClockUtils.Now;
             }
         }
 
@@ -302,7 +303,7 @@ public sealed partial class MatchStartRunService
                 : reportedAt;
         }
 
-        var left = anchor.AddMilliseconds(EntryRunDwellMilliseconds) - DateTimeOffset.UtcNow;
+        var left = anchor.AddMilliseconds(EntryRunDwellMilliseconds) - GameClockUtils.Now;
         return left > TimeSpan.Zero ? left : null;
     }
 

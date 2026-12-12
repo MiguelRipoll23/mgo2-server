@@ -2,6 +2,7 @@ using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Domain.Games;
 using Microsoft.Extensions.Logging;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -48,7 +49,7 @@ public sealed partial class MatchPersistenceService
         var slot = member.SessionSlot;
         var player = score.TakePlayerReport(slot);
         var seconds = roundState.OpenedAt is { } openedAt
-            ? (int)Math.Max(0, Math.Round((DateTimeOffset.UtcNow - openedAt).TotalSeconds))
+            ? (int)Math.Max(0, Math.Round((GameClockUtils.Now - openedAt).TotalSeconds))
             : 0;
         var hostIdentifier = (int)hostIdentity.PeerIdentifier;
 

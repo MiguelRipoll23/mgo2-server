@@ -18,6 +18,21 @@ namespace Mgo2Server.Shared.Utils;
 /// </remarks>
 public static class GameClockUtils
 {
+    /// <summary>Wall time when the process first read this clock.</summary>
+    private static readonly DateTimeOffset Anchor = DateTimeOffset.UtcNow;
+
+    /// <summary>The monotonic count at <see cref="Anchor"/>.</summary>
+    private static readonly long AnchorMilliseconds = Environment.TickCount64;
+
     /// <summary>Milliseconds since an arbitrary fixed point, never going back.</summary>
     public static long NowMilliseconds => Environment.TickCount64;
+
+    /// <summary>
+    /// The current instant, for timings kept as <see cref="DateTimeOffset"/>: the
+    /// wall time the process started at, advanced by the monotonic count since. It
+    /// moves at the rate of real time and never jumps, so two readings subtract to
+    /// the time that really passed. It is not for a timestamp something outside the
+    /// process reads, such as a row's creation time; that is the wall clock's.
+    /// </summary>
+    public static DateTimeOffset Now => Anchor.AddMilliseconds(Environment.TickCount64 - AnchorMilliseconds);
 }
