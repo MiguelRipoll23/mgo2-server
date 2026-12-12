@@ -128,7 +128,15 @@ public static class TrafficLogger
         string logPrefix,
         string remoteAddress,
         string direction,
-        ReadOnlySpan<byte> buffer) =>
+        ReadOnlySpan<byte> buffer)
+    {
+        // The dump is a datagram's worth of formatting every 33 ms per peer, so it is
+        // only rendered when Trace is on.
+        if (!logger.IsEnabled(LogLevel.Trace))
+        {
+            return;
+        }
+
         logger.LogTrace(
             "[{LogPrefix}] {Direction} {RemoteAddress} {Length} bytes\n{Bytes}",
             logPrefix,
@@ -136,32 +144,47 @@ public static class TrafficLogger
             remoteAddress,
             buffer.Length,
             FormatHexAscii(buffer));
+    }
 
     /// <summary>Logs an inbound peer-to-peer frame, at Trace.</summary>
     /// <param name="logger">Logger to write to.</param>
     /// <param name="logPrefix">Prefix of the server.</param>
     /// <param name="tag">Description of the frame.</param>
     /// <param name="buffer">Decrypted datagram.</param>
-    public static void LogUdpInboundPacket(ILogger logger, string logPrefix, string tag, ReadOnlySpan<byte> buffer) =>
+    public static void LogUdpInboundPacket(ILogger logger, string logPrefix, string tag, ReadOnlySpan<byte> buffer)
+    {
+        if (!logger.IsEnabled(LogLevel.Trace))
+        {
+            return;
+        }
+
         logger.LogTrace(
             "[{LogPrefix}] IN {Tag} ({Length} bytes): {Bytes}",
             logPrefix,
             tag,
             buffer.Length,
             FormatHex(buffer));
+    }
 
     /// <summary>Logs an outbound peer-to-peer frame, at Trace.</summary>
     /// <param name="logger">Logger to write to.</param>
     /// <param name="logPrefix">Prefix of the server.</param>
     /// <param name="tag">Description of the frame.</param>
     /// <param name="buffer">Plaintext frame.</param>
-    public static void LogUdpOutboundPacket(ILogger logger, string logPrefix, string tag, ReadOnlySpan<byte> buffer) =>
+    public static void LogUdpOutboundPacket(ILogger logger, string logPrefix, string tag, ReadOnlySpan<byte> buffer)
+    {
+        if (!logger.IsEnabled(LogLevel.Trace))
+        {
+            return;
+        }
+
         logger.LogTrace(
             "[{LogPrefix}] OUT {Tag} ({Length} bytes): {Bytes}",
             logPrefix,
             tag,
             buffer.Length,
             FormatHex(buffer));
+    }
 
     /// <summary>Logs a peer connecting.</summary>
     /// <param name="logger">Logger to write to.</param>

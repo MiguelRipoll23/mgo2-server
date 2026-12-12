@@ -6,6 +6,7 @@ using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Udp;
 using Mgo2Server.Shared.Utils;
+using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer;
 
@@ -83,12 +84,15 @@ public sealed partial class GameplayServerService
         // one of those peer's frames as undecodable, because the digest cannot
         // be verified without the session key.
         var session = sessions.Get(remoteAddress) ?? sessions.FindByDialBack(remote);
-        logger.LogTrace(
-            "[{LogPrefix}] IN {RemoteAddress} looking up session: {SessionLookup} ({SessionCount} sessions)",
-            LogPrefix,
-            remoteAddress,
-            session is null ? "none" : $"peer=0x{session.PeerIdentifier:x8}, dial-back={session.DialBack}",
-            sessions.Count);
+        if (logger.IsEnabled(LogLevel.Trace))
+        {
+            logger.LogTrace(
+                "[{LogPrefix}] IN {RemoteAddress} looking up session: {SessionLookup} ({SessionCount} sessions)",
+                LogPrefix,
+                remoteAddress,
+                session is null ? "none" : $"peer=0x{session.PeerIdentifier:x8}, dial-back={session.DialBack}",
+                sessions.Count);
+        }
         var preKeyedCounter = TryUnscrambleWith(work, UdpCryptoKeyConstants.TailDigestKey);
         ushort? keyedCounter = null;
         uint sessionKey = 0;
@@ -177,12 +181,15 @@ public sealed partial class GameplayServerService
         var frame = MessageCodecUtility.DecodeFrame(decoded, ExpectedCounter(session));
         session.LastSeenAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         session.Established = true;
-        TrafficLogger.LogUdpInboundPacket(
-            logger,
-            LogPrefix,
-            $"frame counter={counter} key={sessionKey:x8} messages={frame.Messages.Count} " +
-            $"compression={(frame.Compressed ? "compressed" : "uncompressed")} from {session.DialBack}",
-            decoded);
+        if (logger.IsEnabled(LogLevel.Trace))
+        {
+            TrafficLogger.LogUdpInboundPacket(
+                logger,
+                LogPrefix,
+                $"frame counter={counter} key={sessionKey:x8} messages={frame.Messages.Count} " +
+                $"compression={(frame.Compressed ? "compressed" : "uncompressed")} from {session.DialBack}",
+                decoded);
+        }
 
         // **The frame's answers free the window before anything this frame makes the host
         // write.** Decoding is where the image marks the sent entry (`decode_p2p_datagram`,
@@ -342,15 +349,21 @@ public sealed partial class GameplayServerService
 
                     if (session.Established && !answeredByEcho)
                     {
-                        logger.LogTrace(
-                            "[{LogPrefix}] IN {RemoteAddress} relayed tick record 0x{MessageType:x4} " +
-                            "({BodyLength} bytes, ordinal={Ordinal}, body={Body}) to the other established peers",
-                            LogPrefix,
-                            session.RemoteAddress,
-                            message.Type,
-                            message.Body.Length,
-                            message.Flags,
-                            Convert.ToHexString(message.Body).ToLowerInvariant());
+                        // Every relayed tick record passes here, so its hex body is only
+                        // rendered when Trace is on.
+                        if (logger.IsEnabled(LogLevel.Trace))
+                        {
+                            logger.LogTrace(
+                                "[{LogPrefix}] IN {RemoteAddress} relayed tick record 0x{MessageType:x4} " +
+                                "({BodyLength} bytes, ordinal={Ordinal}, body={Body}) to the other established peers",
+                                LogPrefix,
+                                session.RemoteAddress,
+                                message.Type,
+                                message.Body.Length,
+                                message.Flags,
+                                Convert.ToHexStringLower(message.Body));
+                        }
+
                         SendToOthers(session, message.Type, message.Body, message.Flags, ofThisHost: false);
 
                         // A player's first position is the evidence that the player

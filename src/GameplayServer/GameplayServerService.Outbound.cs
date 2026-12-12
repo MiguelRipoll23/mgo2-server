@@ -282,73 +282,104 @@ public sealed partial class GameplayServerService
     private void SendFrame(PeerSession session, IReadOnlyList<UdpMessage> messages)
     {
         var counter = session.OutboundCounter;
-            session.OutboundCounter = FrameCounterUtility.Next(counter);
+        session.OutboundCounter = FrameCounterUtility.Next(counter);
 
-            var plain = FrameBuilderUtility.BuildMessageFrame(counter, messages);
-            var key = session.Established ? session.SessionKey : UdpCryptoKeyConstants.PreHandshakeKey;
-            var digestKey = session.Established
-                ? session.SessionKey ^ UdpCryptoKeyConstants.TailDigestKey
-                : UdpCryptoKeyConstants.TailDigestKey;
+        var plain = FrameBuilderUtility.BuildMessageFrame(counter, messages);
+        var key = session.Established ? session.SessionKey : UdpCryptoKeyConstants.PreHandshakeKey;
+        var digestKey = session.Established
+            ? session.SessionKey ^ UdpCryptoKeyConstants.TailDigestKey
+            : UdpCryptoKeyConstants.TailDigestKey;
 
-            var wire = FrameCryptoUtility.EncodeFrame(plain, counter, key, digestKey);
+        var wire = FrameCryptoUtility.EncodeFrame(plain, counter, key, digestKey);
 
-            // Each record's instant is kept so the peer's answer to it can measure a
-            // round trip (`PeerSession.RoundTripMilliseconds`); a client answers one
-            // record per answer, which is what pairs them.
-            foreach (var message in messages)
+        // Each record's instant is kept so the peer's answer to it can measure a
+        // round trip (`PeerSession.RoundTripMilliseconds`); a client answers one
+        // record per answer, which is what pairs them.
+        foreach (var message in messages)
+        {
+            session.NoteSent(message.Type, message.Flags);
+        }
+
+        LogFrameWritten(session, counter, messages, wire);
+        Send(wire, session.DialBack);
+    }
+
+    /// <summary>
+    /// Logs one written frame at the levels a run is read at.
+    /// </summary>
+    /// <remarks>
+    /// Every frame of every peer passes here, so nothing is formatted unless the level
+    /// that shows it is on: at the deployed Information level this returns at once.
+    /// </remarks>
+    /// <param name="session">Session the frame is written through.</param>
+    /// <param name="counter">Outbound counter of the frame.</param>
+    /// <param name="messages">Records of the frame, in order.</param>
+    /// <param name="wire">The encoded datagram.</param>
+    private void LogFrameWritten(
+        PeerSession session,
+        ushort counter,
+        IReadOnlyList<UdpMessage> messages,
+        byte[] wire)
+    {
+        if (!logger.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
+        // Every record of every frame, at the level a run is read at. Without this the
+        // only writes visible at Debug are the roster stream's, so a join that stalls
+        // cannot be told from a join whose records are simply not logged.
+        logger.LogDebug(
+            "[{LogPrefix}] OUT {RemoteAddress} frame {Counter} carries {Count} record(s): {Records}",
+            LogPrefix,
+            session.DialBack,
+            counter,
+            messages.Count,
+            string.Join(
+                ", ",
+                messages.Select(message =>
+                    $"0x{message.Type:x4}/{message.Flags:x2} ({message.Body.Length}B)")));
+
+        // The roster stream's writes are logged with their identifiers, because every
+        // scoreboard, ticket and array record rides it: a value the peer never answers
+        // can only be found by putting what was written beside what was acknowledged.
+        // A stream that has spent a value it never wrote refuses everything until its
+        // counter comes round to the missing byte, which is minutes at this rate.
+        foreach (var message in messages)
+        {
+            if (MatchRecords.MatchRecordSequenceService.StreamOf(message.Type) == 0x001)
             {
-                session.NoteSent(message.Type, message.Flags);
+                logger.LogDebug(
+                    "[{LogPrefix}] OUT {RemoteAddress} roster write 0x{MessageType:x4} ordinal 0x{Ordinal:x2}",
+                    LogPrefix,
+                    session.DialBack,
+                    message.Type,
+                    message.Flags);
             }
+        }
 
-            // Every record of every frame, at the level a run is read at. Without this the
-            // only writes visible at Debug are the roster stream's, so a join that stalls
-            // cannot be told from a join whose records are simply not logged.
-            logger.LogDebug(
-                "[{LogPrefix}] OUT {RemoteAddress} frame {Counter} carries {Count} record(s): {Records}",
-                LogPrefix,
-                session.DialBack,
-                counter,
-                messages.Count,
-                string.Join(
-                    ", ",
-                    messages.Select(message =>
-                        $"0x{message.Type:x4}/{message.Flags:x2} ({message.Body.Length}B)")));
+        if (!logger.IsEnabled(LogLevel.Trace))
+        {
+            return;
+        }
 
-            // The roster stream's writes are logged with their identifiers, because every
-            // scoreboard, ticket and array record rides it: a value the peer never answers
-            // can only be found by putting what was written beside what was acknowledged.
-            // A stream that has spent a value it never wrote refuses everything until its
-            // counter comes round to the missing byte, which is minutes at this rate.
-            foreach (var message in messages)
-            {
-                if (MatchRecords.MatchRecordSequenceService.StreamOf(message.Type) == 0x001)
-                {
-                    logger.LogDebug(
-                        "[{LogPrefix}] OUT {RemoteAddress} roster write 0x{MessageType:x4} ordinal 0x{Ordinal:x2}",
-                        LogPrefix,
-                        session.DialBack,
-                        message.Type,
-                        message.Flags);
-                }
-            }
-            logger.LogTrace(
-                "[{LogPrefix}] OUT {RemoteAddress} building frame counter={Counter}, compression=uncompressed, " +
-                "keyed={Keyed}, records=[{Records}]",
-                LogPrefix,
-                session.DialBack,
-                counter,
-                session.Established,
-                string.Join(", ", messages.Select(message =>
-                    $"0x{message.Type:x4}/{message.Body.Length}B/ordinal={message.Flags} "
-                    + $"body={Convert.ToHexString(message.Body).ToLowerInvariant()}")));
-            Send(wire, session.DialBack);
-            TrafficLogger.LogUdpOutboundPacket(
-                logger,
-                LogPrefix,
-                $"frame counter={counter} messages={messages.Count}" +
-                $"{(session.Established ? string.Empty : " pre-keyed")} " +
-                $"compression=uncompressed to {session.DialBack}",
-                wire);
+        logger.LogTrace(
+            "[{LogPrefix}] OUT {RemoteAddress} building frame counter={Counter}, compression=uncompressed, " +
+            "keyed={Keyed}, records=[{Records}]",
+            LogPrefix,
+            session.DialBack,
+            counter,
+            session.Established,
+            string.Join(", ", messages.Select(message =>
+                $"0x{message.Type:x4}/{message.Body.Length}B/ordinal={message.Flags} "
+                + $"body={Convert.ToHexStringLower(message.Body)}")));
+        TrafficLogger.LogUdpOutboundPacket(
+            logger,
+            LogPrefix,
+            $"frame counter={counter} messages={messages.Count}" +
+            $"{(session.Established ? string.Empty : " pre-keyed")} " +
+            $"compression=uncompressed to {session.DialBack}",
+            wire);
     }
 
     private void Send(byte[] data, IPEndPoint remote)

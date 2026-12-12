@@ -52,12 +52,16 @@ public sealed class TargetObjectHandler(
                 : null;
             if (rules.NoteTargetRecord(index, member.SessionSlot, body, position))
             {
-                logger.LogDebug(
-                    "UDP {LocalPort}: slot {Slot} wrote {Body} on target {Index}; the round's rule answers it",
-                    context.LocalPort,
-                    member.SessionSlot,
-                    Convert.ToHexString(body),
-                    index);
+                if (logger.IsEnabled(LogLevel.Debug))
+                {
+                    logger.LogDebug(
+                        "UDP {LocalPort}: slot {Slot} wrote {Body} on target {Index}; the round's rule answers it",
+                        context.LocalPort,
+                        member.SessionSlot,
+                        Convert.ToHexString(body),
+                        index);
+                }
+
                 return;
             }
         }

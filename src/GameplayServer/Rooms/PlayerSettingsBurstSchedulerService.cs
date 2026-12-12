@@ -283,6 +283,11 @@ public sealed class PlayerSettingsBurstSchedulerService(
     /// <param name="records">Records about to be sent.</param>
     private void LogBurst(IReadOnlyList<RosterRecord> records)
     {
+        if (!logger.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
         foreach (var record in records)
         {
             logger.LogDebug(
