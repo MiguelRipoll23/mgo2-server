@@ -302,7 +302,7 @@ public sealed partial class BotPopulationService
             // The recorded hosts' bots are ready in the record that adds them and
             // never send a report, which is what this is.
             briefings.NoteBriefingReady(
-                participant.RosterKey,
+                member.CharacterId,
                 participant.SessionSlot,
                 BriefingReadyBodiesUtils.ReadyState);
 
@@ -333,7 +333,11 @@ public sealed partial class BotPopulationService
             roster.NoteVacatedSeat(bot.SessionSlot, (byte)spawnIndex);
         }
 
-        briefings.Forget(bot.RosterKey);
+        if (seat >= 0)
+        {
+            briefings.Forget(ordered[seat].CharacterId);
+        }
+
         identities.Release(bot.Name);
         play.Forget(bot.Name);
         sides.Remove(bot.SessionSlot);

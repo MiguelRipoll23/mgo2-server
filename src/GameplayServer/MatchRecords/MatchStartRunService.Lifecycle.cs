@@ -60,12 +60,12 @@ public sealed partial class MatchStartRunService
     /// </para>
     /// </remarks>
     /// <param name="clientKeepingItsReady">
-    /// Endpoint of the client whose started-over session emptied the room, whose ready
+    /// Character of the client whose started-over session emptied the room, whose ready
     /// state stays with the briefing that begins for it, or <c>null</c> when the room
     /// emptied for good.
     /// </param>
     /// <returns><c>true</c> when the room held no clients and has been reset.</returns>
-    public bool ResetWhenEmpty(string? clientKeepingItsReady = null)
+    public bool ResetWhenEmpty(int? clientKeepingItsReady = null)
     {
         // A bot is a seat kept free for a player, not a player: a room whose only
         // members are bots is a room nobody is in, and the round a client left must

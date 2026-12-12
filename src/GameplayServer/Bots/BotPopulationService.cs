@@ -372,8 +372,14 @@ public sealed partial class BotPopulationService : PeriodicWorker
     {
         foreach (var bot in Bots)
         {
+            // Filed by the character the bot plays as, which its roster entry names.
+            if (roster.Find(bot.RosterKey) is not { } member)
+            {
+                continue;
+            }
+
             briefings.NoteBriefingReady(
-                bot.RosterKey,
+                member.CharacterId,
                 bot.SessionSlot,
                 BriefingReadyBodiesUtils.ReadyState);
         }

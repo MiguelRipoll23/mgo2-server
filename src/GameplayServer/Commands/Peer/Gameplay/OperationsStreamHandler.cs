@@ -135,7 +135,7 @@ public sealed class OperationsStreamHandler(
                 state,
                 slot);
 
-            if (briefingStates.NoteBriefingReady(context.Remote.ToString(), slot, state))
+            if (briefingStates.NoteBriefingReady(context.Session.CharacterId, slot, state))
             {
                 // The room's countdown is what carries the set, and this is the one
                 // record that moves it: a countdown waiting out its tick writes the
