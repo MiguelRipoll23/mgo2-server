@@ -33,7 +33,7 @@ public sealed partial class GameplayServerService
             PeerIdentifier = peerIdentifier,
             HostPeerIdentifier = hostIdentity.PeerIdentifier,
             Established = false,
-            LastSeenAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            LastSeenAt = GameClockUtils.NowMilliseconds,
             LastInboundSequence = 0,
         });
 

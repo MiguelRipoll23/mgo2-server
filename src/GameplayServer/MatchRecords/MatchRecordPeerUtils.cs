@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Udp;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -40,7 +41,7 @@ public static class MatchRecordPeerUtils
     /// <returns><c>true</c> while the peer is still there.</returns>
     public static bool IsAlive(PeerSession session) =>
         !session.Retired &&
-        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - session.LastSeenAt
+        GameClockUtils.NowMilliseconds - session.LastSeenAt
         < IdleTimeout.TotalMilliseconds;
 
     /// <summary>
@@ -65,7 +66,7 @@ public static class MatchRecordPeerUtils
             return "it has answered none of this host's records";
         }
 
-        var age = (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - session.LastAcknowledgedAt) / 1000.0;
+        var age = (GameClockUtils.NowMilliseconds - session.LastAcknowledgedAt) / 1000.0;
         return $"its last answer was 0x{answered.Type:x4} ordinal {answered.Ordinal} "
             + $"{age:F1} s ago, {session.AcknowledgedRecords.Count} record(s) in all";
     }

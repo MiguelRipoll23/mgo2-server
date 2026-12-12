@@ -354,7 +354,7 @@ public sealed partial class BotActorPublishService
             }
 
             damageEchoes.Enqueue((
-                Environment.TickCount64 + EchoDelayMilliseconds,
+                Mgo2Server.Shared.Utils.GameClockUtils.NowMilliseconds + EchoDelayMilliseconds,
                 new UdpMessage(
                     identifier,
                     (byte)(body.Length + 1),

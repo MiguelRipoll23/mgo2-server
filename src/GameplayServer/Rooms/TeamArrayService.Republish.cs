@@ -1,6 +1,7 @@
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Rooms;
@@ -86,7 +87,7 @@ public sealed partial class TeamArrayService
     /// <param name="context">Context of the peer the pair is written to.</param>
     public async Task RepublishAsync(PeerContext context)
     {
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
         var key = context.Remote.ToString();
         var clientSequence = roster.PairSequenceOf(key);
 

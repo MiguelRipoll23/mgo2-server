@@ -97,7 +97,7 @@ public sealed partial class StreamRetransmitService(
     public IReadOnlyList<UdpMessage> NoteWriting(PeerSession session, IReadOnlyList<UdpMessage> messages)
     {
         var due = new List<UdpMessage>();
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
         lock (gate)
         {
             var byStream = windows.GetOrCreateValue(session);
@@ -278,7 +278,7 @@ public sealed partial class StreamRetransmitService(
         IReadOnlyCollection<UdpMessage> inboundMessages)
     {
         var due = new List<UdpMessage>();
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
         var named = inboundMessages
             .Select(message => MatchRecordSequenceService.StreamOf(message.Type))
             .ToHashSet();

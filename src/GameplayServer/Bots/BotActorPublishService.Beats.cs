@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -71,7 +72,7 @@ public sealed partial class BotActorPublishService
         await beatGate.WaitAsync();
         try
         {
-            var now = Environment.TickCount64;
+            var now = GameClockUtils.NowMilliseconds;
             var phase = (roundNumber, allowCombat);
             var built = false;
 

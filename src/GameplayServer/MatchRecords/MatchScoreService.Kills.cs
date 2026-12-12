@@ -1,3 +1,4 @@
+using Mgo2Server.Shared.Utils;
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
@@ -67,7 +68,7 @@ public sealed partial class MatchScoreService
             // not another one. The report carries no event id, so the pair and a
             // beat-sized window are the identity: the same victim cannot go down
             // twice inside it, while a second kill after a respawn is seconds away.
-            var now = Environment.TickCount64;
+            var now = GameClockUtils.NowMilliseconds;
             if (recentKills.TryGetValue((killerSlot, victimSlot), out var killedAt)
                 && now - killedAt < KillDedupMilliseconds)
             {

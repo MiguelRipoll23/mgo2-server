@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Rules;
@@ -224,7 +225,7 @@ public sealed partial class RuleEngineService
         await tickGate.WaitAsync();
         try
         {
-            destabilizers.NoteSetDown(slot, Environment.TickCount64);
+            destabilizers.NoteSetDown(slot, GameClockUtils.NowMilliseconds);
         }
         finally
         {
@@ -262,7 +263,7 @@ public sealed partial class RuleEngineService
         try
         {
             var defender = RuleObjectiveUtils.OpponentOf(RuleObjectiveUtils.AttackerOf(roundInGame));
-            defusedNow = TeamOf(slot) == defender && bomb.NoteCooling(slot, Environment.TickCount64);
+            defusedNow = TeamOf(slot) == defender && bomb.NoteCooling(slot, GameClockUtils.NowMilliseconds);
         }
         finally
         {

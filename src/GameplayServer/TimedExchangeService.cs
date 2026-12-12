@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer;
@@ -94,7 +95,7 @@ public sealed class TimedExchangeService(ILogger<TimedExchangeService> logger)
 
             var timed = pending.GetOrCreateValue(session);
             timed.FourthByte = message.Flags;
-            timed.WrittenAt = Environment.TickCount64;
+            timed.WrittenAt = GameClockUtils.NowMilliseconds;
         }
     }
 
@@ -121,7 +122,7 @@ public sealed class TimedExchangeService(ILogger<TimedExchangeService> logger)
             return null;
         }
 
-        var elapsed = (int)(Environment.TickCount64 - timed.WrittenAt);
+        var elapsed = (int)(GameClockUtils.NowMilliseconds - timed.WrittenAt);
         var margin = elapsed - answer.Body[0];
         logger.LogDebug(
             "Timed answer 0x{AnswerType:x4} ordinal 0x{Ordinal:x2} arrived after {Elapsed} ms and carries "

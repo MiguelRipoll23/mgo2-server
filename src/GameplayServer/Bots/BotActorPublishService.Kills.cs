@@ -2,6 +2,7 @@ using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -118,7 +119,7 @@ public sealed partial class BotActorPublishService
     /// <returns>The feeds due, each with the victim whose block it is written before.</returns>
     private List<(byte Victim, UdpMessage Record)> DrainKills(MatchRecordGenerationUtils generation)
     {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var now = GameClockUtils.NowMilliseconds;
         foreach (var kill in simulation.DrainKills())
         {
             pendingFeeds.Add((now + FeedDelayMilliseconds, kill.KillerSlot, kill.VictimSlot, kill.Headshot));

@@ -1,6 +1,7 @@
 using Mgo2Server.GameplayServer.Combat;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer;
 
@@ -117,7 +118,7 @@ public sealed partial class GameplayServerService
                 roster.Find(remoteAddress)?.SessionSlot,
                 eye,
                 aim,
-                Environment.TickCount64);
+                GameClockUtils.NowMilliseconds);
         }
 
         // A client's CQC hold is its own state record and not a hit: the only thing
@@ -131,7 +132,7 @@ public sealed partial class GameplayServerService
             // the capture's held slot climbs its heading about 47 degrees a beat
             // until it faces the client holding it.
             var holder = roster.Find(remoteAddress)?.SessionSlot ?? (byte)0;
-            var now = Environment.TickCount64;
+            var now = GameClockUtils.NowMilliseconds;
             if (holder > 0 && botSimulation.HoldSlot(heldSlot, holder, now))
             {
                 if (score.NoteHoldUp(holder, heldSlot))
@@ -184,7 +185,7 @@ public sealed partial class GameplayServerService
             return;
         }
 
-        var outcome = botSimulation.GrabSlot(grab, holder, Environment.TickCount64);
+        var outcome = botSimulation.GrabSlot(grab, holder, GameClockUtils.NowMilliseconds);
         if (outcome == Bots.BotGrabOutcome.KnockedOut && score.NoteKnockout(holder, grab.HeldSlot))
         {
             botActors.NoteScoreChanged();
