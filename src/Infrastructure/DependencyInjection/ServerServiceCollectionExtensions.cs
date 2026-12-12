@@ -99,11 +99,6 @@ public static class ServerServiceCollectionExtensions
             {
                 options.GameplayServerAutoAssignTeams = parsedAutoAssignTeams;
             }
-            if (bool.TryParse(configuration.ReadText("GAMEPLAY_SERVER_SINGLE_THREAD"), out var singleThread))
-            {
-                options.GameplayServerSingleThread = singleThread;
-            }
-
             var friendlyFire = configuration.ReadText("GAMEPLAY_SERVER_FRIENDLY_FIRE");
             if (bool.TryParse(friendlyFire, out var parsedFriendlyFire))
             {

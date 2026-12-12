@@ -12,7 +12,10 @@
 #   * it advertises this machine's LAN address, because the lobby hands it to the
 #     console;
 #   * postgres is reached at PI_DATABASE_HOST:PI_DATABASE_PORT, the node's
-#     published port, because the database now runs outside the cluster.
+#     published port, because the database now runs outside the cluster;
+#   * the HTTP API's coordination stream is dialled at
+#     PI_DATABASE_HOST:PI_COORDINATION_PORT, the port the mgo2-http LoadBalancer
+#     publishes, because the cluster's name for it resolves only inside the cluster.
 #
 # What a run *is* — its port, its log level, its rotation, its bots, the Pi it reads
 # from — is not in this script. Every one of those is an option in
@@ -73,7 +76,7 @@ abort() {
 . "$config_file"
 printf 'Read the run options from %s.\n' "$config_file"
 
-run_option_names="PI_HOST PI_DATABASE_HOST PI_DATABASE_PORT GAMEPLAY_SERVER_PORT GAMEPLAY_LOG_LEVEL GAMEPLAY_SERVER_CHARACTER_NAME GAMEPLAY_SERVER_GAME_NAME BOT_TEAM BOT_POPULATION_MODE BOT_POPULATION_INTERVAL_SECONDS GAMEPLAY_SERVER_ROTATION GAMEPLAY_SERVER_RULE_TIMERS GAMEPLAY_SERVER_FRIENDLY_FIRE GAMEPLAY_SERVER_LOG GAMEPLAY_HOT_RELOAD DOTNET_WATCH_RESTART_ON_RUDE_EDIT"
+run_option_names="PI_HOST PI_DATABASE_HOST PI_DATABASE_PORT PI_COORDINATION_PORT GAMEPLAY_SERVER_PORT GAMEPLAY_LOG_LEVEL GAMEPLAY_SERVER_CHARACTER_NAME GAMEPLAY_SERVER_GAME_NAME BOT_TEAM BOT_POPULATION_MODE BOT_POPULATION_INTERVAL_SECONDS GAMEPLAY_SERVER_ROTATION GAMEPLAY_SERVER_RULE_TIMERS GAMEPLAY_SERVER_FRIENDLY_FIRE GAMEPLAY_SERVER_LOG GAMEPLAY_HOT_RELOAD DOTNET_WATCH_RESTART_ON_RUDE_EDIT"
 for option_name in $run_option_names; do
     [[ -n "${!option_name:-}" ]] ||
         abort "The run options in $config_file do not name $option_name."
@@ -160,6 +163,11 @@ export LOG_LEVEL="$GAMEPLAY_LOG_LEVEL"
 # the deployed series. Exported before the merge so the ConfigMap's value cannot
 # fill it, and the survival run inherits it from here.
 export OTEL_ENABLED=false
+
+# The coordination stream is dialled at the node, not at the in-cluster service name
+# the ConfigMap gives, which this machine cannot resolve. Exported before the merge
+# so the ConfigMap's value cannot fill it; a value already in the environment wins.
+export INTERNAL_GRPC_URL="${INTERNAL_GRPC_URL:-http://$pi_database_host:$PI_COORDINATION_PORT}"
 
 # The room the run hosts, as the options file names it, exported here so the merge
 # below cannot fill any of it from the cluster. The local room is the bot room: bots
