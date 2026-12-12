@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
@@ -146,7 +147,7 @@ public sealed class ScoreboardPublishService(
         {
             var body = MatchScoreboardFramesUtils.BuildBody(delta);
             var ordinal = roster.TakeRunOrdinal();
-            var due = Environment.TickCount64;
+            var due = GameClockUtils.NowMilliseconds;
             lock (repeats)
             {
                 for (var index = 1; index <= RepeatCount; index++)
@@ -195,7 +196,7 @@ public sealed class ScoreboardPublishService(
     /// <param name="context">Context the beat runs on.</param>
     public async Task PublishRepeatsAsync(PeerContext context)
     {
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
         List<(byte Ordinal, byte[] Body)> due;
         lock (repeats)
         {

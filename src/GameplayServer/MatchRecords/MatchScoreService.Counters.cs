@@ -1,3 +1,4 @@
+using Mgo2Server.Shared.Utils;
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
@@ -76,7 +77,7 @@ public sealed partial class MatchScoreService
 
         lock (gate)
         {
-            var now = Environment.TickCount64;
+            var now = GameClockUtils.NowMilliseconds;
             if (recentKnockouts.TryGetValue((attackerSlot, victimSlot), out var knockedAt)
                 && now - knockedAt < KnockoutDedupMilliseconds)
             {
@@ -193,7 +194,7 @@ public sealed partial class MatchScoreService
 
         lock (gate)
         {
-            var now = Environment.TickCount64;
+            var now = GameClockUtils.NowMilliseconds;
             var key = (slot, victimSlot, kind);
             if (recentObjectives.TryGetValue(key, out var countedAt)
                 && now - countedAt < ObjectiveDedupMilliseconds)

@@ -1,5 +1,6 @@
 using System.Net;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.Shared.Udp;
@@ -220,14 +221,14 @@ public sealed class PeerSessionService(
             retired.Remove(session);
             session.DialBack = endpoint;
             session.Retired = false;
-            session.LastSeenAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            session.LastSeenAt = GameClockUtils.NowMilliseconds;
             sessions[session.RemoteAddress] = session;
         }
     }
 
     private void Reap()
     {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var now = GameClockUtils.NowMilliseconds;
         List<PeerSession> reaped = [];
         lock (gate)
         {

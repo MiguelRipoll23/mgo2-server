@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Bots;
@@ -196,7 +197,7 @@ public sealed partial class BotSimulationService
     {
         foreach (var body in Bodies().Where(candidate => candidate.HeldBySlot == holder))
         {
-            ReleaseGrab(body, Environment.TickCount64);
+            ReleaseGrab(body, GameClockUtils.NowMilliseconds);
             logger.LogDebug("Bot in slot {BotSlot} was released by slot {Holder}", body.SessionSlot, holder);
         }
     }

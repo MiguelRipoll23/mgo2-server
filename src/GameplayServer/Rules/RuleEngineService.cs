@@ -1,6 +1,7 @@
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Rules;
@@ -164,7 +165,7 @@ public sealed partial class RuleEngineService(
 
         if (RuleRecordBodiesUtils.IsRelease(body))
         {
-            targets.Release(index, slot, position, Environment.TickCount64);
+            targets.Release(index, slot, position, GameClockUtils.NowMilliseconds);
             return true;
         }
 

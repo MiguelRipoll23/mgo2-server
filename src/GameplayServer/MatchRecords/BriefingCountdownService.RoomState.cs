@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -90,7 +91,7 @@ public sealed partial class BriefingCountdownService
         // The countdown writes every second; the points it rides beside are a 2.35 s
         // group, so it is only built when its own period has elapsed for this peer.
         var clock = roomStateClocks.GetOrCreateValue(context.Session);
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
         if (now - clock.LastWrittenAt < MatchRoundStateService.BriefingTickMilliseconds)
         {
             return;

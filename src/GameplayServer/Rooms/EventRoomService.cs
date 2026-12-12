@@ -1,4 +1,5 @@
 using Mgo2Server.Shared.Domain.Events;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Rooms;
@@ -91,7 +92,7 @@ public sealed class EventRoomService(
             return null;
         }
 
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
         lock (gate)
         {
             // Only a found match is kept: a room is assigned its match seconds before

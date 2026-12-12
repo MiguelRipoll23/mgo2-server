@@ -133,7 +133,9 @@ public sealed class PeerSession
     /// </remarks>
     public bool Retired { get; set; }
 
-    /// <summary>Timestamp of the last datagram received from this peer.</summary>
+    /// <summary>
+    /// When the last datagram from this peer arrived, on <see cref="GameClockUtils.NowMilliseconds"/>.
+    /// </summary>
     public long LastSeenAt { get; set; }
 
     /// <summary>
@@ -163,8 +165,8 @@ public sealed class PeerSession
     public (ushort Type, byte Ordinal)? LastAcknowledgedRecord { get; private set; }
 
     /// <summary>
-    /// Instant <see cref="LastAcknowledgedRecord"/> arrived, in milliseconds since
-    /// the epoch; zero while the peer has answered none.
+    /// Instant <see cref="LastAcknowledgedRecord"/> arrived, on
+    /// <see cref="GameClockUtils.NowMilliseconds"/>; zero while the peer has answered none.
     /// </summary>
     public long LastAcknowledgedAt { get; private set; }
 
@@ -195,7 +197,7 @@ public sealed class PeerSession
     public bool NoteAcknowledgement(ushort recordType, byte ordinal)
     {
         LastAcknowledgedRecord = (recordType, ordinal);
-        LastAcknowledgedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        LastAcknowledgedAt = GameClockUtils.NowMilliseconds;
         var settledWrite = NoteRoundTrip(recordType, ordinal);
         return acknowledgedRecords.Add((recordType, ordinal)) || settledWrite;
     }
@@ -247,7 +249,7 @@ public sealed class PeerSession
     /// <param name="ordinal">Fourth byte the record carries.</param>
     public void NoteSent(ushort recordType, byte ordinal)
     {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var now = GameClockUtils.NowMilliseconds;
         lock (unacknowledgedGate)
         {
             if (unacknowledgedRecords.Count >= PendingRecordLimit)
@@ -286,7 +288,7 @@ public sealed class PeerSession
             }
         }
 
-        var measured = (int)(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - sentAt);
+        var measured = (int)(GameClockUtils.NowMilliseconds - sentAt);
         if (measured < 0)
         {
             return true;

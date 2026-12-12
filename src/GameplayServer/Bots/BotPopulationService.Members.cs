@@ -144,7 +144,7 @@ public sealed partial class BotPopulationService
     {
         lock (gate)
         {
-            incomingPlayers[remoteAddress] = Environment.TickCount64;
+            incomingPlayers[remoteAddress] = GameClockUtils.NowMilliseconds;
         }
     }
 
@@ -156,7 +156,7 @@ public sealed partial class BotPopulationService
     /// <returns>The players still on their way in.</returns>
     private int IncomingPlayerCount(IReadOnlyList<RosterMember> members)
     {
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
         lock (gate)
         {
             foreach (var (address, notedAt) in incomingPlayers.ToList())

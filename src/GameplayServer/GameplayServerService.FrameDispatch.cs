@@ -158,7 +158,7 @@ public sealed partial class GameplayServerService
         IPEndPoint remote)
     {
         var frame = MessageCodecUtility.DecodeFrame(decoded, ExpectedCounter(session));
-        session.LastSeenAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        session.LastSeenAt = GameClockUtils.NowMilliseconds;
         session.Established = true;
         if (logger.IsEnabled(LogLevel.Trace))
         {

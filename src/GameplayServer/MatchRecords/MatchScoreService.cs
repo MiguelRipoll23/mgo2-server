@@ -123,7 +123,7 @@ public sealed partial class MatchScoreService(
     /// <returns><c>true</c> when this call is the first report of the death.</returns>
     private bool NoteDeathLocked(byte slot, Row row, bool countDeath)
     {
-        var now = Environment.TickCount64;
+        var now = Mgo2Server.Shared.Utils.GameClockUtils.NowMilliseconds;
         if (recentDeaths.TryGetValue(slot, out var diedAt)
             && now - diedAt < DeathDedupMilliseconds)
         {

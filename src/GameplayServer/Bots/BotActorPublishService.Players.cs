@@ -3,6 +3,7 @@ using Mgo2Server.GameplayServer.Gameplay;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -124,7 +125,7 @@ public sealed partial class BotActorPublishService
             return false;
         }
 
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
 
         // A stun, a CQC impact and a sleeping device's blast spend the victim's
         // stamina and take no health, so nothing is counted here: the round's own

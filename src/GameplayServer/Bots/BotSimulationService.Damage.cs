@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.Combat;
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Bots;
@@ -49,7 +50,7 @@ public sealed partial class BotSimulationService
             return false;
         }
 
-        var now = Environment.TickCount64;
+        var now = GameClockUtils.NowMilliseconds;
 
         // A body whose death is already on its way takes nothing more: to the
         // client that killed it, it is down (`BotSimulationService.PendingDeaths`).
