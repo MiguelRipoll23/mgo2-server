@@ -44,11 +44,12 @@ public sealed partial class GameplayServerService
 
     private async Task HandleDatagramAsync(byte[] wire, IPEndPoint remote)
     {
+        // Formatted once per datagram and handed down, rather than once per stage.
         var remoteAddress = $"{remote.Address}:{remote.Port}";
 
         try
         {
-            await HandleDatagramAsyncCore(wire, remote);
+            await HandleDatagramAsyncCore(wire, remote, remoteAddress);
         }
         catch (Exception exception)
         {
@@ -59,10 +60,11 @@ public sealed partial class GameplayServerService
         }
     }
 
-    private async Task HandleDatagramAsyncCore(byte[] wire, IPEndPoint remote)
+    private async Task HandleDatagramAsyncCore(byte[] wire, IPEndPoint remote, string remoteAddress)
     {
-        var remoteAddress = $"{remote.Address}:{remote.Port}";
-        var work = wire.ToArray();
+        // The receive hands every datagram its own array, which nothing else holds, so
+        // it is decoded in place rather than copied first.
+        var work = wire;
 
         // The datagram as it arrived, before any unscrambling. Every later stage
         // reports what it made of the frame, and when a frame is rejected that
@@ -147,29 +149,6 @@ public sealed partial class GameplayServerService
             work.Length,
             string.Join(", ", sessions.Snapshot().Select(session => session.DialBack)));
     }
-
-    /// <summary>
-    /// Unscrambles and verifies a copy of the frame, then applies the same
-    /// unscrambling to the working buffer. The buffer is left
-    /// header-unscrambled with its chain still on, which is the state the digest
-    /// gate reads.
-    /// </summary>
-    /// <param name="work">Frame to unscramble in place.</param>
-    /// <param name="digestKey">Key the tail digest is verified with.</param>
-    /// <returns>The header counter, or <c>null</c> when the digest gate fails.</returns>
-    private static ushort? TryUnscrambleWith(byte[] work, uint digestKey)
-    {
-        var copy = work.ToArray();
-        var counter = FrameCryptoUtility.UnscrambleHeaderOnly(copy);
-        if (!FrameCryptoUtility.VerifyTailDigest(copy, digestKey))
-        {
-            return null;
-        }
-
-        FrameCryptoUtility.UnscrambleHeaderOnly(work);
-        return counter;
-    }
-
 
     private async Task DispatchKeyedAsync(
         byte[] decoded,

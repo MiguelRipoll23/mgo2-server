@@ -116,5 +116,5 @@ public sealed class ChatMacroAudienceService(
     private RosterMember? FindSender(PeerContext context) =>
         roster.Find(context.Remote.ToString())
         ?? roster.Find(context.Session.RemoteAddress)
-        ?? roster.Find(context.Session.DialBack.ToString());
+        ?? roster.Find(context.Session.DialBackAddress);
 }

@@ -280,7 +280,7 @@ public sealed partial class MatchRecordService
     private byte[] HeldVitalsBody(PeerContext context)
     {
         var member = roster.Find(context.Remote.ToString())
-            ?? roster.Find(context.Session.DialBack.ToString());
+            ?? roster.Find(context.Session.DialBackAddress);
         if (member is null
             || !playerVitals.TryGet(member.RemoteAddress, out var held)
             || held.Health >= PlayerVitals.MaximumValue)
@@ -331,7 +331,7 @@ public sealed partial class MatchRecordService
         // peer is filed under the endpoint its profile arrived from, while the
         // session answers at the one the peer advertised.
         var member = roster.Find(context.Remote.ToString())
-            ?? roster.Find(context.Session.DialBack.ToString());
+            ?? roster.Find(context.Session.DialBackAddress);
         if (member is null)
         {
             logger.LogDebug(

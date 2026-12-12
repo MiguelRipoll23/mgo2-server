@@ -314,7 +314,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         // session that answered the pair, and a peer joining again reads the
         // exchange from the run it is served.
         teamArrays.Forget(session.RemoteAddress);
-        teamArrays.Forget(session.DialBack.ToString());
+        teamArrays.Forget(session.DialBackAddress);
 
         ForgetPeerPendingState(session, clientJoinsAgain);
 
@@ -322,7 +322,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         // for a player who has left would hold a round shut on somebody who is
         // never going to report, which is a room waiting for nothing.
         if (briefingStates.Forget(session.RemoteAddress, clientJoinsAgain)
-            | briefingStates.Forget(session.DialBack.ToString(), clientJoinsAgain))
+            | briefingStates.Forget(session.DialBackAddress, clientJoinsAgain))
         {
             logger.LogDebug(
                 "[{LogPrefix}] Cleared the briefing state of peer {RemoteAddress}",
@@ -333,7 +333,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         // The vitals it last reported go with it, for the same reason: a health
         // kept for a player who has left is a value about nobody, and a reader
         // that took it for a live one would be reading the round before.
-        if (vitals.Forget(session.RemoteAddress) | vitals.Forget(session.DialBack.ToString()))
+        if (vitals.Forget(session.RemoteAddress) | vitals.Forget(session.DialBackAddress))
         {
             logger.LogDebug(
                 "[{LogPrefix}] Cleared the vitals of peer {RemoteAddress}",
@@ -345,7 +345,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         // kept for a player who has left is a point about nobody, and a bot written
         // at it would stand where no one is.
         positions.Forget(session.RemoteAddress);
-        positions.Forget(session.DialBack.ToString());
+        positions.Forget(session.DialBackAddress);
 
         RemoveFromRoster(session, clientJoinsAgain);
         ResetEmptiedRoom(session, clientJoinsAgain);

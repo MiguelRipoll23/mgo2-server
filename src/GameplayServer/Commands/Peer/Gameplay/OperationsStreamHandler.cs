@@ -180,7 +180,7 @@ public sealed class OperationsStreamHandler(
             // destabilizer (Base_RequestDestabilizer, ELF 0x7758D0). The host
             // answers with the side's state byte to every peer and the request
             // itself goes no further.
-            var member = roster.Find(context.Remote.ToString()) ?? roster.Find(context.Session.DialBack.ToString());
+            var member = roster.Find(context.Remote.ToString()) ?? roster.Find(context.Session.DialBackAddress);
             if (member is not null)
             {
                 var answers = await rules.RequestDestabilizerAsync(roundState.Generation, member.SessionSlot, body[1], body[2]);
