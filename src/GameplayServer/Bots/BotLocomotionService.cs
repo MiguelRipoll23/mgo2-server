@@ -63,7 +63,6 @@ public sealed class BotLocomotionService(
 
     private const float ArrivalDistance = 200f;
 
-    private readonly Lock gate = new();
     private readonly Dictionary<string, BotBodyState> bodies = [];
 
     /// <summary>
@@ -76,23 +75,20 @@ public sealed class BotLocomotionService(
     {
         ArgumentNullException.ThrowIfNull(bot);
 
-        lock (gate)
+        if (bodies.TryGetValue(bot.Name, out var existing) && existing.SessionSlot == bot.SessionSlot)
         {
-            if (bodies.TryGetValue(bot.Name, out var existing) && existing.SessionSlot == bot.SessionSlot)
-            {
-                existing.Weapon = bot.Weapon;
-                return existing;
-            }
-
-            var body = new BotBodyState
-            {
-                SessionSlot = bot.SessionSlot,
-                Weapon = bot.Weapon,
-            };
-            Place(body, bot, map);
-            bodies[bot.Name] = body;
-            return body;
+            existing.Weapon = bot.Weapon;
+            return existing;
         }
+
+        var body = new BotBodyState
+        {
+            SessionSlot = bot.SessionSlot,
+            Weapon = bot.Weapon,
+        };
+        Place(body, bot, map);
+        bodies[bot.Name] = body;
+        return body;
     }
 
     /// <summary>
@@ -155,10 +151,7 @@ public sealed class BotLocomotionService(
     /// <summary>Drops every body, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            bodies.Clear();
-        }
+        bodies.Clear();
     }
 
     /// <summary>The placement a bot without an enemy walks to.</summary>
@@ -302,10 +295,7 @@ public sealed class BotLocomotionService(
     {
         get
         {
-            lock (gate)
-            {
-                return [.. bodies.Values];
-            }
+            return [.. bodies.Values];
         }
     }
 
@@ -313,10 +303,7 @@ public sealed class BotLocomotionService(
     /// <param name="botName">The bot that left.</param>
     public void Forget(string botName)
     {
-        lock (gate)
-        {
-            bodies.Remove(botName);
-        }
+        bodies.Remove(botName);
     }
 
     /// <summary>Puts a body on its side's spawn, facing that spawn's heading.</summary>

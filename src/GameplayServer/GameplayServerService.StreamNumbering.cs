@@ -36,7 +36,7 @@ public sealed partial class GameplayServerService
     /// its briefing never drew). A restart of a stream by the room (<see cref="MatchRecords.MatchRecordSequenceService.Forget(ushort)"/>)
     /// restarts every session's count. The roster exchange's records come from several
     /// publishers — the join's run, the scoreboard, the ticket count, the team arrays — and
-    /// its counter is read before this gate, so a record can be numbered in build order and
+    /// its counter is read before the write, so a record can be numbered in build order and
     /// written in another. That is the run the client refuses with everything behind it, and
     /// the reason the number belongs to the send path. The other streams are numbered by
     /// <c>MatchRecordSequenceService</c> when their frames are built, and are left as they

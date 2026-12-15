@@ -64,12 +64,9 @@ public sealed partial class MatchStartRunService
     private void StartPeerRoundState(PeerContext context)
     {
         var key = context.Remote.ToString();
-        lock (gate)
+        if (!(peerRoundStateWriters ??= []).Add(key))
         {
-            if (!(peerRoundStateWriters ??= []).Add(key))
-            {
-                return;
-            }
+            return;
         }
 
         _ = PublishPeerRoundStateAsync(context, key);
@@ -149,10 +146,7 @@ public sealed partial class MatchStartRunService
         }
         finally
         {
-            lock (gate)
-            {
-                peerRoundStateWriters?.Remove(key);
-            }
+            peerRoundStateWriters?.Remove(key);
         }
     }
 }

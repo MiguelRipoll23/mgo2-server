@@ -77,16 +77,13 @@ public sealed partial class MatchStartRunService
             return answers;
         }
 
-        lock (gate)
-        {
-            // A re-sent copy of the pair already held changes nothing; a different pair
-            // displaces it, and the displaced answers go out now.
-            var displaced = entryAnswers.TryGetValue(session, out var held) && !SameRecords(held, answers)
-                ? held
-                : [];
-            entryAnswers[session] = [.. answers];
-            return displaced;
-        }
+        // A re-sent copy of the pair already held changes nothing; a different pair
+        // displaces it, and the displaced answers go out now.
+        var displaced = entryAnswers.TryGetValue(session, out var held) && !SameRecords(held, answers)
+            ? held
+            : [];
+        entryAnswers[session] = [.. answers];
+        return displaced;
     }
 
     /// <summary>
@@ -107,10 +104,7 @@ public sealed partial class MatchStartRunService
     /// <returns>The records the run opens on for that peer.</returns>
     public IReadOnlyList<UdpMessage> EntryAnswersOf(PeerSession session)
     {
-        lock (gate)
-        {
-            return entryAnswers.TryGetValue(session, out var answers) ? answers : [];
-        }
+        return entryAnswers.TryGetValue(session, out var answers) ? answers : [];
     }
 
     /// <summary>
@@ -170,10 +164,7 @@ public sealed partial class MatchStartRunService
         const int echoRecords = 2;
 
         List<UdpMessage>? held;
-        lock (gate)
-        {
-            entryAnswers.Remove(session, out held);
-        }
+        entryAnswers.Remove(session, out held);
 
         if (held is not { Count: echoRecords })
         {

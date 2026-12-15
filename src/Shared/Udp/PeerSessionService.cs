@@ -73,7 +73,6 @@ public sealed class PeerSessionService(
     /// </remarks>
     public static readonly TimeSpan ReapInterval = TimeSpan.FromSeconds(5);
 
-    private readonly Lock gate = new();
     private readonly Dictionary<string, PeerSession> sessions = [];
 
     /// <summary>
@@ -100,17 +99,47 @@ public sealed class PeerSessionService(
     /// </summary>
     public const int RetiredLimit = 8;
 
-    private Timer? reaper;
+    private CancellationTokenSource? reaper;
 
     /// <summary>Starts the reaper that drops idle sessions.</summary>
-    public void Start() =>
-        reaper ??= new Timer(_ => Reap(), null, ReapInterval, ReapInterval);
+    /// <remarks>
+    /// The reaper is a coroutine of the caller, not a timer thread: started on the
+    /// game thread it reaps there, between the room's other work, so the sessions
+    /// have one writer and need no lock.
+    /// </remarks>
+    public void Start()
+    {
+        if (reaper is not null)
+        {
+            return;
+        }
+
+        reaper = new CancellationTokenSource();
+        _ = ReapLoopAsync(reaper.Token);
+    }
 
     /// <summary>Stops the reaper.</summary>
     public void Stop()
     {
+        reaper?.Cancel();
         reaper?.Dispose();
         reaper = null;
+    }
+
+    private async Task ReapLoopAsync(CancellationToken cancellationToken)
+    {
+        using var period = new PeriodicTimer(ReapInterval);
+        try
+        {
+            while (await period.WaitForNextTickAsync(cancellationToken))
+            {
+                Reap();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
+        }
     }
 
     /// <summary>Number of sessions currently held, reaped ones included until the reaper runs.</summary>
@@ -118,10 +147,7 @@ public sealed class PeerSessionService(
     {
         get
         {
-            lock (gate)
-            {
-                return sessions.Count;
-            }
+            return sessions.Count;
         }
     }
 
@@ -129,10 +155,7 @@ public sealed class PeerSessionService(
     /// <param name="remoteAddress">Endpoint formatted as "address:port".</param>
     public PeerSession? Get(string remoteAddress)
     {
-        lock (gate)
-        {
-            return sessions.GetValueOrDefault(remoteAddress);
-        }
+        return sessions.GetValueOrDefault(remoteAddress);
     }
 
     /// <summary>
@@ -152,51 +175,36 @@ public sealed class PeerSessionService(
     /// <param name="endpoint">Endpoint a datagram arrived from.</param>
     public PeerSession? FindByDialBack(IPEndPoint endpoint)
     {
-        lock (gate)
-        {
-            return sessions.Values.FirstOrDefault(session => session.DialBack.Equals(endpoint));
-        }
+        return sessions.Values.FirstOrDefault(session => session.DialBack.Equals(endpoint));
     }
 
     /// <summary>Stores a session, replacing any earlier one for the endpoint.</summary>
     /// <param name="session">Session to store.</param>
     public void Put(PeerSession session)
     {
-        lock (gate)
-        {
-            sessions[session.RemoteAddress] = session;
-        }
+        sessions[session.RemoteAddress] = session;
     }
 
     /// <summary>Drops the session of a remote endpoint.</summary>
     /// <param name="remoteAddress">Endpoint formatted as "address:port".</param>
     public void Remove(string remoteAddress)
     {
-        lock (gate)
-        {
-            sessions.Remove(remoteAddress);
-        }
+        sessions.Remove(remoteAddress);
     }
 
     /// <summary>Returns a snapshot of every live session.</summary>
     public List<PeerSession> Snapshot()
     {
-        lock (gate)
-        {
-            return [.. sessions.Values];
-        }
+        return [.. sessions.Values];
     }
 
     /// <summary>
     /// Returns the sessions the reaper has let go and whose keys are still kept.
     /// </summary>
-    /// <returns>A snapshot, newest last, safe to walk outside the lock.</returns>
+    /// <returns>A snapshot, newest last, safe to walk while sessions change.</returns>
     public List<PeerSession> SnapshotRetired()
     {
-        lock (gate)
-        {
-            return [.. retired];
-        }
+        return [.. retired];
     }
 
     /// <summary>
@@ -216,36 +224,30 @@ public sealed class PeerSessionService(
     /// <param name="endpoint">Endpoint its peer now answers from.</param>
     public void Revive(PeerSession session, IPEndPoint endpoint)
     {
-        lock (gate)
-        {
-            retired.Remove(session);
-            session.DialBack = endpoint;
-            session.Retired = false;
-            session.LastSeenAt = GameClockUtils.NowMilliseconds;
-            sessions[session.RemoteAddress] = session;
-        }
+        retired.Remove(session);
+        session.DialBack = endpoint;
+        session.Retired = false;
+        session.LastSeenAt = GameClockUtils.NowMilliseconds;
+        sessions[session.RemoteAddress] = session;
     }
 
     private void Reap()
     {
         var now = GameClockUtils.NowMilliseconds;
         List<PeerSession> reaped = [];
-        lock (gate)
+        foreach (var (remoteAddress, session) in sessions.ToList())
         {
-            foreach (var (remoteAddress, session) in sessions.ToList())
+            if (now - session.LastSeenAt > idleTimeout.TotalMilliseconds)
             {
-                if (now - session.LastSeenAt > idleTimeout.TotalMilliseconds)
-                {
-                    sessions.Remove(remoteAddress);
-                    reaped.Add(session);
+                sessions.Remove(remoteAddress);
+                reaped.Add(session);
 
-                    // The key outlives the session, so the peer that comes back
-                    // without a handshake can still be read (RetiredLimit).
-                    retired.Add(session);
-                    if (retired.Count > RetiredLimit)
-                    {
-                        retired.RemoveAt(0);
-                    }
+                // The key outlives the session, so the peer that comes back
+                // without a handshake can still be read (RetiredLimit).
+                retired.Add(session);
+                if (retired.Count > RetiredLimit)
+                {
+                    retired.RemoveAt(0);
                 }
             }
         }
@@ -259,9 +261,8 @@ public sealed class PeerSessionService(
                 session.PeerIdentifier,
                 idleTimeout.TotalSeconds);
 
-            // The callback runs outside the lock and after the line, so it sees
-            // a session this service no longer holds and cannot deadlock it by
-            // taking a lock of its own back.
+            // The callback runs after the line, so it sees a session this
+            // service no longer holds.
             onReaped?.Invoke(session);
         }
     }

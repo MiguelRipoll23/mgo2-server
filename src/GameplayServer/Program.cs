@@ -195,15 +195,28 @@ await app.StartAsync(cancellation.Token);
 // on the new settings.
 dedicatedSettings.OnRestart(cancellation.Cancel);
 
-// The stream the HTTP API reaches this server by; this server dials it.
-var coordination = app.Services.GetRequiredService<GameplayCoordinationClientService>()
-    .RunAsync(cancellation.Token);
+var coordinationClient = app.Services.GetRequiredService<GameplayCoordinationClientService>();
 
 try
 {
-    // The room runs on one game thread (GameThreadService): every coroutine it
-    // starts continues there, so room state has a single writer.
-    await new GameThreadService(logger).RunAsync(() => GameplayServer.RunAsync(cancellation.Token));
+    // Everything that touches the room runs on one game thread (GameThreadService):
+    // the room itself, the stream the HTTP API reaches this server by (this server
+    // dials it), and the teardown. Every coroutine started there continues there,
+    // so room state has a single writer and needs no lock.
+    await new GameThreadService(logger).RunAsync(async () =>
+    {
+        var coordination = coordinationClient.RunAsync(cancellation.Token);
+        try
+        {
+            await GameplayServer.RunAsync(cancellation.Token);
+        }
+        finally
+        {
+            await cancellation.CancelAsync();
+            await coordination.ContinueWith(_ => { }, TaskScheduler.Current);
+            await GameplayServer.DisposeAsync();
+        }
+    });
 }
 catch (OperationCanceledException)
 {
@@ -212,8 +225,6 @@ catch (OperationCanceledException)
 finally
 {
     await cancellation.CancelAsync();
-    await coordination.ContinueWith(_ => { }, TaskScheduler.Default);
-    await GameplayServer.DisposeAsync();
     await app.StopAsync();
     app.Dispose();
 }

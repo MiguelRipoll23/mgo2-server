@@ -54,8 +54,6 @@ public sealed class RetransmitPacingService(ILogger<RetransmitPacingService> log
     /// <summary>Cadences by peer, held weakly so a peer that is gone takes its cadence with it.</summary>
     private readonly ConditionalWeakTable<PeerSession, Pacing> peers = [];
 
-    private readonly Lock gate = new();
-
     /// <summary>
     /// The age at which this peer's held records are written again.
     /// </summary>
@@ -76,24 +74,21 @@ public sealed class RetransmitPacingService(ILogger<RetransmitPacingService> log
         }
 
         var pacing = peers.GetOrCreateValue(session);
-        lock (gate)
+        if (remainderMilliseconds < TimedExchangeService.IntervalChangeCeilingMilliseconds)
         {
-            if (remainderMilliseconds < TimedExchangeService.IntervalChangeCeilingMilliseconds)
-            {
-                pacing.IntervalMilliseconds = FastIntervalMilliseconds;
-            }
-            else
-            {
-                var step = pacing.IntervalMilliseconds * 750 / 1000;
-                step = step * 750 / 1000;
-                pacing.IntervalMilliseconds = Math.Max(step, TimedExchangeService.MinimumIntervalMilliseconds);
-            }
-
-            logger.LogDebug(
-                "Peer {RemoteAddress} left a timed margin of {Margin} ms; its re-send age is now {Interval} ms",
-                session.RemoteAddress,
-                remainderMilliseconds,
-                pacing.IntervalMilliseconds);
+            pacing.IntervalMilliseconds = FastIntervalMilliseconds;
         }
+        else
+        {
+            var step = pacing.IntervalMilliseconds * 750 / 1000;
+            step = step * 750 / 1000;
+            pacing.IntervalMilliseconds = Math.Max(step, TimedExchangeService.MinimumIntervalMilliseconds);
+        }
+
+        logger.LogDebug(
+            "Peer {RemoteAddress} left a timed margin of {Margin} ms; its re-send age is now {Interval} ms",
+            session.RemoteAddress,
+            remainderMilliseconds,
+            pacing.IntervalMilliseconds);
     }
 }

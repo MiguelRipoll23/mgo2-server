@@ -43,7 +43,6 @@ public sealed class SneakingRuleService
     /// <summary>Dog tags that win when the room states none: the stages' <c>-SneDogTagComplete 3</c>.</summary>
     public const int DefaultDogTags = 3;
 
-    private readonly Lock gate = new();
     private byte? snake;
     private byte? published = 0xff;
 
@@ -52,10 +51,7 @@ public sealed class SneakingRuleService
     {
         get
         {
-            lock (gate)
-            {
-                return snake;
-            }
+            return snake;
         }
     }
 
@@ -75,51 +71,42 @@ public sealed class SneakingRuleService
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(playerSlots);
-        lock (gate)
+        if (!sneakingRound)
         {
-            if (!sneakingRound)
-            {
-                snake = null;
-                return [.. slots];
-            }
-
-            if (snake is not { } current || !playerSlots.Contains(current))
-            {
-                snake = playerSlots.Count >= PlayersForSnake ? playerSlots.Min() : null;
-            }
-
-            return
-            [
-                .. slots.Select(slot => slot.Slot == snake ? slot with { Team = SnakeTeam, Role = SnakeRole } : slot),
-            ];
+            snake = null;
+            return [.. slots];
         }
+
+        if (snake is not { } current || !playerSlots.Contains(current))
+        {
+            snake = playerSlots.Count >= PlayersForSnake ? playerSlots.Min() : null;
+        }
+
+        return
+        [
+            .. slots.Select(slot => slot.Slot == snake ? slot with { Team = SnakeTeam, Role = SnakeRole } : slot),
+        ];
     }
 
     /// <summary>The Snake's byte when it changed since the last call, for the room.</summary>
     /// <returns>The state write, or <c>null</c> when nothing changed.</returns>
     public RuleRecord? DrainChange()
     {
-        lock (gate)
+        if (published == snake)
         {
-            if (published == snake)
-            {
-                return null;
-            }
-
-            published = snake;
-            return Record();
+            return null;
         }
+
+        published = snake;
+        return Record();
     }
 
     /// <summary>The Snake's byte as it stands, for a peer that came into the round late.</summary>
     /// <returns>The record.</returns>
     public RuleRecord Restate()
     {
-        lock (gate)
-        {
-            published = snake;
-            return Record();
-        }
+        published = snake;
+        return Record();
     }
 
     private RuleRecord Record() =>

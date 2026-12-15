@@ -42,17 +42,14 @@ public sealed partial class MatchRoundStateService
     /// <returns>The room state.</returns>
     public Rooms.RoomState State(bool solo)
     {
-        lock (gate)
+        if (!isOpen)
         {
-            if (!isOpen)
-            {
-                return hasRoundEnded && !lastRoundClosedGame
-                    ? Rooms.RoomState.Transition
-                    : Rooms.RoomState.Briefing;
-            }
-
-            return solo ? Rooms.RoomState.RoundStartSolo : Rooms.RoomState.RoundStart;
+            return hasRoundEnded && !lastRoundClosedGame
+                ? Rooms.RoomState.Transition
+                : Rooms.RoomState.Briefing;
         }
+
+        return solo ? Rooms.RoomState.RoundStartSolo : Rooms.RoomState.RoundStart;
     }
 
     /// <summary>
@@ -62,10 +59,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return clockFrozenAt is not null;
-            }
+            return clockFrozenAt is not null;
         }
     }
 
@@ -86,37 +80,34 @@ public sealed partial class MatchRoundStateService
     /// <param name="solo">Whether the room holds one player and no bots.</param>
     public void NoteSolo(bool solo)
     {
-        lock (gate)
+        if (solo == isSolo)
         {
-            if (solo == isSolo)
-            {
-                return;
-            }
-
-            isSolo = solo;
-            var now = GameClockUtils.Now.ToUnixTimeMilliseconds();
-
-            if (solo)
-            {
-                if (isOpen)
-                {
-                    clockFrozenAt = now;
-                }
-
-                return;
-            }
-
-            if (clockFrozenAt is { } frozenAt)
-            {
-                clockStartsAt += now - frozenAt;
-                clockFrozenAt = null;
-            }
-
-            logger.LogInformation(
-                "The room holds more than its one player now, so round {RoundNumber}'s clock counts "
-                + "again from where it was held",
-                roundNumber);
+            return;
         }
+
+        isSolo = solo;
+        var now = GameClockUtils.Now.ToUnixTimeMilliseconds();
+
+        if (solo)
+        {
+            if (isOpen)
+            {
+                clockFrozenAt = now;
+            }
+
+            return;
+        }
+
+        if (clockFrozenAt is { } frozenAt)
+        {
+            clockStartsAt += now - frozenAt;
+            clockFrozenAt = null;
+        }
+
+        logger.LogInformation(
+            "The room holds more than its one player now, so round {RoundNumber}'s clock counts "
+            + "again from where it was held",
+            roundNumber);
     }
 
     /// <summary>
@@ -157,44 +148,41 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
+            if (roundSettings is not { } settings || !isOpen)
             {
-                if (roundSettings is not { } settings || !isOpen)
+                // **A round whose screens are up holds the clock it stopped
+                // on.** The beat re-states the round's clock in every state
+                // block it writes and the clock record re-sends it every four
+                // seconds, and both read this value until the next round's
+                // clock replaces it: `rounded-ended-by-reaching-tickets-limit`
+                // writes `01 c7 07` from t+65.497 to t+85.495, unchanged. The
+                // briefing's held value was read here instead, which is the
+                // whole clock for a briefing and zero for a round whose
+                // screens followed it — so every state block the screens
+                // carried said the clock had run out, and the client drew a
+                // clock still running against a round that had stopped (the
+                // live session of 2026-11-28 00:34:53).
+                if (roundScreensAt is not null || stageEndAt is not null)
                 {
-                    // **A round whose screens are up holds the clock it stopped
-                    // on.** The beat re-states the round's clock in every state
-                    // block it writes and the clock record re-sends it every four
-                    // seconds, and both read this value until the next round's
-                    // clock replaces it: `rounded-ended-by-reaching-tickets-limit`
-                    // writes `01 c7 07` from t+65.497 to t+85.495, unchanged. The
-                    // briefing's held value was read here instead, which is the
-                    // whole clock for a briefing and zero for a round whose
-                    // screens followed it — so every state block the screens
-                    // carried said the clock had run out, and the client drew a
-                    // clock still running against a round that had stopped (the
-                    // live session of 2026-11-28 00:34:53).
-                    if (roundScreensAt is not null || stageEndAt is not null)
-                    {
-                        return screensClockUnits;
-                    }
-
-                    // The room is briefed and no round plays yet. The clock is
-                    // still a clock: the reference holds it whole — the same
-                    // value the briefing's own run carries — so the beat's
-                    // insertions are the round's whole time until the round
-                    // opens and not a zero the client would read as a round
-                    // that is over (BriefingClockUnits).
-                    return BriefingClockUnits;
+                    return screensClockUnits;
                 }
 
-                // A held clock is read at the instant it stopped: that is the
-                // time the room still holds for a solo round, whatever the wall
-                // clock has done since (NoteSolo).
-                var now = clockFrozenAt ?? GameClockUtils.Now.ToUnixTimeMilliseconds();
-                return now >= clockStartsAt
-                    ? RoundClockUtils.RemainingUnits(settings, clockStartsAt, now)
-                    : settings.TimeLimitUnits;
+                // The room is briefed and no round plays yet. The clock is
+                // still a clock: the reference holds it whole — the same
+                // value the briefing's own run carries — so the beat's
+                // insertions are the round's whole time until the round
+                // opens and not a zero the client would read as a round
+                // that is over (BriefingClockUnits).
+                return BriefingClockUnits;
             }
+
+            // A held clock is read at the instant it stopped: that is the
+            // time the room still holds for a solo round, whatever the wall
+            // clock has done since (NoteSolo).
+            var now = clockFrozenAt ?? GameClockUtils.Now.ToUnixTimeMilliseconds();
+            return now >= clockStartsAt
+                ? RoundClockUtils.RemainingUnits(settings, clockStartsAt, now)
+                : settings.TimeLimitUnits;
         }
     }
 }

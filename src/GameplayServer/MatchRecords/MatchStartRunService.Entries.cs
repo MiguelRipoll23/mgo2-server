@@ -132,15 +132,12 @@ public sealed partial class MatchStartRunService
     public bool OnRoomEntry(PeerContext context)
     {
         bool first;
-        lock (gate)
+        first = entered.Add(context.Session);
+        if (first)
         {
-            first = entered.Add(context.Session);
-            if (first)
-            {
-                entrySequences[context.Session] =
-                    Rooms.TeamArrayFramesUtils.SequenceOf(context.Message.Body);
-                entryInstants[context.Session] = GameClockUtils.Now;
-            }
+            entrySequences[context.Session] =
+                Rooms.TeamArrayFramesUtils.SequenceOf(context.Message.Body);
+            entryInstants[context.Session] = GameClockUtils.Now;
         }
 
         if (!first)
@@ -214,12 +211,9 @@ public sealed partial class MatchStartRunService
     /// </returns>
     private async Task<byte?> ConfirmEntryAsync(PeerContext context)
     {
-        lock (gate)
+        if (!entrySequences.ContainsKey(context.Session))
         {
-            if (!entrySequences.ContainsKey(context.Session))
-            {
-                return null;
-            }
+            return null;
         }
 
         // **The open writes the confirmation alone.** The reference's first record of
@@ -291,17 +285,14 @@ public sealed partial class MatchStartRunService
     private TimeSpan? EntryRunDwellRemaining(PeerSession session)
     {
         DateTimeOffset anchor;
-        lock (gate)
+        if (briefingReportInstant is not { } reportedAt)
         {
-            if (briefingReportInstant is not { } reportedAt)
-            {
-                return null;
-            }
-
-            anchor = entryInstants.TryGetValue(session, out var heardAt) && heardAt > reportedAt
-                ? heardAt
-                : reportedAt;
+            return null;
         }
+
+        anchor = entryInstants.TryGetValue(session, out var heardAt) && heardAt > reportedAt
+            ? heardAt
+            : reportedAt;
 
         var left = anchor.AddMilliseconds(EntryRunDwellMilliseconds) - GameClockUtils.Now;
         return left > TimeSpan.Zero ? left : null;
@@ -314,11 +305,8 @@ public sealed partial class MatchStartRunService
     /// <param name="session">Session that ended.</param>
     private void ForgetEntry(PeerSession session)
     {
-        lock (gate)
-        {
-            entrySequences.Remove(session);
-            entryAnswers.Remove(session);
-            entryInstants.Remove(session);
-        }
+        entrySequences.Remove(session);
+        entryAnswers.Remove(session);
+        entryInstants.Remove(session);
     }
 }

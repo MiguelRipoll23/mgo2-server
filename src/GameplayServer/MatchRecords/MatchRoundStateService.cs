@@ -74,7 +74,6 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     /// </remarks>
     public const int WaitWhilePeerIsThere = int.MaxValue;
 
-    private readonly Lock gate = new();
     private bool isOpen;
     private bool vitalsArrived;
 
@@ -107,10 +106,7 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     {
         get
         {
-            lock (gate)
-            {
-                return isOpen;
-            }
+            return isOpen;
         }
     }
 
@@ -119,10 +115,7 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     {
         get
         {
-            lock (gate)
-            {
-                return roundNumber;
-            }
+            return roundNumber;
         }
     }
 
@@ -134,10 +127,7 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     {
         get
         {
-            lock (gate)
-            {
-                return generation;
-            }
+            return generation;
         }
     }
 
@@ -149,12 +139,9 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     {
         get
         {
-            lock (gate)
-            {
-                return openedAt is { } milliseconds
-                    ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds)
-                    : null;
-            }
+            return openedAt is { } milliseconds
+                ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds)
+                : null;
         }
     }
 
@@ -175,10 +162,7 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     {
         get
         {
-            lock (gate)
-            {
-                return vitalsArrived;
-            }
+            return vitalsArrived;
         }
     }
 
@@ -190,10 +174,7 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     {
         get
         {
-            lock (gate)
-            {
-                return roundSettings;
-            }
+            return roundSettings;
         }
     }
 
@@ -233,51 +214,48 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     {
         ArgumentNullException.ThrowIfNull(round);
 
-        lock (gate)
+        if (isOpen)
         {
-            if (isOpen)
-            {
-                logger.LogDebug(
-                    "Round {RoundNumber} is already open; the report does not open another",
-                    roundNumber);
-                return null;
-            }
-
-            generation = requested;
-            roundSettings = round;
-            roundNumber++;
-            isOpen = true;
-            stageEndAt = null;
-            stageEndClockUnits = 0;
-            stageEndVersion++;
-            ClearRoundScreens();
-            vitalsArrived = false;
-            var now = GameClockUtils.Now.ToUnixTimeMilliseconds();
-            openedAt = now;
-            clockStartsAt = now + Math.Max(0, clockHoldMilliseconds);
-
-            // A round that opens for a room of one opens with its clock already
-            // held: the first player is the only player, and the timer does not
-            // move until somebody else is in the room with them.
-            clockFrozenAt = isSolo ? now : null;
-            writtenRuns.Clear();
-            logger.LogInformation(
-                "Round {RoundNumber} opened under identifier set 0x{Identifier:x4} "
-                + "(operations 0x{Operations:x4}, payload 0x{Payload:x4}, item boxes 0x{ItemBox:x4}) "
-                + "on rule {Rule}, map {Map}, {TimeLimitMinutes} minutes ({TimeLimitUnits} clock units), "
-                + "held whole for {HoldMilliseconds} ms of briefing",
-                roundNumber,
-                requested.MatchStartPayload,
-                requested.Operations,
-                requested.MatchStartPayload,
-                requested.ItemBox,
-                round.Rule,
-                round.Map,
-                round.TimeLimitMinutes,
-                round.TimeLimitUnits,
-                clockHoldMilliseconds);
-            return roundNumber;
+            logger.LogDebug(
+                "Round {RoundNumber} is already open; the report does not open another",
+                roundNumber);
+            return null;
         }
+
+        generation = requested;
+        roundSettings = round;
+        roundNumber++;
+        isOpen = true;
+        stageEndAt = null;
+        stageEndClockUnits = 0;
+        stageEndVersion++;
+        ClearRoundScreens();
+        vitalsArrived = false;
+        var now = GameClockUtils.Now.ToUnixTimeMilliseconds();
+        openedAt = now;
+        clockStartsAt = now + Math.Max(0, clockHoldMilliseconds);
+
+        // A round that opens for a room of one opens with its clock already
+        // held: the first player is the only player, and the timer does not
+        // move until somebody else is in the room with them.
+        clockFrozenAt = isSolo ? now : null;
+        writtenRuns.Clear();
+        logger.LogInformation(
+            "Round {RoundNumber} opened under identifier set 0x{Identifier:x4} "
+            + "(operations 0x{Operations:x4}, payload 0x{Payload:x4}, item boxes 0x{ItemBox:x4}) "
+            + "on rule {Rule}, map {Map}, {TimeLimitMinutes} minutes ({TimeLimitUnits} clock units), "
+            + "held whole for {HoldMilliseconds} ms of briefing",
+            roundNumber,
+            requested.MatchStartPayload,
+            requested.Operations,
+            requested.MatchStartPayload,
+            requested.ItemBox,
+            round.Rule,
+            round.Map,
+            round.TimeLimitMinutes,
+            round.TimeLimitUnits,
+            clockHoldMilliseconds);
+        return roundNumber;
     }
 
     /// <summary>
@@ -290,19 +268,16 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     /// </remarks>
     public void NoteVitalsArrived()
     {
-        lock (gate)
+        if (vitalsArrived)
         {
-            if (vitalsArrived)
-            {
-                return;
-            }
-
-            vitalsArrived = true;
-            logger.LogInformation(
-                "A player in round {RoundNumber} has reported vitals; the beat's vitals record rides from "
-                + "this frame on",
-                roundNumber);
+            return;
         }
+
+        vitalsArrived = true;
+        logger.LogInformation(
+            "A player in round {RoundNumber} has reported vitals; the beat's vitals record rides from "
+            + "this frame on",
+            roundNumber);
     }
 
     /// <summary>
@@ -311,9 +286,6 @@ public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateServic
     /// <param name="session">Session the run was written to.</param>
     public void NoteRunWritten(PeerSession session)
     {
-        lock (gate)
-        {
-            writtenRuns.Add(session);
-        }
+        writtenRuns.Add(session);
     }
 }

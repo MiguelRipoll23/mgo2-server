@@ -74,10 +74,7 @@ public sealed partial class GameplayServerService
         }
 
         byte? abandoned;
-        lock (session.OutboundGate)
-        {
-            abandoned = session.RestartStreamOrdinal(stream);
-        }
+        abandoned = session.RestartStreamOrdinal(stream);
 
         logger.LogDebug(
             "[{LogPrefix}] IN {RemoteAddress} opened report stream 0x{Stream:x3} again with 0x{MessageType:x4}/00; "

@@ -36,12 +36,9 @@ public sealed partial class BriefingCountdownService
             return;
         }
 
-        lock (gate)
+        if (!openingPeers.Add(context.Session))
         {
-            if (!openingPeers.Add(context.Session))
-            {
-                return;
-            }
+            return;
         }
 
         try

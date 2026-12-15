@@ -59,7 +59,6 @@ public sealed class DedicatedSettingsService(
     /// <summary>How long the server waits after the room empties, for a leave still in flight.</summary>
     private static readonly TimeSpan EmptyRoomGrace = TimeSpan.FromSeconds(3);
 
-    private readonly Lock gate = new();
     private string characterName = string.Empty;
     private int startRevision;
     private Action? stop;
@@ -134,10 +133,7 @@ public sealed class DedicatedSettingsService(
     public void OnRestart(Action stopServer)
     {
         ArgumentNullException.ThrowIfNull(stopServer);
-        lock (gate)
-        {
-            stop = stopServer;
-        }
+        stop = stopServer;
     }
 
     /// <summary>
@@ -171,12 +167,9 @@ public sealed class DedicatedSettingsService(
 
         Action? stopServer;
         bool alreadyScheduled;
-        lock (gate)
-        {
-            stopServer = stop;
-            alreadyScheduled = restartScheduled;
-            restartScheduled = stop is not null;
-        }
+        stopServer = stop;
+        alreadyScheduled = restartScheduled;
+        restartScheduled = stop is not null;
 
         if (stopServer is null)
         {

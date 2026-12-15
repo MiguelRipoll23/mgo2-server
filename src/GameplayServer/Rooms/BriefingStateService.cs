@@ -84,7 +84,6 @@ public sealed partial class BriefingStateService(
     /// <param name="State">Briefing state the record carried.</param>
     public sealed record BriefingReady(int CharacterId, byte Slot, byte State);
 
-    private readonly Lock gate = new();
     // Filed by character, the one key a player's report, its ready and its roster
     // entry share whatever endpoint each of them arrived from.
     private readonly Dictionary<int, SyncedTableRequest> syncedTableRequests = [];
@@ -125,10 +124,7 @@ public sealed partial class BriefingStateService(
                 return false;
             }
 
-            lock (gate)
-            {
-                return members.All(member => HasReadied(member.CharacterId));
-            }
+            return members.All(member => HasReadied(member.CharacterId));
         }
     }
 
@@ -162,19 +158,16 @@ public sealed partial class BriefingStateService(
     {
         get
         {
-            lock (gate)
+            var mask = 0u;
+            foreach (var ready in readies.Values)
             {
-                var mask = 0u;
-                foreach (var ready in readies.Values)
+                if (IsReady(ready) && ready.Slot is >= 1 and <= 31)
                 {
-                    if (IsReady(ready) && ready.Slot is >= 1 and <= 31)
-                    {
-                        mask |= 1u << ready.Slot;
-                    }
+                    mask |= 1u << ready.Slot;
                 }
-
-                return mask;
             }
+
+            return mask;
         }
     }
 
@@ -183,10 +176,7 @@ public sealed partial class BriefingStateService(
     {
         get
         {
-            lock (gate)
-            {
-                return readies.Values.Count(IsReady);
-            }
+            return readies.Values.Count(IsReady);
         }
     }
 
@@ -209,10 +199,7 @@ public sealed partial class BriefingStateService(
     {
         get
         {
-            lock (gate)
-            {
-                return syncedTableRequests.Count;
-            }
+            return syncedTableRequests.Count;
         }
     }
 
@@ -251,11 +238,8 @@ public sealed partial class BriefingStateService(
         get
         {
             var members = roster.Snapshot();
-            lock (gate)
-            {
-                return syncedTableRequests.Keys.Count(key => members.Any(
-                    member => !member.IsBot && member.CharacterId == key));
-            }
+            return syncedTableRequests.Keys.Count(key => members.Any(
+                member => !member.IsBot && member.CharacterId == key));
         }
     }
 
@@ -298,22 +282,19 @@ public sealed partial class BriefingStateService(
     {
         get
         {
-            lock (gate)
+            var mask = 0;
+            foreach (var state in syncedTableRequests.Values)
             {
-                var mask = 0;
-                foreach (var state in syncedTableRequests.Values)
+                // The report's own byte is the player's slot, and the set is
+                // one bit per slot. Eight players fill the byte; a slot above
+                // 7 has no bit to set, which is the width the record has.
+                if (state.Value is >= 1 and <= 7)
                 {
-                    // The report's own byte is the player's slot, and the set is
-                    // one bit per slot. Eight players fill the byte; a slot above
-                    // 7 has no bit to set, which is the width the record has.
-                    if (state.Value is >= 1 and <= 7)
-                    {
-                        mask |= 1 << state.Value;
-                    }
+                    mask |= 1 << state.Value;
                 }
-
-                return (byte)mask;
             }
+
+            return (byte)mask;
         }
     }
 }

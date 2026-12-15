@@ -13,7 +13,6 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </remarks>
 public sealed partial class BotSimulationService
 {
-    private readonly Lock magazineGate = new();
     private readonly List<PlacedMagazine> magazines = [];
     private readonly Dictionary<byte, byte> magazineCounts = [];
 
@@ -37,26 +36,23 @@ public sealed partial class BotSimulationService
             return false;
         }
 
-        lock (magazineGate)
+        var placed = magazineCounts.TryGetValue(placerSlot, out var previous) && count == previous - 1;
+        magazineCounts[placerSlot] = count;
+        if (!placed || placer is null)
         {
-            var placed = magazineCounts.TryGetValue(placerSlot, out var previous) && count == previous - 1;
-            magazineCounts[placerSlot] = count;
-            if (!placed || placer is null)
-            {
-                return false;
-            }
-
-            var (x, z) = MagazineTrapUtils.PlacementOf(placer);
-            magazines.Add(new PlacedMagazine(x, z, placerSlot));
-            logger.LogDebug(
-                "Slot {PlacerSlot} set a magazine down at {X:F0},{Z:F0}; {Left} left, {Placed} on the floor",
-                placerSlot,
-                x,
-                z,
-                count,
-                magazines.Count);
-            return true;
+            return false;
         }
+
+        var (x, z) = MagazineTrapUtils.PlacementOf(placer);
+        magazines.Add(new PlacedMagazine(x, z, placerSlot));
+        logger.LogDebug(
+            "Slot {PlacerSlot} set a magazine down at {X:F0},{Z:F0}; {Left} left, {Placed} on the floor",
+            placerSlot,
+            x,
+            z,
+            count,
+            magazines.Count);
+        return true;
     }
 
     /// <summary>
@@ -104,17 +100,14 @@ public sealed partial class BotSimulationService
         }
 
         PlacedMagazine? magazine;
-        lock (magazineGate)
+        magazine = magazines.FirstOrDefault(candidate =>
+            !candidate.CaughtSlots.Contains(body.SessionSlot) && MagazineTrapUtils.InReach(body, candidate));
+        if (magazine is null)
         {
-            magazine = magazines.FirstOrDefault(candidate =>
-                !candidate.CaughtSlots.Contains(body.SessionSlot) && MagazineTrapUtils.InReach(body, candidate));
-            if (magazine is null)
-            {
-                return false;
-            }
-
-            magazine.CaughtSlots.Add(body.SessionSlot);
+            return false;
         }
+
+        magazine.CaughtSlots.Add(body.SessionSlot);
 
         body.MagazineTrapStartedMilliseconds = now;
         body.Yaw = BotLocomotionService.YawTowards(magazine.X - body.X, magazine.Z - body.Z);
@@ -147,9 +140,6 @@ public sealed partial class BotSimulationService
     /// <summary>Picks every magazine up, because a round is opening.</summary>
     private void ClearMagazines()
     {
-        lock (magazineGate)
-        {
-            magazines.Clear();
-        }
+        magazines.Clear();
     }
 }

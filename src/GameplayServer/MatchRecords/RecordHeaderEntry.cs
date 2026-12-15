@@ -23,7 +23,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// (<c>0x26b778</c>) reads the stream's counter from the entry, writes it into the record
 /// it queues, and increments it in the same call (<c>docs/GHIDRA.md</c>). This entry
 /// therefore carries a placeholder on the way out (<see cref="ToMessage"/>) and the host's
-/// write path replaces it under the session gate.
+/// write path replaces it as the record leaves.
 /// </para>
 /// <para>
 /// <b>The offsets are the entry's own, not the wire's.</b> The wire header is identifier,

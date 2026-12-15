@@ -156,15 +156,12 @@ public sealed partial class BotActorPublishService
     /// <param name="combat">Whether the round is opening rather than closing.</param>
     private void ResetRoundFeedsOnce(int roundNumber, bool combat)
     {
-        lock (gate)
+        if (lastFeedReset == (roundNumber, combat))
         {
-            if (lastFeedReset == (roundNumber, combat))
-            {
-                return;
-            }
-
-            lastFeedReset = (roundNumber, combat);
+            return;
         }
+
+        lastFeedReset = (roundNumber, combat);
 
         ResetRoundFeeds();
     }

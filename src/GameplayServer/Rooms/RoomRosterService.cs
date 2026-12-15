@@ -68,7 +68,6 @@ public sealed partial class RoomRosterService(
     /// </summary>
     public const ushort ExchangeIdentifier = UdpCommandConstants.RoomRecord;
 
-    private readonly Lock gate = new();
     private readonly List<RosterMember> members = [];
 
     /// <summary>
@@ -81,11 +80,8 @@ public sealed partial class RoomRosterService(
     /// <summary>Drops every member and pair sequence, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            members.Clear();
-            pairSequences.Clear();
-        }
+        members.Clear();
+        pairSequences.Clear();
     }
 
     /// <summary>
@@ -117,95 +113,92 @@ public sealed partial class RoomRosterService(
     {
         var key = remote.ToString();
 
-        lock (gate)
+        // **A player who joins again takes the seat they left, dropped here rather
+        // than at the reap window.** A client that gave up on a stalled join
+        // reconnects from a new source port, so it arrives under an endpoint nothing
+        // is filed against while its old seat is still held — the room then counts
+        // one player twice with its cap already met, which is a rejoin refused as a
+        // full room (`myserver.pcapng`, 2026-11-12: the second join asks `0x5001`
+        // seventy-two times, never opens a round and so writes no bot actor at all).
+        // The character id is the key because it survives the port change.
+        if (characterId != 0)
         {
-            // **A player who joins again takes the seat they left, dropped here rather
-            // than at the reap window.** A client that gave up on a stalled join
-            // reconnects from a new source port, so it arrives under an endpoint nothing
-            // is filed against while its old seat is still held — the room then counts
-            // one player twice with its cap already met, which is a rejoin refused as a
-            // full room (`myserver.pcapng`, 2026-11-12: the second join asks `0x5001`
-            // seventy-two times, never opens a round and so writes no bot actor at all).
-            // The character id is the key because it survives the port change.
-            if (characterId != 0)
+            foreach (var dropped in members
+                .Where(member => !member.IsBot
+                    && member.CharacterId == (int)characterId
+                    && member.RemoteAddress != key)
+                .ToList())
             {
-                foreach (var dropped in members
-                    .Where(member => !member.IsBot
-                        && member.CharacterId == (int)characterId
-                        && member.RemoteAddress != key)
-                    .ToList())
-                {
-                    pairSequences.Remove(dropped.RemoteAddress);
-                    members.Remove(dropped);
-                    logger.LogInformation(
-                        "Character {CharacterId} rejoined from {RemoteAddress}; seat {StaleEndpoint} dropped",
-                        characterId, key, dropped.RemoteAddress);
-                }
+                pairSequences.Remove(dropped.RemoteAddress);
+                members.Remove(dropped);
+                logger.LogInformation(
+                    "Character {CharacterId} rejoined from {RemoteAddress}; seat {StaleEndpoint} dropped",
+                    characterId, key, dropped.RemoteAddress);
+            }
+        }
+
+        var existing = members.Find(member => member.RemoteAddress == key);
+        if (existing is not null)
+        {
+            // A re-sent profile is the client still waiting for its answer,
+            // not a second player, so the slot is kept and only the details
+            // the client restated are refreshed.
+            existing.CharacterId = (int)characterId;
+            existing.Name = profile is { Name.Length: > 0 } ? profile.Name : existing.Name;
+            existing.ClanName = profile?.ClanName ?? existing.ClanName;
+            existing.ClanIdentifier = clanIdentifier;
+            if (profile is { AnnouncedAppearance.Length: > 0 })
+            {
+                existing.AnnouncedAppearance = profile.AnnouncedAppearance;
             }
 
-            var existing = members.Find(member => member.RemoteAddress == key);
-            if (existing is not null)
+            existing.AnnouncedExperience = profile?.AnnouncedExperience ?? existing.AnnouncedExperience;
+
+            // The character's endpoint pairs arrive in its handshake, not
+            // in the profile body. Keep that announced data across profile
+            // retries; a malformed endpoint set must not overwrite it.
+            if (peerAddressData.Length == PlayerProfileRecordUtility.AddressDataLength)
             {
-                // A re-sent profile is the client still waiting for its answer,
-                // not a second player, so the slot is kept and only the details
-                // the client restated are refreshed.
-                existing.CharacterId = (int)characterId;
-                existing.Name = profile is { Name.Length: > 0 } ? profile.Name : existing.Name;
-                existing.ClanName = profile?.ClanName ?? existing.ClanName;
-                existing.ClanIdentifier = clanIdentifier;
-                if (profile is { AnnouncedAppearance.Length: > 0 })
-                {
-                    existing.AnnouncedAppearance = profile.AnnouncedAppearance;
-                }
-
-                existing.AnnouncedExperience = profile?.AnnouncedExperience ?? existing.AnnouncedExperience;
-
-                // The character's endpoint pairs arrive in its handshake, not
-                // in the profile body. Keep that announced data across profile
-                // retries; a malformed endpoint set must not overwrite it.
-                if (peerAddressData.Length == PlayerProfileRecordUtility.AddressDataLength)
-                {
-                    existing.AddressData = peerAddressData.ToArray();
-                }
-
-                logger.LogDebug(
-                    "Refreshed roster member {RemoteAddress}: character {CharacterId}, slot {RosterIndex}",
-                    key,
-                    existing.CharacterId,
-                    existing.RosterIndex);
-                return existing;
+                existing.AddressData = peerAddressData.ToArray();
             }
-
-            var member = new RosterMember(key, RosterSlotUtils.NextFreeRosterIndex(members, FirstJoinerRosterIndex))
-            {
-                SessionSlot = RosterSlotUtils.NextFreeSessionSlot(members, FirstJoinerSessionSlot, SessionSlotCount),
-                CharacterId = (int)characterId,
-                Name = profile?.Name ?? string.Empty,
-                ClanName = profile?.ClanName ?? string.Empty,
-                ClanIdentifier = clanIdentifier,
-                AnnouncedAppearance = profile?.AnnouncedAppearance ?? [],
-                AnnouncedExperience = profile?.AnnouncedExperience,
-                AddressData = peerAddressData.ToArray(),
-            };
-            members.Add(member);
-
-            // The run this join is answered with consumes the counter's values
-            // from zero: the head and the host's own entry read zero, the joining
-            // players one upwards, the close members.Count + 1, the room's count
-            // members.Count + 2 and the answered peer's own settings payload
-            // members.Count + 3. What follows the run — the burst, the round's
-            // lobby-slot pair, the scoreboard — therefore starts here, and the seed
-            // is left alone where the room's exchange has already counted past it.
-            SeedRunOrdinal((byte)(members.Count + 4));
 
             logger.LogDebug(
-                "Added roster member {RemoteAddress}: character {CharacterId}, slot {RosterIndex}; {JoinerCount} joiners",
+                "Refreshed roster member {RemoteAddress}: character {CharacterId}, slot {RosterIndex}",
                 key,
-                member.CharacterId,
-                member.RosterIndex,
-                members.Count);
-            return member;
+                existing.CharacterId,
+                existing.RosterIndex);
+            return existing;
         }
+
+        var member = new RosterMember(key, RosterSlotUtils.NextFreeRosterIndex(members, FirstJoinerRosterIndex))
+        {
+            SessionSlot = RosterSlotUtils.NextFreeSessionSlot(members, FirstJoinerSessionSlot, SessionSlotCount),
+            CharacterId = (int)characterId,
+            Name = profile?.Name ?? string.Empty,
+            ClanName = profile?.ClanName ?? string.Empty,
+            ClanIdentifier = clanIdentifier,
+            AnnouncedAppearance = profile?.AnnouncedAppearance ?? [],
+            AnnouncedExperience = profile?.AnnouncedExperience,
+            AddressData = peerAddressData.ToArray(),
+        };
+        members.Add(member);
+
+        // The run this join is answered with consumes the counter's values
+        // from zero: the head and the host's own entry read zero, the joining
+        // players one upwards, the close members.Count + 1, the room's count
+        // members.Count + 2 and the answered peer's own settings payload
+        // members.Count + 3. What follows the run — the burst, the round's
+        // lobby-slot pair, the scoreboard — therefore starts here, and the seed
+        // is left alone where the room's exchange has already counted past it.
+        SeedRunOrdinal((byte)(members.Count + 4));
+
+        logger.LogDebug(
+            "Added roster member {RemoteAddress}: character {CharacterId}, slot {RosterIndex}; {JoinerCount} joiners",
+            key,
+            member.CharacterId,
+            member.RosterIndex,
+            members.Count);
+        return member;
     }
 
     /// <summary>
@@ -244,56 +237,50 @@ public sealed partial class RoomRosterService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        lock (gate)
+        var key = BotRosterKeyUtils.KeyFor(name);
+        var existing = members.Find(member => member.RemoteAddress == key);
+        if (existing is not null)
         {
-            var key = BotRosterKeyUtils.KeyFor(name);
-            var existing = members.Find(member => member.RemoteAddress == key);
-            if (existing is not null)
-            {
-                // A name the room reuses keeps the row it was filed under but takes
-                // the identifier it is played as now: a character table restored
-                // between runs hands the name a new identifier.
-                existing.CharacterId = characterIdentifier;
-                return existing;
-            }
-
-            var member = new RosterMember(key, RosterSlotUtils.NextFreeRosterIndex(members, FirstJoinerRosterIndex))
-            {
-                SessionSlot = RosterSlotUtils.NextFreeSessionSlot(members, FirstJoinerSessionSlot, SessionSlotCount),
-
-                // The row the bot plays as, which is what the settings burst reads
-                // its appearance from. Its roster entry names the recorded 0x7f
-                // family instead, because a row id is a model the client cannot
-                // resolve (RosterMember.BuildRecord).
-                CharacterId = characterIdentifier,
-                Name = name,
-                ClanName = string.Empty,
-                IsBot = true,
-            };
-            members.Add(member);
-
-            logger.LogDebug(
-                "Added bot member {Name}: character {CharacterIdentifier}, slot {SessionSlot}, roster index "
-                + "{RosterIndex}",
-                name,
-                member.CharacterId,
-                member.SessionSlot,
-                member.RosterIndex);
-            return member;
+            // A name the room reuses keeps the row it was filed under but takes
+            // the identifier it is played as now: a character table restored
+            // between runs hands the name a new identifier.
+            existing.CharacterId = characterIdentifier;
+            return existing;
         }
+
+        var member = new RosterMember(key, RosterSlotUtils.NextFreeRosterIndex(members, FirstJoinerRosterIndex))
+        {
+            SessionSlot = RosterSlotUtils.NextFreeSessionSlot(members, FirstJoinerSessionSlot, SessionSlotCount),
+
+            // The row the bot plays as, which is what the settings burst reads
+            // its appearance from. Its roster entry names the recorded 0x7f
+            // family instead, because a row id is a model the client cannot
+            // resolve (RosterMember.BuildRecord).
+            CharacterId = characterIdentifier,
+            Name = name,
+            ClanName = string.Empty,
+            IsBot = true,
+        };
+        members.Add(member);
+
+        logger.LogDebug(
+            "Added bot member {Name}: character {CharacterIdentifier}, slot {SessionSlot}, roster index "
+            + "{RosterIndex}",
+            name,
+            member.CharacterId,
+            member.SessionSlot,
+            member.RosterIndex);
+        return member;
     }
 
     /// <summary>
     /// The roster's joining players, in the order they joined. The host's own
     /// entry is not one of them, so a room's population is this list's count.
     /// </summary>
-    /// <returns>A snapshot of the members, safe to walk outside the lock.</returns>
+    /// <returns>A snapshot of the members, safe to walk while the roster changes.</returns>
     public IReadOnlyList<RosterMember> Snapshot()
     {
-        lock (gate)
-        {
-            return [.. members];
-        }
+        return [.. members];
     }
 
 
@@ -315,10 +302,7 @@ public sealed partial class RoomRosterService(
     /// <param name="sequence">Sequence byte the peer's own records named.</param>
     public void NotePairSequence(string remoteAddress, byte sequence)
     {
-        lock (gate)
-        {
-            pairSequences[remoteAddress] = sequence;
-        }
+        pairSequences[remoteAddress] = sequence;
     }
 
     /// <summary>
@@ -335,12 +319,9 @@ public sealed partial class RoomRosterService(
     /// <returns>The sequence the peer's arrays are published under.</returns>
     public byte PairSequenceOf(string remoteAddress)
     {
-        lock (gate)
-        {
-            return pairSequences.TryGetValue(remoteAddress, out var sequence)
-                ? sequence
-                : TeamArrayFramesUtils.OpeningSequence;
-        }
+        return pairSequences.TryGetValue(remoteAddress, out var sequence)
+            ? sequence
+            : TeamArrayFramesUtils.OpeningSequence;
     }
 
     /// <summary>

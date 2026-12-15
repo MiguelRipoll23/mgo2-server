@@ -39,7 +39,6 @@ public sealed class BotIdentityService
     /// <summary>The highest bot number handed out: the names are BOT-01 to BOT-16.</summary>
     public const int MaximumNumber = 16;
 
-    private readonly Lock gate = new();
     private readonly HashSet<string> activeNames = [];
 
     /// <summary>
@@ -49,10 +48,7 @@ public sealed class BotIdentityService
     {
         get
         {
-            lock (gate)
-            {
-                return [.. activeNames];
-            }
+            return [.. activeNames];
         }
     }
 
@@ -61,10 +57,7 @@ public sealed class BotIdentityService
     {
         get
         {
-            lock (gate)
-            {
-                return activeNames.Count;
-            }
+            return activeNames.Count;
         }
     }
 
@@ -74,19 +67,16 @@ public sealed class BotIdentityService
     /// <returns>A name no active bot holds, or <c>null</c> when all sixteen are held.</returns>
     public BotIdentity? TryAllocate()
     {
-        lock (gate)
+        for (var number = 1; number <= MaximumNumber; number++)
         {
-            for (var number = 1; number <= MaximumNumber; number++)
+            var name = NameForNumber(number);
+            if (activeNames.Add(name))
             {
-                var name = NameForNumber(number);
-                if (activeNames.Add(name))
-                {
-                    return new BotIdentity(name, number);
-                }
+                return new BotIdentity(name, number);
             }
-
-            return null;
         }
+
+        return null;
     }
 
     /// <summary>
@@ -98,19 +88,13 @@ public sealed class BotIdentityService
     {
         ArgumentNullException.ThrowIfNull(seatedNames);
         var seated = seatedNames.ToHashSet(StringComparer.Ordinal);
-        lock (gate)
-        {
-            activeNames.RemoveWhere(name => !seated.Contains(name));
-        }
+        activeNames.RemoveWhere(name => !seated.Contains(name));
     }
 
     /// <summary>Starts the name sequence over for a room that has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            activeNames.Clear();
-        }
+        activeNames.Clear();
     }
 
     /// <summary>
@@ -120,10 +104,7 @@ public sealed class BotIdentityService
     /// <returns><c>true</c> when the name was active.</returns>
     public bool Release(string name)
     {
-        lock (gate)
-        {
-            return activeNames.Remove(name);
-        }
+        return activeNames.Remove(name);
     }
 
     /// <summary>Whether a name is one this service's format produces.</summary>

@@ -60,7 +60,6 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     /// <summary>Longest gap between two cooling records that still counts as one spray.</summary>
     public const int CoolingGapMilliseconds = 500;
 
-    private readonly Lock gate = new();
     private readonly int[] defused = new int[2];
     private readonly Dictionary<byte, long> lastCooling = [];
     private int cooledMilliseconds;
@@ -73,10 +72,7 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     /// <returns><c>true</c> once it has gone off.</returns>
     public bool Detonated(long now)
     {
-        lock (gate)
-        {
-            return plantedAt is { } planted && now - planted >= FuseMilliseconds;
-        }
+        return plantedAt is { } planted && now - planted >= FuseMilliseconds;
     }
 
     /// <summary>Whether a bomb is planted and burning.</summary>
@@ -84,10 +80,7 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     {
         get
         {
-            lock (gate)
-            {
-                return plantedAt is not null;
-            }
+            return plantedAt is not null;
         }
     }
 
@@ -96,10 +89,7 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     {
         get
         {
-            lock (gate)
-            {
-                return BombsPerRound - lost - defused[0] - defused[1];
-            }
+            return BombsPerRound - lost - defused[0] - defused[1];
         }
     }
 
@@ -107,27 +97,21 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     /// <returns>The opening record.</returns>
     public RuleRecord Begin()
     {
-        lock (gate)
-        {
-            Array.Clear(defused);
-            lost = 0;
-            plantedAt = null;
-            ResetCooling();
-            return DefusedRecord();
-        }
+        Array.Clear(defused);
+        lost = 0;
+        plantedAt = null;
+        ResetCooling();
+        return DefusedRecord();
     }
 
     /// <summary>The bomb was planted.</summary>
     /// <param name="now">The beat's time.</param>
     public void NotePlanted(long now)
     {
-        lock (gate)
+        if (plantedAt is null)
         {
-            if (plantedAt is null)
-            {
-                plantedAt = now;
-                ResetCooling();
-            }
+            plantedAt = now;
+            ResetCooling();
         }
     }
 
@@ -148,39 +132,33 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     /// <returns><c>true</c> once the cooling is enough to defuse the bomb.</returns>
     public bool NoteCooling(byte slot, long now)
     {
-        lock (gate)
+        if (plantedAt is null)
         {
-            if (plantedAt is null)
-            {
-                return false;
-            }
-
-            var idle = now - lastCooledAt - DefuseKeepMilliseconds;
-            if (idle > 0)
-            {
-                var drained = idle * DefuseMilliseconds / DefuseClearMilliseconds;
-                cooledMilliseconds = (int)Math.Max(0, cooledMilliseconds - drained);
-            }
-
-            if (lastCooling.TryGetValue(slot, out var previous))
-            {
-                cooledMilliseconds += (int)Math.Clamp(now - previous, 0, CoolingGapMilliseconds);
-            }
-
-            lastCooling[slot] = now;
-            lastCooledAt = now;
-            return cooledMilliseconds >= DefuseMilliseconds;
+            return false;
         }
+
+        var idle = now - lastCooledAt - DefuseKeepMilliseconds;
+        if (idle > 0)
+        {
+            var drained = idle * DefuseMilliseconds / DefuseClearMilliseconds;
+            cooledMilliseconds = (int)Math.Max(0, cooledMilliseconds - drained);
+        }
+
+        if (lastCooling.TryGetValue(slot, out var previous))
+        {
+            cooledMilliseconds += (int)Math.Clamp(now - previous, 0, CoolingGapMilliseconds);
+        }
+
+        lastCooling[slot] = now;
+        lastCooledAt = now;
+        return cooledMilliseconds >= DefuseMilliseconds;
     }
 
     /// <summary>A bomb lay long enough to be taken back: one bomb fewer.</summary>
     public void NoteLost()
     {
-        lock (gate)
-        {
-            lost++;
-            logger.LogInformation("A bomb was lost; {Left} left", BombsPerRound - lost - defused[0] - defused[1]);
-        }
+        lost++;
+        logger.LogInformation("A bomb was lost; {Left} left", BombsPerRound - lost - defused[0] - defused[1]);
     }
 
     /// <summary>A defender cooled the planted bomb down.</summary>
@@ -188,28 +166,22 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     /// <returns>The defuse count write owed, or <c>null</c> when nothing was planted.</returns>
     public RuleRecord? NoteDefused(short defenderTeam)
     {
-        lock (gate)
+        if (plantedAt is null || defenderTeam is not (0 or 1))
         {
-            if (plantedAt is null || defenderTeam is not (0 or 1))
-            {
-                return null;
-            }
-
-            plantedAt = null;
-            defused[defenderTeam]++;
-            logger.LogInformation("Team {Team} defused the bomb; {Defused} defused", defenderTeam, defused[defenderTeam]);
-            return DefusedRecord();
+            return null;
         }
+
+        plantedAt = null;
+        defused[defenderTeam]++;
+        logger.LogInformation("Team {Team} defused the bomb; {Defused} defused", defenderTeam, defused[defenderTeam]);
+        return DefusedRecord();
     }
 
     /// <summary>Both defuse counts, for a peer that came into the round late.</summary>
     /// <returns>The record.</returns>
     public RuleRecord Restate()
     {
-        lock (gate)
-        {
-            return DefusedRecord();
-        }
+        return DefusedRecord();
     }
 
     private void ResetCooling()

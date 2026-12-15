@@ -245,16 +245,13 @@ public sealed partial class TeamArrayService
     /// <returns><c>true</c> when the round has not been placed for this peer yet.</returns>
     private bool PlaceOnceForRound(string remoteAddress, int round)
     {
-        lock (confirmationGate)
+        if (placedRounds.TryGetValue(remoteAddress, out var placed) && placed == round)
         {
-            if (placedRounds.TryGetValue(remoteAddress, out var placed) && placed == round)
-            {
-                return false;
-            }
-
-            placedRounds[remoteAddress] = round;
-            return true;
+            return false;
         }
+
+        placedRounds[remoteAddress] = round;
+        return true;
     }
 
     /// <summary>

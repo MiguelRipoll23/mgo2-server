@@ -31,9 +31,6 @@ public sealed partial class TeamArrayService
     /// </remarks>
     public const int RepublishIntervalMilliseconds = 650;
 
-    /// <summary>Guards the clock, the sequence and the pairs already written.</summary>
-    private readonly object republishGate = new();
-
     /// <summary>
     /// When each peer's next pair is due, in monotonic milliseconds.
     /// </summary>
@@ -91,35 +88,29 @@ public sealed partial class TeamArrayService
         var key = context.Remote.ToString();
         var clientSequence = roster.PairSequenceOf(key);
 
-        lock (republishGate)
+        if (nextRepublish.TryGetValue(key, out var due) && now < due)
         {
-            if (nextRepublish.TryGetValue(key, out var due) && now < due)
-            {
-                return;
-            }
-
-            nextRepublish[key] = now + RepublishIntervalMilliseconds;
+            return;
         }
+
+        nextRepublish[key] = now + RepublishIntervalMilliseconds;
 
         List<RosterRecord>? heldPair = null;
         byte heldSequence = 0;
-        lock (republishGate)
+        if (republished.TryGetValue(key, out var held))
         {
-            if (republished.TryGetValue(key, out var held))
+            if (clientSequence == held.Sequence)
             {
-                if (clientSequence == held.Sequence)
-                {
-                    heldPair = [.. held.Pair];
-                    heldSequence = held.Sequence;
-                }
-                else
-                {
-                    // The client has moved past this pair — the open confirmed it — so
-                    // the next tick builds the pair at the sequence it now holds rather
-                    // than repeating a sequence it has already answered.
-                    republished.Remove(key);
-                    return;
-                }
+                heldPair = [.. held.Pair];
+                heldSequence = held.Sequence;
+            }
+            else
+            {
+                // The client has moved past this pair — the open confirmed it — so
+                // the next tick builds the pair at the sequence it now holds rather
+                // than repeating a sequence it has already answered.
+                republished.Remove(key);
+                return;
             }
         }
 
@@ -150,10 +141,7 @@ public sealed partial class TeamArrayService
             sequence,
             context.Remote);
 
-        lock (republishGate)
-        {
-            republished[key] = new HeldPair(sequence, pair);
-        }
+        republished[key] = new HeldPair(sequence, pair);
 
         await RosterRunSendUtils.SendAsync(context, pair);
     }
@@ -161,22 +149,16 @@ public sealed partial class TeamArrayService
     /// <summary>Drops every pair held for a peer, because the room has emptied.</summary>
     private void ResetRepublished()
     {
-        lock (republishGate)
-        {
-            republished.Clear();
-            nextRepublish.Clear();
-        }
+        republished.Clear();
+        nextRepublish.Clear();
     }
 
     /// <summary>Forgets the pair held for a peer that is starting over.</summary>
     /// <param name="remoteAddress">Endpoint the peer was filed under.</param>
     private void ForgetRepublished(string remoteAddress)
     {
-        lock (republishGate)
-        {
-            republished.Remove(remoteAddress);
-            nextRepublish.Remove(remoteAddress);
-        }
+        republished.Remove(remoteAddress);
+        nextRepublish.Remove(remoteAddress);
     }
 
     /// <summary>A pair written to a peer, held until the peer answers it.</summary>

@@ -27,10 +27,7 @@ public sealed partial class MatchStartRunService
     {
         get
         {
-            lock (gate)
-            {
-                return syncedTableRequestCount;
-            }
+            return syncedTableRequestCount;
         }
     }
 
@@ -139,11 +136,8 @@ public sealed partial class MatchStartRunService
         if (roundState.IsRoundEnding || roundState.IsStageEnding)
         {
             int reportedForNextRound;
-            lock (gate)
-            {
-                roundDeparted.Add(reporter);
-                reportedForNextRound = roundDeparted.Count;
-            }
+            roundDeparted.Add(reporter);
+            reportedForNextRound = roundDeparted.Count;
 
             logger.LogDebug(
                 "A report arrived on 0x{Identifier:x4} from {Reporter} while the screens that followed round "
@@ -170,55 +164,52 @@ public sealed partial class MatchStartRunService
         bool first;
         bool stageArmed;
         bool startsBriefing;
-        lock (gate)
+        lastSyncedTableRequestIdentifier = reportIdentifier;
+        syncedTableRequestCount++;
+        armed = briefingNumber;
+        first = briefingGeneration is null;
+        stageArmed = stageBriefingArmed;
+        if (first)
         {
-            lastSyncedTableRequestIdentifier = reportIdentifier;
-            syncedTableRequestCount++;
-            armed = briefingNumber;
-            first = briefingGeneration is null;
-            stageArmed = stageBriefingArmed;
-            if (first)
-            {
-                stageBriefingArmed = false;
-            }
-            if (first)
-            {
-                // The briefing's own set: the first report names it, and the run
-                // the worker writes for the briefing is written under it. Its
-                // instant is kept with the set because the run is spaced from it
-                // as well as from the entry (EntryRunDwellRemaining): a client
-                // may enter before it reports.
-                briefingGeneration = generation;
-                briefingReportInstant = GameClockUtils.Now;
+            stageBriefingArmed = false;
+        }
+        if (first)
+        {
+            // The briefing's own set: the first report names it, and the run
+            // the worker writes for the briefing is written under it. Its
+            // instant is kept with the set because the run is spaced from it
+            // as well as from the entry (EntryRunDwellRemaining): a client
+            // may enter before it reports.
+            briefingGeneration = generation;
+            briefingReportInstant = GameClockUtils.Now;
 
-                // A new briefing's own reports: the last one's departures do not
-                // open this one's round.
-                briefingDeparted.Clear();
-            }
+            // A new briefing's own reports: the last one's departures do not
+            // open this one's round.
+            briefingDeparted.Clear();
+        }
 
-            // The briefing's timer is the room's own, and it belongs to the room
-            // the reports describe: its count is started by the second player's
-            // report, the one that gives a frozen room somebody else to wait for. A
-            // room of one holds its count at the room's whole briefing time and
-            // nothing runs out, so its round is opened by the report that follows
-            // the briefing's closing zero (BriefingCountdownService.HasEnded). One
-            // briefing starts it once, whatever the reports after that one say.
-            // The reports the count waits for are the room's clients', and a bot is
-            // never one of them: a room of one client and its bots is a room of
-            // several players and one report, so the gate is a report per client and
-            // never a report per player. Waiting for two there held the count at the
-            // whole briefing time with the bots already seated, so the briefing never
-            // wrote its zero and the round never opened (local run of 2026-11-11
-            // 13:30: count armed at t+10 and never moved).
-            startsBriefing = countStartedBriefing != armed
-                && briefingStates.PlayerCount >= CountingSyncedTableRequestCount
-                && briefingStates.JoinedCount >= Math.Min(
-                    CountingSyncedTableRequestCount,
-                    briefingStates.ClientCount);
-            if (startsBriefing)
-            {
-                countStartedBriefing = armed;
-            }
+        // The briefing's timer is the room's own, and it belongs to the room
+        // the reports describe: its count is started by the second player's
+        // report, the one that gives a frozen room somebody else to wait for. A
+        // room of one holds its count at the room's whole briefing time and
+        // nothing runs out, so its round is opened by the report that follows
+        // the briefing's closing zero (BriefingCountdownService.HasEnded). One
+        // briefing starts it once, whatever the reports after that one say.
+        // The reports the count waits for are the room's clients', and a bot is
+        // never one of them: a room of one client and its bots is a room of
+        // several players and one report, so the gate is a report per client and
+        // never a report per player. Waiting for two there held the count at the
+        // whole briefing time with the bots already seated, so the briefing never
+        // wrote its zero and the round never opened (local run of 2026-11-11
+        // 13:30: count armed at t+10 and never moved).
+        startsBriefing = countStartedBriefing != armed
+            && briefingStates.PlayerCount >= CountingSyncedTableRequestCount
+            && briefingStates.JoinedCount >= Math.Min(
+                CountingSyncedTableRequestCount,
+                briefingStates.ClientCount);
+        if (startsBriefing)
+        {
+            countStartedBriefing = armed;
         }
 
         if (first)
@@ -310,11 +301,8 @@ public sealed partial class MatchStartRunService
 
         // A room of several clients opens on the last of them leaving the screen.
         int departed;
-        lock (gate)
-        {
-            briefingDeparted.Add(reporter);
-            departed = briefingDeparted.Count;
-        }
+        briefingDeparted.Add(reporter);
+        departed = briefingDeparted.Count;
 
         if (departed < reported)
         {

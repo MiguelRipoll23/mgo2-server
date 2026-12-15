@@ -21,7 +21,6 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="provider">The provider routes are asked of.</param>
 public sealed class BotNavigationAgent(IBotNavigationProvider provider)
 {
-    private readonly Lock gate = new();
     private readonly Dictionary<string, BotNavigationResult> lastResults = [];
 
     /// <summary>
@@ -36,10 +35,7 @@ public sealed class BotNavigationAgent(IBotNavigationProvider provider)
         ArgumentNullException.ThrowIfNull(request);
 
         var result = provider.FindPath(request);
-        lock (gate)
-        {
-            lastResults[botName] = result;
-        }
+        lastResults[botName] = result;
 
         return result;
     }
@@ -51,28 +47,19 @@ public sealed class BotNavigationAgent(IBotNavigationProvider provider)
     /// <returns>The answer, or <c>null</c> while the bot has asked nothing.</returns>
     public BotNavigationResult? LastResult(string botName)
     {
-        lock (gate)
-        {
-            return lastResults.TryGetValue(botName, out var result) ? result : null;
-        }
+        return lastResults.TryGetValue(botName, out var result) ? result : null;
     }
 
     /// <summary>Drops every bot's navigation state, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            lastResults.Clear();
-        }
+        lastResults.Clear();
     }
 
     /// <summary>Forgets a bot's navigation state, because the bot is gone.</summary>
     /// <param name="botName">The bot that left.</param>
     public void Forget(string botName)
     {
-        lock (gate)
-        {
-            lastResults.Remove(botName);
-        }
+        lastResults.Remove(botName);
     }
 }

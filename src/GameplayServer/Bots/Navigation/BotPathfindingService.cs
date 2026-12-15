@@ -28,8 +28,9 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// same level.
 /// </para>
 /// <para>
-/// The search buffers are kept per grid and reused under a lock, because a room
-/// of fifteen bots plans a route each every second and a half.
+/// The search buffers are kept per grid and reused, because a room of fifteen
+/// bots plans a route each every second and a half; every plan runs on the game
+/// thread, so one set of buffers is never in two searches at once.
 /// </para>
 /// </remarks>
 public sealed class BotPathfindingService
@@ -207,69 +208,66 @@ public sealed class BotPathfindingService
     private List<int>? Search(BotWalkGrid grid, int start, int goal)
     {
         var scratch = scratches.GetValue(grid, created => new SearchScratch(created.NodeCount));
-        lock (scratch)
+        var generation = scratch.Begin();
+        var goalPosition = grid.PositionOf(goal);
+        var open = new PriorityQueue<int, float>();
+        scratch.Visit(start, generation, 0f, -1);
+        open.Enqueue(start, Heuristic(grid, start, goalPosition));
+        var expansions = 0;
+
+        while (open.TryDequeue(out var node, out _))
         {
-            var generation = scratch.Begin();
-            var goalPosition = grid.PositionOf(goal);
-            var open = new PriorityQueue<int, float>();
-            scratch.Visit(start, generation, 0f, -1);
-            open.Enqueue(start, Heuristic(grid, start, goalPosition));
-            var expansions = 0;
-
-            while (open.TryDequeue(out var node, out _))
+            if (node == goal)
             {
-                if (node == goal)
+                var chain = new List<int>();
+                for (var at = goal; at >= 0; at = scratch.Parent[at])
                 {
-                    var chain = new List<int>();
-                    for (var at = goal; at >= 0; at = scratch.Parent[at])
-                    {
-                        chain.Add(at);
-                    }
-
-                    chain.Reverse();
-                    return chain;
+                    chain.Add(at);
                 }
 
-                if (scratch.Closed[node] == generation)
+                chain.Reverse();
+                return chain;
+            }
+
+            if (scratch.Closed[node] == generation)
+            {
+                continue;
+            }
+
+            scratch.Closed[node] = generation;
+            if (++expansions > MaximumExpansions)
+            {
+                return null;
+            }
+
+            var column = grid.ColumnOf(node);
+            for (var direction = 0; direction < BotWalkGrid.Directions.Length; direction++)
+            {
+                var neighbour = grid.Neighbour(node, column, direction);
+                if (neighbour < 0 || scratch.Closed[neighbour] == generation)
                 {
                     continue;
                 }
 
-                scratch.Closed[node] = generation;
-                if (++expansions > MaximumExpansions)
+                var step = grid.CellSize * ((direction & 1) == 0 ? 1f : 1.41421356f);
+                step += MathF.Abs(grid.Heights[neighbour] - grid.Heights[node]) * 0.5f;
+                if ((grid.Flags[neighbour] & BotWalkGrid.EdgeFlag) != 0)
                 {
-                    return null;
+                    step *= EdgePenalty;
                 }
 
-                var column = grid.ColumnOf(node);
-                for (var direction = 0; direction < BotWalkGrid.Directions.Length; direction++)
+                var cost = scratch.Cost[node] + step;
+                if (scratch.Stamp[neighbour] == generation && cost >= scratch.Cost[neighbour])
                 {
-                    var neighbour = grid.Neighbour(node, column, direction);
-                    if (neighbour < 0 || scratch.Closed[neighbour] == generation)
-                    {
-                        continue;
-                    }
-
-                    var step = grid.CellSize * ((direction & 1) == 0 ? 1f : 1.41421356f);
-                    step += MathF.Abs(grid.Heights[neighbour] - grid.Heights[node]) * 0.5f;
-                    if ((grid.Flags[neighbour] & BotWalkGrid.EdgeFlag) != 0)
-                    {
-                        step *= EdgePenalty;
-                    }
-
-                    var cost = scratch.Cost[node] + step;
-                    if (scratch.Stamp[neighbour] == generation && cost >= scratch.Cost[neighbour])
-                    {
-                        continue;
-                    }
-
-                    scratch.Visit(neighbour, generation, cost, node);
-                    open.Enqueue(neighbour, cost + Heuristic(grid, neighbour, goalPosition));
+                    continue;
                 }
+
+                scratch.Visit(neighbour, generation, cost, node);
+                open.Enqueue(neighbour, cost + Heuristic(grid, neighbour, goalPosition));
             }
-
-            return null;
         }
+
+        return null;
     }
 
     /// <summary>Reduces a chain of levels to the corners a body turns at.</summary>

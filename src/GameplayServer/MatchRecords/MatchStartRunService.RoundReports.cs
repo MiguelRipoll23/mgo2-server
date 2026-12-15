@@ -6,16 +6,13 @@ public sealed partial class MatchStartRunService
 {
     /// <summary>
     /// The clients that have reported the round that follows the result screens
-    /// now running, read under <c>gate</c>.
+    /// now running.
     /// </summary>
     private int RoundDepartedCount
     {
         get
         {
-            lock (gate)
-            {
-                return roundDeparted.Count;
-            }
+            return roundDeparted.Count;
         }
     }
 

@@ -62,103 +62,100 @@ public sealed partial class MatchScoreService
     /// <returns><c>true</c> when the round's score changed.</returns>
     public bool NoteKill(byte killerSlot, byte victimSlot, bool countDeath = true, bool headshot = false)
     {
-        lock (gate)
+        // A feed for a death the simulation already counted is the same kill,
+        // not another one. The report carries no event id, so the pair and a
+        // beat-sized window are the identity: the same victim cannot go down
+        // twice inside it, while a second kill after a respawn is seconds away.
+        var now = GameClockUtils.NowMilliseconds;
+        if (recentKills.TryGetValue((killerSlot, victimSlot), out var killedAt)
+            && now - killedAt < KillDedupMilliseconds)
         {
-            // A feed for a death the simulation already counted is the same kill,
-            // not another one. The report carries no event id, so the pair and a
-            // beat-sized window are the identity: the same victim cannot go down
-            // twice inside it, while a second kill after a respawn is seconds away.
-            var now = GameClockUtils.NowMilliseconds;
-            if (recentKills.TryGetValue((killerSlot, victimSlot), out var killedAt)
-                && now - killedAt < KillDedupMilliseconds)
-            {
-                logger.LogDebug(
-                    "Ignoring a repeated kill report for slot {VictimSlot} by slot {KillerSlot} within "
-                    + "{Milliseconds} ms",
-                    victimSlot,
-                    killerSlot,
-                    KillDedupMilliseconds);
-                return false;
-            }
-
-            recentKills[(killerSlot, victimSlot)] = now;
-
-            // The vitals path and a kill feed can both report one death;
-            // count it once and let the other report only credit the killer.
-            var victim = RowOf(victimSlot);
-            NoteDeathLocked(victimSlot, victim, countDeath);
-
-            if (killerSlot == victimSlot)
-            {
-                logger.LogDebug(
-                    "Player in slot {Slot} killed itself; the death is counted and the kill is not",
-                    killerSlot);
-                return true;
-            }
-
-            // Slot zero is this host's own seat — the dedicated host's character,
-            // `server-99999` — and no player or bot of the round holds it. A kill
-            // credited there is drawn on a row the room does not have, which is where
-            // every bot's kill ended up: the death is counted and the kill is not.
-            if (killerSlot == 0)
-            {
-                logger.LogDebug(
-                    "A kill named slot zero, which holds no player of the round; the death in slot {VictimSlot} "
-                    + "is counted and the kill is not",
-                    victimSlot);
-                return true;
-            }
-
-            // A team kill is the victim's death and nothing of the killer's
-            // (`MatchScoreService.Sides.cs`).
-            if (AreTeammatesLocked(killerSlot, victimSlot))
-            {
-                logger.LogDebug(
-                    "Player in slot {KillerSlot} killed its teammate in slot {VictimSlot}; the death is counted "
-                    + "and the kill is not",
-                    killerSlot,
-                    victimSlot);
-                return true;
-            }
-
-            var killer = RowOf(killerSlot);
-            killer.Kills++;
-            killer.KillsKnown = true;
-            killer.KillStreak++;
-            killer.ConsecutiveDeaths = 0;
-            killer.BestKillStreak = Math.Max(killer.BestKillStreak, killer.KillStreak);
-            var restateStreak = killer.KillStreakReset;
-            killer.KillStreakReset = false;
-            killer.Combo += killer.KillStreak - 1;
-            if (headshot)
-            {
-                killer.Headshots++;
-                Queue(killerSlot, MatchScoreboardFramesUtils.HeadshotsBit, killer.Headshots);
-            }
-
-            Queue(killerSlot, MatchScoreboardFramesUtils.KillsBit, killer.Kills);
-            QueueScore(killerSlot, killer);
-            if (killer.KillStreak > 1)
-            {
-                Queue(killerSlot, MatchScoreboardFramesUtils.ComboBit, killer.Combo);
-            }
-
-            QueueResult(
-                killerSlot,
-                killer,
-                headshot ? HeadshotResult : KillResult,
-                killer.KillStreak,
-                forceStreak: restateStreak);
             logger.LogDebug(
-                "Player in slot {KillerSlot} killed the player in slot {VictimSlot}{Headshot}; {Kills} kill(s), "
-                + "{Deaths} death(s)",
-                killerSlot,
+                "Ignoring a repeated kill report for slot {VictimSlot} by slot {KillerSlot} within "
+                + "{Milliseconds} ms",
                 victimSlot,
-                headshot ? " with a headshot" : string.Empty,
-                killer.Kills,
-                victim.Deaths);
+                killerSlot,
+                KillDedupMilliseconds);
+            return false;
+        }
+
+        recentKills[(killerSlot, victimSlot)] = now;
+
+        // The vitals path and a kill feed can both report one death;
+        // count it once and let the other report only credit the killer.
+        var victim = RowOf(victimSlot);
+        CountDeath(victimSlot, victim, countDeath);
+
+        if (killerSlot == victimSlot)
+        {
+            logger.LogDebug(
+                "Player in slot {Slot} killed itself; the death is counted and the kill is not",
+                killerSlot);
             return true;
         }
+
+        // Slot zero is this host's own seat — the dedicated host's character,
+        // `server-99999` — and no player or bot of the round holds it. A kill
+        // credited there is drawn on a row the room does not have, which is where
+        // every bot's kill ended up: the death is counted and the kill is not.
+        if (killerSlot == 0)
+        {
+            logger.LogDebug(
+                "A kill named slot zero, which holds no player of the round; the death in slot {VictimSlot} "
+                + "is counted and the kill is not",
+                victimSlot);
+            return true;
+        }
+
+        // A team kill is the victim's death and nothing of the killer's
+        // (`MatchScoreService.Sides.cs`).
+        if (AreTeammates(killerSlot, victimSlot))
+        {
+            logger.LogDebug(
+                "Player in slot {KillerSlot} killed its teammate in slot {VictimSlot}; the death is counted "
+                + "and the kill is not",
+                killerSlot,
+                victimSlot);
+            return true;
+        }
+
+        var killer = RowOf(killerSlot);
+        killer.Kills++;
+        killer.KillsKnown = true;
+        killer.KillStreak++;
+        killer.ConsecutiveDeaths = 0;
+        killer.BestKillStreak = Math.Max(killer.BestKillStreak, killer.KillStreak);
+        var restateStreak = killer.KillStreakReset;
+        killer.KillStreakReset = false;
+        killer.Combo += killer.KillStreak - 1;
+        if (headshot)
+        {
+            killer.Headshots++;
+            Queue(killerSlot, MatchScoreboardFramesUtils.HeadshotsBit, killer.Headshots);
+        }
+
+        Queue(killerSlot, MatchScoreboardFramesUtils.KillsBit, killer.Kills);
+        QueueScore(killerSlot, killer);
+        if (killer.KillStreak > 1)
+        {
+            Queue(killerSlot, MatchScoreboardFramesUtils.ComboBit, killer.Combo);
+        }
+
+        QueueResult(
+            killerSlot,
+            killer,
+            headshot ? HeadshotResult : KillResult,
+            killer.KillStreak,
+            forceStreak: restateStreak);
+        logger.LogDebug(
+            "Player in slot {KillerSlot} killed the player in slot {VictimSlot}{Headshot}; {Kills} kill(s), "
+            + "{Deaths} death(s)",
+            killerSlot,
+            victimSlot,
+            headshot ? " with a headshot" : string.Empty,
+            killer.Kills,
+            victim.Deaths);
+        return true;
     }
 
     /// <summary>

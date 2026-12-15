@@ -149,12 +149,9 @@ public sealed partial class MatchStartRunService
         }
         finally
         {
-            lock (gate)
-            {
-                writing.Remove(session);
-                entered.Remove(session);
-                ForgetEntry(session);
-            }
+            writing.Remove(session);
+            entered.Remove(session);
+            ForgetEntry(session);
         }
     }
 

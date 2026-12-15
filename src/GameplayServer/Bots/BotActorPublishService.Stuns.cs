@@ -56,67 +56,64 @@ public sealed partial class BotActorPublishService
         }
 
         var downMilliseconds = 0;
-        lock (combatGate)
+        if (humanHealth.TryGetValue(slot, out var held) && held <= 0)
         {
-            if (humanHealth.TryGetValue(slot, out var held) && held <= 0)
-            {
-                return false;
-            }
-
-            var health = humanHealth.GetValueOrDefault(slot, ActorHealthUtils.MaximumHealth);
-            var stamina = ActorStaminaUtils.Spend(
-                humanStamina.GetValueOrDefault(slot, ActorStaminaUtils.MaximumStamina),
-                hit.Damage);
-            humanStamina[slot] = stamina;
-            humanStaminaTickedAt[slot] = now;
-            humanStaminaCredit[slot] = 0;
-            humanStaminaDue[slot] = now;
-
-            // The blow that empties the bar decides what the player is; the shared
-            // rule keeps the last such blow's choice for a player and a bot alike.
-            // A tranquilliser sleeps until stamina refills, CQC/knife holds the
-            // stun pose for the same time, and a device keeps its measured sleep.
-            var emptied = stamina == 0;
-            var stunMilliseconds = emptied && hit.ShowsStunPose
-                ? ActorStaminaUtils.RecoveryMilliseconds(stamina)
-                : ActorStunUtils.StunMilliseconds;
-            var sleepMilliseconds = hit.IsSleepingDevice
-                ? ActorStunUtils.SleepDeviceMilliseconds
-                : ActorStaminaUtils.RecoveryMilliseconds(stamina);
-            var stun = ActorStunUtils.Apply(
-                stamina,
-                humanSleepUntil.GetValueOrDefault(slot) > now,
-                hit.SleepsWhenEmpty,
-                now,
-                humanStunnedUntil.GetValueOrDefault(slot),
-                humanSleepUntil.GetValueOrDefault(slot),
-                stunMilliseconds,
-                sleepMilliseconds);
-            downMilliseconds = (int)Math.Max(0, stun.StunnedUntilMilliseconds - now);
-            if (stun.Sleeping)
-            {
-                humanSleepUntil[slot] = stun.SleepUntilMilliseconds;
-            }
-            else
-            {
-                humanSleepUntil.Remove(slot);
-            }
-
-            humanStunnedUntil[slot] = stun.StunnedUntilMilliseconds;
-            humanStunnedBy[slot] = ActorKillUtils.CreditSlot(shooterSlot);
-
-            // The stun bar is stamina, and the damage word is the part of it the
-            // blow spends. The reference's body hit (0x41) spends 36 of 250 and its
-            // head hit (0x42) spends the whole bar; a vitals record that always
-            // wrote 250 is the bar this report says never moved.
-            QueueVitals(
-                new UdpMessage(
-                    PlayerVitalsFramesUtils.IdentifierFor(roundState.Generation, slot),
-                    3,
-                    BotActorRecordUtils.VitalsAttributeClass,
-                    [(byte)health, (byte)stamina]),
-                now);
+            return false;
         }
+
+        var health = humanHealth.GetValueOrDefault(slot, ActorHealthUtils.MaximumHealth);
+        var stamina = ActorStaminaUtils.Spend(
+            humanStamina.GetValueOrDefault(slot, ActorStaminaUtils.MaximumStamina),
+            hit.Damage);
+        humanStamina[slot] = stamina;
+        humanStaminaTickedAt[slot] = now;
+        humanStaminaCredit[slot] = 0;
+        humanStaminaDue[slot] = now;
+
+        // The blow that empties the bar decides what the player is; the shared
+        // rule keeps the last such blow's choice for a player and a bot alike.
+        // A tranquilliser sleeps until stamina refills, CQC/knife holds the
+        // stun pose for the same time, and a device keeps its measured sleep.
+        var emptied = stamina == 0;
+        var stunMilliseconds = emptied && hit.ShowsStunPose
+            ? ActorStaminaUtils.RecoveryMilliseconds(stamina)
+            : ActorStunUtils.StunMilliseconds;
+        var sleepMilliseconds = hit.IsSleepingDevice
+            ? ActorStunUtils.SleepDeviceMilliseconds
+            : ActorStaminaUtils.RecoveryMilliseconds(stamina);
+        var stun = ActorStunUtils.Apply(
+            stamina,
+            humanSleepUntil.GetValueOrDefault(slot) > now,
+            hit.SleepsWhenEmpty,
+            now,
+            humanStunnedUntil.GetValueOrDefault(slot),
+            humanSleepUntil.GetValueOrDefault(slot),
+            stunMilliseconds,
+            sleepMilliseconds);
+        downMilliseconds = (int)Math.Max(0, stun.StunnedUntilMilliseconds - now);
+        if (stun.Sleeping)
+        {
+            humanSleepUntil[slot] = stun.SleepUntilMilliseconds;
+        }
+        else
+        {
+            humanSleepUntil.Remove(slot);
+        }
+
+        humanStunnedUntil[slot] = stun.StunnedUntilMilliseconds;
+        humanStunnedBy[slot] = ActorKillUtils.CreditSlot(shooterSlot);
+
+        // The stun bar is stamina, and the damage word is the part of it the
+        // blow spends. The reference's body hit (0x41) spends 36 of 250 and its
+        // head hit (0x42) spends the whole bar; a vitals record that always
+        // wrote 250 is the bar this report says never moved.
+        QueueVitals(
+            new UdpMessage(
+                PlayerVitalsFramesUtils.IdentifierFor(roundState.Generation, slot),
+                3,
+                BotActorRecordUtils.VitalsAttributeClass,
+                [(byte)health, (byte)stamina]),
+            now);
 
         logger.LogDebug(
             "The player in slot {VictimSlot} was knocked out with {Kind} by slot {ShooterSlot} and gets up in {StunMilliseconds} ms",
@@ -188,10 +185,7 @@ public sealed partial class BotActorPublishService
     /// <returns><c>true</c> when the stun has not run out.</returns>
     public bool IsPlayerStunned(byte slot, long now)
     {
-        lock (combatGate)
-        {
-            return humanStunnedUntil.TryGetValue(slot, out var until) && until > now;
-        }
+        return humanStunnedUntil.TryGetValue(slot, out var until) && until > now;
     }
 
     /// <summary>
@@ -212,62 +206,59 @@ public sealed partial class BotActorPublishService
         long now)
     {
         var records = new List<UdpMessage>();
-        lock (combatGate)
+        foreach (var slot in humanStamina.Keys.ToList())
         {
-            foreach (var slot in humanStamina.Keys.ToList())
+            var stamina = humanStamina[slot];
+            if (stamina >= ActorStaminaUtils.MaximumStamina)
             {
-                var stamina = humanStamina[slot];
-                if (stamina >= ActorStaminaUtils.MaximumStamina)
-                {
-                    humanStamina.Remove(slot);
-                    humanStaminaTickedAt.Remove(slot);
-                    humanStaminaCredit.Remove(slot);
-                    humanStaminaDue.Remove(slot);
-                    continue;
-                }
-
-                var tickedAt = humanStaminaTickedAt.GetValueOrDefault(slot, now);
-                var elapsed = now - tickedAt;
-                if (elapsed > 0)
-                {
-                    humanStaminaTickedAt[slot] = now;
-                    var knockedOut = humanStunnedUntil.GetValueOrDefault(slot) > now
-                        || humanSleepUntil.GetValueOrDefault(slot) > now;
-                    var recovery = ActorStaminaUtils.Recover(
-                        stamina,
-                        humanStaminaCredit.GetValueOrDefault(slot),
-                        elapsed,
-                        knockedOut
-                            ? ActorStaminaUtils.RecoveryPerSecond
-                            : ActorStaminaUtils.StandingRecoveryPerSecond);
-                    humanStaminaCredit[slot] = recovery.Credit;
-                    if (recovery.Stamina != stamina)
-                    {
-                        stamina = recovery.Stamina;
-                        humanStamina[slot] = stamina;
-                    }
-                }
-
-                if (now < humanStaminaDue.GetValueOrDefault(slot))
-                {
-                    continue;
-                }
-
-                // The reference writes a knocked-out player's vitals continuously
-                // as stamina climbs, just as it does for a bot; a standing player
-                // keeps the once-a-second cadence.
-                var isKnockedOut = humanStunnedUntil.GetValueOrDefault(slot) > now
-                    || humanSleepUntil.GetValueOrDefault(slot) > now;
-                humanStaminaDue[slot] = isKnockedOut ? now : now + 1000;
-                records.Add(new UdpMessage(
-                    PlayerVitalsFramesUtils.IdentifierFor(generation, slot),
-                    3,
-                    BotActorRecordUtils.VitalsAttributeClass,
-                    [
-                        (byte)humanHealth.GetValueOrDefault(slot, ActorHealthUtils.MaximumHealth),
-                        (byte)stamina,
-                    ]));
+                humanStamina.Remove(slot);
+                humanStaminaTickedAt.Remove(slot);
+                humanStaminaCredit.Remove(slot);
+                humanStaminaDue.Remove(slot);
+                continue;
             }
+
+            var tickedAt = humanStaminaTickedAt.GetValueOrDefault(slot, now);
+            var elapsed = now - tickedAt;
+            if (elapsed > 0)
+            {
+                humanStaminaTickedAt[slot] = now;
+                var knockedOut = humanStunnedUntil.GetValueOrDefault(slot) > now
+                    || humanSleepUntil.GetValueOrDefault(slot) > now;
+                var recovery = ActorStaminaUtils.Recover(
+                    stamina,
+                    humanStaminaCredit.GetValueOrDefault(slot),
+                    elapsed,
+                    knockedOut
+                        ? ActorStaminaUtils.RecoveryPerSecond
+                        : ActorStaminaUtils.StandingRecoveryPerSecond);
+                humanStaminaCredit[slot] = recovery.Credit;
+                if (recovery.Stamina != stamina)
+                {
+                    stamina = recovery.Stamina;
+                    humanStamina[slot] = stamina;
+                }
+            }
+
+            if (now < humanStaminaDue.GetValueOrDefault(slot))
+            {
+                continue;
+            }
+
+            // The reference writes a knocked-out player's vitals continuously
+            // as stamina climbs, just as it does for a bot; a standing player
+            // keeps the once-a-second cadence.
+            var isKnockedOut = humanStunnedUntil.GetValueOrDefault(slot) > now
+                || humanSleepUntil.GetValueOrDefault(slot) > now;
+            humanStaminaDue[slot] = isKnockedOut ? now : now + 1000;
+            records.Add(new UdpMessage(
+                PlayerVitalsFramesUtils.IdentifierFor(generation, slot),
+                3,
+                BotActorRecordUtils.VitalsAttributeClass,
+                [
+                    (byte)humanHealth.GetValueOrDefault(slot, ActorHealthUtils.MaximumHealth),
+                    (byte)stamina,
+                ]));
         }
 
         return records;
@@ -277,15 +268,12 @@ public sealed partial class BotActorPublishService
     /// <param name="slot">Player whose state is cleared.</param>
     private void ClearPlayerStun(byte slot)
     {
-        lock (combatGate)
-        {
-            humanStunnedUntil.Remove(slot);
-            humanStunnedBy.Remove(slot);
-            humanStamina.Remove(slot);
-            humanStaminaTickedAt.Remove(slot);
-            humanStaminaCredit.Remove(slot);
-            humanStaminaDue.Remove(slot);
-            humanSleepUntil.Remove(slot);
-        }
+        humanStunnedUntil.Remove(slot);
+        humanStunnedBy.Remove(slot);
+        humanStamina.Remove(slot);
+        humanStaminaTickedAt.Remove(slot);
+        humanStaminaCredit.Remove(slot);
+        humanStaminaDue.Remove(slot);
+        humanSleepUntil.Remove(slot);
     }
 }

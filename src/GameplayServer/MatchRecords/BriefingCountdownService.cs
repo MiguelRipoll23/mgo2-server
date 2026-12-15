@@ -86,7 +86,6 @@ public sealed partial class BriefingCountdownService(
     /// </summary>
     private ushort countdownIdentifier = MatchRecordGenerationUtils.First.Operations;
 
-    private readonly Lock gate = new();
     private DateTimeOffset? startedAt;
     private DateTimeOffset? countingFrom;
     private TimeSpan length;
@@ -173,10 +172,7 @@ public sealed partial class BriefingCountdownService(
                     // run; this task takes over with the moving count once a second
                     // player reports, and skips the held copy it already wrote.
                     bool openingAlreadySent;
-                    lock (gate)
-                    {
-                        openingAlreadySent = openingPeers.Contains(session);
-                    }
+                    openingAlreadySent = openingPeers.Contains(session);
 
                     if (!openingAlreadySent || IsCounting || ticked)
                     {
@@ -311,10 +307,7 @@ public sealed partial class BriefingCountdownService(
             // The zero is the briefing's end for every writer that reads it, and it
             // is written once: the round's opener does not wait out a briefing whose
             // screen has already closed (HasEnded).
-            lock (gate)
-            {
-                ended = true;
-            }
+            ended = true;
         }
         catch (Exception exception)
         {

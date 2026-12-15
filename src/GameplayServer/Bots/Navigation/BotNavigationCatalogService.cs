@@ -25,7 +25,6 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="logger">Logger of this service.</param>
 public sealed class BotNavigationCatalogService(ILogger<BotNavigationCatalogService> logger)
 {
-    private readonly Lock gate = new();
     private readonly Dictionary<string, (BotNavigationMap? Map, string Reason)> stages =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -44,18 +43,15 @@ public sealed class BotNavigationCatalogService(ILogger<BotNavigationCatalogServ
             return false;
         }
 
-        lock (gate)
+        if (!stages.TryGetValue(stage, out var entry))
         {
-            if (!stages.TryGetValue(stage, out var entry))
-            {
-                entry = Load(stage, map);
-                stages[stage] = entry;
-            }
-
-            data = entry.Map!;
-            reason = entry.Reason;
-            return entry.Map is not null;
+            entry = Load(stage, map);
+            stages[stage] = entry;
         }
+
+        data = entry.Map!;
+        reason = entry.Reason;
+        return entry.Map is not null;
     }
 
     /// <summary>Reads one stage's embedded data.</summary>

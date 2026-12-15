@@ -34,7 +34,6 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 /// <param name="logger">Logger of this service.</param>
 public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
 {
-    private readonly Lock gate = new();
     private readonly Dictionary<int, PlayerVitals> lastReported = [];
 
     /// <summary>
@@ -61,39 +60,36 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     {
         ArgumentNullException.ThrowIfNull(vitals);
 
-        lock (gate)
+        if (held.Contains(characterId))
         {
-            if (held.Contains(characterId))
+            return false;
+        }
+
+        if (lastReported.TryGetValue(characterId, out var existing))
+        {
+            if (existing == vitals)
             {
                 return false;
             }
 
-            if (lastReported.TryGetValue(characterId, out var existing))
-            {
-                if (existing == vitals)
-                {
-                    return false;
-                }
-
-                lastReported[characterId] = vitals;
-                logger.LogInformation(
-                    "Character {CharacterId} is now at {Health} health and {Stamina} stamina, from {PreviousHealth}/{PreviousStamina}",
-                    characterId,
-                    vitals.Health,
-                    vitals.Stamina,
-                    existing.Health,
-                    existing.Stamina);
-                return true;
-            }
-
             lastReported[characterId] = vitals;
             logger.LogInformation(
-                "Character {CharacterId} first reported {Health} health and {Stamina} stamina",
+                "Character {CharacterId} is now at {Health} health and {Stamina} stamina, from {PreviousHealth}/{PreviousStamina}",
                 characterId,
                 vitals.Health,
-                vitals.Stamina);
+                vitals.Stamina,
+                existing.Health,
+                existing.Stamina);
             return true;
         }
+
+        lastReported[characterId] = vitals;
+        logger.LogInformation(
+            "Character {CharacterId} first reported {Health} health and {Stamina} stamina",
+            characterId,
+            vitals.Health,
+            vitals.Stamina);
+        return true;
     }
 
     /// <summary>
@@ -112,17 +108,14 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     {
         ArgumentNullException.ThrowIfNull(vitals);
 
-        lock (gate)
+        if (lastReported.TryGetValue(characterId, out var existing)
+            && existing.Health <= vitals.Health)
         {
-            if (lastReported.TryGetValue(characterId, out var existing)
-                && existing.Health <= vitals.Health)
-            {
-                return;
-            }
-
-            lastReported[characterId] = vitals;
-            held.Add(characterId);
+            return;
         }
+
+        lastReported[characterId] = vitals;
+        held.Add(characterId);
     }
 
     /// <summary>
@@ -132,11 +125,8 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     public void Restore(int characterId)
     {
 
-        lock (gate)
-        {
-            held.Remove(characterId);
-            lastReported[characterId] = PlayerVitals.Full;
-        }
+        held.Remove(characterId);
+        lastReported[characterId] = PlayerVitals.Full;
     }
 
     /// <summary>
@@ -153,15 +143,12 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// </remarks>
     public void BeginRound()
     {
-        lock (gate)
+        foreach (var character in held)
         {
-            foreach (var character in held)
-            {
-                lastReported[character] = PlayerVitals.Full;
-            }
-
-            held.Clear();
+            lastReported[character] = PlayerVitals.Full;
         }
+
+        held.Clear();
     }
 
     /// <summary>
@@ -172,20 +159,14 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// <returns><c>true</c> when the player has reported vitals.</returns>
     public bool TryGet(int characterId, out PlayerVitals vitals)
     {
-        lock (gate)
-        {
-            return lastReported.TryGetValue(characterId, out vitals!);
-        }
+        return lastReported.TryGetValue(characterId, out vitals!);
     }
 
     /// <summary>Drops every player's vitals, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            lastReported.Clear();
-            held.Clear();
-        }
+        lastReported.Clear();
+        held.Clear();
     }
 
     /// <summary>
@@ -196,19 +177,16 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// <returns><c>true</c> when the player had reported a value.</returns>
     public bool Forget(int characterId)
     {
-        lock (gate)
+        held.Remove(characterId);
+        if (!lastReported.Remove(characterId))
         {
-            held.Remove(characterId);
-            if (!lastReported.Remove(characterId))
-            {
-                return false;
-            }
-
-            logger.LogDebug(
-                "Character {CharacterId} left with vitals held; {PlayerCount} player(s) still have a value",
-                characterId,
-                lastReported.Count);
-            return true;
+            return false;
         }
+
+        logger.LogDebug(
+            "Character {CharacterId} left with vitals held; {PlayerCount} player(s) still have a value",
+            characterId,
+            lastReported.Count);
+        return true;
     }
 }

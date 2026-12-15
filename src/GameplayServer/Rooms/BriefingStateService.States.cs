@@ -22,21 +22,18 @@ public sealed partial class BriefingStateService
     /// </param>
     public void Reset(int? keepingReady = null)
     {
-        lock (gate)
+        BriefingReady? kept = null;
+        if (keepingReady is not null)
         {
-            BriefingReady? kept = null;
-            if (keepingReady is not null)
-            {
-                readies.TryGetValue(keepingReady.Value, out kept);
-            }
+            readies.TryGetValue(keepingReady.Value, out kept);
+        }
 
-            syncedTableRequests.Clear();
-            readies.Clear();
-            nextPublicationIndex = 0;
-            if (kept is not null)
-            {
-                readies[keepingReady!.Value] = kept;
-            }
+        syncedTableRequests.Clear();
+        readies.Clear();
+        nextPublicationIndex = 0;
+        if (kept is not null)
+        {
+            readies[keepingReady!.Value] = kept;
         }
     }
 
@@ -55,41 +52,38 @@ public sealed partial class BriefingStateService
     /// <returns><c>true</c> when the room has something it has not been told.</returns>
     public bool NoteSyncedTableRequest(int characterId, byte value)
     {
-        lock (gate)
+        if (syncedTableRequests.TryGetValue(characterId, out var existing))
         {
-            if (syncedTableRequests.TryGetValue(characterId, out var existing))
+            if (existing.Value == value)
             {
-                if (existing.Value == value)
-                {
-                    logger.LogDebug(
-                        "Character {CharacterId} re-reported map-loaded state {Value}; the room already has it",
-                        characterId,
-                        value);
-                    return false;
-                }
-
-                syncedTableRequests[characterId] = existing with { Value = value };
-                logger.LogInformation(
-                    "Character {CharacterId} changed its map-loaded state from {PreviousValue} to {Value}",
+                logger.LogDebug(
+                    "Character {CharacterId} re-reported map-loaded state {Value}; the room already has it",
                     characterId,
-                    existing.Value,
                     value);
-                return true;
+                return false;
             }
 
-            var rosterIndex = FindRosterIndex(characterId);
-            var state = new SyncedTableRequest(characterId, rosterIndex, value, nextPublicationIndex++);
-            syncedTableRequests[characterId] = state;
+            syncedTableRequests[characterId] = existing with { Value = value };
             logger.LogInformation(
-                "Character {CharacterId} reports its map-loaded state with {Value}: {ReportedCount} of {PlayerCount} "
-                + "players have reported, at publication index {PublicationIndex}",
+                "Character {CharacterId} changed its map-loaded state from {PreviousValue} to {Value}",
                 characterId,
-                value,
-                syncedTableRequests.Count,
-                roster.JoinerCount,
-                state.PublicationIndex);
+                existing.Value,
+                value);
             return true;
         }
+
+        var rosterIndex = FindRosterIndex(characterId);
+        var state = new SyncedTableRequest(characterId, rosterIndex, value, nextPublicationIndex++);
+        syncedTableRequests[characterId] = state;
+        logger.LogInformation(
+            "Character {CharacterId} reports its map-loaded state with {Value}: {ReportedCount} of {PlayerCount} "
+            + "players have reported, at publication index {PublicationIndex}",
+            characterId,
+            value,
+            syncedTableRequests.Count,
+            roster.JoinerCount,
+            state.PublicationIndex);
+        return true;
     }
 
     /// <summary>
@@ -110,43 +104,40 @@ public sealed partial class BriefingStateService
     /// <returns><c>true</c> when the room has something it has not been told.</returns>
     public bool NoteBriefingReady(int characterId, byte slot, byte state)
     {
-        lock (gate)
+        if (readies.TryGetValue(characterId, out var existing))
         {
-            if (readies.TryGetValue(characterId, out var existing))
+            if (existing.Slot == slot && existing.State == state)
             {
-                if (existing.Slot == slot && existing.State == state)
-                {
-                    logger.LogDebug(
-                        "Character {CharacterId} re-reported briefing state {State} for slot {Slot}; the room "
-                        + "already has it",
-                        characterId,
-                        state,
-                        slot);
-                    return false;
-                }
-
-                readies[characterId] = existing with { Slot = slot, State = state };
-                logger.LogInformation(
-                    "Character {CharacterId} moved its briefing state from {PreviousState} to {State} for slot "
-                    + "{Slot}",
+                logger.LogDebug(
+                    "Character {CharacterId} re-reported briefing state {State} for slot {Slot}; the room "
+                    + "already has it",
                     characterId,
-                    existing.State,
                     state,
                     slot);
-                return true;
+                return false;
             }
 
-            readies[characterId] = new BriefingReady(characterId, slot, state);
+            readies[characterId] = existing with { Slot = slot, State = state };
             logger.LogInformation(
-                "Character {CharacterId} reports briefing state {State} for slot {Slot}: {BriefingReadyCount} of "
-                + "{PlayerCount} player(s) in the room have readied",
+                "Character {CharacterId} moved its briefing state from {PreviousState} to {State} for slot "
+                + "{Slot}",
                 characterId,
+                existing.State,
                 state,
-                slot,
-                BriefingReadyCount,
-                roster.JoinerCount);
+                slot);
             return true;
         }
+
+        readies[characterId] = new BriefingReady(characterId, slot, state);
+        logger.LogInformation(
+            "Character {CharacterId} reports briefing state {State} for slot {Slot}: {BriefingReadyCount} of "
+            + "{PlayerCount} player(s) in the room have readied",
+            characterId,
+            state,
+            slot,
+            BriefingReadyCount,
+            roster.JoinerCount);
+        return true;
     }
 
     /// <summary>
@@ -179,45 +170,42 @@ public sealed partial class BriefingStateService
     public bool Forget(int characterId, bool keepReady = false)
     {
         var readied = false;
-        lock (gate)
+        if (keepReady)
         {
-            if (keepReady)
+            readied = readies.ContainsKey(characterId);
+            var reported = syncedTableRequests.Remove(characterId);
+            if (reported || readied)
             {
-                readied = readies.ContainsKey(characterId);
-                var reported = syncedTableRequests.Remove(characterId);
-                if (reported || readied)
-                {
-                    logger.LogInformation(
-                        "Character {CharacterId} left the briefing and is joining again; its ready state is kept "
-                        + "with the briefing it is still in",
-                        characterId);
-                }
-
-                return reported || readied;
+                logger.LogInformation(
+                    "Character {CharacterId} left the briefing and is joining again; its ready state is kept "
+                    + "with the briefing it is still in",
+                    characterId);
             }
 
-            readied = readies.Remove(characterId);
-            if (!syncedTableRequests.Remove(characterId))
-            {
-                if (readied)
-                {
-                    logger.LogInformation(
-                        "Character {CharacterId} left the briefing with a ready state recorded; {BriefingReadyCount} "
-                        + "player(s) in the room have readied",
-                        characterId,
-                        readies.Count);
-                }
-
-                return readied;
-            }
-
-            logger.LogInformation(
-                "Character {CharacterId} left the briefing with a state recorded; {ReportedCount} player(s) have "
-                + "reported",
-                characterId,
-                syncedTableRequests.Count);
-            return true;
+            return reported || readied;
         }
+
+        readied = readies.Remove(characterId);
+        if (!syncedTableRequests.Remove(characterId))
+        {
+            if (readied)
+            {
+                logger.LogInformation(
+                    "Character {CharacterId} left the briefing with a ready state recorded; {BriefingReadyCount} "
+                    + "player(s) in the room have readied",
+                    characterId,
+                    readies.Count);
+            }
+
+            return readied;
+        }
+
+        logger.LogInformation(
+            "Character {CharacterId} left the briefing with a state recorded; {ReportedCount} player(s) have "
+            + "reported",
+            characterId,
+            syncedTableRequests.Count);
+        return true;
     }
 
     /// <summary>
@@ -246,28 +234,25 @@ public sealed partial class BriefingStateService
     /// </param>
     public void BeginNextBriefing(int? keepReadyFor = null)
     {
-        lock (gate)
+        var kept = keepReadyFor is { } keeping && readies.ContainsKey(keeping) ? 1 : 0;
+        if (syncedTableRequests.Count == 0 && readies.Count == kept)
         {
-            var kept = keepReadyFor is { } keeping && readies.ContainsKey(keeping) ? 1 : 0;
-            if (syncedTableRequests.Count == 0 && readies.Count == kept)
-            {
-                nextPublicationIndex = 0;
-                return;
-            }
-
-            logger.LogInformation(
-                "Beginning the next briefing; {ReportedCount} report(s) and {BriefingReadyCount} ready state(s) "
-                + "from the last one are cleared",
-                syncedTableRequests.Count,
-                readies.Count - kept);
-            syncedTableRequests.Clear();
-            foreach (var character in readies.Keys.Where(key => key != keepReadyFor).ToList())
-            {
-                readies.Remove(character);
-            }
-
             nextPublicationIndex = 0;
+            return;
         }
+
+        logger.LogInformation(
+            "Beginning the next briefing; {ReportedCount} report(s) and {BriefingReadyCount} ready state(s) "
+            + "from the last one are cleared",
+            syncedTableRequests.Count,
+            readies.Count - kept);
+        syncedTableRequests.Clear();
+        foreach (var character in readies.Keys.Where(key => key != keepReadyFor).ToList())
+        {
+            readies.Remove(character);
+        }
+
+        nextPublicationIndex = 0;
     }
 
     /// <summary>
@@ -309,10 +294,7 @@ public sealed partial class BriefingStateService
         byte? snapshotSlot)
     {
         List<SyncedTableRequest> ordered;
-        lock (gate)
-        {
-            ordered = [.. syncedTableRequests.Values.OrderBy(state => state.PublicationIndex)];
-        }
+        ordered = [.. syncedTableRequests.Values.OrderBy(state => state.PublicationIndex)];
 
         var records = new List<RosterRecord>(ordered.Count * 2);
         foreach (var state in ordered)
@@ -360,20 +342,17 @@ public sealed partial class BriefingStateService
         // seat the bot holds, which is the byte a client's own report carries for
         // itself, and the fourth byte comes from the same stream the reporters'
         // records take theirs from, for the reason the loop above gives.
-        lock (gate)
+        foreach (var member in roster.Snapshot().Where(member => member.IsBot))
         {
-            foreach (var member in roster.Snapshot().Where(member => member.IsBot))
+            if (!readies.TryGetValue(member.CharacterId, out var ready))
             {
-                if (!readies.TryGetValue(member.CharacterId, out var ready))
-                {
-                    continue;
-                }
-
-                records.Add(new RosterRecord(
-                    generation.ReadyState,
-                    MatchRecords.BriefingReadyStateBodiesUtils.Body(ready.Slot, roundUnits),
-                    sequences.Take(generation.ReadyState)));
+                continue;
             }
+
+            records.Add(new RosterRecord(
+                generation.ReadyState,
+                MatchRecords.BriefingReadyStateBodiesUtils.Body(ready.Slot, roundUnits),
+                sequences.Take(generation.ReadyState)));
         }
 
         return records;

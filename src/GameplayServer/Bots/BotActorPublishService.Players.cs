@@ -185,61 +185,58 @@ public sealed partial class BotActorPublishService
         out short health)
     {
         health = 0;
-        lock (combatGate)
+        if (!humanHealth.TryGetValue(slot, out var held))
         {
-            if (!humanHealth.TryGetValue(slot, out var held))
-            {
-                held = ActorHealthUtils.MaximumHealth;
-            }
+            held = ActorHealthUtils.MaximumHealth;
+        }
 
-            if (ActorHealthUtils.IsFatal(held))
-            {
-                return false;
-            }
+        if (ActorHealthUtils.IsFatal(held))
+        {
+            return false;
+        }
 
-            var change = ActorHealthUtils.Apply(held, damage, takesWholeBar);
-            health = change.Health;
-            humanHealth[slot] = health;
+        var change = ActorHealthUtils.Apply(held, damage, takesWholeBar);
+        health = change.Health;
+        humanHealth[slot] = health;
 
-            // The beat writes the peer's vitals record under this player's own
-            // actor identifier, so the value held there is what the client's bar
-            // reads. A constant full health on that record is a bar that never
-            // moves, which is the room of 2026-11-11.
-            if (HumanCharacter(slot) is { } hitCharacter)
-            {
-                vitals.NoteDamage(
-                    hitCharacter,
-                    new PlayerVitals(health, ActorStaminaUtils.MaximumStamina));
-            }
+        // The beat writes the peer's vitals record under this player's own
+        // actor identifier, so the value held there is what the client's bar
+        // reads. A constant full health on that record is a bar that never
+        // moves, which is the room of 2026-11-11.
+        if (HumanCharacter(slot) is { } hitCharacter)
+        {
+            vitals.NoteDamage(
+                hitCharacter,
+                new PlayerVitals(health, ActorStaminaUtils.MaximumStamina));
+        }
 
-            if (!change.Fatal)
-            {
-                return true;
-            }
-
-            humanRespawn[slot] = now + BotSimulationService.RespawnMilliseconds;
-            ClearPlayerStun(slot);
-
-            // The reference announces the player's own death on the kill feed too
-            // (`09 02 08` at t+311.03, slot 8's health reaching zero at 310.81).
-            // A death with nobody to credit is still a death; a death credited to
-            // this host's own seat is a kill the room cannot resolve.
-            var killer = ActorKillUtils.CreditSlot(killerSlot);
-            if (killer != ActorKillUtils.NoKiller)
-            {
-                simulation.NoteKill(killer, slot, headshot);
-            }
-            else
-            {
-                // The death spends a ticket even with no killer to credit, so the
-                // scoreboard and its ticket record are owed behind this frame just
-                // as a credited death's are.
-                score.NoteDeath(slot);
-                scoreboardDue = true;
-            }
-
+        if (!change.Fatal)
+        {
             return true;
         }
+
+        humanRespawn[slot] = now + BotSimulationService.RespawnMilliseconds;
+        ClearPlayerStun(slot);
+
+        // The reference announces the player's own death on the kill feed too
+        // (`09 02 08` at t+311.03, slot 8's health reaching zero at 310.81).
+        // A death with nobody to credit is still a death; a death credited to
+        // this host's own seat is a kill the room cannot resolve.
+        var killer = ActorKillUtils.CreditSlot(killerSlot);
+        if (killer != ActorKillUtils.NoKiller)
+        {
+            simulation.NoteKill(killer, slot, headshot);
+        }
+        else
+        {
+            // The death spends a ticket even with no killer to credit, so the
+            // scoreboard and its ticket record are owed behind this frame just
+            // as a credited death's are.
+            score.NoteDeath(slot);
+            scoreboardDue = true;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -317,28 +314,25 @@ public sealed partial class BotActorPublishService
     private IReadOnlyList<UdpMessage> PlayerRespawns(MatchRecordGenerationUtils generation, long now)
     {
         var records = new List<UdpMessage>();
-        lock (combatGate)
+        foreach (var slot in humanRespawn.Keys.ToList())
         {
-            foreach (var slot in humanRespawn.Keys.ToList())
+            if (now < humanRespawn[slot])
             {
-                if (now < humanRespawn[slot])
-                {
-                    continue;
-                }
-
-                humanRespawn.Remove(slot);
-                humanHealth[slot] = ActorHealthUtils.MaximumHealth;
-                ClearPlayerStun(slot);
-                if (HumanCharacter(slot) is { } respawnCharacter)
-                {
-                    vitals.Restore(respawnCharacter);
-                }
-                records.Add(new UdpMessage(
-                    PlayerVitalsFramesUtils.IdentifierFor(generation, slot),
-                    3,
-                    BotActorRecordUtils.VitalsAttributeClass,
-                    [(byte)ActorHealthUtils.MaximumHealth, (byte)ActorStaminaUtils.MaximumStamina]));
+                continue;
             }
+
+            humanRespawn.Remove(slot);
+            humanHealth[slot] = ActorHealthUtils.MaximumHealth;
+            ClearPlayerStun(slot);
+            if (HumanCharacter(slot) is { } respawnCharacter)
+            {
+                vitals.Restore(respawnCharacter);
+            }
+            records.Add(new UdpMessage(
+                PlayerVitalsFramesUtils.IdentifierFor(generation, slot),
+                3,
+                BotActorRecordUtils.VitalsAttributeClass,
+                [(byte)ActorHealthUtils.MaximumHealth, (byte)ActorStaminaUtils.MaximumStamina]));
         }
 
         return records;
@@ -351,20 +345,6 @@ public sealed partial class BotActorPublishService
     /// <param name="slot">Slot to test.</param>
     /// <returns><c>true</c> when the slot is a corpse.</returns>
     private bool IsVictimDown(byte slot)
-    {
-        lock (combatGate)
-        {
-            return IsVictimDownLocked(slot);
-        }
-    }
-
-    /// <summary>
-    /// The same question, for a caller that already holds
-    /// <see cref="combatGate"/>.
-    /// </summary>
-    /// <param name="slot">Slot to test.</param>
-    /// <returns><c>true</c> when the slot is a corpse.</returns>
-    private bool IsVictimDownLocked(byte slot)
     {
         if (humanHealth.TryGetValue(slot, out var health) && ActorHealthUtils.IsFatal(health))
         {

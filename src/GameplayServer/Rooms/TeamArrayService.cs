@@ -80,9 +80,6 @@ public sealed partial class TeamArrayService(
     /// </summary>
     private readonly Dictionary<string, ConfirmationRun> confirmationRuns = [];
 
-    /// <summary>Guards <see cref="confirmationRuns"/>, this service being a singleton.</summary>
-    private readonly object confirmationGate = new();
-
     /// <summary>
     /// Echo sequences already answered, by peer and sequence: a client sends its
     /// two answers for one sequence together, and one pair is owed for the two.
@@ -125,12 +122,9 @@ public sealed partial class TeamArrayService(
     /// <param name="answered">Sequence the echo named.</param>
     public async Task AnswerEchoAsync(PeerContext context, byte answered)
     {
-        lock (confirmationGate)
+        if (!answeredEchoes.Add($"{context.Remote}:{answered:x2}"))
         {
-            if (!answeredEchoes.Add($"{context.Remote}:{answered:x2}"))
-            {
-                return;
-            }
+            return;
         }
 
         var (teams, occupancy) = TeamArrayFramesUtils.BuildPair(answered, await lobbySlots.ReadAsync());
@@ -303,57 +297,51 @@ public sealed partial class TeamArrayService(
     private ConfirmationRun TakeConfirmationRun(PeerContext context, byte answered, byte next, bool withGroup)
     {
         var key = context.Remote.ToString();
-        lock (confirmationGate)
+        // Repeated only in the shape asked for: a stage end must not repeat a round open's group.
+        if (confirmationRuns.TryGetValue(key, out var cached)
+            && cached.Sequence == answered
+            && cached.Group.Length > 0 == withGroup)
         {
-            // Repeated only in the shape asked for: a stage end must not repeat a round open's group.
-            if (confirmationRuns.TryGetValue(key, out var cached)
-                && cached.Sequence == answered
-                && cached.Group.Length > 0 == withGroup)
-            {
-                return cached;
-            }
-
-            if (!withGroup)
-            {
-                var confirmation = TeamArrayFramesUtils.BuildConfirmation(answered);
-                var alone = new ConfirmationRun(
-                    answered,
-                    new RosterRecord(UdpCommandConstants.RoomRecord, confirmation, roster.TakeRunOrdinal()),
-                    []);
-                confirmationRuns[key] = alone;
-                return alone;
-            }
-
-            var (announcement, firstCompanion, secondCompanion) =
-                TeamArrayFramesUtils.BuildNextSequenceRecords(next);
-
-            var ordinals = roster.TakeRunOrdinals(4);
-            var run = new ConfirmationRun(
-                answered,
-                new RosterRecord(
-                    UdpCommandConstants.RoomRecord,
-                    TeamArrayFramesUtils.BuildConfirmation(answered),
-                    ordinals[0]),
-                [
-                    new(RoomRosterService.HostEntryType, announcement, ordinals[1]),
-                    new(UdpCommandConstants.RoomRecord, firstCompanion, ordinals[2]),
-                    new(UdpCommandConstants.RoomRecord, secondCompanion, ordinals[3]),
-                ]);
-
-            confirmationRuns[key] = run;
-            return run;
+            return cached;
         }
+
+        if (!withGroup)
+        {
+            var confirmation = TeamArrayFramesUtils.BuildConfirmation(answered);
+            var alone = new ConfirmationRun(
+                answered,
+                new RosterRecord(UdpCommandConstants.RoomRecord, confirmation, roster.TakeRunOrdinal()),
+                []);
+            confirmationRuns[key] = alone;
+            return alone;
+        }
+
+        var (announcement, firstCompanion, secondCompanion) =
+            TeamArrayFramesUtils.BuildNextSequenceRecords(next);
+
+        var ordinals = roster.TakeRunOrdinals(4);
+        var run = new ConfirmationRun(
+            answered,
+            new RosterRecord(
+                UdpCommandConstants.RoomRecord,
+                TeamArrayFramesUtils.BuildConfirmation(answered),
+                ordinals[0]),
+            [
+                new(RoomRosterService.HostEntryType, announcement, ordinals[1]),
+                new(UdpCommandConstants.RoomRecord, firstCompanion, ordinals[2]),
+                new(UdpCommandConstants.RoomRecord, secondCompanion, ordinals[3]),
+            ]);
+
+        confirmationRuns[key] = run;
+        return run;
     }
 
     /// <summary>Drops every held confirmation and answered sequence, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (confirmationGate)
-        {
-            confirmationRuns.Clear();
-            answeredEchoes.Clear();
-            placedRounds.Clear();
-        }
+        confirmationRuns.Clear();
+        answeredEchoes.Clear();
+        placedRounds.Clear();
 
         ResetRepublished();
     }
@@ -372,17 +360,14 @@ public sealed partial class TeamArrayService(
     /// <param name="remoteAddress">Endpoint the peer was filed under.</param>
     public void Forget(string remoteAddress)
     {
-        lock (confirmationGate)
+        answeredEchoes.RemoveWhere(key => key.StartsWith($"{remoteAddress}:", StringComparison.Ordinal));
+        placedRounds.Remove(remoteAddress);
+        ForgetRepublished(remoteAddress);
+        if (confirmationRuns.Remove(remoteAddress))
         {
-            answeredEchoes.RemoveWhere(key => key.StartsWith($"{remoteAddress}:", StringComparison.Ordinal));
-            placedRounds.Remove(remoteAddress);
-            ForgetRepublished(remoteAddress);
-            if (confirmationRuns.Remove(remoteAddress))
-            {
-                logger.LogDebug(
-                    "UDP: dropped the held lobby-slot confirmation for {RemoteAddress}; it is joining again",
-                    remoteAddress);
-            }
+            logger.LogDebug(
+                "UDP: dropped the held lobby-slot confirmation for {RemoteAddress}; it is joining again",
+                remoteAddress);
         }
     }
 

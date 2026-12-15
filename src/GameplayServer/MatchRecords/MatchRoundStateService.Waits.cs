@@ -35,10 +35,7 @@ public sealed partial class MatchRoundStateService
     /// <returns><c>true</c> once a run has been written to that peer.</returns>
     public bool HasRunWritten(PeerSession session)
     {
-        lock (gate)
-        {
-            return writtenRuns.Contains(session);
-        }
+        return writtenRuns.Contains(session);
     }
 
     /// <summary>
@@ -54,10 +51,7 @@ public sealed partial class MatchRoundStateService
     /// <param name="session">Session whose peer has left.</param>
     public void Forget(PeerSession session)
     {
-        lock (gate)
-        {
-            writtenRuns.Remove(session);
-        }
+        writtenRuns.Remove(session);
     }
 
     /// <summary>
@@ -73,10 +67,7 @@ public sealed partial class MatchRoundStateService
     /// </remarks>
     public void ClearRunWrites()
     {
-        lock (gate)
-        {
-            writtenRuns.Clear();
-        }
+        writtenRuns.Clear();
     }
 
     /// <summary>
@@ -258,10 +249,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return readySetVersion;
-            }
+            return readySetVersion;
         }
     }
 
@@ -271,10 +259,7 @@ public sealed partial class MatchRoundStateService
     /// </summary>
     public void NoteReadySetChanged()
     {
-        lock (gate)
-        {
-            readySetVersion++;
-        }
+        readySetVersion++;
     }
 
     /// <summary>

@@ -77,7 +77,6 @@ public sealed partial class MatchScoreService(
     /// </summary>
     private const int DeathDedupMilliseconds = 500;
 
-    private readonly Lock gate = new();
     private readonly Dictionary<byte, Row> rows = [];
 
     /// <summary>The round's rule, kept after the close that clears the settings.</summary>
@@ -93,23 +92,20 @@ public sealed partial class MatchScoreService(
     /// <returns><c>true</c> when the player's number changed.</returns>
     public bool NoteDeath(byte slot)
     {
-        lock (gate)
+        var row = RowOf(slot);
+        if (!CountDeath(slot, row, countDeath: true))
         {
-            var row = RowOf(slot);
-            if (!NoteDeathLocked(slot, row, countDeath: true))
-            {
-                logger.LogDebug(
-                    "Player in slot {Slot}'s death was already counted by another report",
-                    slot);
-                return false;
-            }
-
             logger.LogDebug(
-                "Player in slot {Slot} is dead; the round's scoreboard now reads {Deaths} death(s)",
-                slot,
-                row.Deaths);
-            return true;
+                "Player in slot {Slot}'s death was already counted by another report",
+                slot);
+            return false;
         }
+
+        logger.LogDebug(
+            "Player in slot {Slot} is dead; the round's scoreboard now reads {Deaths} death(s)",
+            slot,
+            row.Deaths);
+        return true;
     }
 
     /// <summary>
@@ -121,7 +117,7 @@ public sealed partial class MatchScoreService(
     /// <param name="row">The player's row.</param>
     /// <param name="countDeath">Whether this report is the one that counts the death.</param>
     /// <returns><c>true</c> when this call is the first report of the death.</returns>
-    private bool NoteDeathLocked(byte slot, Row row, bool countDeath)
+    private bool CountDeath(byte slot, Row row, bool countDeath)
     {
         var now = Mgo2Server.Shared.Utils.GameClockUtils.NowMilliseconds;
         if (recentDeaths.TryGetValue(slot, out var diedAt)
@@ -159,19 +155,16 @@ public sealed partial class MatchScoreService(
     /// <returns><c>true</c> when the player's kills changed.</returns>
     public bool NoteKills(byte slot, int kills)
     {
-        lock (gate)
+        var row = RowOf(slot);
+        if (row.KillsKnown && row.Kills == kills)
         {
-            var row = RowOf(slot);
-            if (row.KillsKnown && row.Kills == kills)
-            {
-                return false;
-            }
-
-            row.Kills = kills;
-            row.KillsKnown = true;
-            logger.LogDebug("Player in slot {Slot} now has {Kills} kill(s)", slot, kills);
-            return true;
+            return false;
         }
+
+        row.Kills = kills;
+        row.KillsKnown = true;
+        logger.LogDebug("Player in slot {Slot} now has {Kills} kill(s)", slot, kills);
+        return true;
     }
 
     /// <summary>
@@ -183,18 +176,15 @@ public sealed partial class MatchScoreService(
     /// <returns><c>true</c> when the player's deaths changed.</returns>
     public bool NoteDeaths(byte slot, int deaths)
     {
-        lock (gate)
+        var row = RowOf(slot);
+        if (row.Deaths == deaths)
         {
-            var row = RowOf(slot);
-            if (row.Deaths == deaths)
-            {
-                return false;
-            }
-
-            row.Deaths = deaths;
-            logger.LogDebug("Player in slot {Slot} now has {Deaths} death(s)", slot, deaths);
-            return true;
+            return false;
         }
+
+        row.Deaths = deaths;
+        logger.LogDebug("Player in slot {Slot} now has {Deaths} death(s)", slot, deaths);
+        return true;
     }
 
     /// <summary>
@@ -205,22 +195,19 @@ public sealed partial class MatchScoreService(
     /// <returns><c>true</c> when the player's score changed.</returns>
     public bool NoteScore(byte slot, int score)
     {
-        lock (gate)
+        var row = RowOf(slot);
+        if (row.ScoreKnown && row.Score == score)
         {
-            var row = RowOf(slot);
-            if (row.ScoreKnown && row.Score == score)
-            {
-                return false;
-            }
-
-            row.Score = score;
-            row.ScoreKnown = true;
-            logger.LogDebug(
-                "Player in slot {Slot} now scores {Score}",
-                slot,
-                score);
-            return true;
+            return false;
         }
+
+        row.Score = score;
+        row.ScoreKnown = true;
+        logger.LogDebug(
+            "Player in slot {Slot} now scores {Score}",
+            slot,
+            score);
+        return true;
     }
 
     /// <summary>
@@ -246,30 +233,27 @@ public sealed partial class MatchScoreService(
     /// </remarks>
     public void Reset()
     {
-        lock (gate)
+        var resetSlots = rows.Keys.ToList();
+        if (resetSlots.Count > 0)
         {
-            var resetSlots = rows.Keys.ToList();
-            if (resetSlots.Count > 0)
-            {
-                logger.LogInformation(
-                    "Clearing the score of {PlayerCount} player(s) for the round that is opening",
-                    resetSlots.Count);
-            }
+            logger.LogInformation(
+                "Clearing the score of {PlayerCount} player(s) for the round that is opening",
+                resetSlots.Count);
+        }
 
-            rows.Clear();
-            pending.Clear();
-            reportedBaselines.Clear();
-            lastRule = roundState.RoundSettings?.Rule ?? lastRule;
-            recentKills.Clear();
-            recentDeaths.Clear();
-            recentKnockouts.Clear();
-            recentObjectives.Clear();
+        rows.Clear();
+        pending.Clear();
+        reportedBaselines.Clear();
+        lastRule = roundState.RoundSettings?.Rule ?? lastRule;
+        recentKills.Clear();
+        recentDeaths.Clear();
+        recentKnockouts.Clear();
+        recentObjectives.Clear();
 
-            foreach (var slot in resetSlots)
-            {
-                Queue(slot, MatchScoreboardFramesUtils.LastResultBit, 0);
-                Queue(slot, MatchScoreboardFramesUtils.StreakBit, 0);
-            }
+        foreach (var slot in resetSlots)
+        {
+            Queue(slot, MatchScoreboardFramesUtils.LastResultBit, 0);
+            Queue(slot, MatchScoreboardFramesUtils.StreakBit, 0);
         }
     }
 
@@ -280,25 +264,22 @@ public sealed partial class MatchScoreService(
     /// <returns>The deltas to publish, ordered by slot.</returns>
     public IReadOnlyList<MatchScoreboardFramesUtils.ScoreboardDelta> TakeDeltas()
     {
-        lock (gate)
+        var deltas = new List<MatchScoreboardFramesUtils.ScoreboardDelta>(pending.Count);
+        foreach (var entry in pending.OrderBy(entry => entry.Key))
         {
-            var deltas = new List<MatchScoreboardFramesUtils.ScoreboardDelta>(pending.Count);
-            foreach (var entry in pending.OrderBy(entry => entry.Key))
+            if (entry.Value.Count == 0)
             {
-                if (entry.Value.Count == 0)
-                {
-                    continue;
-                }
-
-                deltas.Add(new MatchScoreboardFramesUtils.ScoreboardDelta(
-                    entry.Key,
-                    [.. entry.Value.OrderBy(value => value.Key)
-                        .Select(value => new MatchScoreboardFramesUtils.ScoreboardValue(value.Key, value.Value))]));
+                continue;
             }
 
-            pending.Clear();
-            return deltas;
+            deltas.Add(new MatchScoreboardFramesUtils.ScoreboardDelta(
+                entry.Key,
+                [.. entry.Value.OrderBy(value => value.Key)
+                    .Select(value => new MatchScoreboardFramesUtils.ScoreboardValue(value.Key, value.Value))]));
         }
+
+        pending.Clear();
+        return deltas;
     }
 
     /// <summary>

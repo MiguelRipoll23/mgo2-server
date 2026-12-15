@@ -50,10 +50,7 @@ public sealed partial class MatchRecordService
     /// <param name="room">The room's own rules, arrays and count.</param>
     private void NoteBriefingWriters(PeerSession session, Task countdown, Task ready, Task room)
     {
-        lock (gate)
-        {
-            briefingWriters[session] = new BriefingWriters(countdown, ready, room);
-        }
+        briefingWriters[session] = new BriefingWriters(countdown, ready, room);
     }
 
     /// <summary>
@@ -149,26 +146,23 @@ public sealed partial class MatchRecordService
         await opening.PublishAsync(context);
         matchStart.NoteStageOpeningPublished(context.Session, echoesBefore);
 
-        lock (gate)
+        if (briefingWriters.TryGetValue(context.Session, out var running)
+            && (!running.Countdown.IsCompleted || !running.Ready.IsCompleted || !running.Room.IsCompleted))
         {
-            if (briefingWriters.TryGetValue(context.Session, out var running)
-                && (!running.Countdown.IsCompleted || !running.Ready.IsCompleted || !running.Room.IsCompleted))
-            {
-                return false;
-            }
-
-            var countdown = countdowns.PublishAsync(context);
-            var ready = readyPublications.PublishAsync(context);
-            var room = roomPublications.PublishAsync(context);
-            briefingWriters[context.Session] = new BriefingWriters(countdown, ready, room);
-
-            logger.LogInformation(
-                "UDP {LocalPort}: the stage-end briefing {BriefingNumber} begins, so its countdown and ready "
-                + "set start again for {RemoteAddress}",
-                context.LocalPort,
-                briefing,
-                context.Remote);
-            return true;
+            return false;
         }
+
+        var countdown = countdowns.PublishAsync(context);
+        var ready = readyPublications.PublishAsync(context);
+        var room = roomPublications.PublishAsync(context);
+        briefingWriters[context.Session] = new BriefingWriters(countdown, ready, room);
+
+        logger.LogInformation(
+            "UDP {LocalPort}: the stage-end briefing {BriefingNumber} begins, so its countdown and ready "
+            + "set start again for {RemoteAddress}",
+            context.LocalPort,
+            briefing,
+            context.Remote);
+        return true;
     }
 }

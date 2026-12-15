@@ -55,7 +55,6 @@ public static class UniqueCharacterAssignmentUtils
     // the seed the game's own rand() state begins with.
     private const uint LcgSeed = 1;
 
-    private static readonly object StateLock = new();
     private static uint lcgState = LcgSeed;
 
     /// <summary>
@@ -119,11 +118,8 @@ public static class UniqueCharacterAssignmentUtils
     private static byte Draw(byte[] candidates, byte settingsGeneration)
     {
         uint state;
-        lock (StateLock)
-        {
-            lcgState = unchecked((lcgState * LcgMultiplier) + LcgIncrement);
-            state = lcgState;
-        }
+        lcgState = unchecked((lcgState * LcgMultiplier) + LcgIncrement);
+        state = lcgState;
 
         // `0x6f010` is the client's session clock: the frame counter at 1/59.94 plus
         // the base time, which is the current time in seconds. The picker adds it to

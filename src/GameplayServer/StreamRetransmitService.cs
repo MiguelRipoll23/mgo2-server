@@ -78,8 +78,6 @@ public sealed partial class StreamRetransmitService(
     /// </summary>
     private readonly ConditionalWeakTable<PeerSession, Dictionary<ushort, StreamWindow>> windows = [];
 
-    private readonly Lock gate = new();
-
     /// <summary>
     /// Records the records of one write, and returns the re-sends that go in front of
     /// them.
@@ -98,45 +96,42 @@ public sealed partial class StreamRetransmitService(
     {
         var due = new List<UdpMessage>();
         var now = GameClockUtils.NowMilliseconds;
-        lock (gate)
+        var byStream = windows.GetOrCreateValue(session);
+        foreach (var message in messages)
         {
-            var byStream = windows.GetOrCreateValue(session);
-            foreach (var message in messages)
+            if (!PeerAcknowledgementUtils.WaitsForAcknowledgement(message))
             {
-                if (!PeerAcknowledgementUtils.WaitsForAcknowledgement(message))
-                {
-                    continue;
-                }
-
-                var stream = MatchRecordSequenceService.StreamOf(message.Type);
-                if (!byStream.TryGetValue(stream, out var window))
-                {
-                    window = new StreamWindow();
-                    byStream[stream] = window;
-                }
-
-                var pending = window.Pending;
-
-                // What is still held is what the peer has not taken, and the oldest of
-                // them is the one it is waiting for.
-                if (pending.Count > 0 && now - pending[0].WrittenAt >= pacing.IntervalFor(session))
-                {
-                    AddRetries(stream, pending, due, now);
-                }
-
-                // A copy of a held record keeps the byte it already carries rather than
-                // entering the window a second time: the peer answers a byte, and two
-                // entries under one byte would make that answer ambiguous. Its attempt
-                // count is kept too, or a re-send would reset the budget it is spending
-                // and a peer that stopped reading would draw copies forever. The window
-                // places a record by its stream position, so a run that reaches the socket
-                // out of numbering order still sits behind the hole it belongs behind
-                // (`StreamWindow.Hold`).
-                window.Hold(message, now);
-
-                // The image's drain, in the image's unit: see `DrainIfFull`.
-                DrainIfFull(stream, pending);
+                continue;
             }
+
+            var stream = MatchRecordSequenceService.StreamOf(message.Type);
+            if (!byStream.TryGetValue(stream, out var window))
+            {
+                window = new StreamWindow();
+                byStream[stream] = window;
+            }
+
+            var pending = window.Pending;
+
+            // What is still held is what the peer has not taken, and the oldest of
+            // them is the one it is waiting for.
+            if (pending.Count > 0 && now - pending[0].WrittenAt >= pacing.IntervalFor(session))
+            {
+                AddRetries(stream, pending, due, now);
+            }
+
+            // A copy of a held record keeps the byte it already carries rather than
+            // entering the window a second time: the peer answers a byte, and two
+            // entries under one byte would make that answer ambiguous. Its attempt
+            // count is kept too, or a re-send would reset the budget it is spending
+            // and a peer that stopped reading would draw copies forever. The window
+            // places a record by its stream position, so a run that reaches the socket
+            // out of numbering order still sits behind the hole it belongs behind
+            // (`StreamWindow.Hold`).
+            window.Hold(message, now);
+
+            // The image's drain, in the image's unit: see `DrainIfFull`.
+            DrainIfFull(stream, pending);
         }
 
         if (due.Count == 0)
@@ -173,12 +168,9 @@ public sealed partial class StreamRetransmitService(
     /// <returns>An empty list: an answer frees a stream, it does not re-send one.</returns>
     public IReadOnlyList<UdpMessage> NoteAnswered(PeerSession session, ushort recordType, byte ordinal)
     {
-        lock (gate)
+        if (windows.TryGetValue(session, out var byStream))
         {
-            if (windows.TryGetValue(session, out var byStream))
-            {
-                FreeAnswered(byStream, recordType, ordinal);
-            }
+            FreeAnswered(byStream, recordType, ordinal);
         }
 
         return [];
@@ -202,19 +194,16 @@ public sealed partial class StreamRetransmitService(
     /// <see cref="PeerAcknowledgementUtils.AcknowledgementBit"/> set.</param>
     public void NoteAnswers(PeerSession session, IReadOnlyCollection<UdpMessage> inboundMessages)
     {
-        lock (gate)
+        if (!windows.TryGetValue(session, out var byStream))
         {
-            if (!windows.TryGetValue(session, out var byStream))
-            {
-                return;
-            }
+            return;
+        }
 
-            foreach (var message in inboundMessages)
+        foreach (var message in inboundMessages)
+        {
+            if (PeerAcknowledgementUtils.IsRecordAcknowledgement(message))
             {
-                if (PeerAcknowledgementUtils.IsRecordAcknowledgement(message))
-                {
-                    FreeAnswered(byStream, message.Type, message.Flags);
-                }
+                FreeAnswered(byStream, message.Type, message.Flags);
             }
         }
     }
@@ -284,28 +273,25 @@ public sealed partial class StreamRetransmitService(
             .ToHashSet();
 
         NoteAnswers(session, inboundMessages);
-        lock (gate)
+        if (!windows.TryGetValue(session, out var byStream))
         {
-            if (!windows.TryGetValue(session, out var byStream))
+            return due;
+        }
+
+        // The frame's answers have already been freed (`NoteAnswers`, called at decode),
+        // so this walk re-appends only what the peer has not taken — which is what the
+        // image's flush does with the queue the decode left behind.
+        foreach (var (stream, window) in byStream)
+        {
+            var pending = window.Pending;
+            if (!named.Contains(stream)
+                || pending.Count == 0
+                || now - pending[0].WrittenAt < pacing.IntervalFor(session))
             {
-                return due;
+                continue;
             }
 
-            // The frame's answers have already been freed (`NoteAnswers`, called at decode),
-            // so this walk re-appends only what the peer has not taken — which is what the
-            // image's flush does with the queue the decode left behind.
-            foreach (var (stream, window) in byStream)
-            {
-                var pending = window.Pending;
-                if (!named.Contains(stream)
-                    || pending.Count == 0
-                    || now - pending[0].WrittenAt < pacing.IntervalFor(session))
-                {
-                    continue;
-                }
-
-                AddRetries(stream, pending, due, now);
-            }
+            AddRetries(stream, pending, due, now);
         }
 
         return due;

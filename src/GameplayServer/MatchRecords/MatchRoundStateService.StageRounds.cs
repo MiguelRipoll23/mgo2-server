@@ -22,13 +22,10 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return Math.Max(0, roundsClosed - stageRoundsBaseline);
-            }
+            return Math.Max(0, roundsClosed - stageRoundsBaseline);
         }
     }
 
-    /// <summary>Starts the stage's count over; called with <see cref="gate"/> held.</summary>
+    /// <summary>Starts the stage's count over.</summary>
     private void StartStageRoundCount() => stageRoundsBaseline = roundsClosed;
 }

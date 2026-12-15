@@ -64,10 +64,7 @@ public sealed partial class MatchStartRunService
     {
         get
         {
-            lock (gate)
-            {
-                return stageBriefingNumber;
-            }
+            return stageBriefingNumber;
         }
     }
 
@@ -111,11 +108,8 @@ public sealed partial class MatchStartRunService
     /// <param name="echoesBefore">Lobby-slot echoes the peer had sent before the opening began.</param>
     public void NoteStageOpeningPublished(PeerSession session, int echoesBefore)
     {
-        lock (gate)
-        {
-            stageOpeningPublished[session] = GameClockUtils.Now;
-            stageOpeningEchoes[session] = echoesBefore;
-        }
+        stageOpeningPublished[session] = GameClockUtils.Now;
+        stageOpeningEchoes[session] = echoesBefore;
     }
 
     /// <summary>
@@ -126,12 +120,9 @@ public sealed partial class MatchStartRunService
     private async Task WaitForStageOpeningEchoAsync(PeerContext context)
     {
         int echoesBefore;
-        lock (gate)
+        if (!stageOpeningEchoes.TryGetValue(context.Session, out echoesBefore))
         {
-            if (!stageOpeningEchoes.TryGetValue(context.Session, out echoesBefore))
-            {
-                return;
-            }
+            return;
         }
 
         var remote = context.Remote.ToString();
@@ -163,10 +154,7 @@ public sealed partial class MatchStartRunService
     /// <returns>The instant the opening ended, or <c>null</c>.</returns>
     private DateTimeOffset? StageOpeningPublishedAt(PeerSession session)
     {
-        lock (gate)
-        {
-            return stageOpeningPublished.TryGetValue(session, out var instant) ? instant : null;
-        }
+        return stageOpeningPublished.TryGetValue(session, out var instant) ? instant : null;
     }
 
     /// <param name="afterStageScreens">
@@ -185,34 +173,31 @@ public sealed partial class MatchStartRunService
             return;
         }
 
-        lock (gate)
+        if (afterStageScreens)
         {
-            if (afterStageScreens)
-            {
-                // The ended round's run flags must not release the restarted
-                // writers before this briefing's own run is written.
-                roundState.ClearRunWrites();
-                stageBriefingNumber++;
-                stageOpeningPublished.Clear();
-                stageOpeningEchoes.Clear();
-            }
-
-            stageBriefingArmed = afterStageScreens;
-            stageBriefingGeneration = null;
-            briefingNumber++;
-            lastSyncedTableRequestIdentifier = null;
-            briefingGeneration = null;
-
-            // **A stage-end briefing is already being waited on.** Its opening is
-            // written before any peer reports, so the dwell that spaces a joining
-            // client's run from its entry is counted from the opening and is spent
-            // by the report. The reference writes that run 0.32 s after the report
-            // (`rounded-ended-by-reaching-tickets-limit` t+212.886 and t+213.207);
-            // counting the dwell from the report puts it 2.5 s behind, on a screen
-            // the client has already drawn.
-            briefingReportInstant = afterStageScreens ? GameClockUtils.Now : null;
-            countStartedBriefing = null;
+            // The ended round's run flags must not release the restarted
+            // writers before this briefing's own run is written.
+            roundState.ClearRunWrites();
+            stageBriefingNumber++;
+            stageOpeningPublished.Clear();
+            stageOpeningEchoes.Clear();
         }
+
+        stageBriefingArmed = afterStageScreens;
+        stageBriefingGeneration = null;
+        briefingNumber++;
+        lastSyncedTableRequestIdentifier = null;
+        briefingGeneration = null;
+
+        // **A stage-end briefing is already being waited on.** Its opening is
+        // written before any peer reports, so the dwell that spaces a joining
+        // client's run from its entry is counted from the opening and is spent
+        // by the report. The reference writes that run 0.32 s after the report
+        // (`rounded-ended-by-reaching-tickets-limit` t+212.886 and t+213.207);
+        // counting the dwell from the report puts it 2.5 s behind, on a screen
+        // the client has already drawn.
+        briefingReportInstant = afterStageScreens ? GameClockUtils.Now : null;
+        countStartedBriefing = null;
 
         // The clock a briefing is held on: the whole time of the round it precedes
         // for a room that has not played yet — the reference's fresh room writes
@@ -252,10 +237,7 @@ public sealed partial class MatchStartRunService
             sequences.Forget(roundState.Generation.Sibling);
             sequences.ForgetReports(roundState.Generation.Sibling);
             sequences.ForgetReports(roundState.Generation);
-            lock (gate)
-            {
-                stageBriefingGeneration = roundState.Generation.Sibling;
-            }
+            stageBriefingGeneration = roundState.Generation.Sibling;
 
             BeginBriefingClock(roundState.Generation.Sibling, restartStreams: true);
         }

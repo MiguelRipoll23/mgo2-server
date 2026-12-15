@@ -62,7 +62,6 @@ public sealed partial class BotActorPublishService(
     /// <summary>Milliseconds between bot actor frames on the match beat.</summary>
     public const int TickMilliseconds = MatchRecordFramesUtils.FramePeriodMilliseconds;
 
-    private readonly Lock gate = new();
     private readonly HashSet<PeerSession> writing = [];
 
     /// <summary>
@@ -71,12 +70,9 @@ public sealed partial class BotActorPublishService(
     /// <param name="context">Context of the pass the peer's report arrived through.</param>
     public void Start(PeerContext context)
     {
-        lock (gate)
+        if (!writing.Add(context.Session))
         {
-            if (!writing.Add(context.Session))
-            {
-                return;
-            }
+            return;
         }
 
         logger.LogDebug(
@@ -227,10 +223,7 @@ public sealed partial class BotActorPublishService(
         }
         finally
         {
-            lock (gate)
-            {
-                writing.Remove(session);
-            }
+            writing.Remove(session);
 
             await ForgetBeatCursorAsync(session);
             seats.Forget(session);

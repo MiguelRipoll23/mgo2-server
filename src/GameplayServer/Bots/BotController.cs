@@ -37,7 +37,6 @@ public sealed class BotController(
     BotMovementDestinationService destinations,
     ILogger<BotController> logger)
 {
-    private readonly Lock gate = new();
     private readonly Dictionary<string, BotState> states = [];
 
     /// <summary>
@@ -84,12 +83,9 @@ public sealed class BotController(
         var decision = decisions.Decide(context, choices);
 
         BotState state;
-        lock (gate)
-        {
-            states.TryGetValue(bot.Name, out var previous);
-            state = BotStateMachineUtils.Next(previous, decision);
-            states[bot.Name] = state;
-        }
+        states.TryGetValue(bot.Name, out var previous);
+        state = BotStateMachineUtils.Next(previous, decision);
+        states[bot.Name] = state;
 
         var outcome = combat.Evaluate(context);
         // The route reported is the one the bot's body last walked
@@ -118,10 +114,7 @@ public sealed class BotController(
     /// <summary>Drops every bot's decision and route state, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            states.Clear();
-        }
+        states.Clear();
 
         navigation.Reset();
     }
@@ -130,10 +123,7 @@ public sealed class BotController(
     /// <param name="botName">The bot that left.</param>
     public void Forget(string botName)
     {
-        lock (gate)
-        {
-            states.Remove(botName);
-        }
+        states.Remove(botName);
     }
 }
 
