@@ -27,8 +27,9 @@ namespace Mgo2Server.GameplayServer;
 /// writes leave with that tick's flush.
 /// </para>
 /// <para>
-/// The datagrams keep their own order on top of that: the gameplay loop handles one
-/// at a time and waits for it, as before (<see cref="GameplayLoopService"/>).
+/// Each peer's datagrams keep their own order on top of that: the dispatcher gives
+/// every peer a lane that handles one datagram at a time and waits for it, and a
+/// lane that waits holds only its own peer (<see cref="GameplayLoopService"/>).
 /// </para>
 /// </remarks>
 /// <param name="ticks">The room's tick clock, which the thread runs.</param>

@@ -18,10 +18,9 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// skill pairs, laid out in <c>docs/protocol/UDP_SETTINGS_PAYLOAD.md</c>), and
 /// the recorded host wrote its own character's into the burst — so every joiner
 /// was shown the same face, the same gear and the same skills. Those fields are
-/// rows this server already holds per character
-/// (<see cref="CharacterService.GetAppearanceAsync"/>,
-/// <see cref="CharacterService.GetEquippedSkillsAsync"/>), which is what makes
-/// the burst answerable with the room's own players.
+/// rows this server already holds per character, read once when the character's
+/// handshake arrives and kept (<see cref="CharacterProfileCacheService"/>), which is
+/// what makes the burst answerable with the room's own players without a read.
 /// </para>
 /// <para>
 /// <b>The room's own key is the slot, and the host is one of the players.</b> The
@@ -44,7 +43,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="settings">The room's rotation, which names the rule and so whether it has sides.</param>
 /// <param name="hostIdentity">Identity of the character this host plays as.</param>
 /// <param name="lobbySlots">The room's slots and sides, the read the lobby-slot arrays are written from.</param>
-/// <param name="characterService">The characters domain's service, which owns the appearances and skills.</param>
+/// <param name="profiles">The characters' saved appearances, skills and experience, kept in memory.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyLoadoutService(
     RoomRosterService roster,
@@ -52,7 +51,7 @@ public sealed class LobbyLoadoutService(
     MatchSettingsService settings,
     HostIdentityService hostIdentity,
     LobbySlotService lobbySlots,
-    CharacterService characterService,
+    CharacterProfileCacheService profiles,
     ILogger<LobbyLoadoutService> logger)
 {
     /// <summary>
@@ -112,11 +111,10 @@ public sealed class LobbyLoadoutService(
             sides.Count);
         var members = roster.Snapshot();
 
-        // **Each player's rows are read at once, and kept in the room's order.** A
-        // player's reads depend on nothing another player's return, and each runs on
-        // a context of its own, so a room of sixteen is one round of reads rather than
-        // up to three per player in a row — time the join that asked for this burst,
-        // and every datagram behind it, spent waiting. The host comes first: it
+        // **Each player's profile comes from memory, kept in the room's order.** It was
+        // read when the player's handshake arrived (CharacterProfileCacheService), so a
+        // burst for a room of sixteen reads no rows; a profile still being read is
+        // waited for by this peer's lane alone. The host comes first: it
         // announces no appearance of its own, since its character is created without
         // one, so it is the one player whose block falls back to the capture's.
         var reads = new List<Task<LobbyLoadout>>(members.Count + 1)
@@ -168,19 +166,6 @@ public sealed class LobbyLoadoutService(
     }
 
     /// <summary>
-    /// Reads a player's experience from its own character row, or nothing when the
-    /// read cannot state one.
-    /// </summary>
-    /// <param name="characterIdentifier">Character whose experience is read.</param>
-    /// <param name="cancellationToken">Token that cancels the read.</param>
-    /// <returns>The row's experience, or <c>null</c>.</returns>
-    private async Task<int?> ReadExperienceAsync(int characterIdentifier, CancellationToken cancellationToken)
-    {
-        var character = await characterService.FindByIdAsync(characterIdentifier, cancellationToken);
-        return character?.Experience;
-    }
-
-    /// <summary>
     /// Reads one player's loadout, logging what could not be read.
     /// </summary>
     /// <param name="slot">Key the player holds in the room's player table.</param>
@@ -220,6 +205,10 @@ public sealed class LobbyLoadoutService(
         // row: its loadout for a joiner holds the very bytes the join request sent
         // (`docs/protocol/UDP_GAME_CAPTURE.md` §8.4). The saved row is the fallback,
         // for the host's own character and for a peer that announced no block.
+        // The saved rows come from the profile held since the character's handshake
+        // (CharacterProfileCacheService); a bot's and the host's are read once and kept.
+        var profile = await profiles.GetAsync(characterIdentifier);
+
         byte[] block;
         if (announcedAppearance.Length == LoadoutFramesUtils.AppearanceLength)
         {
@@ -227,7 +216,7 @@ public sealed class LobbyLoadoutService(
         }
         else
         {
-            var appearance = await characterService.GetAppearanceAsync(characterIdentifier, cancellationToken);
+            var appearance = profile.Appearance;
             if (appearance is null || !LoadoutFramesUtils.TryAppearanceBlock(appearance, out block))
             {
                 logger.LogWarning(
@@ -242,8 +231,7 @@ public sealed class LobbyLoadoutService(
         // A skill set the record cannot express is dropped rather than guessed at:
         // the player is announced in its own slot with no pairs, which is a shape
         // the captures hold.
-        var equipped = await characterService.GetEquippedSkillsAsync(characterIdentifier, cancellationToken);
-        if (!LoadoutFramesUtils.TrySkillsOf(equipped, out var skills))
+        if (!LoadoutFramesUtils.TrySkillsOf(profile.EquippedSkills, out var skills))
         {
             logger.LogWarning(
                 "Character {CharacterIdentifier}, in the room's slot {Slot}, has equipped skills the loadout "
@@ -261,7 +249,7 @@ public sealed class LobbyLoadoutService(
         // is announced at `BotLevel`.
         var experience = isBot
             ? LevelUtils.ExperienceAtLevel(BotLevel)
-            : announcedExperience ?? await ReadExperienceAsync(characterIdentifier, cancellationToken);
+            : announcedExperience ?? profile.Experience;
 
         var loadout = new LobbyLoadout(slot, side, block, experience, skills);
         if (!logger.IsEnabled(LogLevel.Debug))

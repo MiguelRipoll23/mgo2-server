@@ -40,6 +40,8 @@ public sealed class BotCharacterService(
     CharacterService characters,
     ILogger<BotCharacterService> logger)
 {
+    private readonly Dictionary<string, int> ensured = [];
+
     /// <summary>
     /// The identifier of the character a bot plays as, created when the name holds
     /// none yet.
@@ -47,9 +49,51 @@ public sealed class BotCharacterService(
     /// <param name="identity">The bot's identity, which carries its name and number.</param>
     /// <param name="cancellationToken">Token that cancels the reads.</param>
     /// <returns>The character identifier the bot is named by.</returns>
+    /// <summary>
+    /// The character a bot's name was given, when it has been ensured in this process:
+    /// what a spawn reads, so seating a bot waits for no row.
+    /// </summary>
+    /// <param name="identity">The bot's identity.</param>
+    /// <param name="characterIdentifier">Its character, when known.</param>
+    /// <returns><c>true</c> when the character is known.</returns>
+    public bool TryGet(BotIdentity identity, out int characterIdentifier) =>
+        ensured.TryGetValue(identity.Name, out characterIdentifier);
+
+    /// <summary>
+    /// Ensures the characters of the first bot names, ahead of any spawn: the bots'
+    /// rows are made when the host starts, not while a player's join waits for its
+    /// seat. A name that cannot be ensured now is ensured when it is first seated.
+    /// </summary>
+    /// <param name="count">How many names, from the first, to ensure.</param>
+    /// <param name="cancellationToken">Token that stops the work.</param>
+    public async Task WarmAsync(int count, CancellationToken cancellationToken)
+    {
+        for (var number = 1; number <= Math.Min(count, BotIdentityService.MaximumNumber); number++)
+        {
+            var identity = new BotIdentity(BotIdentityService.NameForNumber(number), number);
+            try
+            {
+                await EnsureAsync(identity, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning(
+                    exception,
+                    "Bot {BotName} has no character yet; it is made when the bot is first seated",
+                    identity.Name);
+            }
+        }
+
+        logger.LogDebug("{BotCount} bot character(s) are ready ahead of any spawn", ensured.Count);
+    }
+
     public async Task<int> EnsureAsync(BotIdentity identity, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(identity);
+        if (ensured.TryGetValue(identity.Name, out var known))
+        {
+            return known;
+        }
 
         var existing = await characters.FindByNameAsync(identity.Name, cancellationToken);
         var characterIdentifier = await characters.EnsureBotAsync(identity.Name, cancellationToken);
@@ -63,6 +107,7 @@ public sealed class BotCharacterService(
         }
 
         await EnsureAppearanceAsync(characterIdentifier, identity.Number, cancellationToken);
+        ensured[identity.Name] = characterIdentifier;
         return characterIdentifier;
     }
 

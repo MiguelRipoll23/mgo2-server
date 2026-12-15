@@ -60,15 +60,15 @@ public sealed partial class BotPopulationService
                 return [];
             }
 
-            var teams = await gameService.GetPlayerTeamsAsync(matchIdentifier, cancellationToken);
+            var teams = (await roomSides.ReadAsync(cancellationToken)).Teams;
             var humanSides = humans
                 .Select(human => teams.TryGetValue(human.CharacterId, out var side) ? side : (short?)null)
                 .Where(RoomSideUtils.IsSide)
                 .Select(side => side!.Value)
                 .ToList();
-            var lineup = await eventRooms.FindAsync(matchIdentifier, cancellationToken);
+            var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
             await SpawnAsync(target, policy, humanSides, lineup, cancellationToken);
-            await StoreSeatsAsync(matchIdentifier, cancellationToken);
+            StoreSeats(matchIdentifier);
 
             var added = Bots
                 .Where(bot => !before.Contains(bot.RosterKey))
@@ -88,5 +88,27 @@ public sealed partial class BotPopulationService
         {
             reconcileGate.Release();
         }
+    }
+
+    /// <summary>
+    /// Makes the characters of every bot the room can seat, in the background, before
+    /// any player arrives: a spawn then reads its character from memory rather than
+    /// creating it while a join waits for its seat.
+    /// </summary>
+    /// <param name="cancellationToken">Token that stops the work.</param>
+    public Task WarmCharactersAsync(CancellationToken cancellationToken)
+    {
+        if (BotOptionsUtils.Team(botOptions) == BotTeamPolicy.None)
+        {
+            return Task.CompletedTask;
+        }
+
+        // The most bots the room ever holds: a filled room seats them beside its
+        // first player, and a permanent one with nobody in it.
+        var mode = BotOptionsUtils.PopulationMode(botOptions);
+        var most = Math.Max(
+            BotPopulationUtils.TargetCount(mode, botOptions.Count, 0, Capacity),
+            BotPopulationUtils.TargetCount(mode, botOptions.Count, 1, Capacity));
+        return characters.WarmAsync(most, cancellationToken);
     }
 }

@@ -57,6 +57,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
     private readonly Bots.BotSimulationService botSimulation;
     private readonly Bots.BotActorPublishService botActors;
     private readonly Rooms.RosterAnswerService rosterAnswers;
+    private readonly Rooms.RoomSideCacheService roomSides;
     private readonly HostIdentityService hostIdentity;
     private readonly PeerCommandRegistry registry;
     private readonly ILogger<GameplayServerService> logger;
@@ -92,13 +93,13 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         port = this.options.GameplayServerPort;
         loop = new GameplayLoopService(HandleDatagramAsync, logger, $"udp:{port}");
 
-        // The reaper runs on a timer; what it drops is room state, so the drop
-        // runs on the gameplay loop between two datagrams (GameplayLoopService).
+        // What the reaper drops is the peer's room state, so the drop runs on that
+        // peer's own lane, between two of its datagrams (GameplayLoopService).
         sessions = new PeerSessionService(
             PeerSessionService.DefaultIdleTimeout,
             logger,
             $"udp:{port}",
-            session => loop.Post(() => DropReapedPeer(session)));
+            session => loop.Post(session.RemoteAddress, () => DropReapedPeer(session)));
         gameService = serviceProvider.GetRequiredService<GameService>();
         characterService = serviceProvider.GetRequiredService<CharacterService>();
         accountService = serviceProvider.GetRequiredService<AccountService>();
@@ -122,6 +123,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         botSimulation = serviceProvider.GetRequiredService<Bots.BotSimulationService>();
         botActors = serviceProvider.GetRequiredService<Bots.BotActorPublishService>();
         rosterAnswers = serviceProvider.GetRequiredService<Rooms.RosterAnswerService>();
+        roomSides = serviceProvider.GetRequiredService<Rooms.RoomSideCacheService>();
         hostIdentity = serviceProvider.GetRequiredService<HostIdentityService>();
         registry = serviceProvider.GetRequiredService<PeerCommandRegistry>();
 
@@ -170,6 +172,13 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         sessions.Start();
         logger.LogDebug("[{LogPrefix}] Peer idle-session reaper started", LogPrefix);
         matchService.Start();
+
+        // Everything a join and a beat read about the room is kept in memory and
+        // read in the background, so no datagram waits on the database for it: the
+        // room's sides, refreshed while it has players, and the bots' characters,
+        // made before the first player arrives.
+        _ = roomSides.RunAsync(receiveLifetime.Token);
+        _ = bots.WarmCharactersAsync(receiveLifetime.Token);
         bots.Start();
         logger.LogDebug(
             "[{LogPrefix}] Bot population started; a pass reconciles the room's bots on an interval",

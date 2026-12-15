@@ -50,7 +50,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     private readonly GameService gameService;
     private readonly BotPlayService play;
     private readonly BotSideService sides;
-    private readonly EventRoomService eventRooms;
+    private readonly RoomSideCacheService roomSides;
     private readonly MatchRotationService rotations;
     private readonly BotOptions botOptions;
     private readonly ServerOptions serverOptions;
@@ -73,10 +73,10 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <param name="briefings">The briefing state a bot is readied in.</param>
     /// <param name="roundState">The round the room is on.</param>
     /// <param name="match">This host's own room.</param>
-    /// <param name="gameService">The games domain's rows, which hold the sides.</param>
+    /// <param name="gameService">The games domain's rows, which the bot seats are written to.</param>
     /// <param name="play">Takes the bots' ticks.</param>
     /// <param name="sides">The slots and sides the lobby-slot arrays read.</param>
-    /// <param name="eventRooms">The event match the room hosts, whose bot team keeps its own side.</param>
+    /// <param name="roomSides">The room's sides and the event match it hosts, kept in memory.</param>
     /// <param name="rotations">The rotation the room plays, whose entry names the round's rule.</param>
     /// <param name="botOptions">The deployment's bot settings.</param>
     /// <param name="serverOptions">This host's room settings.</param>
@@ -93,7 +93,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         GameService gameService,
         BotPlayService play,
         BotSideService sides,
-        EventRoomService eventRooms,
+        RoomSideCacheService roomSides,
         MatchRotationService rotations,
         IOptions<BotOptions> botOptions,
         IOptions<ServerOptions> serverOptions,
@@ -114,7 +114,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         this.gameService = gameService;
         this.play = play;
         this.sides = sides;
-        this.eventRooms = eventRooms;
+        this.roomSides = roomSides;
         this.rotations = rotations;
         this.botOptions = botOptions.Value;
         this.serverOptions = serverOptions.Value;
@@ -258,7 +258,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         if (policy == BotTeamPolicy.None)
         {
             RemoveAll("BOT_TEAM is NONE");
-            await StoreSeatsAsync(match.MatchIdentifier, cancellationToken);
+            StoreSeats(match.MatchIdentifier);
             return;
         }
 
@@ -281,7 +281,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
             return;
         }
 
-        var teams = await gameService.GetPlayerTeamsAsync(matchIdentifier, cancellationToken);
+        var teams = (await roomSides.ReadAsync(cancellationToken)).Teams;
         var humanSides = humans
             .Select(human => teams.TryGetValue(human.CharacterId, out var side) ? side : (short?)null)
             .Where(RoomSideUtils.IsSide)
@@ -302,7 +302,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         // ran in that gap read an empty room, trimmed every bot the answer was about
         // to name and seated them again seconds later, after the client had been told
         // a room of one (live Survival join, 2026-12-03 16:12:56).
-        var lineup = await eventRooms.FindAsync(matchIdentifier, cancellationToken);
+        var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
         var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming);
 
         var roundNumber = roundState.RoundNumber;
@@ -324,7 +324,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         }
 
         ResolveSides(policy, humanSides, lineup);
-        await StoreSeatsAsync(matchIdentifier, cancellationToken);
+        StoreSeats(matchIdentifier);
 
         // A briefing begins with nobody ready, and a bot never sends the report that
         // would ready it, so its readiness is restated on every pass: the ready set

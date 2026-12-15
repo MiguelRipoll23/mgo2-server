@@ -38,15 +38,16 @@ builder.Services.AddSingleton<MatchSettingsService>();
 builder.Services.AddSingleton<DedicatedSettingsService>();
 builder.Services.AddSingleton<GameplayCoordinationClientService>();
 builder.Services.AddSingleton<RoomRosterService>();
+builder.Services.AddSingleton<RoomSideCacheService>();
 builder.Services.AddSingleton<LobbySlotService>();
 builder.Services.AddSingleton<EventRoomService>();
 builder.Services.AddSingleton<EventRoomReleaseService>();
 
-// The roster entry's clan id is read through the characters domain's service, and
-// the handler that does it is resolved per datagram: a missing registration does
-// not fail at startup but on every profile, so the join is never answered and the
-// client reports that it could not reach the host (0x0b02) rather than a slow room.
-builder.Services.AddSingleton<RosterClanLookupService>();
+// A character's profile (its clan id, appearance, skills and experience) is read
+// when its handshake arrives and kept, so the join and the loadout bursts read no
+// rows. The handler that uses it is resolved per datagram: a missing registration
+// does not fail at startup but on every profile.
+builder.Services.AddSingleton<CharacterProfileCacheService>();
 builder.Services.AddSingleton<PeerControlByteService>();
 builder.Services.AddSingleton<LobbyLoadoutService>();
 builder.Services.AddSingleton<PlayerSettingsBurstService>();
