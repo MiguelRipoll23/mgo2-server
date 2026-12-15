@@ -142,8 +142,9 @@ public sealed partial class GameplayServerService
     }
 
     /// <summary>
-    /// Writes several messages to a peer, as few datagrams as they fit in on
-    /// one outbound counter each.
+    /// Writes several messages to a peer: stamped and windowed now, and packed with the
+    /// rest of the tick's writes into as few datagrams as they fit in, on one outbound
+    /// counter each, when the tick ends.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -157,9 +158,9 @@ public sealed partial class GameplayServerService
     /// the datagram under construction while the next one's aligned size still fits, and the
     /// rest start the next frame, in order, each on its own counter — the image's own rule
     /// (<c>append_udp_datagram_to_send_buffer</c>, <c>0x2696d8</c>, reproduced by
-    /// <see cref="OutboundDatagramBufferService"/>). The whole run is written in one
-    /// synchronous call on the game thread, so no other write can land between the frames
-    /// of a run.
+    /// <see cref="OutboundDatagramBufferService"/>). The whole run is appended to the
+    /// session's outbox in one synchronous call on the game thread, so no other write can
+    /// land between its records.
     /// </para>
     /// </remarks>
     /// <param name="session">Session to write through.</param>
@@ -199,12 +200,9 @@ public sealed partial class GameplayServerService
         // window sees stamped records, so the byte it holds is the byte the peer answers.
         messages = retransmit.NoteWriting(session, messages);
 
-        // The image's own packing: each record appended while its aligned size still fits,
-        // the rest starting the next datagram (`append_udp_datagram_to_send_buffer`).
-        foreach (var group in OutboundDatagramBufferService.Split(messages))
-        {
-            SendFrame(session, group);
-        }
+        // Held for the tick's flush, which packs the tick's writes together
+        // (`GameplayServerService.Outbox.cs`).
+        Enqueue(session, messages);
     }
 
     /// <summary>

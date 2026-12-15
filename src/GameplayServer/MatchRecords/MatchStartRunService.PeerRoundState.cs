@@ -100,7 +100,7 @@ public sealed partial class MatchStartRunService
         {
             while (MatchRecordPeerUtils.IsAlive(context.Session))
             {
-                await Task.Delay(PeerRoundStatePeriodMilliseconds);
+                await ticks.DelayAsync(PeerRoundStatePeriodMilliseconds);
 
                 if (!MatchRecordPeerUtils.IsAlive(context.Session))
                 {

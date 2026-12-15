@@ -77,7 +77,7 @@ public sealed partial class MatchStartRunService
 
         while (roundState.RoundNumber == round && roundState.IsOpen)
         {
-            await Task.Delay(PhasePeriodMilliseconds);
+            await ticks.DelayAsync(PhasePeriodMilliseconds);
 
             if (roundState.RoundNumber != round || !roundState.IsOpen)
             {
@@ -129,7 +129,7 @@ public sealed partial class MatchStartRunService
     {
         while (roundState.RoundNumber == round && HoldsClockTick())
         {
-            await Task.Delay(MatchRecordTimingUtils.ClockPeriodMilliseconds);
+            await ticks.DelayAsync(MatchRecordTimingUtils.ClockPeriodMilliseconds);
 
             if (roundState.RoundNumber != round || !HoldsClockTick())
             {

@@ -86,7 +86,7 @@ public sealed partial class MatchStartRunService
             && ArrayEchoesHeard(remote) <= echoesHeard
             && waited < ArrayEchoWaitMilliseconds)
         {
-            await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+            await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
             waited += MatchRoundStateService.BriefingRunPollMilliseconds;
         }
 
@@ -128,7 +128,7 @@ public sealed partial class MatchStartRunService
         var remaining = MatchRecordTimingUtils.RoundStartRunGapMilliseconds - elapsed;
         if (remaining > 0 && MatchRecordPeerUtils.IsAlive(context.Session) && roundState.IsOpen)
         {
-            await Task.Delay(remaining);
+            await ticks.DelayAsync(remaining);
         }
     }
 }

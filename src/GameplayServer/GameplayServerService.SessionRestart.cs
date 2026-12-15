@@ -255,8 +255,10 @@ public sealed partial class GameplayServerService
     /// conversation, so it stays.
     /// </remarks>
     /// <param name="session">Session whose handshake is being answered again.</param>
-    private static void ReopenHandshake(PeerSession session)
+    private void ReopenHandshake(PeerSession session)
     {
+        // What the old conversation was written this tick still goes out under its key.
+        FlushOutbox(session);
         session.Established = false;
         session.OutboundCounter = 0;
         session.LastInboundSequence = 0;

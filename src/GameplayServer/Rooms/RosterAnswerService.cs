@@ -29,8 +29,9 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// answered.
 /// </para>
 /// </remarks>
+/// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
-public sealed class RosterAnswerService(ILogger<RosterAnswerService> logger)
+public sealed class RosterAnswerService(GameTickService ticks, ILogger<RosterAnswerService> logger)
 {
     /// <summary>
     /// The interval the captures measure between a peer's profile and the copy it
@@ -137,7 +138,7 @@ public sealed class RosterAnswerService(ILogger<RosterAnswerService> logger)
         {
             try
             {
-                await Task.Delay(HoldDeadline, cancellation.Token);
+                await ticks.DelayAsync(HoldDeadline, cancellation.Token);
             }
             catch (OperationCanceledException)
             {

@@ -60,7 +60,7 @@ public sealed partial class MatchStartRunService
 
         // **The open is paced like the capture's** (`81 NN` t+97.610, transfers
         // t+97.960, release t+98.330): one burst leaves the client on its screens.
-        await Task.Delay(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
+        await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
 
         // **The state goes out at the open and the run behind the client's
         // echo.** Both captures write the state first (`briefing-then-solo-game`
@@ -71,7 +71,7 @@ public sealed partial class MatchStartRunService
         // Field 51 is the sequence the confirmation named (`81 03` then `07 04`).
         await WriteRoundOpenTransfersAsync(context, stageRound, nextPairSequence ?? round);
 
-        await Task.Delay(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
+        await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
 
         // **The open states the transition, not the round's start.** Both
         // captures write field 0 at `1` in the frame that opens a round —

@@ -46,11 +46,13 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="teamArrays">The lobby-slot exchange, which confirms the peer's sequence.</param>
 /// <param name="roster">The room's roster, whose exchange numbers the records.</param>
 /// <param name="countdowns">The briefing's clock, which writes its held count.</param>
+/// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BriefingOpeningPublishService(
     TeamArrayService teamArrays,
     RoomRosterService roster,
     BriefingCountdownService countdowns,
+    GameTickService ticks,
     ILogger<BriefingOpeningPublishService> logger)
 {
     /// <summary>
@@ -86,7 +88,7 @@ public sealed class BriefingOpeningPublishService(
             // briefing camera without the briefing screen
             // (StageEndTransferBodiesUtils, live session of 2026-11-30 12:22).
             var transfers = StageEndTransferBodiesUtils.Build(next);
-            await Task.Delay(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
+            await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
             await context.Send(UdpCommandConstants.RoomRecord, transfers[0], roster.TakeRunOrdinal());
 
             // **Every player's stage is reset beside the hold.** The reference writes
@@ -102,7 +104,7 @@ public sealed class BriefingOpeningPublishService(
                     roster.TakeRunOrdinal()))
                 .ToList();
             await RosterRunSendUtils.SendAsync(context, resets);
-            await Task.Delay(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
+            await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
             await context.Send(UdpCommandConstants.RoomRecord, transfers[1], roster.TakeRunOrdinal());
 
             // **The state pair waits for the pace the reference gives it.** The
@@ -112,7 +114,7 @@ public sealed class BriefingOpeningPublishService(
             // last answer was the record before the confirmation). The count and the
             // room's publication are already running beside this wait, so the client
             // has the stage's own records to read while the screens cross.
-            await Task.Delay(Math.Max(
+            await ticks.DelayAsync(Math.Max(
                 0,
                 MatchScreenTimingsUtils.StageOpeningStateGapMilliseconds
                     - MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds

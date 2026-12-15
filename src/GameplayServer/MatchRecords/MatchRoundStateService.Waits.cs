@@ -107,7 +107,7 @@ public sealed partial class MatchRoundStateService
                 return;
             }
 
-            await Task.Delay(PollMilliseconds);
+            await ticks.DelayAsync(PollMilliseconds);
             waited += PollMilliseconds;
         }
     }
@@ -153,7 +153,7 @@ public sealed partial class MatchRoundStateService
                 return;
             }
 
-            await Task.Delay(PollMilliseconds);
+            await ticks.DelayAsync(PollMilliseconds);
             waited += PollMilliseconds;
         }
 
@@ -295,7 +295,7 @@ public sealed partial class MatchRoundStateService
                 return;
             }
 
-            await Task.Delay(TickPollMilliseconds);
+            await ticks.DelayAsync(TickPollMilliseconds);
             waited += TickPollMilliseconds;
         }
     }
@@ -325,7 +325,7 @@ public sealed partial class MatchRoundStateService
                 return;
             }
 
-            await Task.Delay(TickPollMilliseconds);
+            await ticks.DelayAsync(TickPollMilliseconds);
             waited += TickPollMilliseconds;
         }
     }
@@ -353,7 +353,7 @@ public sealed partial class MatchRoundStateService
                 return;
             }
 
-            await Task.Delay(PollMilliseconds);
+            await ticks.DelayAsync(PollMilliseconds);
             waited += PollMilliseconds;
         }
     }

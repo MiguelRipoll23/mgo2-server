@@ -47,6 +47,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="hostIdentity">The character this host plays as, whose own row stays.</param>
 /// <param name="roster">The room's roster, read again before a match is cancelled.</param>
 /// <param name="eventOptions">Event settings, which state how long reports take to settle.</param>
+/// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class EventRoomReleaseService(
     EventRoomService eventRooms,
@@ -58,6 +59,7 @@ public sealed class EventRoomReleaseService(
     HostIdentityService hostIdentity,
     RoomRosterService roster,
     IOptions<EventOptions> eventOptions,
+    GameTickService ticks,
     ILogger<EventRoomReleaseService> logger)
 {
     /// <summary>Margin beyond the lobby's own settling, so its sweep decides first.</summary>
@@ -120,7 +122,7 @@ public sealed class EventRoomReleaseService(
     private async Task CancelUndecidedAsync(int gameIdentifier, int matchIdentifier)
     {
         var options = eventOptions.Value;
-        await Task.Delay(
+        await ticks.DelayAsync(
             TimeSpan.FromMilliseconds(Math.Max(0, options.ReportGraceMilliseconds) + options.OutcomeSweepMilliseconds)
             + DecisionMargin);
 

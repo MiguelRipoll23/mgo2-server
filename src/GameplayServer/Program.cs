@@ -29,6 +29,7 @@ builder.Services.AddServerServices(builder.Configuration);
 // and they are only in one place if they arrive through the same collector.
 builder.Services.AddServerTelemetry(builder.Configuration, "mgo2-gameplay");
 
+builder.Services.AddSingleton<GameTickService>();
 builder.Services.AddSingleton<HostIdentityService>();
 builder.Services.AddSingleton<AccountService>();
 builder.Services.AddSingleton<MatchRotationService>();
@@ -203,7 +204,7 @@ try
     // the room itself, the stream the HTTP API reaches this server by (this server
     // dials it), and the teardown. Every coroutine started there continues there,
     // so room state has a single writer and needs no lock.
-    await new GameThreadService(logger).RunAsync(async () =>
+    await new GameThreadService(app.Services.GetRequiredService<GameTickService>(), logger).RunAsync(async () =>
     {
         var coordination = coordinationClient.RunAsync(cancellation.Token);
         try

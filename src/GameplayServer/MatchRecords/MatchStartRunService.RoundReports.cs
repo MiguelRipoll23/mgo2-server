@@ -59,7 +59,7 @@ public sealed partial class MatchStartRunService
                 break;
             }
 
-            await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+            await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
             waited += MatchRoundStateService.BriefingRunPollMilliseconds;
         }
 
