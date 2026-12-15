@@ -128,8 +128,6 @@ public sealed partial class MatchStartRunService(
     /// </summary>
     private const int CountingSyncedTableRequestCount = 2;
 
-    private readonly Lock gate = new();
-
     private int briefingNumber;
     private ushort? lastSyncedTableRequestIdentifier;
     private MatchRecordGenerationUtils? briefingGeneration;
@@ -153,10 +151,7 @@ public sealed partial class MatchStartRunService(
     {
         get
         {
-            lock (gate)
-            {
-                return lastSyncedTableRequestIdentifier;
-            }
+            return lastSyncedTableRequestIdentifier;
         }
     }
 
@@ -176,10 +171,7 @@ public sealed partial class MatchStartRunService(
     {
         get
         {
-            lock (gate)
-            {
-                return briefingGeneration;
-            }
+            return briefingGeneration;
         }
     }
 
@@ -211,12 +203,9 @@ public sealed partial class MatchStartRunService(
     /// <param name="context">Context of the message the join was answered through.</param>
     public void Start(PeerContext context)
     {
-        lock (gate)
+        if (!writing.Add(context.Session))
         {
-            if (!writing.Add(context.Session))
-            {
-                return;
-            }
+            return;
         }
 
         BeginBriefingForEntry();
@@ -306,10 +295,7 @@ public sealed partial class MatchStartRunService(
 
         // The reports that belonged to the boundary just crossed are not the next
         // round's; a round opens once, and its own reports are collected from here.
-        lock (gate)
-        {
-            roundDeparted.Clear();
-        }
+        roundDeparted.Clear();
 
         _ = EndWhenTimeRunsOutAsync(
             round.Value,
@@ -370,12 +356,9 @@ public sealed partial class MatchStartRunService(
     /// <param name="session">Session whose peer has left.</param>
     public void ForgetPeer(PeerSession session)
     {
-        lock (gate)
-        {
-            entered.Remove(session);
-            stageOpeningPublished.Remove(session);
-            ForgetEntry(session);
-        }
+        entered.Remove(session);
+        stageOpeningPublished.Remove(session);
+        ForgetEntry(session);
     }
 
     /// <summary>

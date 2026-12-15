@@ -157,8 +157,9 @@ public sealed partial class GameplayServerService
     /// the datagram under construction while the next one's aligned size still fits, and the
     /// rest start the next frame, in order, each on its own counter — the image's own rule
     /// (<c>append_udp_datagram_to_send_buffer</c>, <c>0x2696d8</c>, reproduced by
-    /// <see cref="OutboundDatagramBufferService"/>). The whole run is written under the
-    /// session's one gate, so no other write can land between the frames of a run.
+    /// <see cref="OutboundDatagramBufferService"/>). The whole run is written in one
+    /// synchronous call on the game thread, so no other write can land between the frames
+    /// of a run.
     /// </para>
     /// </remarks>
     /// <param name="session">Session to write through.</param>
@@ -182,30 +183,27 @@ public sealed partial class GameplayServerService
         // behind the peer is, and that margin is what paces this peer's re-sends.
         timedExchange.NoteWritten(session, messages);
 
-        lock (session.OutboundGate)
+        // **The fourth byte is stamped here, in the one call the session writes
+        // through.** `P2P_SendRecord` (0x26b778) reads the stream's byte from the
+        // record's channel entry, stores it in the record it is about to queue, and
+        // increments it in the same call — the number and the wire order are one
+        // sequence because both happen inside that call. Taking the number where a run
+        // is built instead lets two publishers number one stream in the order they
+        // happened to build and write it in another, which is the hole the client
+        // refuses everything behind (`docs/GHIDRA.md`, `stream-sequencing.md` D3).
+        messages = NumberOwnRecords(session, messages, ofThisHost);
+
+        // A record the peer has not answered is a hole in its stream, and the peer takes
+        // a stream's records only in order: the window's re-sends are put in front of
+        // this write so the frame carries them in the order the peer reads them. The
+        // window sees stamped records, so the byte it holds is the byte the peer answers.
+        messages = retransmit.NoteWriting(session, messages);
+
+        // The image's own packing: each record appended while its aligned size still fits,
+        // the rest starting the next datagram (`append_udp_datagram_to_send_buffer`).
+        foreach (var group in OutboundDatagramBufferService.Split(messages))
         {
-            // **The fourth byte is stamped here, under the one gate the session writes
-            // through.** `P2P_SendRecord` (0x26b778) reads the stream's byte from the
-            // record's channel entry, stores it in the record it is about to queue, and
-            // increments it in the same call — the number and the wire order are one
-            // sequence because both happen inside that call. Taking the number where a run
-            // is built instead lets two publishers number one stream in the order they
-            // happened to build and write it in another, which is the hole the client
-            // refuses everything behind (`docs/GHIDRA.md`, `stream-sequencing.md` D3).
-            messages = NumberOwnRecords(session, messages, ofThisHost);
-
-            // A record the peer has not answered is a hole in its stream, and the peer takes
-            // a stream's records only in order: the window's re-sends are put in front of
-            // this write so the frame carries them in the order the peer reads them. The
-            // window sees stamped records, so the byte it holds is the byte the peer answers.
-            messages = retransmit.NoteWriting(session, messages);
-
-            // The image's own packing: each record appended while its aligned size still fits,
-            // the rest starting the next datagram (`append_udp_datagram_to_send_buffer`).
-            foreach (var group in OutboundDatagramBufferService.Split(messages))
-            {
-                SendFrame(session, group);
-            }
+            SendFrame(session, group);
         }
     }
 

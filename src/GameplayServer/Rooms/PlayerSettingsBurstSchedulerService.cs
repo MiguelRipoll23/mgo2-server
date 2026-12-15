@@ -77,10 +77,7 @@ public sealed class PlayerSettingsBurstSchedulerService(
     public void Schedule(PeerContext context)
     {
         bool first;
-        lock (scheduledPeers)
-        {
-            first = scheduledPeers.Add(context.Remote.ToString());
-        }
+        first = scheduledPeers.Add(context.Remote.ToString());
 
         if (!first)
         {
@@ -109,19 +106,13 @@ public sealed class PlayerSettingsBurstSchedulerService(
     /// <param name="remote">The peer's endpoint.</param>
     public void Forget(string remote)
     {
-        lock (scheduledPeers)
-        {
-            scheduledPeers.Remove(remote);
-        }
+        scheduledPeers.Remove(remote);
     }
 
     /// <summary>Allows the next room to send its one settings burst.</summary>
     public void Reset()
     {
-        lock (scheduledPeers)
-        {
-            scheduledPeers.Clear();
-        }
+        scheduledPeers.Clear();
     }
 
     /// <summary>

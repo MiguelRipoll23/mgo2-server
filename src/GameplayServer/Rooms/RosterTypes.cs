@@ -13,7 +13,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </param>
 /// <param name="Ordinal">
 /// Fourth byte the record was built with. It is a placeholder on a host-built record: the
-/// session's write gate stamps the stream's own next value as the record leaves
+/// session's write path stamps the stream's own next value as the record leaves
 /// (<c>docs/GHIDRA.md</c>, <c>P2P_SendRecord</c>), which is what keeps numbering and wire
 /// order one sequence.
 /// </param>

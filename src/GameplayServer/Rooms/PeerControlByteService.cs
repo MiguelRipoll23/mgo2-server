@@ -115,7 +115,6 @@ public sealed class PeerControlByteService(
     /// </summary>
     public const byte NoAdvanceByte = 0xff;
 
-    private readonly object gate = new();
     private int answeredRound = -1;
     private int answeredInRound;
 
@@ -132,25 +131,22 @@ public sealed class PeerControlByteService(
     /// <returns>The control byte this pass's answers carry.</returns>
     public byte Next()
     {
-        lock (gate)
+        if (!roundStates.IsOpen)
         {
-            if (!roundStates.IsOpen)
-            {
-                return matchStart.BriefingGeneration is null ? JoinByte : BriefingByte;
-            }
-
-            var round = roundStates.RoundNumber;
-            if (round != answeredRound)
-            {
-                answeredRound = round;
-                answeredInRound = 0;
-            }
-
-            var controlByte = answeredInRound == 0 ? RoundByte : (byte)(RoundByte | OpenedFlag);
-            answeredInRound++;
-
-            return controlByte;
+            return matchStart.BriefingGeneration is null ? JoinByte : BriefingByte;
         }
+
+        var round = roundStates.RoundNumber;
+        if (round != answeredRound)
+        {
+            answeredRound = round;
+            answeredInRound = 0;
+        }
+
+        var controlByte = answeredInRound == 0 ? RoundByte : (byte)(RoundByte | OpenedFlag);
+        answeredInRound++;
+
+        return controlByte;
     }
 
     /// <summary>
@@ -166,10 +162,7 @@ public sealed class PeerControlByteService(
     /// <returns>The control byte the room's phase stands for.</returns>
     public byte Current()
     {
-        lock (gate)
-        {
-            return SessionByte();
-        }
+        return SessionByte();
     }
 
     /// <summary>

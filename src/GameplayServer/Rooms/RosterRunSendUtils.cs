@@ -58,7 +58,7 @@ public static class RosterRunSendUtils
 
         if (context.SendRecords is not { } sendRecords)
         {
-            // This path only carries the run's records; the session's write gate stamps the
+            // This path only carries the run's records; the session's write path stamps the
             // fourth byte as each one leaves, so a fallback write is numbered exactly like a
             // batched one (`docs/GHIDRA.md`, <c>P2P_SendRecord</c>).
             foreach (var record in run)

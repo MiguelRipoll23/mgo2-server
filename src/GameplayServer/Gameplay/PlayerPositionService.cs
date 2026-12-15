@@ -83,7 +83,6 @@ public sealed record PlayerPosition(short X, short Y, short Z, short Heading)
 /// <param name="logger">Logger of this service.</param>
 public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
 {
-    private readonly Lock gate = new();
     private readonly Dictionary<int, PlayerPosition> lastReported = [];
 
     /// <summary>
@@ -96,39 +95,36 @@ public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
     {
         ArgumentNullException.ThrowIfNull(position);
 
-        lock (gate)
+        if (lastReported.TryGetValue(characterId, out var existing))
         {
-            if (lastReported.TryGetValue(characterId, out var existing))
+            if (existing == position)
             {
-                if (existing == position)
-                {
-                    return false;
-                }
-
-                lastReported[characterId] = position;
-                logger.LogDebug(
-                    "Character {CharacterId} moved to {X},{Y},{Z} heading {Heading}, from {PreviousX},{PreviousY},{PreviousZ}",
-                    characterId,
-                    position.X,
-                    position.Y,
-                    position.Z,
-                    position.Heading,
-                    existing.X,
-                    existing.Y,
-                    existing.Z);
-                return true;
+                return false;
             }
 
             lastReported[characterId] = position;
             logger.LogDebug(
-                "Character {CharacterId} first reported a position: {X},{Y},{Z} heading {Heading}",
+                "Character {CharacterId} moved to {X},{Y},{Z} heading {Heading}, from {PreviousX},{PreviousY},{PreviousZ}",
                 characterId,
                 position.X,
                 position.Y,
                 position.Z,
-                position.Heading);
+                position.Heading,
+                existing.X,
+                existing.Y,
+                existing.Z);
             return true;
         }
+
+        lastReported[characterId] = position;
+        logger.LogDebug(
+            "Character {CharacterId} first reported a position: {X},{Y},{Z} heading {Heading}",
+            characterId,
+            position.X,
+            position.Y,
+            position.Z,
+            position.Heading);
+        return true;
     }
 
     /// <summary>
@@ -139,19 +135,13 @@ public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
     /// <returns><c>true</c> when the player has reported a position.</returns>
     public bool TryGet(int characterId, out PlayerPosition position)
     {
-        lock (gate)
-        {
-            return lastReported.TryGetValue(characterId, out position!);
-        }
+        return lastReported.TryGetValue(characterId, out position!);
     }
 
     /// <summary>Drops every position, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            lastReported.Clear();
-        }
+        lastReported.Clear();
     }
 
     /// <summary>
@@ -161,9 +151,6 @@ public sealed class PlayerPositionService(ILogger<PlayerPositionService> logger)
     /// <returns><c>true</c> when the player had reported a value.</returns>
     public bool Forget(int characterId)
     {
-        lock (gate)
-        {
-            return lastReported.Remove(characterId);
-        }
+        return lastReported.Remove(characterId);
     }
 }

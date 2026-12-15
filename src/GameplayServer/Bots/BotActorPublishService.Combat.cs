@@ -39,7 +39,6 @@ public sealed partial class BotActorPublishService
     /// from, so a host that dropped it left the damage with nothing to draw.
     /// </summary>
     internal const int EchoDelayMilliseconds = 180;
-    private readonly Lock combatGate = new();
     private long nextSideRead;
 
     /// <summary>When the round's state blob is written again, in monotonic milliseconds.</summary>
@@ -64,24 +63,21 @@ public sealed partial class BotActorPublishService
         // announcing it into the next one would credit a kill nobody made.
         pendingFeeds.Clear();
         pendingVitals.Clear();
-        lock (combatGate)
-        {
-            // A hit still waiting for its echo belongs to the round that emptied
-            // too, and writing it into the next one is damage nobody dealt.
-            damageEchoes.Clear();
-            humanSides.Clear();
-            humanHealth.Clear();
-            humanRespawn.Clear();
-            humanStunnedUntil.Clear();
-            humanStunnedBy.Clear();
-            humanStamina.Clear();
-            humanStaminaTickedAt.Clear();
-            humanStaminaCredit.Clear();
-            humanStaminaDue.Clear();
-            humanSleepUntil.Clear();
-            nextSideRead = 0;
-            nextStateBlobMilliseconds = 0;
-        }
+        // A hit still waiting for its echo belongs to the round that emptied
+        // too, and writing it into the next one is damage nobody dealt.
+        damageEchoes.Clear();
+        humanSides.Clear();
+        humanHealth.Clear();
+        humanRespawn.Clear();
+        humanStunnedUntil.Clear();
+        humanStunnedBy.Clear();
+        humanStamina.Clear();
+        humanStaminaTickedAt.Clear();
+        humanStaminaCredit.Clear();
+        humanStaminaDue.Clear();
+        humanSleepUntil.Clear();
+        nextSideRead = 0;
+        nextStateBlobMilliseconds = 0;
     }
 
     /// <summary>
@@ -331,36 +327,33 @@ public sealed partial class BotActorPublishService
     {
         ArgumentNullException.ThrowIfNull(body);
 
-        lock (combatGate)
+        // A hit on an actor that is already down is dropped rather than echoed.
+        // The capture holds seven of the client's own hits on a corpse and not
+        // one of them comes back: the host relays a living actor's damage and
+        // leaves a dead one alone, which is why a captured body does not take
+        // damage when it is shot. Echoing them is what made ours flinch and
+        // bleed health it does not have, and what a client drawing a corpse
+        // reads as damage on the body.
+        //
+        // A blast is the exception, and it is the animation rather than a relay of
+        // damage: the reference answers one whose victim its own earlier blast had
+        // already put at zero (`actions.pcapng`, the t+167.38 record on a slot at 0
+        // since t+160.68, written back at t+167.57).
+        var blast = kind is DamageKind.Explosion or DamageKind.SleepingExplosion;
+        if (BotActorRecordUtils.SlotOfDamageIdentifier(identifier) is { } victim
+            && !blast
+            && IsVictimDown(victim))
         {
-            // A hit on an actor that is already down is dropped rather than echoed.
-            // The capture holds seven of the client's own hits on a corpse and not
-            // one of them comes back: the host relays a living actor's damage and
-            // leaves a dead one alone, which is why a captured body does not take
-            // damage when it is shot. Echoing them is what made ours flinch and
-            // bleed health it does not have, and what a client drawing a corpse
-            // reads as damage on the body.
-            //
-            // A blast is the exception, and it is the animation rather than a relay of
-            // damage: the reference answers one whose victim its own earlier blast had
-            // already put at zero (`actions.pcapng`, the t+167.38 record on a slot at 0
-            // since t+160.68, written back at t+167.57).
-            var blast = kind is DamageKind.Explosion or DamageKind.SleepingExplosion;
-            if (BotActorRecordUtils.SlotOfDamageIdentifier(identifier) is { } victim
-                && !blast
-                && IsVictimDownLocked(victim))
-            {
-                return;
-            }
-
-            damageEchoes.Enqueue((
-                Mgo2Server.Shared.Utils.GameClockUtils.NowMilliseconds + EchoDelayMilliseconds,
-                new UdpMessage(
-                    identifier,
-                    (byte)(body.Length + 1),
-                    BotActorRecordUtils.DamageAttributeClass,
-                    body)));
+            return;
         }
+
+        damageEchoes.Enqueue((
+            Mgo2Server.Shared.Utils.GameClockUtils.NowMilliseconds + EchoDelayMilliseconds,
+            new UdpMessage(
+                identifier,
+                (byte)(body.Length + 1),
+                BotActorRecordUtils.DamageAttributeClass,
+                body)));
     }
 
     /// <summary>Takes the hits waiting to be echoed whose beat has come, oldest first.</summary>
@@ -368,29 +361,26 @@ public sealed partial class BotActorPublishService
     /// <returns>One record per hit a client wrote since the last call.</returns>
     private IReadOnlyList<UdpMessage> DrainDamageEchoes(long now)
     {
-        lock (combatGate)
+        var taken = new List<UdpMessage>();
+        var waiting = new Queue<(long Due, UdpMessage Record)>();
+        while (damageEchoes.Count > 0)
         {
-            var taken = new List<UdpMessage>();
-            var waiting = new Queue<(long Due, UdpMessage Record)>();
-            while (damageEchoes.Count > 0)
+            var entry = damageEchoes.Dequeue();
+            if (entry.Due <= now)
             {
-                var entry = damageEchoes.Dequeue();
-                if (entry.Due <= now)
-                {
-                    taken.Add(entry.Record);
-                    continue;
-                }
-
-                waiting.Enqueue(entry);
+                taken.Add(entry.Record);
+                continue;
             }
 
-            while (waiting.Count > 0)
-            {
-                damageEchoes.Enqueue(waiting.Dequeue());
-            }
-
-            return taken;
+            waiting.Enqueue(entry);
         }
+
+        while (waiting.Count > 0)
+        {
+            damageEchoes.Enqueue(waiting.Dequeue());
+        }
+
+        return taken;
     }
 
     /// <summary>Whether a slot belongs to one of the room's bots.</summary>

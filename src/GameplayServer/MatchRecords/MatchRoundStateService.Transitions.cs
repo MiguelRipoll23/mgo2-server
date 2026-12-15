@@ -80,10 +80,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return hasRoundEnded;
-            }
+            return hasRoundEnded;
         }
     }
 
@@ -95,10 +92,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return stageEndAt is not null;
-            }
+            return stageEndAt is not null;
         }
     }
 
@@ -110,12 +104,9 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return stageEndAt is { } milliseconds
-                    ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds)
-                    : null;
-            }
+            return stageEndAt is { } milliseconds
+                ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds)
+                : null;
         }
     }
 
@@ -128,10 +119,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return stageEndClockUnits;
-            }
+            return stageEndClockUnits;
         }
     }
 
@@ -142,10 +130,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return stageEndVersion;
-            }
+            return stageEndVersion;
         }
     }
 
@@ -161,21 +146,18 @@ public sealed partial class MatchRoundStateService
     /// <returns><c>true</c> when this stage end was still the room's and is now over.</returns>
     public bool EndStageEnd(int version)
     {
-        lock (gate)
+        if (stageEndVersion != version || stageEndAt is null)
         {
-            if (stageEndVersion != version || stageEndAt is null)
-            {
-                return false;
-            }
-
-            stageEndAt = null;
-            stageEndClockUnits = 0;
-            stageEndVersion++;
-            briefingClockUnits = 0;
-            screensClockUnits = 0;
-            StartStageRoundCount();
-            return true;
+            return false;
         }
+
+        stageEndAt = null;
+        stageEndClockUnits = 0;
+        stageEndVersion++;
+        briefingClockUnits = 0;
+        screensClockUnits = 0;
+        StartStageRoundCount();
+        return true;
     }
 
     /// <summary>
@@ -186,10 +168,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return briefingClockUnits;
-            }
+            return briefingClockUnits;
         }
     }
 
@@ -200,10 +179,7 @@ public sealed partial class MatchRoundStateService
     /// <param name="units">The round's whole time, in the stream's 125 ms ticks.</param>
     public void NoteBriefingClock(int units)
     {
-        lock (gate)
-        {
-            briefingClockUnits = Math.Max(0, units);
-        }
+        briefingClockUnits = Math.Max(0, units);
     }
 
     /// <summary>
@@ -223,38 +199,35 @@ public sealed partial class MatchRoundStateService
     /// <returns><c>true</c> when a round was playing and has been dropped.</returns>
     public bool Reset()
     {
-        lock (gate)
-        {
-            var ended = isOpen;
-            isOpen = false;
-            lastRoundResult = null;
-            lastRoundOverVerdict = RoundOverVerdict.None;
-            lastRoundClosedGame = false;
-            stageEndAt = null;
-            stageEndClockUnits = 0;
-            stageEndVersion++;
-            ClearRoundScreens();
-            roundsClosed = 0;
-            StartStageRoundCount();
-            roundSettings = null;
-            openedAt = null;
-            clockStartsAt = 0;
-            isSolo = false;
-            clockFrozenAt = null;
-            // Back to the rotation's first entry: a room nobody is in has no round
-            // of its own, so the next client into it arrives at the first one.
-            roundNumber = 0;
-            hasRoundEnded = false;
-            vitalsArrived = false;
-            briefingClockUnits = 0;
-            writtenRuns.Clear();
-            logger.LogInformation(
-                ended
-                    ? "The room emptied; the round count, the round's clock and the round's tickets start over"
-                    : "The room emptied between rounds; the round count, the round's clock and the round's "
-                        + "tickets start over");
-            return ended;
-        }
+        var ended = isOpen;
+        isOpen = false;
+        lastRoundResult = null;
+        lastRoundOverVerdict = RoundOverVerdict.None;
+        lastRoundClosedGame = false;
+        stageEndAt = null;
+        stageEndClockUnits = 0;
+        stageEndVersion++;
+        ClearRoundScreens();
+        roundsClosed = 0;
+        StartStageRoundCount();
+        roundSettings = null;
+        openedAt = null;
+        clockStartsAt = 0;
+        isSolo = false;
+        clockFrozenAt = null;
+        // Back to the rotation's first entry: a room nobody is in has no round
+        // of its own, so the next client into it arrives at the first one.
+        roundNumber = 0;
+        hasRoundEnded = false;
+        vitalsArrived = false;
+        briefingClockUnits = 0;
+        writtenRuns.Clear();
+        logger.LogInformation(
+            ended
+                ? "The room emptied; the round count, the round's clock and the round's tickets start over"
+                : "The room emptied between rounds; the round count, the round's clock and the round's "
+                    + "tickets start over");
+        return ended;
     }
 
     /// <summary>
@@ -270,10 +243,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return lastRoundResult;
-            }
+            return lastRoundResult;
         }
     }
 
@@ -288,10 +258,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return lastRoundOverVerdict;
-            }
+            return lastRoundOverVerdict;
         }
     }
 }

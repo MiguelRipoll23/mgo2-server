@@ -46,9 +46,6 @@ public sealed class PeerSession
     /// <summary>Shared outbound frame counter; every outbound frame draws from it.</summary>
     public ushort OutboundCounter { get; set; }
 
-    /// <summary>Serializes outbound counter allocation and writes for this session.</summary>
-    public Lock OutboundGate { get; } = new();
-
     /// <summary>
     /// Fourth byte each numbered stream of this session will carry next, keyed by the
     /// identifier's low twelve bits.
@@ -66,8 +63,9 @@ public sealed class PeerSession
     /// <c>P2P_SendRecord</c> (<c>0x26b778</c>) reads it from the record's channel entry, stamps
     /// it into the record it is about to queue, and increments it in the same call — so a
     /// record is numbered when it is sent and never when it is built (`docs/GHIDRA.md`).
-    /// Calling this under <see cref="OutboundGate"/> is what keeps the numbering and the wire
-    /// order one sequence, however many publishers write to the session.
+    /// Calling this in the same synchronous write that puts the record on the wire is what
+    /// keeps the numbering and the wire order one sequence, however many publishers write to
+    /// the session: they all write on the game thread, one write at a time.
     /// </remarks>
     /// <param name="stream">Identifier's low twelve bits.</param>
     /// <returns>The byte the record travels with.</returns>
@@ -95,7 +93,7 @@ public sealed class PeerSession
     /// </summary>
     /// <remarks>
     /// Only for a stream whose reader on the peer is new: a reader still counting would
-    /// refuse every value below the one it waits for. Call it under <see cref="OutboundGate"/>.
+    /// refuse every value below the one it waits for. Call it from the write path, on the game thread.
     /// </remarks>
     /// <param name="stream">Identifier's low twelve bits.</param>
     /// <returns>The byte the stream would have carried next, or <c>null</c> when it had carried none.</returns>
@@ -208,8 +206,6 @@ public sealed class PeerSession
     /// </summary>
     private readonly Dictionary<(ushort Type, byte Ordinal), long> unacknowledgedRecords = [];
 
-    private readonly Lock unacknowledgedGate = new();
-
     /// <summary>Entries kept before the oldest are dropped, which bounds a peer that answers nothing.</summary>
     private const int PendingRecordLimit = 512;
 
@@ -250,24 +246,21 @@ public sealed class PeerSession
     public void NoteSent(ushort recordType, byte ordinal)
     {
         var now = GameClockUtils.NowMilliseconds;
-        lock (unacknowledgedGate)
+        if (unacknowledgedRecords.Count >= PendingRecordLimit)
         {
-            if (unacknowledgedRecords.Count >= PendingRecordLimit)
+            var oldest = now - PendingRecordMilliseconds;
+            foreach (var entry in unacknowledgedRecords.Where(entry => entry.Value < oldest).ToList())
             {
-                var oldest = now - PendingRecordMilliseconds;
-                foreach (var entry in unacknowledgedRecords.Where(entry => entry.Value < oldest).ToList())
-                {
-                    unacknowledgedRecords.Remove(entry.Key);
-                }
-
-                if (unacknowledgedRecords.Count >= PendingRecordLimit)
-                {
-                    unacknowledgedRecords.Clear();
-                }
+                unacknowledgedRecords.Remove(entry.Key);
             }
 
-            unacknowledgedRecords[(recordType, ordinal)] = now;
+            if (unacknowledgedRecords.Count >= PendingRecordLimit)
+            {
+                unacknowledgedRecords.Clear();
+            }
         }
+
+        unacknowledgedRecords[(recordType, ordinal)] = now;
     }
 
     /// <summary>
@@ -280,12 +273,9 @@ public sealed class PeerSession
     private bool NoteRoundTrip(ushort recordType, byte ordinal)
     {
         long sentAt;
-        lock (unacknowledgedGate)
+        if (!unacknowledgedRecords.Remove((recordType, ordinal), out sentAt))
         {
-            if (!unacknowledgedRecords.Remove((recordType, ordinal), out sentAt))
-            {
-                return false;
-            }
+            return false;
         }
 
         var measured = (int)(GameClockUtils.NowMilliseconds - sentAt);

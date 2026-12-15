@@ -67,10 +67,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return screensClockUnits;
-            }
+            return screensClockUnits;
         }
     }
 
@@ -82,10 +79,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return roundScreensAt is not null;
-            }
+            return roundScreensAt is not null;
         }
     }
 
@@ -94,10 +88,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return roundScreensVersion;
-            }
+            return roundScreensVersion;
         }
     }
 
@@ -117,27 +108,24 @@ public sealed partial class MatchRoundStateService
     /// <returns><c>true</c> when these screens were still the room's and are now over.</returns>
     public bool EndRoundScreens(int version)
     {
-        lock (gate)
+        if (roundScreensAt is null || roundScreensVersion != version)
         {
-            if (roundScreensAt is null || roundScreensVersion != version)
-            {
-                return false;
-            }
-
-            roundScreensAt = null;
-            roundScreensVersion++;
-            briefingClockUnits = 0;
-            screensClockUnits = 0;
-            logger.LogInformation(
-                "The screens that followed the round are over; the room may open its next round");
-            return true;
+            return false;
         }
+
+        roundScreensAt = null;
+        roundScreensVersion++;
+        briefingClockUnits = 0;
+        screensClockUnits = 0;
+        logger.LogInformation(
+            "The screens that followed the round are over; the room may open its next round");
+        return true;
     }
 
     /// <summary>
     /// Clears the round-end screens, because a round opened or the room emptied.
     /// </summary>
-    /// <remarks>It is called with <see cref="gate"/> held by the open and the reset.</remarks>
+    /// <remarks>It is called by the open and the reset.</remarks>
     private void ClearRoundScreens()
     {
         roundScreensAt = null;

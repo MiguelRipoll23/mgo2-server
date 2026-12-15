@@ -57,7 +57,6 @@ public sealed partial class BotPopulationService : PeriodicWorker
     private readonly ILogger<BotPopulationService> logger;
     private readonly Dictionary<string, BotParticipant> bots = [];
     private readonly Dictionary<string, long> incomingPlayers = [];
-    private readonly Lock gate = new();
 
     /// <summary>
     /// Serializes the passes: the worker's own and the one a synced-table request runs, so
@@ -127,10 +126,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     {
         get
         {
-            lock (gate)
-            {
-                return [.. bots.Values];
-            }
+            return [.. bots.Values];
         }
     }
 
@@ -141,13 +137,10 @@ public sealed partial class BotPopulationService : PeriodicWorker
     {
         get
         {
-            lock (gate)
-            {
-                return
-                [
-                    .. bots.Values.Select(bot => new LobbyTeamSlot(bot.SessionSlot, bot.Team)),
-                ];
-            }
+            return
+            [
+                .. bots.Values.Select(bot => new LobbyTeamSlot(bot.SessionSlot, bot.Team)),
+            ];
         }
     }
 

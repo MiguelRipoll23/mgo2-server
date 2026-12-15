@@ -142,10 +142,7 @@ public sealed partial class BotPopulationService
     /// <param name="remoteAddress">The player's address, as the roster will file it.</param>
     private void NoteIncomingPlayer(string remoteAddress)
     {
-        lock (gate)
-        {
-            incomingPlayers[remoteAddress] = GameClockUtils.NowMilliseconds;
-        }
+        incomingPlayers[remoteAddress] = GameClockUtils.NowMilliseconds;
     }
 
     /// <summary>
@@ -157,19 +154,16 @@ public sealed partial class BotPopulationService
     private int IncomingPlayerCount(IReadOnlyList<RosterMember> members)
     {
         var now = GameClockUtils.NowMilliseconds;
-        lock (gate)
+        foreach (var (address, notedAt) in incomingPlayers.ToList())
         {
-            foreach (var (address, notedAt) in incomingPlayers.ToList())
+            var filed = members.Any(member => !member.IsBot && member.RemoteAddress == address);
+            if (filed || now - notedAt > IncomingPlayerHoldMilliseconds)
             {
-                var filed = members.Any(member => !member.IsBot && member.RemoteAddress == address);
-                if (filed || now - notedAt > IncomingPlayerHoldMilliseconds)
-                {
-                    incomingPlayers.Remove(address);
-                }
+                incomingPlayers.Remove(address);
             }
-
-            return incomingPlayers.Count;
         }
+
+        return incomingPlayers.Count;
     }
 
     /// <summary>Restates each bot's side from the room as it is now.</summary>
@@ -194,10 +188,7 @@ public sealed partial class BotPopulationService
                 continue;
             }
 
-            lock (gate)
-            {
-                bots[bot.Name] = bot.OnTeam(side);
-            }
+            bots[bot.Name] = bot.OnTeam(side);
 
             sides.Set(bot.SessionSlot, side);
 
@@ -292,10 +283,7 @@ public sealed partial class BotPopulationService
                 weapon,
                 BotConfiguration.Default.WithRole(role));
 
-            lock (gate)
-            {
-                bots[identity.Name] = participant;
-            }
+            bots[identity.Name] = participant;
 
             sides.Set(participant.SessionSlot, side);
 
@@ -341,10 +329,7 @@ public sealed partial class BotPopulationService
         identities.Release(bot.Name);
         play.Forget(bot.Name);
         sides.Remove(bot.SessionSlot);
-        lock (gate)
-        {
-            bots.Remove(bot.Name);
-        }
+        bots.Remove(bot.Name);
 
         logger.LogInformation(
             "Removed bot {BotName} from slot {BotSlot}: {Reason}",

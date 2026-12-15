@@ -32,54 +32,51 @@ public sealed partial class MatchRoundStateService
     /// <returns>The round that ended, or <c>null</c> when none was playing.</returns>
     public int? Close(byte? roundResult, bool closesGame = false, RoundOverVerdict roundOverVerdict = RoundOverVerdict.None)
     {
-        lock (gate)
+        if (!isOpen)
         {
-            if (!isOpen)
-            {
-                return null;
-            }
-
-            var closedAt = GameClockUtils.Now.ToUnixTimeMilliseconds();
-            stageEndVersion++;
-            var clockAtClose = roundSettings is { } settings
-                ? RoundClockUtils.RemainingUnits(
-                    settings,
-                    clockStartsAt,
-                    clockFrozenAt ?? closedAt)
-                : 0;
-
-            isOpen = false;
-            hasRoundEnded = true;
-            lastRoundResult = roundResult;
-            lastRoundOverVerdict = roundOverVerdict;
-            lastRoundClosedGame = closesGame;
-            roundsClosed++;
-            roundSettings = null;
-            openedAt = null;
-            clockStartsAt = 0;
-            clockFrozenAt = null;
-
-            // A round inside a stage writes its clock as zero and holds it there
-            // until the next round opens: `joined-when-red-team` writes `01 00 00`
-            // at t+423.051, one millisecond before its result write, and the round
-            // that follows opens on its whole `01 60 09` again (BRIEFING_FLOW.md §4).
-            // A round that ends its stage is followed by the stage's own result
-            // screens, and the played clock stays where it stopped through them:
-            // `rounded-ended-by-reaching-tickets-limit` writes `01 8c 07` (1 932
-            // units) from t+164.479 to t+204.480, where the round ended at t+163.597.
-            // Only the stage end writes the zero.
-            ArmScreensEnd(closedAt, clockAtClose, closesGame);
-
-            logger.LogInformation(
-                "Round {RoundNumber} ended{Result}{StageEnd}",
-                roundNumber,
-                roundResult is { } result ? $" with result code {result}" : " with no result to write",
-                closesGame
-                    ? $"; its stage's result screens hold the next briefing for "
-                        + $"{MatchScreenTimingsUtils.StageEndMilliseconds} ms"
-                    : string.Empty);
-            return roundNumber;
+            return null;
         }
+
+        var closedAt = GameClockUtils.Now.ToUnixTimeMilliseconds();
+        stageEndVersion++;
+        var clockAtClose = roundSettings is { } settings
+            ? RoundClockUtils.RemainingUnits(
+                settings,
+                clockStartsAt,
+                clockFrozenAt ?? closedAt)
+            : 0;
+
+        isOpen = false;
+        hasRoundEnded = true;
+        lastRoundResult = roundResult;
+        lastRoundOverVerdict = roundOverVerdict;
+        lastRoundClosedGame = closesGame;
+        roundsClosed++;
+        roundSettings = null;
+        openedAt = null;
+        clockStartsAt = 0;
+        clockFrozenAt = null;
+
+        // A round inside a stage writes its clock as zero and holds it there
+        // until the next round opens: `joined-when-red-team` writes `01 00 00`
+        // at t+423.051, one millisecond before its result write, and the round
+        // that follows opens on its whole `01 60 09` again (BRIEFING_FLOW.md §4).
+        // A round that ends its stage is followed by the stage's own result
+        // screens, and the played clock stays where it stopped through them:
+        // `rounded-ended-by-reaching-tickets-limit` writes `01 8c 07` (1 932
+        // units) from t+164.479 to t+204.480, where the round ended at t+163.597.
+        // Only the stage end writes the zero.
+        ArmScreensEnd(closedAt, clockAtClose, closesGame);
+
+        logger.LogInformation(
+            "Round {RoundNumber} ended{Result}{StageEnd}",
+            roundNumber,
+            roundResult is { } result ? $" with result code {result}" : " with no result to write",
+            closesGame
+                ? $"; its stage's result screens hold the next briefing for "
+                    + $"{MatchScreenTimingsUtils.StageEndMilliseconds} ms"
+                : string.Empty);
+        return roundNumber;
     }
 
     /// <summary>
@@ -91,10 +88,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return lastRoundClosedGame;
-            }
+            return lastRoundClosedGame;
         }
     }
 
@@ -107,10 +101,7 @@ public sealed partial class MatchRoundStateService
     {
         get
         {
-            lock (gate)
-            {
-                return roundsClosed;
-            }
+            return roundsClosed;
         }
     }
 }

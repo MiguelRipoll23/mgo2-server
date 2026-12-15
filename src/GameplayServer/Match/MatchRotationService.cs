@@ -55,8 +55,6 @@ public sealed class MatchRotationService(
 
     private readonly IReadOnlyList<MatchRotationEntry> configured = MatchSettingsUtils.Rotation(options.Value);
 
-    private readonly Lock gate = new();
-
     private int lobbySubtype;
 
     private int mapCursor;
@@ -72,7 +70,7 @@ public sealed class MatchRotationService(
     /// Tournament hosts lobby.
     /// </summary>
     public bool PlaysOneMapPerMatch =>
-        EventHostEligibilityUtils.IsHostRoleMode(Volatile.Read(ref lobbySubtype));
+        EventHostEligibilityUtils.IsHostRoleMode(lobbySubtype);
 
     /// <summary>
     /// The rotation the client is told and the rounds are played from: the configured
@@ -82,10 +80,7 @@ public sealed class MatchRotationService(
     {
         get
         {
-            lock (gate)
-            {
-                return exposed ??= Build();
-            }
+            return exposed ??= Build();
         }
     }
 
@@ -98,20 +93,17 @@ public sealed class MatchRotationService(
     {
         get
         {
-            lock (gate)
+            var rotation = exposed ??= Build();
+            if (!ReferenceEquals(rotation, plannedFrom))
             {
-                var rotation = exposed ??= Build();
-                if (!ReferenceEquals(rotation, plannedFrom))
-                {
-                    plan = MatchRoundPlanUtils.Build(
-                        rotation,
-                        entry => MatchSettingsUtils.RoundsPerStage(options, entry),
-                        EventHostEligibilityUtils.IsHostRoleMode(lobbySubtype));
-                    plannedFrom = rotation;
-                }
-
-                return plan;
+                plan = MatchRoundPlanUtils.Build(
+                    rotation,
+                    entry => MatchSettingsUtils.RoundsPerStage(options, entry),
+                    EventHostEligibilityUtils.IsHostRoleMode(lobbySubtype));
+                plannedFrom = rotation;
             }
+
+            return plan;
         }
     }
 
@@ -119,16 +111,13 @@ public sealed class MatchRotationService(
     /// <param name="subtype">Game type of that lobby.</param>
     public void UseLobby(int subtype)
     {
-        lock (gate)
+        if (lobbySubtype == subtype)
         {
-            if (lobbySubtype == subtype)
-            {
-                return;
-            }
-
-            lobbySubtype = subtype;
-            exposed = null;
+            return;
         }
+
+        lobbySubtype = subtype;
+        exposed = null;
 
         if (PlaysOneMapPerMatch)
         {
@@ -175,12 +164,9 @@ public sealed class MatchRotationService(
         }
 
         IReadOnlyList<MatchRotationEntry> rotation;
-        lock (gate)
-        {
-            mapCursor = (mapCursor + 1) % configured.Count;
-            exposed = null;
-            rotation = exposed ??= Build();
-        }
+        mapCursor = (mapCursor + 1) % configured.Count;
+        exposed = null;
+        rotation = exposed ??= Build();
 
         if (gameIdentifier > 0)
         {

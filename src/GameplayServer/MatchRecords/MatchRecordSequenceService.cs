@@ -62,7 +62,6 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     /// </summary>
     public const ushort IdentifierMask = 0x0FFF;
 
-    private readonly Lock gate = new();
     private readonly Dictionary<ushort, byte> nextOrdinals = [];
     private readonly Dictionary<ushort, int> epochs = [];
 
@@ -74,10 +73,7 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     /// <returns>The stream's restart count.</returns>
     public int EpochOf(ushort identifier)
     {
-        lock (gate)
-        {
-            return epochs.GetValueOrDefault(StreamOf(identifier));
-        }
+        return epochs.GetValueOrDefault(StreamOf(identifier));
     }
 
     /// <summary>
@@ -113,12 +109,9 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     public byte Take(ushort identifier)
     {
         var stream = StreamOf(identifier);
-        lock (gate)
-        {
-            nextOrdinals.TryGetValue(stream, out var value);
-            nextOrdinals[stream] = unchecked((byte)(value + 1));
-            return value;
-        }
+        nextOrdinals.TryGetValue(stream, out var value);
+        nextOrdinals[stream] = unchecked((byte)(value + 1));
+        return value;
     }
 
     /// <summary>
@@ -169,17 +162,14 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     public void Restart(ushort identifier)
     {
         var stream = StreamOf(identifier);
-        lock (gate)
+        if (nextOrdinals.ContainsKey(stream))
         {
-            if (nextOrdinals.ContainsKey(stream))
-            {
-                logger.LogDebug(
-                    "The 0x{Stream:x3} record stream is already at 0x{Value:x2}; it keeps counting, because "
-                    + "the peer's expectation cannot be rewound",
-                    stream,
-                    nextOrdinals[stream]);
-                return;
-            }
+            logger.LogDebug(
+                "The 0x{Stream:x3} record stream is already at 0x{Value:x2}; it keeps counting, because "
+                + "the peer's expectation cannot be rewound",
+                stream,
+                nextOrdinals[stream]);
+            return;
         }
 
         logger.LogDebug(
@@ -280,11 +270,8 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     public void Forget(ushort identifier)
     {
         var stream = StreamOf(identifier);
-        lock (gate)
-        {
-            nextOrdinals.Remove(stream);
-            epochs[stream] = epochs.GetValueOrDefault(stream) + 1;
-        }
+        nextOrdinals.Remove(stream);
+        epochs[stream] = epochs.GetValueOrDefault(stream) + 1;
 
         logger.LogDebug(
             "The 0x{Stream:x3} record stream is forgotten; the next room opens it at 0x00",
@@ -328,13 +315,10 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     /// </remarks>
     public void Reset()
     {
-        lock (gate)
+        nextOrdinals.Clear();
+        foreach (var stream in epochs.Keys.ToList())
         {
-            nextOrdinals.Clear();
-            foreach (var stream in epochs.Keys.ToList())
-            {
-                epochs[stream]++;
-            }
+            epochs[stream]++;
         }
 
         logger.LogDebug("Every record stream is forgotten; the next room opens each at 0x00");
@@ -343,20 +327,17 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     public void Seed(ushort identifier, byte value)
     {
         var stream = StreamOf(identifier);
-        lock (gate)
+        if (nextOrdinals.ContainsKey(stream))
         {
-            if (nextOrdinals.ContainsKey(stream))
-            {
-                logger.LogDebug(
-                    "The 0x{Stream:x3} record stream is already at 0x{Value:x2}; the seed of 0x{Seed:x2} "
-                    + "is left alone so no value is handed out twice",
-                    stream,
-                    nextOrdinals[stream],
-                    value);
-                return;
-            }
-
-            nextOrdinals[stream] = value;
+            logger.LogDebug(
+                "The 0x{Stream:x3} record stream is already at 0x{Value:x2}; the seed of 0x{Seed:x2} "
+                + "is left alone so no value is handed out twice",
+                stream,
+                nextOrdinals[stream],
+                value);
+            return;
         }
+
+        nextOrdinals[stream] = value;
     }
 }

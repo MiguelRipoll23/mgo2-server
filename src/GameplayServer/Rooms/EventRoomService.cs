@@ -62,7 +62,6 @@ public sealed class EventRoomService(
 {
     private const long CacheMilliseconds = 3_000;
 
-    private readonly Lock gate = new();
     private int cachedGameIdentifier;
     private EventRoomLineup? cachedLineup;
     private long cachedAt = long.MinValue;
@@ -79,7 +78,12 @@ public sealed class EventRoomService(
     /// last of them has left (<see cref="EventRoomReleaseService"/>).
     /// </remarks>
     /// <returns>The match, or zero.</returns>
-    public int TakeHostedMatch() => Interlocked.Exchange(ref hostedMatchIdentifier, 0);
+    public int TakeHostedMatch()
+    {
+        var match = hostedMatchIdentifier;
+        hostedMatchIdentifier = 0;
+        return match;
+    }
 
     /// <summary>The lineup of the event match a room is hosting, or null for a room hosting none.</summary>
     /// <param name="gameIdentifier">The room.</param>
@@ -93,43 +97,37 @@ public sealed class EventRoomService(
         }
 
         var now = GameClockUtils.NowMilliseconds;
-        lock (gate)
+        // Only a found match is kept: a room is assigned its match seconds before
+        // the first player arrives, and a cached miss would fill it the Free
+        // Battle way for that player.
+        if (cachedLineup is not null
+            && cachedGameIdentifier == gameIdentifier
+            && now - cachedAt < CacheMilliseconds)
         {
-            // Only a found match is kept: a room is assigned its match seconds before
-            // the first player arrives, and a cached miss would fill it the Free
-            // Battle way for that player.
-            if (cachedLineup is not null
-                && cachedGameIdentifier == gameIdentifier
-                && now - cachedAt < CacheMilliseconds)
-            {
-                return cachedLineup;
-            }
+            return cachedLineup;
         }
 
         var lineup = await ReadAsync(gameIdentifier, cancellationToken);
         if (lineup is not null)
         {
-            Volatile.Write(ref hostedMatchIdentifier, lineup.MatchIdentifier);
+            hostedMatchIdentifier = lineup.MatchIdentifier;
         }
 
-        lock (gate)
+        var changed = cachedLineup?.MatchIdentifier != lineup?.MatchIdentifier
+            || cachedGameIdentifier != gameIdentifier;
+        cachedGameIdentifier = gameIdentifier;
+        cachedLineup = lineup;
+        cachedAt = now;
+        if (changed && lineup is not null)
         {
-            var changed = cachedLineup?.MatchIdentifier != lineup?.MatchIdentifier
-                || cachedGameIdentifier != gameIdentifier;
-            cachedGameIdentifier = gameIdentifier;
-            cachedLineup = lineup;
-            cachedAt = now;
-            if (changed && lineup is not null)
-            {
-                logger.LogInformation(
-                    "Room {GameIdentifier} hosts event match {MatchIdentifier}: {MemberCount} member(s) "
-                    + "seated by team, {BotCount} of them the bot team's on side {BotSide}",
-                    gameIdentifier,
-                    lineup.MatchIdentifier,
-                    lineup.Sides.Count,
-                    lineup.BotCount,
-                    lineup.BotSide?.ToString() ?? "none");
-            }
+            logger.LogInformation(
+                "Room {GameIdentifier} hosts event match {MatchIdentifier}: {MemberCount} member(s) "
+                + "seated by team, {BotCount} of them the bot team's on side {BotSide}",
+                gameIdentifier,
+                lineup.MatchIdentifier,
+                lineup.Sides.Count,
+                lineup.BotCount,
+                lineup.BotSide?.ToString() ?? "none");
         }
 
         return lineup;

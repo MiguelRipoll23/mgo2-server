@@ -54,7 +54,6 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
     /// <summary>The least a defeat leaves on a timer: the handlers stop at 3000 ticks, one second.</summary>
     public const int DefeatPenaltyFloorMilliseconds = 1_000;
 
-    private readonly Lock gate = new();
     private readonly int[] timers = new int[SlotCount];
     private readonly byte[] published = new byte[SlotCount];
     private byte? lastCarrier;
@@ -68,14 +67,11 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
     /// <returns>The opening record.</returns>
     public RuleRecord Begin(long now)
     {
-        lock (gate)
-        {
-            Array.Fill(timers, TimerMilliseconds);
-            Winner = null;
-            lastCarrier = null;
-            lastTick = now;
-            return WholeRun();
-        }
+        Array.Fill(timers, TimerMilliseconds);
+        Winner = null;
+        lastCarrier = null;
+        lastTick = now;
+        return WholeRun();
     }
 
     /// <summary>Runs the carrier's timer and returns the seconds that changed.</summary>
@@ -85,55 +81,52 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
     /// <returns>The timer writes owed.</returns>
     public List<RuleRecord> Advance(byte? carrier, IReadOnlySet<byte> seated, long now)
     {
-        lock (gate)
+        var elapsed = (int)Math.Clamp(now - lastTick, 0, 1_000);
+        lastTick = now;
+        if (Winner is not null)
         {
-            var elapsed = (int)Math.Clamp(now - lastTick, 0, 1_000);
-            lastTick = now;
-            if (Winner is not null)
-            {
-                return [];
-            }
-
-            if (carrier is { } taker && taker < SlotCount && taker != lastCarrier)
-            {
-                timers[taker] = Math.Max(0, timers[taker] - TakeReduceMilliseconds);
-            }
-
-            lastCarrier = carrier;
-            for (var slot = 0; slot < SlotCount; slot++)
-            {
-                if (!seated.Contains((byte)slot))
-                {
-                    timers[slot] = TimerMilliseconds;
-                }
-                else if (slot == carrier)
-                {
-                    timers[slot] = Math.Max(0, timers[slot] - elapsed);
-                }
-            }
-
-            if (carrier is { } holder && holder < SlotCount && timers[holder] <= 0)
-            {
-                Winner = holder;
-                logger.LogInformation("Slot {Slot} ran its Sneaking Capture timer out carrying the frog", holder);
-            }
-
-            var records = new List<RuleRecord>();
-            for (var slot = 0; slot < SlotCount; slot++)
-            {
-                var seconds = Seconds(timers[slot]);
-                if (seconds != published[slot])
-                {
-                    published[slot] = seconds;
-                    records.Add(new RuleRecord(
-                        RuleRecordStream.Operations,
-                        0,
-                        MatchRecords.MatchRecordBodiesUtils.StateWrite(TimerOffset + slot, seconds)));
-                }
-            }
-
-            return records;
+            return [];
         }
+
+        if (carrier is { } taker && taker < SlotCount && taker != lastCarrier)
+        {
+            timers[taker] = Math.Max(0, timers[taker] - TakeReduceMilliseconds);
+        }
+
+        lastCarrier = carrier;
+        for (var slot = 0; slot < SlotCount; slot++)
+        {
+            if (!seated.Contains((byte)slot))
+            {
+                timers[slot] = TimerMilliseconds;
+            }
+            else if (slot == carrier)
+            {
+                timers[slot] = Math.Max(0, timers[slot] - elapsed);
+            }
+        }
+
+        if (carrier is { } holder && holder < SlotCount && timers[holder] <= 0)
+        {
+            Winner = holder;
+            logger.LogInformation("Slot {Slot} ran its Sneaking Capture timer out carrying the frog", holder);
+        }
+
+        var records = new List<RuleRecord>();
+        for (var slot = 0; slot < SlotCount; slot++)
+        {
+            var seconds = Seconds(timers[slot]);
+            if (seconds != published[slot])
+            {
+                published[slot] = seconds;
+                records.Add(new RuleRecord(
+                    RuleRecordStream.Operations,
+                    0,
+                    MatchRecords.MatchRecordBodiesUtils.StateWrite(TimerOffset + slot, seconds)));
+            }
+        }
+
+        return records;
     }
 
     /// <summary>
@@ -146,27 +139,21 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
     /// <param name="victim">The victim's slot.</param>
     public void NoteDefeat(byte killer, byte victim)
     {
-        lock (gate)
+        if (Winner is not null || victim >= SlotCount || killer == victim
+            || victim == lastCarrier || killer == lastCarrier
+            || timers[victim] <= DefeatPenaltyFloorMilliseconds)
         {
-            if (Winner is not null || victim >= SlotCount || killer == victim
-                || victim == lastCarrier || killer == lastCarrier
-                || timers[victim] <= DefeatPenaltyFloorMilliseconds)
-            {
-                return;
-            }
-
-            timers[victim] = Math.Max(DefeatPenaltyFloorMilliseconds, timers[victim] - DefeatPenaltyMilliseconds);
+            return;
         }
+
+        timers[victim] = Math.Max(DefeatPenaltyFloorMilliseconds, timers[victim] - DefeatPenaltyMilliseconds);
     }
 
     /// <summary>Every timer as it stands, for a peer that came into the round late.</summary>
     /// <returns>The record.</returns>
     public RuleRecord Restate()
     {
-        lock (gate)
-        {
-            return WholeRun();
-        }
+        return WholeRun();
     }
 
     private RuleRecord WholeRun()

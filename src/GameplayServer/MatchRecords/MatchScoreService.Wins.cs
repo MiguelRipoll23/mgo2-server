@@ -41,28 +41,25 @@ public sealed partial class MatchScoreService
     {
         ArgumentNullException.ThrowIfNull(slots);
 
-        lock (gate)
+        foreach (var slot in slots)
         {
-            foreach (var slot in slots)
-            {
-                var wins = roundWins.TryGetValue(slot, out var stored) ? stored + 1 : 1;
-                roundWins[slot] = wins;
-                Queue(slot, MatchScoreboardFramesUtils.RoundsWonBit, wins);
+            var wins = roundWins.TryGetValue(slot, out var stored) ? stored + 1 : 1;
+            roundWins[slot] = wins;
+            Queue(slot, MatchScoreboardFramesUtils.RoundsWonBit, wins);
 
-                // Column 5 of the rule's row: a round win pays its 5 at the
-                // moment the round is awarded, which is the score change the
-                // captured card shows on the result beat (match 72518).
-                var row = RowOf(slot);
-                row.TeamWins++;
-                QueueScore(slot, row);
-                logger.LogDebug(
-                    "Player in slot {Slot} has now won {Wins} round(s) of the game",
-                    slot,
-                    wins);
-            }
-
-            return slots.Count;
+            // Column 5 of the rule's row: a round win pays its 5 at the
+            // moment the round is awarded, which is the score change the
+            // captured card shows on the result beat (match 72518).
+            var row = RowOf(slot);
+            row.TeamWins++;
+            QueueScore(slot, row);
+            logger.LogDebug(
+                "Player in slot {Slot} has now won {Wins} round(s) of the game",
+                slot,
+                wins);
         }
+
+        return slots.Count;
     }
 
     /// <summary>
@@ -77,10 +74,7 @@ public sealed partial class MatchScoreService
     /// <returns>Rounds the slot's player has won since the game's counters started.</returns>
     public int RoundsWon(byte slot)
     {
-        lock (gate)
-        {
-            return roundWins.TryGetValue(slot, out var wins) ? wins : 0;
-        }
+        return roundWins.TryGetValue(slot, out var wins) ? wins : 0;
     }
 
     /// <summary>
@@ -94,17 +88,14 @@ public sealed partial class MatchScoreService
     /// </remarks>
     public void ResetRoundWins()
     {
-        lock (gate)
+        if (roundWins.Count == 0)
         {
-            if (roundWins.Count == 0)
-            {
-                return;
-            }
-
-            logger.LogInformation(
-                "The game is over; the rounds-won counters of {PlayerCount} player(s) start over",
-                roundWins.Count);
-            roundWins.Clear();
+            return;
         }
+
+        logger.LogInformation(
+            "The game is over; the rounds-won counters of {PlayerCount} player(s) start over",
+            roundWins.Count);
+        roundWins.Clear();
     }
 }

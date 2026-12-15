@@ -115,10 +115,7 @@ public sealed class ScoreboardPublishService(
             publishedRound = roundState.RoundNumber;
             publishedDeaths.Clear();
             resetTicketsPending = true;
-            lock (repeats)
-            {
-                repeats.Clear();
-            }
+            repeats.Clear();
         }
 
         // **A record says a number moved, so a record of zeroes says nothing
@@ -148,12 +145,9 @@ public sealed class ScoreboardPublishService(
             var body = MatchScoreboardFramesUtils.BuildBody(delta);
             var ordinal = roster.TakeRunOrdinal();
             var due = GameClockUtils.NowMilliseconds;
-            lock (repeats)
+            for (var index = 1; index <= RepeatCount; index++)
             {
-                for (var index = 1; index <= RepeatCount; index++)
-                {
-                    repeats.Add((due + index * RepeatIntervalMilliseconds, ordinal, body));
-                }
+                repeats.Add((due + index * RepeatIntervalMilliseconds, ordinal, body));
             }
 
             records.Add(new RosterRecord(MatchScoreboardFramesUtils.RecordType, body, ordinal));
@@ -198,12 +192,9 @@ public sealed class ScoreboardPublishService(
     {
         var now = GameClockUtils.NowMilliseconds;
         List<(byte Ordinal, byte[] Body)> due;
-        lock (repeats)
-        {
-            repeats.RemoveAll(entry => entry.Due < now - StaleRepeatMilliseconds);
-            due = [.. repeats.Where(entry => entry.Due <= now).Select(entry => (entry.Ordinal, entry.Body))];
-            repeats.RemoveAll(entry => entry.Due <= now);
-        }
+        repeats.RemoveAll(entry => entry.Due < now - StaleRepeatMilliseconds);
+        due = [.. repeats.Where(entry => entry.Due <= now).Select(entry => (entry.Ordinal, entry.Body))];
+        repeats.RemoveAll(entry => entry.Due <= now);
 
         if (due.Count == 0)
         {

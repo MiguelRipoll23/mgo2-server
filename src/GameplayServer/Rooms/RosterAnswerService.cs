@@ -46,7 +46,6 @@ public sealed class RosterAnswerService(ILogger<RosterAnswerService> logger)
     public static readonly TimeSpan HoldDeadline = ClientRetryInterval + TimeSpan.FromMilliseconds(570);
 
     private readonly Dictionary<string, CancellationTokenSource> held = [];
-    private readonly Lock gate = new();
 
     /// <summary>
     /// Whether the profile that has just arrived is the copy to answer now, and
@@ -62,26 +61,23 @@ public sealed class RosterAnswerService(ILogger<RosterAnswerService> logger)
     public bool AnswerNowOrHold(string key, PeerContext context, Func<Task> answer)
     {
         CancellationTokenSource cancellation;
-        lock (gate)
+        if (held.Remove(key, out var previous))
         {
-            if (held.Remove(key, out var previous))
-            {
-                // The client's re-send, which is the copy the captures answer and
-                // the one the held deadline no longer owns.
-                previous.Cancel();
-                previous.Dispose();
+            // The client's re-send, which is the copy the captures answer and
+            // the one the held deadline no longer owns.
+            previous.Cancel();
+            previous.Dispose();
 
-                logger.LogDebug(
-                    "UDP {LocalPort}: {RemoteAddress} has re-sent its profile; the roster is answered in this pass, "
-                    + "as the recorded host answers it",
-                    context.LocalPort,
-                    context.Remote);
-                return true;
-            }
-
-            cancellation = new CancellationTokenSource();
-            held[key] = cancellation;
+            logger.LogDebug(
+                "UDP {LocalPort}: {RemoteAddress} has re-sent its profile; the roster is answered in this pass, "
+                + "as the recorded host answers it",
+                context.LocalPort,
+                context.Remote);
+            return true;
         }
+
+        cancellation = new CancellationTokenSource();
+        held[key] = cancellation;
 
         logger.LogDebug(
             "UDP {LocalPort}: the first copy of {RemoteAddress}'s profile is held for {HoldDeadline}; the "
@@ -97,12 +93,9 @@ public sealed class RosterAnswerService(ILogger<RosterAnswerService> logger)
     /// <summary>Drops every held profile, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            // The hold's own deadline removes its key and returns without answering;
-            // cancelling here would race the task's finally disposing the source.
-            held.Clear();
-        }
+        // The hold's own deadline removes its key and returns without answering;
+        // cancelling here would race the task's finally disposing the source.
+        held.Clear();
     }
 
     /// <summary>
@@ -119,13 +112,10 @@ public sealed class RosterAnswerService(ILogger<RosterAnswerService> logger)
     /// <param name="key">Endpoint the peer is filed under.</param>
     public void Forget(string key)
     {
-        lock (gate)
+        if (held.Remove(key, out var cancellation))
         {
-            if (held.Remove(key, out var cancellation))
-            {
-                cancellation.Cancel();
-                cancellation.Dispose();
-            }
+            cancellation.Cancel();
+            cancellation.Dispose();
         }
     }
 
@@ -154,12 +144,9 @@ public sealed class RosterAnswerService(ILogger<RosterAnswerService> logger)
                 return;
             }
 
-            lock (gate)
+            if (!held.Remove(key))
             {
-                if (!held.Remove(key))
-                {
-                    return;
-                }
+                return;
             }
 
             logger.LogInformation(

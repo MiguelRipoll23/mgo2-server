@@ -75,38 +75,35 @@ public sealed partial class MatchScoreService
             return false;
         }
 
-        lock (gate)
+        var now = GameClockUtils.NowMilliseconds;
+        if (recentKnockouts.TryGetValue((attackerSlot, victimSlot), out var knockedAt)
+            && now - knockedAt < KnockoutDedupMilliseconds)
         {
-            var now = GameClockUtils.NowMilliseconds;
-            if (recentKnockouts.TryGetValue((attackerSlot, victimSlot), out var knockedAt)
-                && now - knockedAt < KnockoutDedupMilliseconds)
-            {
-                return false;
-            }
-
-            recentKnockouts[(attackerSlot, victimSlot)] = now;
-            var attacker = RowOf(attackerSlot);
-            var victim = RowOf(victimSlot);
-            victim.KnockoutsReceived++;
-            QueueScore(victimSlot, victim);
-
-            // A team stun is the victim's knock-out and nothing of the attacker's
-            // (`MatchScoreService.Sides.cs`).
-            if (!AreTeammatesLocked(attackerSlot, victimSlot))
-            {
-                attacker.KnockoutsDealt++;
-                QueueScore(attackerSlot, attacker);
-            }
-
-            logger.LogDebug(
-                "Player in slot {AttackerSlot} knocked out the player in slot {VictimSlot}; "
-                + "{Dealt} knock-out(s) dealt, {Received} received",
-                attackerSlot,
-                victimSlot,
-                attacker.KnockoutsDealt,
-                victim.KnockoutsReceived);
-            return true;
+            return false;
         }
+
+        recentKnockouts[(attackerSlot, victimSlot)] = now;
+        var attacker = RowOf(attackerSlot);
+        var victim = RowOf(victimSlot);
+        victim.KnockoutsReceived++;
+        QueueScore(victimSlot, victim);
+
+        // A team stun is the victim's knock-out and nothing of the attacker's
+        // (`MatchScoreService.Sides.cs`).
+        if (!AreTeammates(attackerSlot, victimSlot))
+        {
+            attacker.KnockoutsDealt++;
+            QueueScore(attackerSlot, attacker);
+        }
+
+        logger.LogDebug(
+            "Player in slot {AttackerSlot} knocked out the player in slot {VictimSlot}; "
+            + "{Dealt} knock-out(s) dealt, {Received} received",
+            attackerSlot,
+            victimSlot,
+            attacker.KnockoutsDealt,
+            victim.KnockoutsReceived);
+        return true;
     }
 
     /// <summary>
@@ -160,10 +157,7 @@ public sealed partial class MatchScoreService
     /// <returns>The count, or zero when the slot has none.</returns>
     public int DogTags(byte slot)
     {
-        lock (gate)
-        {
-            return rows.TryGetValue(slot, out var row) ? row.DogTags : 0;
-        }
+        return rows.TryGetValue(slot, out var row) ? row.DogTags : 0;
     }
 
     /// <summary>The checkpoints a player has passed this round.</summary>
@@ -171,10 +165,7 @@ public sealed partial class MatchScoreService
     /// <returns>The count, or zero when the slot has none.</returns>
     public int Checkpoints(byte slot)
     {
-        lock (gate)
-        {
-            return rows.TryGetValue(slot, out var row) ? row.Checkpoints : 0;
-        }
+        return rows.TryGetValue(slot, out var row) ? row.Checkpoints : 0;
     }
 
     /// <summary>
@@ -192,44 +183,41 @@ public sealed partial class MatchScoreService
             return false;
         }
 
-        lock (gate)
+        var now = GameClockUtils.NowMilliseconds;
+        var key = (slot, victimSlot, kind);
+        if (recentObjectives.TryGetValue(key, out var countedAt)
+            && now - countedAt < ObjectiveDedupMilliseconds)
         {
-            var now = GameClockUtils.NowMilliseconds;
-            var key = (slot, victimSlot, kind);
-            if (recentObjectives.TryGetValue(key, out var countedAt)
-                && now - countedAt < ObjectiveDedupMilliseconds)
-            {
-                return false;
-            }
-
-            recentObjectives[key] = now;
-            var row = RowOf(slot);
-            switch (kind)
-            {
-                case ObjectiveKind.HoldUp:
-                    row.HoldUps++;
-                    break;
-                case ObjectiveKind.DogTag:
-                    row.BodySearches++;
-                    row.DogTags++;
-                    break;
-                case ObjectiveKind.Checkpoint:
-                    row.Checkpoints++;
-                    break;
-            }
-
-            QueueScore(slot, row);
-            logger.LogDebug(
-                "Player in slot {Slot} recorded {Kind} against slot {VictimSlot}; {HoldUps} hold-up(s), "
-                + "{DogTags} dog tag(s), {Checkpoints} checkpoint(s), score {Score}",
-                slot,
-                kind,
-                victimSlot,
-                row.HoldUps,
-                row.DogTags,
-                row.Checkpoints,
-                row.Score);
-            return true;
+            return false;
         }
+
+        recentObjectives[key] = now;
+        var row = RowOf(slot);
+        switch (kind)
+        {
+            case ObjectiveKind.HoldUp:
+                row.HoldUps++;
+                break;
+            case ObjectiveKind.DogTag:
+                row.BodySearches++;
+                row.DogTags++;
+                break;
+            case ObjectiveKind.Checkpoint:
+                row.Checkpoints++;
+                break;
+        }
+
+        QueueScore(slot, row);
+        logger.LogDebug(
+            "Player in slot {Slot} recorded {Kind} against slot {VictimSlot}; {HoldUps} hold-up(s), "
+            + "{DogTags} dog tag(s), {Checkpoints} checkpoint(s), score {Score}",
+            slot,
+            kind,
+            victimSlot,
+            row.HoldUps,
+            row.DogTags,
+            row.Checkpoints,
+            row.Score);
+        return true;
     }
 }

@@ -107,11 +107,8 @@ public sealed partial class BriefingRoomPublishService
         // reads 50 at t+6.0 and 0 from t+92.9
         // (`MatchStateBodiesUtils.EmptyStateBlobValue`).
         List<byte> gone;
-        lock (announcedGate)
-        {
-            announcedSlots.UnionWith(present);
-            gone = [.. announcedSlots.Where(slot => !present.Contains(slot))];
-        }
+        announcedSlots.UnionWith(present);
+        gone = [.. announcedSlots.Where(slot => !present.Contains(slot))];
 
         foreach (var slot in gone)
         {
@@ -131,6 +128,4 @@ public sealed partial class BriefingRoomPublishService
     /// that empties is empty for all of them.
     /// </remarks>
     private readonly HashSet<byte> announcedSlots = [];
-
-    private readonly Lock announcedGate = new();
 }

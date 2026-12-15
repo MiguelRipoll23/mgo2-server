@@ -24,7 +24,7 @@ public sealed partial class MatchStartRunService
     /// armed behind it, which is where a peer's run watcher would otherwise see
     /// the screens gone and write the played briefing's run again.
     /// </remarks>
-    private volatile bool stageBriefingPending;
+    private bool stageBriefingPending;
 
     /// <summary>
     /// Returns an emptied room to its first round: no round playing, no round
@@ -89,20 +89,17 @@ public sealed partial class MatchStartRunService
         // already passed, and a strict-equality reader refuses those for the rest of the
         // wrap (`docs/analysis/stream-sequencing.md`, D5). A room no session is left in
         // is the exception: `ResetEmptiedRoom` forgets its streams for the next session.
-        lock (gate)
-        {
-            briefingDeparted.Clear();
-            briefingNumber = 0;
-            lastSyncedTableRequestIdentifier = null;
-            briefingGeneration = null;
-            countStartedBriefing = null;
-            syncedTableRequestCount = 0;
-            arrayEchoes.Clear();
-            stageBriefingPending = false;
-            stageBriefingNumber = 0;
-            stageBriefingGeneration = null;
-            stageOpeningPublished.Clear();
-        }
+        briefingDeparted.Clear();
+        briefingNumber = 0;
+        lastSyncedTableRequestIdentifier = null;
+        briefingGeneration = null;
+        countStartedBriefing = null;
+        syncedTableRequestCount = 0;
+        arrayEchoes.Clear();
+        stageBriefingPending = false;
+        stageBriefingNumber = 0;
+        stageBriefingGeneration = null;
+        stageOpeningPublished.Clear();
         entered.Clear();
         entrySequences.Clear();
         entryAnswers.Clear();
@@ -190,11 +187,8 @@ public sealed partial class MatchStartRunService
         // from 0x00 (MatchRecordSequenceService.ForgetReports).
         briefingStates.BeginNextBriefing();
         sequences.ForgetReports(roundState.Generation.Sibling);
-        lock (gate)
-        {
-            briefingDeparted.Clear();
-            roundDeparted.Clear();
-        }
+        briefingDeparted.Clear();
+        roundDeparted.Clear();
 
         if (!closesGame)
         {
@@ -214,10 +208,7 @@ public sealed partial class MatchStartRunService
         // the next stage's briefing. The briefing is armed by the stage end, so no
         // run or count of it can reach a client still reading the played round's
         // result (`MatchScreenTimingsUtils.StageEndMilliseconds`).
-        lock (gate)
-        {
-            stageBriefingPending = true;
-        }
+        stageBriefingPending = true;
 
         _ = ReleaseStageEndAsync(roundState.StageEndVersion, ended.Value);
 
@@ -278,10 +269,7 @@ public sealed partial class MatchStartRunService
         }
         finally
         {
-            lock (gate)
-            {
-                stageBriefingPending = false;
-            }
+            stageBriefingPending = false;
         }
     }
 

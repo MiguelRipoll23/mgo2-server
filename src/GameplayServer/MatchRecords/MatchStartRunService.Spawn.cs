@@ -50,10 +50,7 @@ public sealed partial class MatchStartRunService
     /// <returns>The number of that peer's echoes this host has heard.</returns>
     public int ArrayEchoesHeard(string remoteAddress)
     {
-        lock (gate)
-        {
-            return arrayEchoes.TryGetValue(remoteAddress, out var heard) ? heard : 0;
-        }
+        return arrayEchoes.TryGetValue(remoteAddress, out var heard) ? heard : 0;
     }
 
     /// <summary>
@@ -63,11 +60,8 @@ public sealed partial class MatchStartRunService
     /// <param name="remoteAddress">Endpoint of the peer that answered.</param>
     public void NoteArrayEcho(string remoteAddress)
     {
-        lock (gate)
-        {
-            arrayEchoes.TryGetValue(remoteAddress, out var heard);
-            arrayEchoes[remoteAddress] = heard + 1;
-        }
+        arrayEchoes.TryGetValue(remoteAddress, out var heard);
+        arrayEchoes[remoteAddress] = heard + 1;
     }
 
     /// <summary>

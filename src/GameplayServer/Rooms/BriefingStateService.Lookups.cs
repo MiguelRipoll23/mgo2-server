@@ -13,10 +13,7 @@ public sealed partial class BriefingStateService
     /// <returns><c>true</c> when the player has a report recorded.</returns>
     public bool HasJoined(int characterId)
     {
-        lock (gate)
-        {
-            return syncedTableRequests.ContainsKey(characterId);
-        }
+        return syncedTableRequests.ContainsKey(characterId);
     }
 
     /// <summary>
@@ -28,13 +25,10 @@ public sealed partial class BriefingStateService
     /// <returns><c>true</c> when the player has a state recorded.</returns>
     public bool TryGetReported(int characterId, out byte value)
     {
-        lock (gate)
+        if (syncedTableRequests.TryGetValue(characterId, out var state))
         {
-            if (syncedTableRequests.TryGetValue(characterId, out var state))
-            {
-                value = state.Value;
-                return true;
-            }
+            value = state.Value;
+            return true;
         }
 
         value = MatchStartBodiesUtils.DefaultSyncedTableRequestValue;

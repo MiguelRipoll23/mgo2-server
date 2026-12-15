@@ -54,12 +54,9 @@ public sealed partial class MatchScoreService
     /// <returns>Each player's counters, keyed by the room's player-table slot.</returns>
     public Dictionary<byte, PlayerRoundStats> SnapshotRound()
     {
-        lock (gate)
-        {
-            return rows.ToDictionary(
-                entry => entry.Key,
-                entry => SinceLastReportLocked(entry.Key, entry.Value));
-        }
+        return rows.ToDictionary(
+            entry => entry.Key,
+            entry => SinceLastReport(entry.Key, entry.Value));
     }
 
     /// <summary>
@@ -71,20 +68,17 @@ public sealed partial class MatchScoreService
     /// <returns>The counters the player's report carries.</returns>
     public PlayerRoundStats TakePlayerReport(byte slot)
     {
-        lock (gate)
+        if (!rows.TryGetValue(slot, out var row))
         {
-            if (!rows.TryGetValue(slot, out var row))
-            {
-                return PlayerRoundStats.Empty;
-            }
-
-            var report = SinceLastReportLocked(slot, row);
-            reportedBaselines[slot] = Absolute(row);
-            return report;
+            return PlayerRoundStats.Empty;
         }
+
+        var report = SinceLastReport(slot, row);
+        reportedBaselines[slot] = Absolute(row);
+        return report;
     }
 
-    private PlayerRoundStats SinceLastReportLocked(byte slot, Row row)
+    private PlayerRoundStats SinceLastReport(byte slot, Row row)
     {
         var current = Absolute(row);
         if (!reportedBaselines.TryGetValue(slot, out var baseline))

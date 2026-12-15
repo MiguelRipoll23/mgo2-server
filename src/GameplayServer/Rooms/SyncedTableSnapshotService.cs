@@ -34,7 +34,6 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </remarks>
 public sealed class SyncedTableSnapshotService
 {
-    private readonly Lock gate = new();
     private readonly Dictionary<(ushort Stream, byte Slot), string> answered = [];
 
     /// <summary>
@@ -46,10 +45,7 @@ public sealed class SyncedTableSnapshotService
     /// <returns><c>true</c> when the snapshot is owed and is now marked sent.</returns>
     public bool TryClaim(ushort identifier, byte slot, string peer)
     {
-        lock (gate)
-        {
-            return answered.TryAdd((MatchRecordSequenceService.StreamOf(identifier), slot), peer);
-        }
+        return answered.TryAdd((MatchRecordSequenceService.StreamOf(identifier), slot), peer);
     }
 
     /// <summary>
@@ -59,31 +55,22 @@ public sealed class SyncedTableSnapshotService
     /// <param name="slot">Slot the request names.</param>
     public void Release(ushort identifier, byte slot)
     {
-        lock (gate)
-        {
-            answered.Remove((MatchRecordSequenceService.StreamOf(identifier), slot));
-        }
+        answered.Remove((MatchRecordSequenceService.StreamOf(identifier), slot));
     }
 
     /// <summary>Frees every slot a departing peer was answered for.</summary>
     /// <param name="peer">Endpoint the peer's requests arrived from.</param>
     public void ForgetPeer(string peer)
     {
-        lock (gate)
+        foreach (var key in answered.Where(entry => entry.Value == peer).Select(entry => entry.Key).ToList())
         {
-            foreach (var key in answered.Where(entry => entry.Value == peer).Select(entry => entry.Key).ToList())
-            {
-                answered.Remove(key);
-            }
+            answered.Remove(key);
         }
     }
 
     /// <summary>Frees every slot, for a room that has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            answered.Clear();
-        }
+        answered.Clear();
     }
 }

@@ -107,7 +107,6 @@ public sealed class InboundRecordQueueService
     private sealed class ChannelQueue
     {
         private readonly byte[] entries = new byte[CapacityBytes];
-        private readonly Lock gate = new();
         private int readOffset;
         private int writeOffset;
         private int queued;
@@ -117,77 +116,71 @@ public sealed class InboundRecordQueueService
         public bool TryQueue(QueuedRecord record)
         {
             var entrySize = RecordEntryFramingUtils.EntrySize(record.Body.Length);
-            lock (gate)
+            // The image tests the entry's own size against the capacity and then advances
+            // by the aligned size, so the slack above an entry is never checked for.
+            if (entrySize + writeOffset > entries.Length)
             {
-                // The image tests the entry's own size against the capacity and then advances
-                // by the aligned size, so the slack above an entry is never checked for.
-                if (entrySize + writeOffset > entries.Length)
-                {
-                    return false;
-                }
-
-                var at = writeOffset;
-                WriteUInt32(at + RecordEntryFramingUtils.HandleOffset, record.Type);
-                WriteUInt16(at + RecordEntryFramingUtils.EntrySizeOffset, (ushort)entrySize);
-                entries[at + RecordEntryFramingUtils.ContainerIdOffset] =
-                    (byte)(record.Type & RecordEntryFramingUtils.ContainerByteMask);
-
-                // The state is the only thing that says whether the fourth byte is a place
-                // in a stream: both of its bits (`(state & 5) == 5`) make the reader compare
-                // it. An unsequenced record has no place, but its fourth byte is still its
-                // attribute class — the codec has already separated it from the body as
-                // UdpMessage.Flags — and the dispatcher needs it. Zeroing it here left every
-                // unsequenced tick record with no class: a client's 0x08e5 position record
-                // (class 2, sixteen-byte body) never reached PlayerPositionService, so the
-                // bots had no human target.
-                var sequenced = RecordEntryFramingUtils.DeclaresSequenced(record.Type);
-                entries[at + RecordEntryFramingUtils.StateOffset] = (byte)(
-                    sequenced ? RecordEntryState.QueuedSequenced : RecordEntryState.None);
-                entries[at + RecordEntryFramingUtils.OrdinalOffset] = record.Flags;
-                entries[at + RecordEntryFramingUtils.RetransmitOffset] = 0;
-                record.Body.CopyTo(entries, at + RecordEntryFramingUtils.BodyOffset);
-
-                writeOffset += RecordEntryFramingUtils.AlignedSize(entrySize);
-                queued++;
-                return true;
+                return false;
             }
+
+            var at = writeOffset;
+            WriteUInt32(at + RecordEntryFramingUtils.HandleOffset, record.Type);
+            WriteUInt16(at + RecordEntryFramingUtils.EntrySizeOffset, (ushort)entrySize);
+            entries[at + RecordEntryFramingUtils.ContainerIdOffset] =
+                (byte)(record.Type & RecordEntryFramingUtils.ContainerByteMask);
+
+            // The state is the only thing that says whether the fourth byte is a place
+            // in a stream: both of its bits (`(state & 5) == 5`) make the reader compare
+            // it. An unsequenced record has no place, but its fourth byte is still its
+            // attribute class — the codec has already separated it from the body as
+            // UdpMessage.Flags — and the dispatcher needs it. Zeroing it here left every
+            // unsequenced tick record with no class: a client's 0x08e5 position record
+            // (class 2, sixteen-byte body) never reached PlayerPositionService, so the
+            // bots had no human target.
+            var sequenced = RecordEntryFramingUtils.DeclaresSequenced(record.Type);
+            entries[at + RecordEntryFramingUtils.StateOffset] = (byte)(
+                sequenced ? RecordEntryState.QueuedSequenced : RecordEntryState.None);
+            entries[at + RecordEntryFramingUtils.OrdinalOffset] = record.Flags;
+            entries[at + RecordEntryFramingUtils.RetransmitOffset] = 0;
+            record.Body.CopyTo(entries, at + RecordEntryFramingUtils.BodyOffset);
+
+            writeOffset += RecordEntryFramingUtils.AlignedSize(entrySize);
+            queued++;
+            return true;
         }
 
         /// <summary>Reads the oldest entry and moves the read offset past it.</summary>
         /// <param name="record">The record read.</param>
         public bool TryDequeue(out QueuedRecord record)
         {
-            lock (gate)
+            if (queued == 0)
             {
-                if (queued == 0)
-                {
-                    record = default!;
-                    return false;
-                }
-
-                var at = readOffset;
-                var type = ReadUInt16(at + RecordEntryFramingUtils.HandleOffset);
-                var entrySize = ReadUInt16(at + RecordEntryFramingUtils.EntrySizeOffset);
-                var bodyLength = entrySize - RecordEntryFramingUtils.EntryHeaderSize;
-                var body = entries[
-                    (at + RecordEntryFramingUtils.BodyOffset)..(at + RecordEntryFramingUtils.BodyOffset + bodyLength)];
-                record = new QueuedRecord(
-                    type,
-                    entries[at + RecordEntryFramingUtils.OrdinalOffset],
-                    body);
-                readOffset += RecordEntryFramingUtils.AlignedSize(entrySize);
-                queued--;
-
-                // The image begins its queue at the start of the buffer and ends it there:
-                // an emptied channel is a channel whose two offsets are back at zero.
-                if (queued == 0)
-                {
-                    readOffset = 0;
-                    writeOffset = 0;
-                }
-
-                return true;
+                record = default!;
+                return false;
             }
+
+            var at = readOffset;
+            var type = ReadUInt16(at + RecordEntryFramingUtils.HandleOffset);
+            var entrySize = ReadUInt16(at + RecordEntryFramingUtils.EntrySizeOffset);
+            var bodyLength = entrySize - RecordEntryFramingUtils.EntryHeaderSize;
+            var body = entries[
+                (at + RecordEntryFramingUtils.BodyOffset)..(at + RecordEntryFramingUtils.BodyOffset + bodyLength)];
+            record = new QueuedRecord(
+                type,
+                entries[at + RecordEntryFramingUtils.OrdinalOffset],
+                body);
+            readOffset += RecordEntryFramingUtils.AlignedSize(entrySize);
+            queued--;
+
+            // The image begins its queue at the start of the buffer and ends it there:
+            // an emptied channel is a channel whose two offsets are back at zero.
+            if (queued == 0)
+            {
+                readOffset = 0;
+                writeOffset = 0;
+            }
+
+            return true;
         }
 
         private void WriteUInt16(int offset, ushort value)

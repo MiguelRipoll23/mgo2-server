@@ -5,7 +5,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </summary>
 /// <remarks>
 /// Split out of <c>RoomRosterService.cs</c> to keep both files inside the
-/// repository's size limit. The room's members and the gate that guards them are
+/// repository's size limit. The room's members are
 /// the service's own; this file only reads them.
 /// </remarks>
 public sealed partial class RoomRosterService
@@ -20,10 +20,7 @@ public sealed partial class RoomRosterService
     /// <param name="spawnIndex">The index its spawn entry holds in the round's run.</param>
     public void NoteVacatedSeat(byte sessionSlot, byte spawnIndex)
     {
-        lock (gate)
-        {
-            vacatedSeats.Add(new VacatedSeat(sessionSlot, spawnIndex));
-        }
+        vacatedSeats.Add(new VacatedSeat(sessionSlot, spawnIndex));
     }
 
     /// <summary>Removes a peer from the roster. Called by the session reaper.</summary>
@@ -31,29 +28,23 @@ public sealed partial class RoomRosterService
     /// <returns>True when the peer was on the roster.</returns>
     public bool Remove(string remoteAddress)
     {
-        lock (gate)
-        {
-            var removed = members.RemoveAll(member => member.RemoteAddress == remoteAddress) > 0;
-            pairSequences.Remove(remoteAddress);
-            logger.LogDebug(
-                "Roster removal for {RemoteAddress}: removed={Removed}, remaining joiners={JoinerCount}",
-                remoteAddress,
-                removed,
-                members.Count);
-            return removed;
-        }
+        var removed = members.RemoveAll(member => member.RemoteAddress == remoteAddress) > 0;
+        pairSequences.Remove(remoteAddress);
+        logger.LogDebug(
+            "Roster removal for {RemoteAddress}: removed={Removed}, remaining joiners={JoinerCount}",
+            remoteAddress,
+            removed,
+            members.Count);
+        return removed;
     }
 
     /// <summary>Takes the seats given up since the last call.</summary>
     /// <returns>The seats, oldest first.</returns>
     public List<VacatedSeat> TakeVacatedSeats()
     {
-        lock (gate)
-        {
-            var seats = vacatedSeats.ToList();
-            vacatedSeats.Clear();
-            return seats;
-        }
+        var seats = vacatedSeats.ToList();
+        vacatedSeats.Clear();
+        return seats;
     }
 
     /// <summary>
@@ -82,22 +73,19 @@ public sealed partial class RoomRosterService
     /// <returns>The member, or <c>null</c>.</returns>
     public RosterMember? Find(string remoteAddress)
     {
-        lock (gate)
+        if (members.Find(member => member.RemoteAddress == remoteAddress) is { } exact)
         {
-            if (members.Find(member => member.RemoteAddress == remoteAddress) is { } exact)
-            {
-                return exact;
-            }
-
-            var address = RosterEndpointUtils.HostOf(remoteAddress);
-            if (address.Length == 0)
-            {
-                return null;
-            }
-
-            var sameAddress = members.FindAll(
-                member => RosterEndpointUtils.HostOf(member.RemoteAddress) == address);
-            return sameAddress.Count == 1 ? sameAddress[0] : null;
+            return exact;
         }
+
+        var address = RosterEndpointUtils.HostOf(remoteAddress);
+        if (address.Length == 0)
+        {
+            return null;
+        }
+
+        var sameAddress = members.FindAll(
+            member => RosterEndpointUtils.HostOf(member.RemoteAddress) == address);
+        return sameAddress.Count == 1 ? sameAddress[0] : null;
     }
 }

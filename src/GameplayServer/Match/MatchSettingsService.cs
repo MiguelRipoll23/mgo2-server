@@ -172,11 +172,11 @@ public sealed class MatchSettingsService(
     /// a gameplay change raises it with <see cref="IncreaseSneakingDogTags"/> and the
     /// next body built carries the new value.
     /// </summary>
-    public byte SneakingDogTags => Volatile.Read(ref sneakingDogTags);
+    public byte SneakingDogTags => sneakingDogTags;
 
     /// <summary>Sets the room's SNE dog-tag count.</summary>
     /// <param name="count">The new count, written to body <c>0x8e</c>.</param>
-    public void SetSneakingDogTags(byte count) => Volatile.Write(ref sneakingDogTags, count);
+    public void SetSneakingDogTags(byte count) => sneakingDogTags = count;
 
     /// <summary>Raises the room's SNE dog-tag count, clamped to the body's byte.</summary>
     /// <param name="amount">How many tags to add.</param>
@@ -189,11 +189,11 @@ public sealed class MatchSettingsService(
     /// a gameplay change raises it with <see cref="IncreaseCheckpoints"/> and the next
     /// body built carries the new value.
     /// </summary>
-    public byte Checkpoints => Volatile.Read(ref checkpoints);
+    public byte Checkpoints => checkpoints;
 
     /// <summary>Sets the room's checkpoint count.</summary>
     /// <param name="count">The new count, written to body <c>0x95</c>.</param>
-    public void SetCheckpoints(byte count) => Volatile.Write(ref checkpoints, count);
+    public void SetCheckpoints(byte count) => checkpoints = count;
 
     /// <summary>Raises the room's checkpoint count, clamped to the body's byte.</summary>
     /// <param name="amount">How many checkpoints to add.</param>

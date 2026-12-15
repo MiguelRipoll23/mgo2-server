@@ -32,18 +32,15 @@ public sealed partial class MatchScoreService
     {
         ArgumentNullException.ThrowIfNull(slots);
 
-        lock (gate)
+        sides.Clear();
+        if (!teamRound)
         {
-            sides.Clear();
-            if (!teamRound)
-            {
-                return;
-            }
+            return;
+        }
 
-            foreach (var (slot, side) in slots.Where(entry => entry.Side is 0 or 1))
-            {
-                sides[slot] = side;
-            }
+        foreach (var (slot, side) in slots.Where(entry => entry.Side is 0 or 1))
+        {
+            sides[slot] = side;
         }
     }
 
@@ -51,7 +48,7 @@ public sealed partial class MatchScoreService
     /// <param name="first">One slot.</param>
     /// <param name="second">The other.</param>
     /// <returns><c>true</c> when both sides are known and equal.</returns>
-    private bool AreTeammatesLocked(byte first, byte second) =>
+    private bool AreTeammates(byte first, byte second) =>
         first != second
             && sides.TryGetValue(first, out var firstSide)
             && sides.TryGetValue(second, out var secondSide)

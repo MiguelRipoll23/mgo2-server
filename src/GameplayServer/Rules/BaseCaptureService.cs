@@ -42,7 +42,6 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     /// <summary>Radius of a base, in stage units.</summary>
     public const int BaseRadius = 3_000;
 
-    private readonly Lock gate = new();
     private readonly int[] progress = new int[RuleRecordBodiesUtils.BaseGaugeCount];
     private readonly short?[] owners = new short?[RuleRecordBodiesUtils.BaseGaugeCount];
     private long nextStepAt;
@@ -51,22 +50,16 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     /// <param name="now">The round's open, in milliseconds of <see cref="Environment.TickCount64"/>.</param>
     public void Begin(long now)
     {
-        lock (gate)
-        {
-            Array.Fill(progress, RestingProgress);
-            Array.Fill(owners, null);
-            nextStepAt = now + StepMilliseconds;
-        }
+        Array.Fill(progress, RestingProgress);
+        Array.Fill(owners, null);
+        nextStepAt = now + StepMilliseconds;
     }
 
     /// <summary>How many bases each side owns.</summary>
     /// <returns>Team 0's count and team 1's.</returns>
     public (int TeamZero, int TeamOne) Owned()
     {
-        lock (gate)
-        {
-            return (owners.Count(owner => owner == 0), owners.Count(owner => owner == 1));
-        }
+        return (owners.Count(owner => owner == 0), owners.Count(owner => owner == 1));
     }
 
     /// <summary>
@@ -81,68 +74,62 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
         IReadOnlyList<RuleStagePoint> bases,
         long now)
     {
-        lock (gate)
+        if (now < nextStepAt)
         {
-            if (now < nextStepAt)
-            {
-                return [];
-            }
-
-            nextStepAt = now + StepMilliseconds;
-            var records = new List<RuleRecord>();
-            for (var index = 0; index < Math.Min(bases.Count, progress.Length); index++)
-            {
-                var point = bases[index];
-                var present = participants
-                    .Where(participant => participant is { Alive: true, Team: 0 or 1, Position: not null }
-                        && RuleObjectiveUtils.IsAt(participant.Position!.Value, point, BaseRadius))
-                    .GroupBy(participant => participant.Team!.Value)
-                    .ToDictionary(group => group.Key, group => group.Count());
-                if (present.Count != 1)
-                {
-                    continue;
-                }
-
-                var (team, count) = present.First();
-                var before = progress[index];
-                progress[index] = Math.Clamp(before + (team == 0 ? count : -count), -127, 127);
-                if (Math.Abs(progress[index]) >= CaptureThreshold && Math.Sign(progress[index]) == (team == 0 ? 1 : -1))
-                {
-                    if (owners[index] != team)
-                    {
-                        owners[index] = team;
-                        logger.LogInformation("Team {Team} captured base {Base}", team, index + 1);
-                    }
-
-                    progress[index] = RestingProgress;
-                }
-
-                if (progress[index] != before)
-                {
-                    records.Add(new RuleRecord(
-                        RuleRecordStream.BaseGauge,
-                        index,
-                        RuleRecordBodiesUtils.BaseGauge(progress[index])));
-                }
-            }
-
-            return records;
+            return [];
         }
+
+        nextStepAt = now + StepMilliseconds;
+        var records = new List<RuleRecord>();
+        for (var index = 0; index < Math.Min(bases.Count, progress.Length); index++)
+        {
+            var point = bases[index];
+            var present = participants
+                .Where(participant => participant is { Alive: true, Team: 0 or 1, Position: not null }
+                    && RuleObjectiveUtils.IsAt(participant.Position!.Value, point, BaseRadius))
+                .GroupBy(participant => participant.Team!.Value)
+                .ToDictionary(group => group.Key, group => group.Count());
+            if (present.Count != 1)
+            {
+                continue;
+            }
+
+            var (team, count) = present.First();
+            var before = progress[index];
+            progress[index] = Math.Clamp(before + (team == 0 ? count : -count), -127, 127);
+            if (Math.Abs(progress[index]) >= CaptureThreshold && Math.Sign(progress[index]) == (team == 0 ? 1 : -1))
+            {
+                if (owners[index] != team)
+                {
+                    owners[index] = team;
+                    logger.LogInformation("Team {Team} captured base {Base}", team, index + 1);
+                }
+
+                progress[index] = RestingProgress;
+            }
+
+            if (progress[index] != before)
+            {
+                records.Add(new RuleRecord(
+                    RuleRecordStream.BaseGauge,
+                    index,
+                    RuleRecordBodiesUtils.BaseGauge(progress[index])));
+            }
+        }
+
+        return records;
     }
 
     /// <summary>Every gauge as it stands, for a peer that came into the round late.</summary>
     /// <returns>The gauge records.</returns>
     public IReadOnlyList<RuleRecord> Restate()
     {
-        lock (gate)
-        {
-            return
-            [
-                .. progress.Select((value, index) => new RuleRecord(
-                    RuleRecordStream.BaseGauge,
-                    index,
-                    RuleRecordBodiesUtils.BaseGauge(value))),
-            ];
-        }
+        return
+        [
+            .. progress.Select((value, index) => new RuleRecord(
+                RuleRecordStream.BaseGauge,
+                index,
+                RuleRecordBodiesUtils.BaseGauge(value))),
+        ];
     }
 }

@@ -59,7 +59,6 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
     /// <summary>Milliseconds a side waits after its destabilizer went off.</summary>
     public const int WaitMilliseconds = 25_000;
 
-    private readonly Lock gate = new();
     private readonly byte[] holders = [None, None];
     private readonly long?[] clearAt = new long?[2];
     private readonly long?[] goesOffAt = new long?[2];
@@ -70,15 +69,12 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
     /// <returns>The opening record.</returns>
     public RuleRecord Begin()
     {
-        lock (gate)
-        {
-            Array.Fill(holders, None);
-            Array.Fill(planters, None);
-            Array.Clear(clearAt);
-            Array.Clear(goesOffAt);
-            Array.Clear(waitUntil);
-            return Record();
-        }
+        Array.Fill(holders, None);
+        Array.Fill(planters, None);
+        Array.Clear(clearAt);
+        Array.Clear(goesOffAt);
+        Array.Clear(waitUntil);
+        return Record();
     }
 
     /// <summary>A peer asks to buy its side's destabilizer.</summary>
@@ -87,17 +83,14 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
     /// <returns>The state write owed, or <c>null</c> when the side already has one.</returns>
     public RuleRecord? Request(byte slot, short team)
     {
-        lock (gate)
+        if (team is not (0 or 1) || holders[team] != None)
         {
-            if (team is not (0 or 1) || holders[team] != None)
-            {
-                return null;
-            }
-
-            holders[team] = slot;
-            logger.LogInformation("Slot {Slot} bought team {Team}'s destabilizer", slot, team);
-            return Record();
+            return null;
         }
+
+        holders[team] = slot;
+        logger.LogInformation("Slot {Slot} bought team {Team}'s destabilizer", slot, team);
+        return Record();
     }
 
     /// <summary>The carrier set the destabilizer down: its fuse starts.</summary>
@@ -106,19 +99,16 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
     /// <returns><c>true</c> when the slot carries its side's destabilizer.</returns>
     public bool NoteSetDown(byte slot, long now)
     {
-        lock (gate)
+        var team = Array.IndexOf(holders, slot);
+        if (slot >= RuleObjectiveUtils.HolderNobody || team < 0 || goesOffAt[team] is not null)
         {
-            var team = Array.IndexOf(holders, slot);
-            if (slot >= RuleObjectiveUtils.HolderNobody || team < 0 || goesOffAt[team] is not null)
-            {
-                return false;
-            }
-
-            goesOffAt[team] = now + FuseMilliseconds;
-            planters[team] = slot;
-            logger.LogInformation("Slot {Slot} set team {Team}'s destabilizer down", slot, team);
-            return true;
+            return false;
         }
+
+        goesOffAt[team] = now + FuseMilliseconds;
+        planters[team] = slot;
+        logger.LogInformation("Slot {Slot} set team {Team}'s destabilizer down", slot, team);
+        return true;
     }
 
     /// <summary>
@@ -128,22 +118,19 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
     /// <returns>The planters of the devices that went off.</returns>
     public List<byte> Detonate(long now)
     {
-        lock (gate)
+        var planted = new List<byte>();
+        for (var team = 0; team < goesOffAt.Length; team++)
         {
-            var planted = new List<byte>();
-            for (var team = 0; team < goesOffAt.Length; team++)
+            if (goesOffAt[team] is { } due && now >= due)
             {
-                if (goesOffAt[team] is { } due && now >= due)
-                {
-                    goesOffAt[team] = null;
-                    waitUntil[team] = now + WaitMilliseconds;
-                    planted.Add(planters[team]);
-                    planters[team] = None;
-                }
+                goesOffAt[team] = null;
+                waitUntil[team] = now + WaitMilliseconds;
+                planted.Add(planters[team]);
+                planters[team] = None;
             }
-
-            return planted;
         }
+
+        return planted;
     }
 
     /// <summary>
@@ -158,46 +145,40 @@ public sealed class BaseDestabilizerService(ILogger<BaseDestabilizerService> log
     /// </returns>
     public (RuleRecord? Record, List<byte> Defeated) Advance(IReadOnlyList<RuleParticipant> participants, long now)
     {
-        lock (gate)
+        var changed = false;
+        var defeated = new List<byte>();
+        for (var team = 0; team < holders.Length; team++)
         {
-            var changed = false;
-            var defeated = new List<byte>();
-            for (var team = 0; team < holders.Length; team++)
+            var holder = holders[team];
+            var carrier = participants.FirstOrDefault(participant => participant.Slot == holder);
+            if (holder < RuleObjectiveUtils.HolderNobody && carrier is not { Alive: true })
             {
-                var holder = holders[team];
-                var carrier = participants.FirstOrDefault(participant => participant.Slot == holder);
-                if (holder < RuleObjectiveUtils.HolderNobody && carrier is not { Alive: true })
+                if (carrier is not null)
                 {
-                    if (carrier is not null)
-                    {
-                        defeated.Add(holder);
-                    }
+                    defeated.Add(holder);
+                }
 
-                    var waiting = waitUntil[team] > now;
-                    holders[team] = waiting ? Spent : Lost;
-                    clearAt[team] = waiting ? waitUntil[team] : now + LostMilliseconds;
-                    changed = true;
-                }
-                else if (holder is Lost or Spent && clearAt[team] is { } due && now >= due)
-                {
-                    holders[team] = None;
-                    clearAt[team] = null;
-                    changed = true;
-                }
+                var waiting = waitUntil[team] > now;
+                holders[team] = waiting ? Spent : Lost;
+                clearAt[team] = waiting ? waitUntil[team] : now + LostMilliseconds;
+                changed = true;
             }
-
-            return (changed ? Record() : null, defeated);
+            else if (holder is Lost or Spent && clearAt[team] is { } due && now >= due)
+            {
+                holders[team] = None;
+                clearAt[team] = null;
+                changed = true;
+            }
         }
+
+        return (changed ? Record() : null, defeated);
     }
 
     /// <summary>Both bytes, for a peer that came into the round late.</summary>
     /// <returns>The record.</returns>
     public RuleRecord Restate()
     {
-        lock (gate)
-        {
-            return Record();
-        }
+        return Record();
     }
 
     private RuleRecord Record() =>

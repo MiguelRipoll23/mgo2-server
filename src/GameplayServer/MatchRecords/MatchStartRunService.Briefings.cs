@@ -37,12 +37,9 @@ public sealed partial class MatchStartRunService
     public bool IsOutsideStageBriefing(ushort reportIdentifier)
     {
         var payload = MatchRecordGenerationUtils.OfSyncedTableRequest(reportIdentifier).MatchStartPayload;
-        lock (gate)
-        {
-            return stageBriefingArmed
-                && stageBriefingGeneration is { } briefing
-                && briefing.MatchStartPayload != payload;
-        }
+        return stageBriefingArmed
+            && stageBriefingGeneration is { } briefing
+            && briefing.MatchStartPayload != payload;
     }
 
     /// <summary>
@@ -53,10 +50,7 @@ public sealed partial class MatchStartRunService
     {
         get
         {
-            lock (gate)
-            {
-                return stageBriefingArmed ? stageBriefingGeneration : null;
-            }
+            return stageBriefingArmed ? stageBriefingGeneration : null;
         }
     }
 

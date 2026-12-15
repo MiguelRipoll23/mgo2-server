@@ -50,15 +50,12 @@ public sealed partial class BriefingCountdownService
             return;
         }
 
-        lock (gate)
-        {
-            startedAt = begun;
-            countingFrom = null;
-            length = TimeSpan.FromMinutes(minutes);
-            countdownIdentifier = operationsIdentifier;
-            ended = false;
-            openingPeers.Clear();
-        }
+        startedAt = begun;
+        countingFrom = null;
+        length = TimeSpan.FromMinutes(minutes);
+        countdownIdentifier = operationsIdentifier;
+        ended = false;
+        openingPeers.Clear();
 
         logger.LogDebug(
             "A briefing's {BriefingTime}-minute count is now armed; its peers are sent the countdown, "
@@ -93,15 +90,12 @@ public sealed partial class BriefingCountdownService
             ? stageEnd
             : now;
 
-        lock (gate)
+        if (startedAt is null || length <= TimeSpan.Zero || countingFrom is not null)
         {
-            if (startedAt is null || length <= TimeSpan.Zero || countingFrom is not null)
-            {
-                return;
-            }
-
-            countingFrom = start;
+            return;
         }
+
+        countingFrom = start;
 
         logger.LogDebug(
             start > now
@@ -129,10 +123,7 @@ public sealed partial class BriefingCountdownService
     {
         get
         {
-            lock (gate)
-            {
-                return ended;
-            }
+            return ended;
         }
     }
 
@@ -144,10 +135,7 @@ public sealed partial class BriefingCountdownService
     {
         get
         {
-            lock (gate)
-            {
-                return countingFrom is { } from && from <= GameClockUtils.Now;
-            }
+            return countingFrom is { } from && from <= GameClockUtils.Now;
         }
     }
 
@@ -168,35 +156,32 @@ public sealed partial class BriefingCountdownService
     /// <returns><c>true</c> while a briefing is current and has time left.</returns>
     public bool Remaining(DateTimeOffset now, out TimeSpan remaining)
     {
-        lock (gate)
+        if (startedAt is null || length <= TimeSpan.Zero)
         {
-            if (startedAt is null || length <= TimeSpan.Zero)
-            {
-                remaining = TimeSpan.Zero;
-                return false;
-            }
-
-            // A briefing that has not heard a second player has no end to count
-            // to, so it is held at the room's whole briefing time: the count the
-            // peer is sent does not move until the room has someone to count for
-            // (StartCounting).
-            if (countingFrom is not { } counting)
-            {
-                remaining = length;
-                return true;
-            }
-
-            // A count armed for the end of a stage is still held at the whole
-            // briefing time until that instant, and not above it.
-            if (now < counting)
-            {
-                remaining = length;
-                return true;
-            }
-
-            remaining = (counting + length) - now;
-            return remaining > TimeSpan.Zero;
+            remaining = TimeSpan.Zero;
+            return false;
         }
+
+        // A briefing that has not heard a second player has no end to count
+        // to, so it is held at the room's whole briefing time: the count the
+        // peer is sent does not move until the room has someone to count for
+        // (StartCounting).
+        if (countingFrom is not { } counting)
+        {
+            remaining = length;
+            return true;
+        }
+
+        // A count armed for the end of a stage is still held at the whole
+        // briefing time until that instant, and not above it.
+        if (now < counting)
+        {
+            remaining = length;
+            return true;
+        }
+
+        remaining = (counting + length) - now;
+        return remaining > TimeSpan.Zero;
     }
 
     /// <summary>
@@ -231,22 +216,19 @@ public sealed partial class BriefingCountdownService
     /// <returns><c>true</c> while the room is being timed and has time left.</returns>
     public bool TimeRemaining(DateTimeOffset now, out TimeSpan remaining)
     {
-        lock (gate)
+        if (countingFrom is not { } counting || length <= TimeSpan.Zero)
         {
-            if (countingFrom is not { } counting || length <= TimeSpan.Zero)
-            {
-                remaining = TimeSpan.Zero;
-                return false;
-            }
-
-            if (now < counting)
-            {
-                remaining = length;
-                return true;
-            }
-
-            remaining = (counting + length) - now;
-            return remaining > TimeSpan.Zero;
+            remaining = TimeSpan.Zero;
+            return false;
         }
+
+        if (now < counting)
+        {
+            remaining = length;
+            return true;
+        }
+
+        remaining = (counting + length) - now;
+        return remaining > TimeSpan.Zero;
     }
 }

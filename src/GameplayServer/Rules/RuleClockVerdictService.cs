@@ -23,7 +23,6 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// </remarks>
 public sealed class RuleClockVerdictService
 {
-    private readonly Lock gate = new();
     private int round;
     private RuleVerdict? verdict;
     private bool holds;
@@ -37,12 +36,9 @@ public sealed class RuleClockVerdictService
     /// </param>
     public void Note(int roundNumber, RuleVerdict? clockVerdict, bool holdsOpen = false)
     {
-        lock (gate)
-        {
-            round = roundNumber;
-            verdict = clockVerdict;
-            holds = holdsOpen;
-        }
+        round = roundNumber;
+        verdict = clockVerdict;
+        holds = holdsOpen;
     }
 
     /// <summary>Whether a round's rule keeps it open once its clock has run out.</summary>
@@ -50,10 +46,7 @@ public sealed class RuleClockVerdictService
     /// <returns><c>true</c> while the rule plays on; the rule ends the round itself.</returns>
     public bool Holds(int roundNumber)
     {
-        lock (gate)
-        {
-            return round == roundNumber && holds;
-        }
+        return round == roundNumber && holds;
     }
 
     /// <summary>The verdict a round's time-up carries, when its rule stated one.</summary>
@@ -61,20 +54,14 @@ public sealed class RuleClockVerdictService
     /// <returns>The verdict, or <c>null</c>.</returns>
     public RuleVerdict? For(int roundNumber)
     {
-        lock (gate)
-        {
-            return round == roundNumber ? verdict : null;
-        }
+        return round == roundNumber ? verdict : null;
     }
 
     /// <summary>Forgets the verdict, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            round = 0;
-            verdict = null;
-            holds = false;
-        }
+        round = 0;
+        verdict = null;
+        holds = false;
     }
 }

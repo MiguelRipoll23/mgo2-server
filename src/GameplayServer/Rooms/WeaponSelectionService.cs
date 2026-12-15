@@ -22,9 +22,8 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </para>
 /// <para>
 /// <b>One room, one host.</b> The gameplay server serves a single room, so this
-/// is a singleton like the room's own roster, and the lock is for the peers'
-/// frames being handled side by side rather than for anything shared with
-/// another room.
+/// is a singleton like the room's own roster, read and written on the game
+/// thread like the rest of the room.
 /// </para>
 /// </remarks>
 public sealed class WeaponSelectionService
@@ -33,7 +32,6 @@ public sealed class WeaponSelectionService
 
     private static readonly int FamilyCount = Enum.GetValues<WeaponFamily>().Length;
 
-    private readonly object gate = new();
     private readonly WeaponIdentifier[,] values = new WeaponIdentifier[FamilyCount, SlotCount];
 
     /// <summary>Builds the room's choices, every family unset for every slot.</summary>
@@ -54,10 +52,7 @@ public sealed class WeaponSelectionService
     /// <param name="value">Weapon the player reported.</param>
     public void Note(WeaponFamily family, byte slot, WeaponIdentifier value)
     {
-        lock (gate)
-        {
-            values[(int)family, slot] = value;
-        }
+        values[(int)family, slot] = value;
     }
 
     /// <summary>
@@ -88,10 +83,7 @@ public sealed class WeaponSelectionService
     public RosterRecord RowFor(WeaponFamily family, byte slot, ushort generation = 0)
     {
         WeaponIdentifier value;
-        lock (gate)
-        {
-            value = values[(int)family, slot];
-        }
+        value = values[(int)family, slot];
 
         return new RosterRecord(
             (ushort)(WeaponSelectionBodiesUtils.IdentifierOf(family) | generation),

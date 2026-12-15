@@ -32,10 +32,7 @@ public sealed partial class RoomRosterService
     {
         get
         {
-            lock (gate)
-            {
-                return members.Count;
-            }
+            return members.Count;
         }
     }
 
@@ -47,10 +44,7 @@ public sealed partial class RoomRosterService
     {
         get
         {
-            lock (gate)
-            {
-                return members.Count(member => !member.IsBot);
-            }
+            return members.Count(member => !member.IsBot);
         }
     }
 
@@ -70,10 +64,7 @@ public sealed partial class RoomRosterService
     {
         get
         {
-            lock (gate)
-            {
-                return members.Count == 1 && members.All(member => !member.IsBot);
-            }
+            return members.Count == 1 && members.All(member => !member.IsBot);
         }
     }
 }

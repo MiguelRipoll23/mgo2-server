@@ -36,7 +36,6 @@ public sealed class BotSeatAnnouncementService(
     MatchRecordSequenceService sequences,
     ILogger<BotSeatAnnouncementService> logger)
 {
-    private readonly Lock gate = new();
     private readonly Dictionary<PeerSession, Dictionary<byte, Occupant>> told = [];
 
     /// <summary>Notes the table a peer holds now, without writing anything.</summary>
@@ -44,10 +43,7 @@ public sealed class BotSeatAnnouncementService(
     public void Note(PeerSession session)
     {
         var table = Table();
-        lock (gate)
-        {
-            told[session] = table;
-        }
+        told[session] = table;
     }
 
     /// <summary>
@@ -63,12 +59,9 @@ public sealed class BotSeatAnnouncementService(
     public void NoteEveryPeer()
     {
         var table = Table();
-        lock (gate)
+        foreach (var session in told.Keys.ToList())
         {
-            foreach (var session in told.Keys.ToList())
-            {
-                told[session] = new Dictionary<byte, Occupant>(table);
-            }
+            told[session] = new Dictionary<byte, Occupant>(table);
         }
     }
 
@@ -76,10 +69,7 @@ public sealed class BotSeatAnnouncementService(
     /// <param name="session">Session of the peer.</param>
     public void Forget(PeerSession session)
     {
-        lock (gate)
-        {
-            told.Remove(session);
-        }
+        told.Remove(session);
     }
 
     /// <summary>
@@ -90,11 +80,8 @@ public sealed class BotSeatAnnouncementService(
     {
         var current = Table();
         Dictionary<byte, Occupant>? previous;
-        lock (gate)
-        {
-            told.TryGetValue(context.Session, out previous);
-            told[context.Session] = current;
-        }
+        told.TryGetValue(context.Session, out previous);
+        told[context.Session] = current;
 
         if (previous is null)
         {

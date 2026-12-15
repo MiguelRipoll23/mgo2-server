@@ -29,7 +29,6 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// <param name="logger">Logger of this service.</param>
 public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logger)
 {
-    private readonly Lock gate = new();
     private readonly List<ObjectiveTarget> targets = [];
     private readonly List<RuleRecord> pending = [];
     private readonly List<ObjectiveEvent> events = [];
@@ -40,20 +39,17 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <returns>A copy of the targets' holder bytes and carriers.</returns>
     public IReadOnlyList<ObjectiveTarget> Snapshot()
     {
-        lock (gate)
-        {
-            return
-            [
-                .. targets.Select(target => new ObjectiveTarget
-                {
-                    Index = target.Index,
-                    Carrier = target.Carrier,
-                    StateHolder = target.StateHolder,
-                    LyingAt = target.LyingAt,
-                    ReturnsAt = target.ReturnsAt,
-                }),
-            ];
-        }
+        return
+        [
+            .. targets.Select(target => new ObjectiveTarget
+            {
+                Index = target.Index,
+                Carrier = target.Carrier,
+                StateHolder = target.StateHolder,
+                LyingAt = target.LyingAt,
+                ReturnsAt = target.ReturnsAt,
+            }),
+        ];
     }
 
     /// <summary>Places a round's targets, all free and untouched.</summary>
@@ -61,17 +57,14 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <param name="points">The stage's placements, when the table holds the stage.</param>
     public void Begin(int roundRule, RuleStagePoints? points)
     {
-        lock (gate)
+        rule = roundRule;
+        returnMilliseconds = RuleObjectiveUtils.ReturnMillisecondsOf(roundRule, points);
+        targets.Clear();
+        pending.Clear();
+        events.Clear();
+        for (var index = 0; index < RuleObjectiveUtils.TargetCount(roundRule); index++)
         {
-            rule = roundRule;
-            returnMilliseconds = RuleObjectiveUtils.ReturnMillisecondsOf(roundRule, points);
-            targets.Clear();
-            pending.Clear();
-            events.Clear();
-            for (var index = 0; index < RuleObjectiveUtils.TargetCount(roundRule); index++)
-            {
-                targets.Add(new ObjectiveTarget { Index = index });
-            }
+            targets.Add(new ObjectiveTarget { Index = index });
         }
     }
 
@@ -81,16 +74,13 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <returns><c>true</c> when the target is now the asker's.</returns>
     public bool RequestTake(int index, byte slot)
     {
-        lock (gate)
+        if (Find(index) is not { } target || target.Carrier is not null)
         {
-            if (Find(index) is not { } target || target.Carrier is not null)
-            {
-                return false;
-            }
-
-            Take(target, slot);
-            return true;
+            return false;
         }
+
+        Take(target, slot);
+        return true;
     }
 
     /// <summary>A peer says the target it carried is no longer in its hands.</summary>
@@ -100,12 +90,9 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <param name="now">The time, in milliseconds of <see cref="Environment.TickCount64"/>.</param>
     public void Release(int index, byte slot, RuleStagePoint? position, long now)
     {
-        lock (gate)
+        if (Find(index) is { Carrier: var carrier } target && carrier == slot)
         {
-            if (Find(index) is { Carrier: var carrier } target && carrier == slot)
-            {
-                Drop(target, position, now);
-            }
+            Drop(target, position, now);
         }
     }
 
@@ -120,16 +107,13 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <returns><c>true</c> when the target is now placed.</returns>
     public bool PlaceAsDevice(int index, byte slot, RuleStagePoint? at)
     {
-        lock (gate)
+        if (Find(index) is not { } target || target.IsPlaced)
         {
-            if (Find(index) is not { } target || target.IsPlaced)
-            {
-                return false;
-            }
-
-            Place(target, slot, at);
-            return true;
+            return false;
         }
+
+        Place(target, slot, at);
+        return true;
     }
 
     /// <summary>
@@ -139,13 +123,10 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <param name="index">The target.</param>
     public void SendHome(int index)
     {
-        lock (gate)
+        if (Find(index) is { } target)
         {
-            if (Find(index) is { } target)
-            {
-                target.Carrier = null;
-                SendHome(target);
-            }
+            target.Carrier = null;
+            SendHome(target);
         }
     }
 
@@ -165,34 +146,31 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
         Func<RuleParticipant, RuleStagePoint?> goalOf,
         long now)
     {
-        lock (gate)
+        var bySlot = participants
+            .GroupBy(participant => participant.Slot)
+            .ToDictionary(group => group.Key, group => group.First());
+        foreach (var target in targets)
         {
-            var bySlot = participants
-                .GroupBy(participant => participant.Slot)
-                .ToDictionary(group => group.Key, group => group.First());
-            foreach (var target in targets)
+            if (target.Carrier is { } carrier)
             {
-                if (target.Carrier is { } carrier)
+                if (!bySlot.TryGetValue(carrier, out var holder) || !holder.Alive)
                 {
-                    if (!bySlot.TryGetValue(carrier, out var holder) || !holder.Alive)
-                    {
-                        Drop(target, holder?.Position, now);
-                        continue;
-                    }
-
-                    if (holder is { Team: not null, Position: not null }
-                        && goalOf(holder) is { } goal)
-                    {
-                        Place(target, carrier, goal);
-                    }
-
+                    Drop(target, holder?.Position, now);
                     continue;
                 }
 
-                if (target.ReturnsAt is { } due && now >= due)
+                if (holder is { Team: not null, Position: not null }
+                    && goalOf(holder) is { } goal)
                 {
-                    SendHome(target);
+                    Place(target, carrier, goal);
                 }
+
+                continue;
+            }
+
+            if (target.ReturnsAt is { } due && now >= due)
+            {
+                SendHome(target);
             }
         }
     }
@@ -204,14 +182,11 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <returns>The records and the events.</returns>
     public (IReadOnlyList<RuleRecord> Records, IReadOnlyList<ObjectiveEvent> Events) Drain()
     {
-        lock (gate)
-        {
-            var records = pending.ToList();
-            var happened = events.ToList();
-            pending.Clear();
-            events.Clear();
-            return (records, happened);
-        }
+        var records = pending.ToList();
+        var happened = events.ToList();
+        pending.Clear();
+        events.Clear();
+        return (records, happened);
     }
 
     /// <summary>
@@ -221,24 +196,21 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <returns>The records.</returns>
     public IReadOnlyList<RuleRecord> Restate()
     {
-        lock (gate)
+        var records = new List<RuleRecord>();
+        if (targets.Count > 0)
         {
-            var records = new List<RuleRecord>();
-            if (targets.Count > 0)
-            {
-                records.Add(StateRecord(0, [.. targets.Select(target => target.StateHolder)]));
-            }
-
-            foreach (var target in targets.Where(target => target.Carrier is not null))
-            {
-                records.Add(new RuleRecord(
-                    RuleRecordStream.Target,
-                    target.Index,
-                    RuleRecordBodiesUtils.TargetHolder(target.Carrier!.Value)));
-            }
-
-            return records;
+            records.Add(StateRecord(0, [.. targets.Select(target => target.StateHolder)]));
         }
+
+        foreach (var target in targets.Where(target => target.Carrier is not null))
+        {
+            records.Add(new RuleRecord(
+                RuleRecordStream.Target,
+                target.Index,
+                RuleRecordBodiesUtils.TargetHolder(target.Carrier!.Value)));
+        }
+
+        return records;
     }
 
     private ObjectiveTarget? Find(int index) => targets.FirstOrDefault(target => target.Index == index);

@@ -24,7 +24,7 @@ public sealed class BotPauseService
     private int paused;
 
     /// <summary>Whether every bot in the room is holding its fire.</summary>
-    public bool IsPaused => Volatile.Read(ref paused) != 0;
+    public bool IsPaused => paused != 0;
 
     /// <summary>
     /// Sets whether the bots hold their fire.
@@ -34,6 +34,8 @@ public sealed class BotPauseService
     public bool SetPaused(bool value)
     {
         var next = value ? 1 : 0;
-        return Interlocked.Exchange(ref paused, next) != next;
+        var changed = paused != next;
+        paused = next;
+        return changed;
     }
 }

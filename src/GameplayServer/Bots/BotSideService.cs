@@ -22,36 +22,26 @@ namespace Mgo2Server.GameplayServer.Bots;
 public sealed class BotSideService
 {
     private readonly Dictionary<byte, short?> sides = [];
-    private readonly Lock gate = new();
 
     /// <summary>States the side a bot's slot holds.</summary>
     /// <param name="sessionSlot">Key in the room's 24-entry player table.</param>
     /// <param name="side">Side the bot stands on, or <c>null</c> while none is resolved.</param>
     public void Set(byte sessionSlot, short? side)
     {
-        lock (gate)
-        {
-            sides[sessionSlot] = side;
-        }
+        sides[sessionSlot] = side;
     }
 
     /// <summary>Forgets a slot, because its bot is gone.</summary>
     /// <param name="sessionSlot">Key the bot held.</param>
     public void Remove(byte sessionSlot)
     {
-        lock (gate)
-        {
-            sides.Remove(sessionSlot);
-        }
+        sides.Remove(sessionSlot);
     }
 
     /// <summary>Drops every slot and side, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            sides.Clear();
-        }
+        sides.Clear();
     }
 
     /// <summary>The slots and sides, as the lobby-slot arrays name them.</summary>
@@ -59,15 +49,12 @@ public sealed class BotSideService
     {
         get
         {
-            lock (gate)
-            {
-                return
-                [
-                    .. sides
-                        .OrderBy(entry => entry.Key)
-                        .Select(entry => new LobbyTeamSlot(entry.Key, entry.Value)),
-                ];
-            }
+            return
+            [
+                .. sides
+                    .OrderBy(entry => entry.Key)
+                    .Select(entry => new LobbyTeamSlot(entry.Key, entry.Value)),
+            ];
         }
     }
 }

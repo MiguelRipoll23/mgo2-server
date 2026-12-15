@@ -31,29 +31,26 @@ public sealed partial class MatchScoreService
     {
         ArgumentNullException.ThrowIfNull(slots);
 
-        lock (gate)
+        var totals = new Dictionary<short, (int Kills, int Deaths, bool KillsKnown)>();
+        foreach (var slot in slots.Where(slot => slot.Team is 0 or 1))
         {
-            var totals = new Dictionary<short, (int Kills, int Deaths, bool KillsKnown)>();
-            foreach (var slot in slots.Where(slot => slot.Team is 0 or 1))
-            {
-                var team = slot.Team!.Value;
-                var row = rows.TryGetValue(slot.Slot, out var stored) ? stored : null;
-                var (kills, deaths, known) = totals.TryGetValue(team, out var total) ? total : (0, 0, false);
-                totals[team] = (
-                    kills + (row?.Kills ?? 0),
-                    deaths + (row?.Deaths ?? 0),
-                    known || (row?.KillsKnown ?? false));
-            }
-
-            return
-            [
-                .. totals.OrderBy(entry => entry.Key)
-                    .Select(entry => new TeamScore(
-                        entry.Key,
-                        entry.Value.Kills,
-                        entry.Value.Deaths,
-                        entry.Value.KillsKnown)),
-            ];
+            var team = slot.Team!.Value;
+            var row = rows.TryGetValue(slot.Slot, out var stored) ? stored : null;
+            var (kills, deaths, known) = totals.TryGetValue(team, out var total) ? total : (0, 0, false);
+            totals[team] = (
+                kills + (row?.Kills ?? 0),
+                deaths + (row?.Deaths ?? 0),
+                known || (row?.KillsKnown ?? false));
         }
+
+        return
+        [
+            .. totals.OrderBy(entry => entry.Key)
+                .Select(entry => new TeamScore(
+                    entry.Key,
+                    entry.Value.Kills,
+                    entry.Value.Deaths,
+                    entry.Value.KillsKnown)),
+        ];
     }
 }

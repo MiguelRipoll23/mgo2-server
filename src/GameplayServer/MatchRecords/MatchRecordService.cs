@@ -76,7 +76,6 @@ public sealed partial class MatchRecordService(
     /// <returns><c>true</c> while the peer is still there.</returns>
     private static bool IsAlive(PeerSession session) => MatchRecordPeerUtils.IsAlive(session);
 
-    private readonly Lock gate = new();
     private readonly HashSet<PeerSession> writing = [];
 
     /// <summary>
@@ -87,12 +86,9 @@ public sealed partial class MatchRecordService(
     /// <param name="context">Context of the message the join was answered through.</param>
     public void Start(PeerContext context)
     {
-        lock (gate)
+        if (!writing.Add(context.Session))
         {
-            if (!writing.Add(context.Session))
-            {
-                return;
-            }
+            return;
         }
 
         logger.LogInformation(
@@ -246,11 +242,8 @@ public sealed partial class MatchRecordService(
         }
         finally
         {
-            lock (gate)
-            {
-                writing.Remove(session);
-                briefingWriters.Remove(session);
-            }
+            writing.Remove(session);
+            briefingWriters.Remove(session);
 
             logger.LogDebug(
                 "UDP {LocalPort}: match-record worker finished for {RemoteAddress}",

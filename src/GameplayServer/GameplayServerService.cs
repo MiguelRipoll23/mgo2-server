@@ -75,7 +75,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
     /// instance that is on its way out would be a joiner waiting on a host that
     /// is going to leave.
     /// </summary>
-    private volatile bool draining;
+    private bool draining;
 
     /// <summary>Creates the gameplay server of one port.</summary>
     /// <param name="serviceProvider">Container the handlers are resolved from.</param>

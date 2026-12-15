@@ -9,14 +9,11 @@ public sealed partial class BriefingCountdownService
     /// <summary>Drops the countdown's clock and its closing zero, because the room has emptied.</summary>
     public void Reset()
     {
-        lock (gate)
-        {
-            countdownIdentifier = MatchRecordGenerationUtils.First.Operations;
-            startedAt = null;
-            countingFrom = null;
-            length = TimeSpan.Zero;
-            ended = false;
-            openingPeers.Clear();
-        }
+        countdownIdentifier = MatchRecordGenerationUtils.First.Operations;
+        startedAt = null;
+        countingFrom = null;
+        length = TimeSpan.Zero;
+        ended = false;
+        openingPeers.Clear();
     }
 }
