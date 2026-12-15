@@ -39,6 +39,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="scoreboard">Publisher of the scoreboard a kill changes.</param>
 /// <param name="results">The round's result, whose ticket check a bot's kill can reach.</param>
 /// <param name="matchStart">The round's opener, which closes a round a side's tickets end.</param>
+/// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class BotActorPublishService(
     BotPopulationService bots,
@@ -57,6 +58,7 @@ public sealed partial class BotActorPublishService(
     Rooms.BotSeatAnnouncementService seats,
     MatchRecordSequenceService sequences,
     Rules.RuleEngineService rules,
+    GameTickService ticks,
     ILogger<BotActorPublishService> logger)
 {
     /// <summary>Milliseconds between bot actor frames on the match beat.</summary>
@@ -119,7 +121,7 @@ public sealed partial class BotActorPublishService(
                     // The waits are bounded, so a round without a run yet is not the
                     // end of the writer: the room's next one is still ahead of it and
                     // its bots belong in that one.
-                    await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                    await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
                     continue;
                 }
 
@@ -159,7 +161,7 @@ public sealed partial class BotActorPublishService(
                 await seats.AnnounceAsync(context);
                 await AnnounceRoundStateAsync(context);
 
-                using var period = new PeriodicTimer(TimeSpan.FromMilliseconds(TickMilliseconds));
+                using var period = ticks.CreateTimer(TickMilliseconds);
                 var faultLogged = false;
                 var closed = false;
 

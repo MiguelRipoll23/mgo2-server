@@ -46,11 +46,13 @@ public sealed record DedicatedRestartOutcome(bool Applied, string Detail, IReadO
 /// <param name="settings">The gameplay servers domain's settings service.</param>
 /// <param name="roster">This room's roster, which says who is still playing.</param>
 /// <param name="botOptions">The bot options, which the web's bot settings are written onto.</param>
+/// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class DedicatedSettingsService(
     GameplayServerSettingsService settings,
     RoomRosterService roster,
     IOptions<BotOptions> botOptions,
+    GameTickService ticks,
     ILogger<DedicatedSettingsService> logger)
 {
     /// <summary>How often the roster is checked while a restart waits for the room to empty.</summary>
@@ -206,12 +208,12 @@ public sealed class DedicatedSettingsService(
     /// <param name="stopServer">Callback that stops the server.</param>
     private async Task RestartWhenEmptyAsync(Action stopServer)
     {
-        using var timer = new PeriodicTimer(EmptyRoomCheckInterval);
+        using var timer = ticks.CreateTimer(EmptyRoomCheckInterval);
         do
         {
             if (PlayerCharacterIdentifiers().Count == 0)
             {
-                await Task.Delay(EmptyRoomGrace);
+                await ticks.DelayAsync(EmptyRoomGrace);
                 if (PlayerCharacterIdentifiers().Count == 0)
                 {
                     logger.LogInformation("The room is empty; restarting to apply the settings changed from the web");

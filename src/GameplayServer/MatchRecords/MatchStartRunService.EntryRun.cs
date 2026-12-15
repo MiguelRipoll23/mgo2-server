@@ -82,7 +82,7 @@ public sealed partial class MatchStartRunService
             // from being written again underneath the screens.
             if (roundState.IsStageEnding || stageBriefingPending)
             {
-                await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
                 continue;
             }
 
@@ -102,7 +102,7 @@ public sealed partial class MatchStartRunService
             // has nothing to write one from.
             if (BriefingGeneration is not { } generation)
             {
-                await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
                 continue;
             }
 
@@ -129,7 +129,7 @@ public sealed partial class MatchStartRunService
                         context.Remote);
                 }
 
-                await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
                 continue;
             }
 
@@ -165,7 +165,7 @@ public sealed partial class MatchStartRunService
             {
                 // The room is not published yet, so there is no round for the
                 // briefing to precede and no time to hold its clock at.
-                await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
                 continue;
             }
 
@@ -178,7 +178,7 @@ public sealed partial class MatchStartRunService
             // 15:48 (`docs/analysis/join-stall-after-mode2.md` §73).
             while (EntryRunDwellRemaining(session) is { } owed)
             {
-                await Task.Delay(owed);
+                await ticks.DelayAsync(owed);
                 if (roundState.IsOpen)
                 {
                     // The briefing ended inside the dwell, so the round's own run
@@ -231,7 +231,7 @@ public sealed partial class MatchStartRunService
                 // because it is the client's and not the report's.
                 if (!countdown.HasEnded)
                 {
-                    await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                    await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
                     continue;
                 }
 
@@ -241,7 +241,7 @@ public sealed partial class MatchStartRunService
                 // gap. Opening in the zero's own tick sent the live client from
                 // that fade straight into the map and crashed it in its camera
                 // code (`cam_transparent.cc`).
-                await Task.Delay(MatchRecordTimingUtils.RoundOpenDwellMilliseconds);
+                await ticks.DelayAsync(MatchRecordTimingUtils.RoundOpenDwellMilliseconds);
                 if (!MatchRecordPeerUtils.IsAlive(session) || roundState.IsOpen)
                 {
                     return;

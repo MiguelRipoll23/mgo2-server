@@ -30,8 +30,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// once, so the beat moves to the next round's set on its next frame.
 /// </para>
 /// </remarks>
+/// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
-public sealed partial class MatchRoundStateService(ILogger<MatchRoundStateService> logger)
+public sealed partial class MatchRoundStateService(GameTickService ticks, ILogger<MatchRoundStateService> logger)
 {
     /// <summary>
     /// How long a peer's beat waits for the round to open before it starts

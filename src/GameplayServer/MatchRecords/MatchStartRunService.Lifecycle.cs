@@ -238,7 +238,7 @@ public sealed partial class MatchStartRunService
     {
         try
         {
-            await Task.Delay(MatchScreenTimingsUtils.StageEndMilliseconds);
+            await ticks.DelayAsync(MatchScreenTimingsUtils.StageEndMilliseconds);
             if (!roundState.EndStageEnd(version))
             {
                 return;
@@ -363,7 +363,7 @@ public sealed partial class MatchStartRunService
                 if (remainingUnits > 0 || results.HoldsPastTimeUp)
                 {
                     var remainingMilliseconds = remainingUnits * MatchRecordBodiesUtils.ClockUnitMilliseconds;
-                    await Task.Delay(Math.Clamp(remainingMilliseconds, 250, 1_000));
+                    await ticks.DelayAsync(Math.Clamp(remainingMilliseconds, 250, 1_000));
                     continue;
                 }
 

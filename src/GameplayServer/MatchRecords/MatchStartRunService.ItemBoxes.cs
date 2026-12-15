@@ -223,8 +223,7 @@ public sealed partial class MatchStartRunService
 
         try
         {
-            using var period = new PeriodicTimer(
-                TimeSpan.FromMilliseconds(ItemBoxFramesUtils.BriefingContinuationPeriodMilliseconds));
+            using var period = ticks.CreateTimer(ItemBoxFramesUtils.BriefingContinuationPeriodMilliseconds);
 
             for (var group = 0; group < ItemBoxFramesUtils.BriefingContinuationGroups; group++)
             {

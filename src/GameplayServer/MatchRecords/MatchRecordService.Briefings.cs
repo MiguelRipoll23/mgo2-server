@@ -84,7 +84,7 @@ public sealed partial class MatchRecordService
         {
             while (IsAlive(session))
             {
-                await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+                await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
 
                 if (!IsAlive(session))
                 {

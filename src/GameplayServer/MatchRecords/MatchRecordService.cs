@@ -44,6 +44,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// The room's round opener, whose stage-end briefings restart the per-peer
 /// writers.
 /// </param>
+/// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchRecordService(
     MatchRoundStateService roundState,
@@ -56,6 +57,7 @@ public sealed partial class MatchRecordService(
     RoomRosterService roster,
     PlayerVitalsService playerVitals,
     Bots.BotSideService botSides,
+    GameTickService ticks,
     ILogger<MatchRecordService> logger)
 {
     /// <summary>

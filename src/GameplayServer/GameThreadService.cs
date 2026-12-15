@@ -21,16 +21,19 @@ namespace Mgo2Server.GameplayServer;
 /// guarding is a sequence that spans an await, and that is what the room's few
 /// <see cref="SemaphoreSlim"/> gates are for. Code that touches room state must
 /// therefore never leave the game thread: no <c>Task.Run</c>, no
-/// <c>ConfigureAwait(false)</c>, no <see cref="System.Threading.Timer"/> callback;
-/// a periodic job is a <see cref="PeriodicTimer"/> awaited here.
+/// <c>ConfigureAwait(false)</c>, no <see cref="System.Threading.Timer"/> callback.
+/// A wait is counted on the room's tick (<see cref="GameTickService.DelayAsync(int, CancellationToken)"/>,
+/// <see cref="GameTickService.CreateTimer(double)"/>), so it resumes at a tick and its
+/// writes leave with that tick's flush.
 /// </para>
 /// <para>
 /// The datagrams keep their own order on top of that: the gameplay loop handles one
 /// at a time and waits for it, as before (<see cref="GameplayLoopService"/>).
 /// </para>
 /// </remarks>
+/// <param name="ticks">The room's tick clock, which the thread runs.</param>
 /// <param name="logger">Logger of the host.</param>
-public sealed class GameThreadService(ILogger logger)
+public sealed class GameThreadService(GameTickService ticks, ILogger logger)
 {
     /// <summary>
     /// Runs a call on a new game thread and serves that thread until the call's task
@@ -52,9 +55,11 @@ public sealed class GameThreadService(ILogger logger)
 
     private void Serve(Func<Task> entry, TaskCompletionSource completion)
     {
-        var context = new GameThreadSynchronizationContext(logger);
+        var context = new GameThreadSynchronizationContext(ticks, logger);
         SynchronizationContext.SetSynchronizationContext(context);
-        logger.LogInformation("The room runs on one game thread");
+        logger.LogInformation(
+            "The room runs on one game thread at {TicksPerSecond} ticks a second",
+            GameTickService.TicksPerSecond);
 
         Task running;
         try

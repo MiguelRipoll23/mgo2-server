@@ -132,7 +132,7 @@ public sealed partial class MatchStartRunService
             && ArrayEchoesHeard(remote) <= echoesBefore
             && waited < ArrayEchoWaitMilliseconds)
         {
-            await Task.Delay(MatchRoundStateService.BriefingRunPollMilliseconds);
+            await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
             waited += MatchRoundStateService.BriefingRunPollMilliseconds;
         }
 

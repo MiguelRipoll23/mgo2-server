@@ -327,7 +327,7 @@ public sealed partial class MatchStartRunService
         try
         {
             // The room's tick: the captures repeat the run 2.1 to 2.4 s after it.
-            await Task.Delay(MatchRoundStateService.BriefingTickMilliseconds);
+            await ticks.DelayAsync(MatchRoundStateService.BriefingTickMilliseconds);
 
             if (!MatchRecordPeerUtils.IsAlive(context.Session))
             {

@@ -88,7 +88,7 @@ public sealed partial class MatchResultService
 
         try
         {
-            await Task.Delay(MatchScreenTimingsUtils.StageResultMilliseconds);
+            await ticks.DelayAsync(MatchScreenTimingsUtils.StageResultMilliseconds);
 
             if (!MatchRecordPeerUtils.IsAlive(context.Session)
                 || !roundState.IsStageEnding

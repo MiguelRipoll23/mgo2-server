@@ -92,12 +92,12 @@ public sealed partial class MatchRecordService
         var round = roundState.RoundNumber;
         var generation = BeatGenerationFor(context);
 
-        // The period is held by a timer and not by a delay behind the send: a
-        // `Task.Delay(33)` costs the send as well, and the measured beat came out
-        // at 28 frames a second against the recording's 30.3. The timer ticks on
-        // its own clock, so a slow frame does not push the next one out.
-        using var period = new PeriodicTimer(
-            TimeSpan.FromMilliseconds(MatchRecordFramesUtils.FramePeriodMilliseconds));
+        // The period is held by a tick timer and not by a delay behind the send: a
+        // delay of 33 ms costs the send as well, and the measured beat came out at 28
+        // frames a second against the recording's 30.3. The timer is held against the
+        // tick clock it started on, so a slow frame does not push the next one out,
+        // and it lands on every second tick of the room (GameTickTimer).
+        using var period = ticks.CreateTimer(MatchRecordFramesUtils.FramePeriodMilliseconds);
 
         while (IsAlive(session))
         {

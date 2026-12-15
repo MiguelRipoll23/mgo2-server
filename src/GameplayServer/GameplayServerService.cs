@@ -124,6 +124,9 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         rosterAnswers = serviceProvider.GetRequiredService<Rooms.RosterAnswerService>();
         hostIdentity = serviceProvider.GetRequiredService<HostIdentityService>();
         registry = serviceProvider.GetRequiredService<PeerCommandRegistry>();
+
+        // Every tick ends by writing what it queued for each peer (Outbox).
+        serviceProvider.GetRequiredService<GameTickService>().OnTickEnd(FlushOutboxes);
     }
 
     private string LogPrefix => $"udp:{port}";
