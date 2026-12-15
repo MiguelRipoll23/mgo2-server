@@ -26,17 +26,31 @@ public sealed partial class BotPopulationService
     private bool AreSeatsSettledEmpty(int matchIdentifier) =>
         Bots.Count == 0 && storedSeatsSignature == SeatsSignature(matchIdentifier, []);
 
+    /// <summary>The seats owed to the database, newest only, while a write is running.</summary>
+    private (int Match, List<GameBotSeat> Seats, string Signature)? seatsOwed;
+
+    /// <summary>The signature of the write running, or null when none is.</summary>
+    private string? seatsWriting;
+
     /// <summary>
-    /// Writes the room's bot seats when they differ from what was last written.
+    /// Writes the room's bot seats behind the room, when they differ from what was last
+    /// written.
     /// </summary>
     /// <remarks>
-    /// A failed write is logged and retried on the next pass rather than raised:
-    /// the stored seats are for readers of the room, and a database that is slow
-    /// must not hold the pass that keeps the bots playing.
+    /// <para>
+    /// <b>Written behind, never waited for.</b> The stored seats are for readers outside
+    /// the game — the lobby's room details, the web — and nothing the host writes to a
+    /// peer depends on them, so a pass or a join that changes the seats goes on at once
+    /// and the write follows. One write runs at a time; seats that change while it runs
+    /// are written after it, newest only, so the rows end on the room's last seats.
+    /// </para>
+    /// <para>
+    /// A failed write is logged and left for the next pass, which still finds the seats
+    /// different from what was stored and owes them again.
+    /// </para>
     /// </remarks>
     /// <param name="matchIdentifier">Room the bots are seated in.</param>
-    /// <param name="cancellationToken">Token that cancels the write.</param>
-    private async Task StoreSeatsAsync(int matchIdentifier, CancellationToken cancellationToken)
+    private void StoreSeats(int matchIdentifier)
     {
         if (matchIdentifier == 0)
         {
@@ -55,28 +69,43 @@ public sealed partial class BotPopulationService
             .Where(seat => seat.CharacterIdentifier > 0)
             .ToList();
         var signature = SeatsSignature(matchIdentifier, seats);
-        if (signature == storedSeatsSignature)
+        if (signature == (seatsOwed?.Signature ?? seatsWriting ?? storedSeatsSignature))
         {
             return;
         }
 
-        try
+        seatsOwed = (matchIdentifier, seats, signature);
+        if (seatsWriting is null)
         {
-            await gameService.ReplaceBotSeatsAsync(matchIdentifier, seats, cancellationToken);
-            storedSeatsSignature = signature;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogWarning(
-                exception,
-                "The bot seats of room {GameIdentifier} could not be stored; the next pass retries",
-                matchIdentifier);
+            _ = WriteSeatsAsync();
         }
     }
 
-    /// <summary>Names a room's seats as one string, so two seat lists compare by value.</summary>
-    /// <param name="matchIdentifier">Room the seats belong to.</param>
-    /// <param name="seats">Seats, in slot order.</param>
+    private async Task WriteSeatsAsync()
+    {
+        while (seatsOwed is { } owed)
+        {
+            seatsOwed = null;
+            seatsWriting = owed.Signature;
+            try
+            {
+                await gameService.ReplaceBotSeatsAsync(owed.Match, owed.Seats, CancellationToken.None);
+                storedSeatsSignature = owed.Signature;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "The bot seats of room {GameIdentifier} could not be stored; the next pass retries",
+                    owed.Match);
+            }
+            finally
+            {
+                seatsWriting = null;
+            }
+        }
+    }
+
     private static string SeatsSignature(int matchIdentifier, IEnumerable<GameBotSeat> seats) =>
         $"{matchIdentifier}:" +
         string.Join(',', seats.Select(seat => $"{seat.CharacterIdentifier}={seat.Team}"));

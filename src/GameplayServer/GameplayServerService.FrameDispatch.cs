@@ -45,7 +45,7 @@ public sealed partial class GameplayServerService
     private async Task HandleDatagramAsync(byte[] wire, IPEndPoint remote)
     {
         // Formatted once per datagram and handed down, rather than once per stage.
-        var remoteAddress = $"{remote.Address}:{remote.Port}";
+        var remoteAddress = GameplayLoopService.LaneKey(remote);
 
         try
         {

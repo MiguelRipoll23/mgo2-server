@@ -68,7 +68,8 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// and the two are told apart by their length (<see cref="MatchScoreboardFramesUtils"/>).
 /// </param>
 /// <param name="persistence">Writer of the player's row and side to the games domain.</param>
-/// <param name="clans">Reader of the clan id a roster entry names.</param>
+/// <param name="profiles">The character profiles, read when each peer's handshake arrived.</param>
+/// <param name="roomSides">The room's sides, kept in memory.</param>
 /// <param name="bots">The room's bots, which give up a seat before a player is answered.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed partial class RoomRecordHandler(
@@ -83,7 +84,8 @@ public sealed partial class RoomRecordHandler(
     TeamArrayService teamArrays,
     MatchScoreService score,
     MatchPersistenceService persistence,
-    RosterClanLookupService clans,
+    CharacterProfileCacheService profiles,
+    RoomSideCacheService roomSides,
     BotPopulationService bots,
     ILogger<RoomRecordHandler> logger) : IPeerCommandHandler
 {
@@ -196,6 +198,12 @@ public sealed partial class RoomRecordHandler(
         // seat this player is about to take is counted by the fill itself
         // (<see cref="BotPopulationService.MakeRoomForPlayerAsync"/>), so the bots
         // leave it one.
+        //
+        // The bots are balanced against the sides the lobby gave the room, this
+        // joiner's own among them. Its row was asked for when its handshake arrived,
+        // so this normally waits for nothing; when it does, it holds only this peer's
+        // lane (RoomSideCacheService.ReadIncludingAsync).
+        await roomSides.ReadIncludingAsync((int)context.Session.PeerIdentifier);
         if (await bots.MakeRoomForPlayerAsync(context.Remote.ToString(), CancellationToken.None))
         {
             logger.LogDebug(
@@ -207,8 +215,9 @@ public sealed partial class RoomRecordHandler(
 
         // The row's clan emblem is fetched by clan id and a profile record carries the
         // clan's name only, so the id is read here: an entry left at zero names no clan
-        // to fetch and the row draws no emblem at all.
-        var clanIdentifier = await clans.FindAsync(context.Session.PeerIdentifier);
+        // to fetch and the row draws no emblem at all. The profile was read when the
+        // handshake arrived (CharacterProfileCacheService).
+        var clanIdentifier = (await profiles.GetAsync((int)context.Session.PeerIdentifier)).ClanIdentifier;
         var member = roster.Register(
             context.Remote,
             profile,
@@ -226,8 +235,9 @@ public sealed partial class RoomRecordHandler(
 
         // The lobby writes a join it handled; this covers the peer that reached
         // the gameplay channel directly. The write is not awaited, so the roster
-        // answer is not held behind the database.
-        _ = persistence.EnsurePlayerAsync(member.CharacterId, CancellationToken.None);
+        // answer is not held behind the database; the side it may give the player is
+        // read into the room's copy as soon as it lands.
+        _ = EnsurePlayerAsync(member.CharacterId);
 
         if (context.Session.PeerAddressData.Length != PlayerProfileRecordUtility.AddressDataLength)
         {
@@ -370,5 +380,16 @@ public sealed partial class RoomRecordHandler(
             member.JoinAnnounced = true;
             await announcements.AnnounceAsync(context, member, includeEndpointPairs);
         }
+    }
+
+    /// <summary>
+    /// Writes a joiner's row behind the join, then reads the room's sides again so the
+    /// side the write gave it is the one the room announces.
+    /// </summary>
+    /// <param name="characterIdentifier">The joiner's character.</param>
+    private async Task EnsurePlayerAsync(int characterIdentifier)
+    {
+        await persistence.EnsurePlayerAsync(characterIdentifier, CancellationToken.None);
+        roomSides.Refresh();
     }
 }

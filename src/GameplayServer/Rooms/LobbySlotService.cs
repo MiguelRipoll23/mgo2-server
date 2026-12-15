@@ -1,6 +1,5 @@
 using Mgo2Server.GameplayServer.Bots;
 using Mgo2Server.GameplayServer.Match;
-using Mgo2Server.Shared.Domain.Games;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Rooms;
@@ -30,22 +29,20 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </remarks>
 /// <param name="roster">The room's roster, which holds every player's slot.</param>
 /// <param name="match">This host's own room, whose rows name the sides.</param>
-/// <param name="gameService">The games domain's service, which owns those rows.</param>
+/// <param name="roomSides">The room's sides and event lineup, kept in memory.</param>
 /// <param name="bots">The bots' sides.</param>
 /// <param name="matchSettings">The room's rotation, which names the round's rule.</param>
 /// <param name="roundState">The round being played, whose rule it is.</param>
 /// <param name="sneaking">Sneaking's rule, which seats the Snake on the third side.</param>
-/// <param name="eventRooms">The sides of the event match the room hosts, which outrank its rows.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbySlotService(
     RoomRosterService roster,
     MatchService match,
-    GameService gameService,
+    RoomSideCacheService roomSides,
     BotSideService bots,
     Match.MatchSettingsService matchSettings,
     MatchRecords.MatchRoundStateService roundState,
     Rules.SneakingRuleService sneaking,
-    EventRoomService eventRooms,
     ILogger<LobbySlotService> logger)
 {
     /// <summary>
@@ -67,12 +64,15 @@ public sealed class LobbySlotService(
             return [];
         }
 
-        var teams = await gameService.GetPlayerTeamsAsync(matchIdentifier, cancellationToken);
+        // The rows are read in the background (RoomSideCacheService): this waits only
+        // for the room's very first read.
+        var known = await roomSides.ReadAsync(cancellationToken);
+        var teams = known.Teams;
 
         // An event room's sides are its pairing's, whatever the rows hold: the
         // lobby balances a joiner and the client's own team change lands there too,
         // and neither is the side the event host seats it on (EventRoomService).
-        var lineup = await eventRooms.FindAsync(matchIdentifier, cancellationToken);
+        var lineup = known.Lineup;
         var slots = new List<LobbyTeamSlot>(members.Count);
         var unknown = 0;
 

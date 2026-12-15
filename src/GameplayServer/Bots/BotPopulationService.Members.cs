@@ -101,7 +101,7 @@ public sealed partial class BotPopulationService
             // nothing, so the second copy cannot trim a bot it has just admitted.
             var incoming = members.Any(
                 member => !member.IsBot && member.RemoteAddress == remoteAddress) ? 0 : 1;
-            var lineup = await eventRooms.FindAsync(match.MatchIdentifier, cancellationToken);
+            var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
             var target = TargetFor(mode, members, incoming);
             Trim(target, mode, humans, waitingForPlayer: false);
             if (incoming > 0)
@@ -113,7 +113,7 @@ public sealed partial class BotPopulationService
             var matchIdentifier = match.MatchIdentifier;
             if (policy != BotTeamPolicy.None && matchIdentifier != 0 && Bots.Count < target)
             {
-                var teams = await gameService.GetPlayerTeamsAsync(matchIdentifier, cancellationToken);
+                var teams = (await roomSides.ReadAsync(cancellationToken)).Teams;
                 var humanSides = members
                     .Where(member => !member.IsBot)
                     .Select(member => teams.TryGetValue(member.CharacterId, out var side) ? side : (short?)null)
@@ -250,10 +250,15 @@ public sealed partial class BotPopulationService
                 return;
             }
 
+            // The bots' characters are made when the host starts (WarmCharacters), so a
+            // seat is normally filled from memory; a name the start could not make is
+            // made here.
             int characterIdentifier;
             try
             {
-                characterIdentifier = await characters.EnsureAsync(identity, cancellationToken);
+                characterIdentifier = characters.TryGet(identity, out var known)
+                    ? known
+                    : await characters.EnsureAsync(identity, cancellationToken);
             }
             catch (OperationCanceledException)
             {

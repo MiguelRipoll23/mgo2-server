@@ -30,7 +30,7 @@ public sealed partial class GameplayServerService
     /// <param name="session">Session the reaper has dropped.</param>
     private void DropReapedPeer(PeerSession session)
     {
-        // The drop runs on the gameplay loop, after anything already queued. A
+        // The drop runs on the peer's lane, after anything already queued. A
         // datagram queued before the reap can have taken the session back up
         // (EndpointRecovery); the peer is still here then, and keeps its state.
         if (ReferenceEquals(sessions.Get(session.RemoteAddress), session))

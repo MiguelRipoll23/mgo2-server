@@ -5,27 +5,36 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer;
 
 /// <summary>
-/// The one ordered loop the gameplay server's room work runs on.
+/// The gameplay server's inbound dispatcher: it takes the datagrams the receive loop
+/// read and hands each to its peer's own ordered lane.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Reading the socket and handling what it read are two jobs.</b> The receive
-/// loop only takes datagrams off the socket and queues them here; this loop handles
-/// them one at a time, in arrival order, exactly as the receive loop did when it
-/// awaited each one itself. A handler that waits (a join's database reads) no
-/// longer leaves the socket unread while it does.
+/// loop only takes datagrams off the socket and queues them here, so a handler that
+/// waits never leaves the socket unread.
 /// </para>
 /// <para>
-/// <b>Work that changes the room from elsewhere is queued here too.</b> The session
-/// reaper runs on a timer, and it used to drop a peer's room state on that timer's
-/// thread while a datagram from the same peer could be halfway through dispatch.
-/// Queued here, it runs between two datagrams and never during one, and anything
-/// received after the reap is handled after it — the order it had before.
+/// <b>Order is kept per peer, never across the room.</b> The protocol orders a
+/// peer's own records (its frame counter, its streams) and nothing between two
+/// peers. Each remote endpoint therefore has a lane that handles its datagrams one
+/// at a time, in arrival order, and the lanes run side by side on the game thread.
+/// A handler that has to wait for something only its own peer needs — that peer's
+/// first profile read, a bot it is making room for — holds that peer's lane and no
+/// other: the rest of the room's movement, vitals and acknowledgements keep flowing.
+/// A handler that does not wait runs at once, so a room whose handlers are all
+/// in memory is handled in exactly the arrival order it was before.
 /// </para>
 /// <para>
-/// The queue is bounded and the receive side waits when it is full, which leaves
-/// datagrams in the socket's own buffer: the back-pressure the socket applied when
-/// the receive loop handled each datagram itself.
+/// <b>Work that changes a peer's state from elsewhere joins that peer's lane.</b>
+/// The session reaper's drop runs on the lane of the endpoint the session is filed
+/// under, between two of that peer's datagrams and never during one.
+/// </para>
+/// <para>
+/// The intake is bounded, and so is what the lanes hold between them. When the
+/// lanes hold <see cref="Capacity"/> datagrams the dispatcher stops reading the
+/// intake, the intake fills, and the receive side waits, which leaves datagrams in
+/// the socket's own buffer: the same back-pressure a single queue applied.
 /// </para>
 /// </remarks>
 /// <param name="handleDatagram">Handler a queued datagram is given to.</param>
@@ -36,32 +45,43 @@ public sealed class GameplayLoopService(
     ILogger logger,
     string logPrefix)
 {
-    /// <summary>How many items the loop holds before the receive side waits.</summary>
+    /// <summary>How many items the lanes hold between them before the dispatcher waits.</summary>
     public const int Capacity = 4096;
 
-    private readonly Channel<GameplayWorkItem> work = Channel.CreateBounded<GameplayWorkItem>(
+    private readonly Channel<GameplayWorkItem> intake = Channel.CreateBounded<GameplayWorkItem>(
         new BoundedChannelOptions(Capacity)
         {
             SingleReader = true,
             FullMode = BoundedChannelFullMode.Wait,
         });
 
-    /// <summary>Queues a datagram, waiting while the loop is full.</summary>
+    private readonly Dictionary<string, Queue<GameplayWorkItem>> lanes = [];
+    private int pending;
+    private TaskCompletionSource? spaceFreed;
+    private TaskCompletionSource? lanesIdle;
+
+    /// <summary>The key of the lane a remote endpoint's datagrams run on.</summary>
+    /// <param name="remote">Endpoint a datagram arrived from.</param>
+    /// <returns>The endpoint as "address:port", the form a session is filed under.</returns>
+    public static string LaneKey(IPEndPoint remote) => $"{remote.Address}:{remote.Port}";
+
+    /// <summary>Queues a datagram, waiting while the intake is full.</summary>
     /// <param name="datagram">Datagram as it arrived; the loop owns it from here.</param>
     /// <param name="remote">Endpoint it arrived from.</param>
     /// <param name="cancellationToken">Token that stops the wait.</param>
     public ValueTask PostDatagramAsync(byte[] datagram, IPEndPoint remote, CancellationToken cancellationToken) =>
-        work.Writer.WriteAsync(new GameplayWorkItem(datagram, remote, null), cancellationToken);
+        intake.Writer.WriteAsync(new GameplayWorkItem(LaneKey(remote), datagram, remote, null), cancellationToken);
 
     /// <summary>
-    /// Queues work that changes the room, to run between two datagrams. It never
-    /// blocks the caller, which may be a timer's thread.
+    /// Queues work on a peer's lane, to run between two of its datagrams. It never
+    /// blocks the caller.
     /// </summary>
-    /// <param name="action">Work to run on the loop.</param>
-    public void Post(Action action)
+    /// <param name="laneKey">The peer's endpoint as "address:port".</param>
+    /// <param name="action">Work to run on the lane.</param>
+    public void Post(string laneKey, Action action)
     {
-        var item = new GameplayWorkItem(null, null, action);
-        if (work.Writer.TryWrite(item))
+        var item = new GameplayWorkItem(laneKey, null, null, action);
+        if (intake.Writer.TryWrite(item))
         {
             return;
         }
@@ -69,13 +89,49 @@ public sealed class GameplayLoopService(
         _ = PostLaterAsync(item);
     }
 
-    /// <summary>Stops taking work; the loop ends once what is queued has run.</summary>
-    public void Complete() => work.Writer.TryComplete();
+    /// <summary>Stops taking work; the loop ends once every lane has run what it holds.</summary>
+    public void Complete() => intake.Writer.TryComplete();
 
-    /// <summary>Runs queued work in order until <see cref="Complete"/> is called.</summary>
+    /// <summary>Hands queued work to the lanes until <see cref="Complete"/> is called.</summary>
     public async Task RunAsync()
     {
-        await foreach (var item in work.Reader.ReadAllAsync())
+        await foreach (var item in intake.Reader.ReadAllAsync())
+        {
+            if (pending >= Capacity)
+            {
+                spaceFreed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                await spaceFreed.Task;
+            }
+
+            Enqueue(item);
+        }
+
+        if (pending > 0)
+        {
+            lanesIdle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await lanesIdle.Task;
+        }
+    }
+
+    private void Enqueue(GameplayWorkItem item)
+    {
+        pending++;
+        if (lanes.TryGetValue(item.Lane, out var lane))
+        {
+            // The lane is running; it reaches this item after the ones before it.
+            lane.Enqueue(item);
+            return;
+        }
+
+        lane = new Queue<GameplayWorkItem>();
+        lane.Enqueue(item);
+        lanes[item.Lane] = lane;
+        _ = RunLaneAsync(item.Lane, lane);
+    }
+
+    private async Task RunLaneAsync(string key, Queue<GameplayWorkItem> lane)
+    {
+        while (lane.TryDequeue(out var item))
         {
             try
             {
@@ -90,8 +146,30 @@ public sealed class GameplayLoopService(
             }
             catch (Exception exception)
             {
-                logger.LogWarning(exception, "[{LogPrefix}] Gameplay loop work failed", logPrefix);
+                logger.LogWarning(exception, "[{LogPrefix}] Gameplay lane {Lane} work failed", logPrefix, key);
             }
+            finally
+            {
+                Finished();
+            }
+        }
+
+        lanes.Remove(key);
+    }
+
+    private void Finished()
+    {
+        pending--;
+        if (pending < Capacity && spaceFreed is { } space)
+        {
+            spaceFreed = null;
+            space.TrySetResult();
+        }
+
+        if (pending == 0 && lanesIdle is { } idle)
+        {
+            lanesIdle = null;
+            idle.TrySetResult();
         }
     }
 
@@ -99,7 +177,7 @@ public sealed class GameplayLoopService(
     {
         try
         {
-            await work.Writer.WriteAsync(item);
+            await intake.Writer.WriteAsync(item);
         }
         catch (ChannelClosedException)
         {
@@ -107,6 +185,10 @@ public sealed class GameplayLoopService(
         }
     }
 
-    /// <summary>A datagram to handle, or an action to run.</summary>
-    private readonly record struct GameplayWorkItem(byte[]? Datagram, IPEndPoint? Remote, Action? Action);
+    /// <summary>A datagram to handle, or an action to run, on one peer's lane.</summary>
+    private readonly record struct GameplayWorkItem(
+        string Lane,
+        byte[]? Datagram,
+        IPEndPoint? Remote,
+        Action? Action);
 }

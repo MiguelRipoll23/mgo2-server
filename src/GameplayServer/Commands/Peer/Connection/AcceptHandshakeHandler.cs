@@ -18,11 +18,13 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Connection;
 /// frame is the roster response.
 /// </remarks>
 /// <param name="hostIdentity">Identity this host presents to its peers.</param>
-/// <param name="clans">Reader of the clan id the peer's roster entry will name.</param>
+/// <param name="profiles">The character profiles the join and its loadouts are announced from.</param>
+/// <param name="roomSides">The room's sides, which the lobby has just written this peer's into.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class AcceptHandshakeHandler(
     HostIdentityService hostIdentity,
-    RosterClanLookupService clans,
+    CharacterProfileCacheService profiles,
+    RoomSideCacheService roomSides,
     ILogger<AcceptHandshakeHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
@@ -47,10 +49,12 @@ public sealed class AcceptHandshakeHandler(
 
         context.Session.PeerIdentifier = handshake.PeerIdentifier;
 
-        // The profile that follows names this character's clan in its roster entry;
-        // the read starts now so the profile, answered on the receive path, does not
-        // wait for it (RosterClanLookupService.Prefetch).
-        clans.Prefetch(handshake.PeerIdentifier);
+        // The handshake is the session's load: everything the join announces about this
+        // character, and the side the lobby has just written for it, is read now, beside
+        // the handshake exchange, so the profile that follows finds it in memory
+        // (CharacterProfileCacheService, RoomSideCacheService).
+        profiles.Prefetch(handshake.PeerIdentifier);
+        roomSides.Refresh();
         context.Session.CounterBase = handshake.CounterBase;
         context.Session.SessionKey = handshake.CounterBase ^ hostIdentity.CounterBase;
         context.Session.PeerHandshakeShape = shape;
