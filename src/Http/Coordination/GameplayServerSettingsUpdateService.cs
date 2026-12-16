@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Mgo2Server.Http.Contracts;
 using Mgo2Server.Shared.Domain.GameplayServers;
-using Mgo2Server.Shared.Domain.News;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.Http.Coordination;
@@ -16,31 +15,23 @@ public sealed record GameplayServerSettingsUpdateOutcome(
     GameplayServerSettingsUpdateContract? Update);
 
 /// <summary>
-/// Saves a change made from the web to a dedicated server's game settings, asks
-/// the server to restart onto it once its room is empty, and tells the players in
-/// that room that the change is pending.
+/// Saves a change made from the web to a dedicated server's game settings and asks
+/// the server to restart onto it once its room is empty.
 /// </summary>
 /// <remarks>
 /// The change is saved first, so the restarted server reads it. The server answers
-/// with the characters in its room; the notice goes to their clients alone, since
-/// nobody else is affected by a room that only restarts after everyone left it.
+/// with the characters in its room, which the reply counts as the players the
+/// change waits for; they are sent no notice.
 /// </remarks>
 /// <param name="settings">The gameplay servers domain's settings service.</param>
-/// <param name="flashNews">Relay of ticker announcements to the lobbies.</param>
 /// <param name="control">Client of the servers' control channel.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class GameplayServerSettingsUpdateService(
     GameplayServerSettingsService settings,
-    FlashNewsDispatcherService flashNews,
     GameplayServerControlClientService control,
     ILogger<GameplayServerSettingsUpdateService> logger)
 {
-    /// <summary>The notice the players of a changed server's room are sent.</summary>
-    /// <remarks>It names no room: the players read it inside the game it is about.</remarks>
-    public const string PendingNotice =
-        "Settings update pending for this game. It will apply once all players leave.";
-
-    /// <summary>Saves, announces and applies a change.</summary>
+    /// <summary>Saves and applies a change.</summary>
     /// <param name="characterName">Character the server plays as, which names it.</param>
     /// <param name="accountIdentifier">Account of the player who made the change.</param>
     /// <param name="overrides">Setting name to value.</param>
@@ -70,14 +61,10 @@ public sealed class GameplayServerSettingsUpdateService(
             cancellationToken);
 
         var players = result.Applied ? result.PlayerCharacterIdentifiers : [];
-        if (players.Count > 0)
-        {
-            flashNews.Dispatch(PendingNotice, players);
-        }
 
         logger.LogInformation(
             "Account {AccountIdentifier} changed the settings of {RoomName} ({CharacterName}) to revision {Revision}; "
-            + "restart {Restart}, {Players} player(s) told: {Detail}",
+            + "restart {Restart}, {Players} player(s) in the room: {Detail}",
             accountIdentifier,
             change.RoomName,
             change.CharacterName,
