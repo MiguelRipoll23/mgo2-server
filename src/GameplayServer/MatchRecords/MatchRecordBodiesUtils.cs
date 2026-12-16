@@ -4,9 +4,8 @@ using Mgo2Server.Shared.Utils;
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
-/// The bodies the recorded host writes in its match records, as measured from
-/// the solo window of <c>docs/mgo2-game.pcapng</c>. Every one of them was
-/// checked byte for byte against the capture.
+/// The bodies the recorded host writes in its match records, checked byte for byte
+/// against the solo window of <c>docs/mgo2-game.pcapng</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,15 +18,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <c>docs/protocol/RPDT_REPLAY_RECORDS.md</c>.
 /// </para>
 /// <para>
-/// <b>The client's own table of record shapes is not the parse of these bodies,</b>
-/// and no body here is rewritten from it. The 26 descriptors at
-/// <c>*(0x011A646C)</c> are a table of <i>states</i> — 24 slot states of 1248
-/// bytes, and two others — and the state map it reads needs at least eight
-/// bytes before the first field: measured over three captures, none of the
-/// operations identifier's 2 214 records fits it, neither the two- and
-/// three-byte clock and kill feed nor the ninety-byte state record
-/// (<c>docs/analysis/udp-record-dispatch.md</c> §3.6,
-/// <c>tools/mgo2_state_wire_check.py</c>).
+/// The client's state table (<c>*(0x011A646C)</c>, 24 slot states and two others) is not
+/// the parse of these bodies: none of the operations records fits its state map
+/// (<c>docs/analysis/udp-record-dispatch.md</c> §3.6).
 /// </para>
 /// </remarks>
 public static class MatchRecordBodiesUtils
@@ -236,22 +229,23 @@ public static class MatchRecordBodiesUtils
     internal const byte SecondRecordIndex = 0x01;
 
     /// <summary>
-    /// Kind of the close pair: a region with a count of no corners, which is the host
-    /// closing one rather than describing it.
+    /// Kind of the close pair: the stage's two team areas, each a centre with no outline
+    /// (<see cref="RoomRecordKind.TeamArea"/>).
     /// </summary>
-    private const byte CloseKind = (byte)RoomRecordKind.Box;
+    private const byte CloseKind = (byte)RoomRecordKind.TeamArea;
 
     /// <summary>Length of either record of the match-start run's close pair.</summary>
     public const int CloseRecordLength = 20;
 
     /// <summary>
-    /// The first close record's twelve bytes behind its tag: the box the pair
-    /// closes, whose fields are **[U]**.
+    /// The first close record's twelve bytes behind its tag: the area's variant (<c>2</c>),
+    /// its centre as a packed position, its yaw (<c>0</c>) and an outline of no points.
     /// </summary>
     /// <remarks>
-    /// Kind <c>0x02</c> is the box shape and its corner count is nought, so what
-    /// these bytes state is the box itself rather than a corner of it
-    /// (<c>docs/analysis/roster-record-kinds.md</c> §6). They are the recording's.
+    /// The client's reader is <c>0x78AF50</c>; the packed position is three signed 21-bit
+    /// values, x in bits 42–62, y in bits 21–41 and z in bits 0–20 (<c>0x7505B0</c>).
+    /// These decode to (−23560, 0, 23250), and the second record's to (23430, 0, −23500).
+    /// They are the recording's.
     /// </remarks>
     private static ReadOnlySpan<byte> CloseFirstPayload =>
         [0x02, 0xd2, 0x5a, 0x00, 0x00, 0x00, 0xe0, 0x8f, 0x7e, 0x00, 0x00, 0x00];

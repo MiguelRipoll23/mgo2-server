@@ -24,7 +24,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <para>
 /// <b>The <c>0x02</c> behind the slot is a presence bit, not a phase.</b> The
 /// twenty-two bytes behind the slot are a state transfer of the same kind the
-/// <c>0x0002</c> blob carries (`MatchStateBodiesUtils.StateBlobBody`, and
+/// <c>0x0002</c> blob carries (`SlotLinkQualityBodiesUtils.Body`, and
 /// `docs/analysis/join-stall-after-mode2.md` §28.7 for the parse): twenty-one bytes
 /// of map, then the byte of the field the map names, and the map is read low bit
 /// first. <c>0x02</c> in the map's first byte is therefore field **1**, which is one

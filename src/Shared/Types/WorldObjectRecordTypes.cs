@@ -46,22 +46,48 @@ public enum WorldObjectStream : byte
 /// </remarks>
 public enum WorldObjectRecordType : byte
 {
-    /// <summary>The event's head: the event code, the object's number, its id and a slot.</summary>
+    /// <summary>
+    /// The event's head, six bytes: <c>00</c>, the event byte
+    /// (<see cref="WorldObjectHeadUtils.StateOf"/> and <see cref="WorldObjectHeadUtils.ActionOf"/>),
+    /// the object id (little-endian sixteen, <see cref="WorldObjectHeadUtils.OwnerSlotOf"/>)
+    /// and a little-endian sixteen holding the acting slot in its low five bits
+    /// (<see cref="WorldObjectHeadUtils.ActorSlotOf"/>) and a tag in the rest.
+    /// </summary>
+    /// <remarks>
+    /// The client's writer is <c>PlacedDevice_SerializeAndSend</c> (<c>0x7315A8</c>) and its
+    /// readers <c>0x734B10</c> (host) and <c>0x72E078</c> (peer).
+    /// </remarks>
     Head = 0x00,
 
     /// <summary>
-    /// The object's item: the item byte and four bytes behind it, the fifth of which is
-    /// the removal reason when the event is <see cref="WorldObjectEvent.Removed"/>.
+    /// The object's item, six bytes: <c>01</c>, the item, a byte that names the defuser on a
+    /// bomb's removal and is <c>0x6c</c> on every trap record captured, the host's placement
+    /// order (little-endian sixteen) and a value —
+    /// the rounds of a dropped weapon, or the reason of a removal
+    /// (<see cref="WorldObjectRemovalReason"/>).
     /// </summary>
+    /// <remarks>
+    /// The placement order is the host's: when its 12-entry device table is full it removes
+    /// the device with the lowest order that is not a bomb, a base buster, a drum can or an
+    /// ENVG (<c>0x7315A8</c>). A peer's own request carries whatever its buffer last held.
+    /// </remarks>
     Item = 0x01,
 
     /// <summary>
-    /// The object's position: three signed sixteens, x and z in tenths and y in
-    /// millimetres, then three zero bytes.
+    /// The object's position and facing, ten bytes: <c>02</c>, three signed little-endian
+    /// sixteens (x and z in tenths, y in stage units), then three Euler angles of one byte
+    /// each, the high byte of a sixteen-bit angle rounded (<c>(angle + 0x80) &gt;&gt; 8</c>,
+    /// 1/256 of a turn). A device set down on the ground carries <c>00 &lt;yaw&gt; 00</c>.
     /// </summary>
+    /// <remarks>Sent only by an event whose action is above 3 (<c>0x7315A8</c>).</remarks>
     Position = 0x02,
 
-    /// <summary>The event's tail: three zero bytes and the family's own repeated values.</summary>
+    /// <summary>
+    /// The event's tail, nine bytes: <c>03</c>, a little-endian sixteen and six bytes the
+    /// client copies from its device entry (<c>+0x46</c>–<c>+0x4D</c>) untouched. What the
+    /// item reads from them is not traced.
+    /// </summary>
+    /// <remarks>Sent only by an event whose action is above 3, like <see cref="Position"/>.</remarks>
     Tail = 0x03,
 }
 
@@ -69,6 +95,16 @@ public enum WorldObjectRecordType : byte
 /// The event code in a world-object head: what happened to the object the record names.
 /// </summary>
 /// <remarks>
+/// <para>
+/// <b>The byte is two fields.</b> Its high three bits are the object's state and its low
+/// five the action (<see cref="WorldObjectHeadUtils"/>); the client's host dispatches on the
+/// action's low four bits (<c>0x7321C0</c>, actions 0–5, action 0 ignored from a peer).
+/// The client's senders write action 1 for an update (<c>PlacedDevice_PublishUpdate</c>,
+/// <c>0x735828</c>), 2 for a removal request (<c>PlacedDevice_PublishRemoved</c>,
+/// <c>0x736318</c>) and 5 for a set-down (<c>0x735DC8</c>), and an action above 3 is
+/// followed by the position and the tail. So <see cref="SetDown"/> is state 3 action 5,
+/// <see cref="Removed"/> state 5 action 0 and <see cref="DeviceRemoved"/> state 5 action 5.
+/// </para>
 /// <para>
 /// Read off the replay console's parser, which was measured over twelve replays
 /// (<c>rpdt.js</c>, "objects <c>0x1250</c> ... and <c>0x125a</c>"), and off the console's
@@ -119,6 +155,45 @@ public enum WorldObjectEvent : byte
     /// 25 of them: the record keeps the placer's object id and the device's number.
     /// </summary>
     DeviceRemoved = 0xa5,
+
+    /// <summary>
+    /// A peer asking the host to remove a device it owns: state 5, action 2, written by
+    /// <c>PlacedDevice_PublishRemoved</c> (<c>0x736318</c>). Nine in the captures, every
+    /// one from a peer.
+    /// </summary>
+    RemovalRequested = 0xa2,
+}
+
+/// <summary>
+/// Reads the packed fields of a world-object head (<see cref="WorldObjectRecordType.Head"/>).
+/// </summary>
+public static class WorldObjectHeadUtils
+{
+    /// <summary>The slot value that names nobody in the head's actor field.</summary>
+    public const byte NoSlot = 0x18;
+
+    /// <summary>The object's state: the event byte's high three bits.</summary>
+    /// <param name="eventByte">The head's second byte.</param>
+    /// <returns>The state, 0–7.</returns>
+    public static byte StateOf(byte eventByte) => (byte)(eventByte >> 5);
+
+    /// <summary>The action: the event byte's low five bits.</summary>
+    /// <param name="eventByte">The head's second byte.</param>
+    /// <returns>The action, 0–31; the client dispatches on its low four bits.</returns>
+    public static byte ActionOf(byte eventByte) => (byte)(eventByte & 0x1f);
+
+    /// <summary>
+    /// The slot that owns an object id: the id is <c>owner &lt;&lt; 11 | serial</c>, the
+    /// serial an 11-bit counter of the owner's that skips zero (<c>0x735DC8</c>).
+    /// </summary>
+    /// <param name="head">The head's body.</param>
+    /// <returns>The owner's slot.</returns>
+    public static byte OwnerSlotOf(ReadOnlySpan<byte> head) => (byte)(head[3] >> 3);
+
+    /// <summary>The slot acting on the object: the low five bits of the head's last sixteen.</summary>
+    /// <param name="head">The head's body.</param>
+    /// <returns>The slot, or <see cref="NoSlot"/> for nobody.</returns>
+    public static byte ActorSlotOf(ReadOnlySpan<byte> head) => (byte)(head[4] & 0x1f);
 }
 
 /// <summary>

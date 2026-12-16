@@ -137,7 +137,8 @@ public sealed partial class GameplayServerService
             {
                 SendToPeers(session, recipients, type, body, ordinal);
                 return Task.CompletedTask;
-            });
+            },
+            RoundTripOf);
 
         await handler.HandleAsync(context);
         logger.LogDebug(

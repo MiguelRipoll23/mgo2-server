@@ -41,7 +41,7 @@ public sealed partial class BotActorPublishService
     internal const int EchoDelayMilliseconds = 180;
     private long nextSideRead;
 
-    /// <summary>When the round's state blob is written again, in monotonic milliseconds.</summary>
+    /// <summary>When the peer's link-quality record is written again, in monotonic milliseconds.</summary>
     private long nextStateBlobMilliseconds;
 
     /// <summary>
@@ -200,7 +200,9 @@ public sealed partial class BotActorPublishService
             }
         }
 
-        // The round's state blob every 1.2 s, the body the settings burst closes on.
+        // The peer's own slot's link quality every 1.2 s (record 0x0002), scored from
+        // the round trip measured on this peer's own session — the slot and the session
+        // are the same player's, so the score is that player's and not a fixed 50.
         // Its class is the client's state index (0x27FB60, unchecked against its 26
         // states), so it is the peer's own slot state, never a counter: one that
         // climbed to 0x43 froze the client in a negative-length memmove.
@@ -209,10 +211,11 @@ public sealed partial class BotActorPublishService
         {
             nextStateBlobMilliseconds = now + StateBlobIntervalMilliseconds;
             records.Add(new UdpMessage(
-                UdpCommandConstants.GameStateBlob,
-                (byte)(PlayerSettingsBurstService.StateBlobLength + 1),
+                UdpCommandConstants.SlotStateTransfer,
+                (byte)(SlotLinkQualityBodiesUtils.BodyLength + 1),
                 (byte)(member.SessionSlot + 1),
-                PlayerSettingsBurstService.BuildClosingStateBlob()));
+                SlotLinkQualityBodiesUtils.Body(
+                    SlotLinkQualityBodiesUtils.LinkQualityFor(context.Session.RoundTripMilliseconds))));
         }
 
         records.AddRange(PlayerRespawns(generation, now));

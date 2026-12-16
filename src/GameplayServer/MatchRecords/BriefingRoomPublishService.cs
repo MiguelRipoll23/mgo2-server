@@ -104,7 +104,7 @@ public sealed partial class BriefingRoomPublishService(
     /// t+9.0 to the round it opens
     /// (`docs/analysis/join-stall-after-mode2.md` §28).
     /// </remarks>
-    public const int StateBlobFrameInterval = 9;
+    public const int LinkQualityFrameInterval = 9;
 
     /// <summary>
     /// Frames of <see cref="PublishPeriodMilliseconds"/> between two lobby-slot
@@ -147,7 +147,7 @@ public sealed partial class BriefingRoomPublishService(
 
         // Counted from the join's own first pass, because that is where the reference
         // writes its fan-out: `actions.pcapng` sends it 5.2 s after the burst and the
-        // client reports 0.4 s behind it (StateBlobFrameInterval).
+        // client reports 0.4 s behind it (LinkQualityFrameInterval).
         var frames = 0;
 
         // The pair's own counter, started where the pair is due: the first copy is
@@ -163,7 +163,7 @@ public sealed partial class BriefingRoomPublishService(
                 // The reference's sixteen arrive at t+8.75 and its client reports at
                 // t+9.11, so a fan-out held behind the report is one the client never
                 // sees in time to report at all.
-                await PublishStateBlobAsync(context, frames);
+                await PublishLinkQualityAsync(context, frames);
 
                 // Nothing of the room's stream goes out before a report names the
                 // set it is written under. Before one arrives there is no briefing

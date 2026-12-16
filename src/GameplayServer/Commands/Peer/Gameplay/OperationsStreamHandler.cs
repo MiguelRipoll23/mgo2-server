@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.GameplayServer.Rooms;
+using Mgo2Server.GameplayServer.Votes;
 using Mgo2Server.Shared.Interfaces;
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
@@ -58,6 +59,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// <param name="roundState">The room's round, whose countdown a ready wakes.</param>
 /// <param name="roster">The room's members, which name a request's sender.</param>
 /// <param name="rules">The round's rule, which answers a destabilizer request.</param>
+/// <param name="votes">The room's votes, which a vote request and its ballots run.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class OperationsStreamHandler(
     BriefingStateService briefingStates,
@@ -68,6 +70,7 @@ public sealed class OperationsStreamHandler(
     MatchRoundStateService roundState,
     RoomRosterService roster,
     Rules.RuleEngineService rules,
+    RoomVoteService votes,
     ILogger<OperationsStreamHandler> logger) : IPeerCommandHandler
 {
     /// <summary>Opcode the operations stream uses for its kill feed.</summary>
@@ -191,6 +194,18 @@ public sealed class OperationsStreamHandler(
                 }
             }
 
+            return;
+        }
+        else if (VoteBodiesUtils.IsRequest(body))
+        {
+            // 1a <kind> <slot> <value>: only the host reads it; the room learns of the
+            // vote from the host's 07.
+            await votes.BeginAsync(context, body);
+            return;
+        }
+        else if (VoteBodiesUtils.IsBallot(body))
+        {
+            await votes.CastAsync(body);
             return;
         }
         else if (RaceGoalBodiesUtils.IsRaceGoal(body))

@@ -185,8 +185,9 @@ namespace Mgo2Server.Shared.Utils;
 /// a level, a rank badge, a clan emblem, a keyboard indicator, a voice indicator
 /// and a second sixteen-pixel-square emblem
 /// (<c>.pcapngs/pcapng3/Screenshot 2026-11-08 at 14.26.04.png</c>). Only two of
-/// those are on this record: the name, and the ping, which is not here at all but
-/// in the state blob's field 150 (<see cref="Mgo2Server.GameplayServer.MatchRecords.MatchStateBodiesUtils.StateBlobValueFor"/>).
+/// those are on this record: the name, and the ping meter, which is not here at all but
+/// in the <c>0x0002</c> slot state transfer's field 150, the host's 0–100 link
+/// quality for that player (<c>SlotLinkQualityBodiesUtils</c> in the gameplay server).
 /// Nothing on the bench names the level, the rank, the emblems or the two device
 /// indicators in these bytes: the dedicated hosts write zeros at <c>0x11</c>–
 /// <c>0x42</c> in every entry of every capture that decodes, and the capture whose

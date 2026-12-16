@@ -25,8 +25,8 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// the planted bomb writes the device's update (<c>0x735828</c>), which is counted
 /// toward <c>-time_to_defuse</c> (<see cref="RuleEngineService.NoteBombCoolingAsync"/>);
 /// a ready-made defuse record from a peer is honoured too. Every record is relayed,
-/// as the unhandled stream always was. **[U]** the update's exact layout: this host
-/// reads its item byte only.
+/// as the unhandled stream always was. The update is a head with action 1 and an item
+/// record whose second byte is the cooling player's slot (<see cref="WorldObjectRecordType"/>).
 /// </para>
 /// <para>
 /// <b>The plant is the device's set-down.</b> A carrier plants by readying the bomb
@@ -59,7 +59,7 @@ public sealed class BombDeviceHandler(
     /// <summary>Reason byte of a defuse.</summary>
     public const byte DefusedReason = 0x03;
 
-    private readonly ConcurrentDictionary<string, (byte Event, byte Slot)> lastHeads = new();
+    private readonly ConcurrentDictionary<string, (byte Event, byte OwnerSlot)> lastHeads = new();
     private readonly ConcurrentDictionary<string, byte> pendingPlants = new();
 
     /// <summary>Every identifier the placed-devices object travels under.</summary>
@@ -81,7 +81,10 @@ public sealed class BombDeviceHandler(
     public static bool IsDefuse(ReadOnlySpan<byte> body) =>
         body.Length == 6 && body[0] == ItemRecordType && body[1] == BombItem && body[5] == DefusedReason;
 
-    /// <summary>Whether a body is an event's head: <c>00 &lt;event&gt; &lt;n&gt; &lt;id&gt; &lt;slot&gt; &lt;?&gt;</c>.</summary>
+    /// <summary>
+    /// Whether a body is an event's head: <c>00 &lt;event&gt; &lt;object id, 16&gt; &lt;tag &lt;&lt; 5 | actor slot, 16&gt;</c>
+    /// (<see cref="WorldObjectHeadUtils"/>).
+    /// </summary>
     /// <param name="body">The record's body.</param>
     /// <returns><c>true</c> for a head.</returns>
     public static bool IsHead(ReadOnlySpan<byte> body) =>
@@ -118,12 +121,12 @@ public sealed class BombDeviceHandler(
         var lastHead = lastHeads.TryGetValue(sender, out var head) ? head : default;
         if (IsHead(body))
         {
-            // A set-down's object id is the placer's slot shifted left three.
-            lastHeads[sender] = (body[1], (byte)(body[3] >> 3));
+            // A set-down's object id is the placer's: owner << 11 | serial.
+            lastHeads[sender] = (body[1], WorldObjectHeadUtils.OwnerSlotOf(body));
         }
         else if (IsBombUpdate(body) && lastHead.Event == (byte)WorldObjectEvent.SetDown && !IsDefuse(body))
         {
-            var slot = lastHead.Slot;
+            var slot = lastHead.OwnerSlot;
             logger.LogInformation(
                 "UDP {LocalPort}: {RemoteAddress} set the bomb down: slot {Slot} planted it",
                 context.LocalPort,
@@ -140,8 +143,8 @@ public sealed class BombDeviceHandler(
                 "UDP {LocalPort}: {RemoteAddress} set the destabilizer down: slot {Slot}",
                 context.LocalPort,
                 context.Remote,
-                lastHead.Slot);
-            await rules.NoteDestabilizerSetDownAsync(lastHead.Slot);
+                lastHead.OwnerSlot);
+            await rules.NoteDestabilizerSetDownAsync(lastHead.OwnerSlot);
         }
         else if (IsBombUpdate(body) && !IsDefuse(body) && member is not null)
         {

@@ -15,15 +15,22 @@ namespace Mgo2Server.Shared.Types;
 /// at are <c>docs/protocol/UDP_COMMANDS.md</c>, "Kinds <c>0x01</c>–<c>0x04</c>".
 /// </para>
 /// <para>
-/// <b>Three of the five say where something stands.</b>
-/// <see cref="RespawnPoint"/> is one spawn point per player slot, with the slot, the
-/// player's place and a sixteen-bit direction beside the three coordinates;
-/// <see cref="CustomPoint"/> is one of the round's objectives — the stage's own target,
-/// with the mode's task byte and the point's index above it, and the point written twice;
-/// and <see cref="Box"/> is a region — a header and a count of eight-byte corners, which a
-/// host also writes with a count of nought to close it. Only
-/// <see cref="QuadAndItems"/> is unread; it shares <see cref="Box"/>'s tail two bytes
-/// further down and none of its four items is a corner.
+/// <b>The header is the node's.</b> After the version byte the client reads a sixteen-bit
+/// payload length, the kind, a sixteen-bit node id and a phase byte
+/// (<c>P2P_RoomRecord_Dispatch</c>). A host-made node's id is the kind's running counter in
+/// its low byte and the owner's slot in its high byte (<c>P2P_RoomRecord_AllocateNode</c>,
+/// <c>0x282C88</c>), which is why a joining player's entry reads <c>0xe2 + index</c> at
+/// <c>0x04</c>. Phase <c>0</c> creates the node from the payload, <c>1</c> and <c>2</c> give an
+/// existing node the new id in their two payload bytes (<c>1</c> also opens a run), and
+/// <c>3</c> closes the run (<c>0x282F30</c>, the host's sender).
+/// </para>
+/// <para>
+/// <b>Kinds 1 and 2 are areas.</b> Both payloads are an index, one or three bytes of settings,
+/// a packed centre (three signed 21-bit values in eight bytes, <c>0x7505B0</c>), a sixteen-bit
+/// yaw and a counted outline of packed points. A <see cref="BaseArea"/> builds a type
+/// <c>0xC2</c> object (<c>0x73F3D8</c>) whose gauge travels on <c>0x267 + index</c> — the Base
+/// mode gauge — and a <see cref="TeamArea"/> a type <c>0xC1</c> one (<c>0x7427C0</c>) on
+/// <c>0x265 + index</c>.
 /// </para>
 /// </remarks>
 public enum RoomRecordKind : byte
@@ -32,14 +39,18 @@ public enum RoomRecordKind : byte
     RosterEntry = 0x00,
 
     /// <summary>
-    /// Four indented entries behind a quad of four signed sixteens, in the shape
-    /// <see cref="Box"/>'s tail takes two bytes further down. What it states is
-    /// **[U]**; the frame is measured.
+    /// One of Base mode's bases: index, <c>0x26</c>, the outline kind (<c>3</c>), the starting
+    /// owner, the centre, the yaw, and the outline's points. Read by <c>0x78A3D0</c>; the base's
+    /// gauge is <c>0x1A67 + index</c>.
     /// </summary>
-    QuadAndItems = 0x01,
+    BaseArea = 0x01,
 
-    /// <summary>A region: an eight-byte header, a count, and that many eight-byte corners.</summary>
-    Box = 0x02,
+    /// <summary>
+    /// One of the stage's two team areas: index, the outline kind (<c>2</c> a centre alone,
+    /// <c>3</c> a four-point outline), the centre, the yaw and the outline's points. Read by
+    /// <c>0x78AF50</c>. Every match-start run ends with the pair.
+    /// </summary>
+    TeamArea = 0x02,
 
     /// <summary>
     /// One objective point of the round's stage: a tag carrying the mode's task and the
@@ -49,9 +60,10 @@ public enum RoomRecordKind : byte
     CustomPoint = 0x03,
 
     /// <summary>
-    /// One respawn point per player slot. The client's setter is
-    /// <c>PL_NetSetRespawn</c>, which stores the point and its direction beside each other
-    /// on the player, and the supervisor fills it from <c>SV_GetInitialPosDir</c>.
+    /// One respawn point per player slot: the slot (twice), the team, a sixteen-bit
+    /// direction and three thirty-two-bit coordinates, then an action byte. The client's
+    /// setter is <c>PL_NetSetRespawn</c>, and the supervisor fills it from
+    /// <c>SV_GetInitialPosDir</c>, which lifts y by 800.
     /// </summary>
     RespawnPoint = 0x04,
 }
