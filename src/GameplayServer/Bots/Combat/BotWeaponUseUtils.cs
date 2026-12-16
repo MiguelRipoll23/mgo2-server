@@ -8,7 +8,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 /// <remarks>
 /// <b>The id is the ELF weapon table's.</b> The infiltrator carries
-/// <see cref="WeaponIdentifier.StKnife"/> and <see cref="WeaponIdentifier.Ruger"/> —
+/// <see cref="WeaponIdentifier.Knife"/> and <see cref="WeaponIdentifier.Mk2"/> —
 /// the ST KNIFE and the Mk.2 — and <see cref="WeaponIdentifier.AkKnife"/> as its
 /// lethal option. The two knife ids use the recorded <c>0x91</c> record; the
 /// tranquilliser uses the recorded <c>0x41</c>/<c>0x42</c> pair. The item table's
@@ -24,8 +24,8 @@ public static class BotWeaponUseUtils
     /// <returns>The kind of blow its hit writes.</returns>
     public static BotWeaponKind KindOf(WeaponIdentifier weapon) => weapon switch
     {
-        WeaponIdentifier.StKnife => BotWeaponKind.StunKnife,
-        WeaponIdentifier.Ruger => BotWeaponKind.StunDart,
+        WeaponIdentifier.Knife => BotWeaponKind.StunKnife,
+        WeaponIdentifier.Mk2 => BotWeaponKind.StunDart,
         WeaponIdentifier.AkKnife => BotWeaponKind.LethalKnife,
         _ => BotWeaponKind.Firearm,
     };

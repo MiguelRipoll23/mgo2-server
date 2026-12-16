@@ -57,6 +57,7 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
     private readonly int[] timers = new int[SlotCount];
     private readonly byte[] published = new byte[SlotCount];
     private byte? lastCarrier;
+    private byte? lastReduced;
     private long lastTick;
 
     /// <summary>The slot that ran its timer out, or <c>null</c>.</summary>
@@ -70,6 +71,7 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
         Array.Fill(timers, TimerMilliseconds);
         Winner = null;
         lastCarrier = null;
+        lastReduced = null;
         lastTick = now;
         return WholeRun();
     }
@@ -88,8 +90,11 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
             return [];
         }
 
-        if (carrier is { } taker && taker < SlotCount && taker != lastCarrier)
+        // The tick keeps the last slot it charged (+0xCC) and charges a taker only
+        // when it differs: a player who drops the frog and takes it back pays once.
+        if (carrier is { } taker && taker < SlotCount && taker != lastReduced)
         {
+            lastReduced = taker;
             timers[taker] = Math.Max(0, timers[taker] - TakeReduceMilliseconds);
         }
 
@@ -130,8 +135,8 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
     }
 
     /// <summary>
-    /// A player was defeated: a victim who does not hold the frog, killed by someone
-    /// who does not hold it either, loses <see cref="DefeatPenaltyMilliseconds"/>,
+    /// A player was defeated: a victim who does not hold the frog, whoever the killer,
+    /// loses <see cref="DefeatPenaltyMilliseconds"/>,
     /// down to <see cref="DefeatPenaltyFloorMilliseconds"/>. The change is written on
     /// the next beat.
     /// </summary>
@@ -140,7 +145,7 @@ public sealed class SneakingCaptureRuleService(ILogger<SneakingCaptureRuleServic
     public void NoteDefeat(byte killer, byte victim)
     {
         if (Winner is not null || victim >= SlotCount || killer == victim
-            || victim == lastCarrier || killer == lastCarrier
+            || victim == lastCarrier
             || timers[victim] <= DefeatPenaltyFloorMilliseconds)
         {
             return;

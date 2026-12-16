@@ -1325,8 +1325,9 @@ also reads 16 triples where the reference splits the region as 15 + 5 zeros.
 ### Weapon restrictions — the 16-byte bitfield at `0xD5`
 
 One bit per item, **1 = locked**; byte `0xD5` bit 0 is the master "restrictions enabled" flag.
-The server never decodes individual weapon bits — the block is copied opaquely into the game row
-and replayed by `0x4313`/`0x4305` — so this table is documentation, not code. Two provenance
+A room the lobby creates copies the block opaquely into the game row and replays it by
+`0x4313`/`0x4305`; a dedicated room builds it from its `weaponRestrictions` setting
+(`WeaponRestrictionUtils`), whose keys, names and groups are mgo2pc.com's own list. Two provenance
 tiers in one map: bits marked ✓ were **confirmed one weapon at a time against the live client**
 (2026-07-22 sweep, OBSERVED.md "The weapon-restriction table, confirmed weapon by weapon");
 everything else is **transcribed from Nomad and unverifiable on `BLUS30109`** — expansion-era

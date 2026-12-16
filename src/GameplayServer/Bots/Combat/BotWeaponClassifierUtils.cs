@@ -31,10 +31,10 @@ public static class BotWeaponClassifierUtils
     /// <returns>The class the documents state.</returns>
     public static BotWeaponCategory CategoryOf(WeaponIdentifier identifier) => identifier switch
     {
-        WeaponIdentifier.StKnife => BotWeaponCategory.Melee,
-        WeaponIdentifier.Ruger => BotWeaponCategory.Handgun,
+        WeaponIdentifier.Knife => BotWeaponCategory.Melee,
+        WeaponIdentifier.Mk2 => BotWeaponCategory.Handgun,
         WeaponIdentifier.AK102 => BotWeaponCategory.AssaultRifle,
-        WeaponIdentifier.MosinN => BotWeaponCategory.SniperRifle,
+        WeaponIdentifier.MosinNagant => BotWeaponCategory.SniperRifle,
         WeaponIdentifier.None or WeaponIdentifier.Unreported => BotWeaponCategory.Unknown,
         _ => BotWeaponCategory.Unknown,
     };
@@ -47,10 +47,10 @@ public static class BotWeaponClassifierUtils
     /// <returns>The flag the table states, or <c>null</c>.</returns>
     public static bool? NonLethalOf(WeaponIdentifier identifier) => identifier switch
     {
-        WeaponIdentifier.StKnife
-            or WeaponIdentifier.MosinN
-            or WeaponIdentifier.SleepClaymore
-            or WeaponIdentifier.SleepC4 => true,
+        WeaponIdentifier.Knife
+            or WeaponIdentifier.MosinNagant
+            or WeaponIdentifier.SleepingGasMine
+            or WeaponIdentifier.SleepingGasSatchel => true,
         _ => null,
     };
 
@@ -60,9 +60,9 @@ public static class BotWeaponClassifierUtils
     /// </summary>
     public static IReadOnlyList<WeaponIdentifier> Classified { get; } =
     [
-        WeaponIdentifier.StKnife,
-        WeaponIdentifier.Ruger,
+        WeaponIdentifier.Knife,
+        WeaponIdentifier.Mk2,
         WeaponIdentifier.AK102,
-        WeaponIdentifier.MosinN,
+        WeaponIdentifier.MosinNagant,
     ];
 }

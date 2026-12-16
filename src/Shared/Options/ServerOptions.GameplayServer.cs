@@ -120,6 +120,18 @@ public sealed partial class ServerOptions
     public bool GameplayServerUniqueCharacters { get; set; }
 
     /// <summary>
+    /// The weapons the room locks, as a comma list of the keys
+    /// <see cref="Domain.GameplayServers.WeaponRestrictionUtils"/> names, mgo2pc.com's own (<c>knife, svd</c>);
+    /// empty leaves every weapon open.
+    /// </summary>
+    /// <remarks>
+    /// The room states it as the sixteen bytes at host settings <c>0xd5</c>: bit 0 of
+    /// the first is Weapon Restrictions on, and each locked weapon sets its own bit
+    /// (<c>docs/OBSERVED.md</c>, the weapon-restriction table).
+    /// </remarks>
+    public string GameplayServerWeaponRestrictions { get; set; } = string.Empty;
+
+    /// <summary>
     /// Slots the gameplay server's room admits, the host's own seat among them. It is
     /// the figure the room row and the host's settings row both state, and the one a
     /// browsing client draws as the room's capacity.

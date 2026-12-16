@@ -35,7 +35,7 @@ public sealed class BotBodyState
     /// damage record carries this same id, because the client resolves that byte
     /// against the weapon table too.
     /// </summary>
-    public WeaponIdentifier Weapon { get; set; } = WeaponIdentifier.M4;
+    public WeaponIdentifier Weapon { get; set; } = WeaponIdentifier.M4Custom;
 
     /// <summary>Stage <c>x</c>, in stage units.</summary>
     public float X { get; set; }

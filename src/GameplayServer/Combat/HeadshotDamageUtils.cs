@@ -36,5 +36,5 @@ public static class HeadshotDamageUtils
     /// <param name="weapon">The weapon id the damage record carries.</param>
     /// <returns><c>false</c> for a weapon whose headshot takes only its points.</returns>
     public static bool TakesWholeBar(byte weapon) => (WeaponIdentifier)weapon is not (
-        WeaponIdentifier.Operator or WeaponIdentifier.SigGsr);
+        WeaponIdentifier.Operator or WeaponIdentifier.GSR);
 }

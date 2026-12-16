@@ -34,6 +34,27 @@ happens unless the server plays this part. **[V]**
 * `TgtObj_HolderMustRelease` (`0x102E75F0`) drops the target from a carrier that is
   gone or down; `TgtObj_DropAtHolder` (`0x102E6F40`) leaves it at the carrier. **[V]**
 
+### 2.1 The PS3 image's own `TgtObj` (ELF, 2026-12-16)
+
+| ELF | name | what it does |
+| --- | --- | --- |
+| `0x798EE8` | `TgtObj_TickOwnership` | a client near a free target writes `00 <own slot>` every 2250 ms while `TgtObj_CanSlotTake` passes; a **carrier's own client that can no longer hold it writes `01 <own slot> <x/10> <y> <z/10> <yaw>`** (not `00 ff`); the host counts a lying target's return down and sends it home (`-3`) |
+| `0x7903F8` | `TgtObj_CanSlotTake` | phase 3–5, a live actor, the rule's per-slot check and a 4.5 s cooldown since the last holder change |
+| `0x7972F8` | `TgtObj_OnHolderRecord` | host: a slot ≥ 0 is a request (`CanSlotTake`), a negative byte is applied as is; client: applied as is |
+| `0x797DA0` | `TgtObj_OnLyingRecord` | host: taken only from the target's holder, then holder −1 at the given place |
+| `0x796B68` | `TgtObj_SetHolder` | holder −1 → the host writes `01 <host slot> x y z yaw`; anything else → `00 <holder>`. **An unchanged holder still runs the lose and gain hooks on the carrier's client** |
+| `0x790088` / `0x791348` / `0x791278` | `TgtObj_Send{Holder,Lying,Fall}Record` | `00 <b>`, `01 <b> x y z yaw`, `02 x y z` |
+
+What the SaveMGO replays add (24 survival matches, `.gametools/replays/survival`, 2026-12-13):
+
+* A drop is `01 …` + `04 01` + holder byte `0x3f`; no `00 ff` (Capture 121 of 121).
+* A Capture put (`04 02`, holder `slot | 0x40`) writes **no** target record: the carrier keeps
+  the target, and the flag stays until it loses it (52 of 52 puts end in a drop). `04 02`
+  repeats with the holder unchanged when the carrier steps back into the goal.
+* A Team Sneaking put and a Bomb plant write `00 fe` (holder −2, set down as an object).
+* A Rescue put ends the round with no feed and no holder write.
+* The holder record is written only on a change (132 takes, 132 records).
+
 ## 3. The rule's state and feed (ELF)
 
 | ELF | effect | holder byte (write offset `40 + index`) | feed |
@@ -82,8 +103,31 @@ a game when the room's "Teams Switch Positions" switch (`0x20000`) is set, and c
 it for a new game; this server's rooms always set the switch, and the rule engine now
 writes `02 a4 01 <0|1>` at each round's open and restates it. **[V]**
 
-Base's gauges ride operations `+0x13`…`+0x17` as `03 <signed progress>`, positive
-toward team 0, resting at `1`; a run reaching 37 changes the base's hands. **[V]**
+Base's gauges ride operations `+0x13`…`+0x17` as `03 <signed progress>`, negative
+toward team 0 and positive toward team 1, from `0` at the open. **The clients step them,
+the host keeps them** (`RepressBase_*`, ELF `0x73F658`–`0x741710`) **[V]**:
+
+| Function | Address | What it does |
+|---|---|---|
+| `RepressBase_SendLocalStep` | `0x7411B8` | A client whose living player stands in the base (and is not held, stunned or similar) writes a step request on the base's object every `0x5DC` ticks (0.5 s): `02 <slot>` from side 0, `01 <slot>` from side 1. It never looks for the enemy. |
+| `RepressBase_Tick` | `0x741710` | Host: drains the requests (`01` +1, `02` −1, `00 <slot> <delta>`) into `RepressBase_ApplyStep`; settles the owner; writes `03 <progress>` whenever the value moved. Client: reads `03`. |
+| `RepressBase_ApplyStep` | `0x73F658` | A step against the gauge's sign zeroes it first; a step by the owning side on a gauge short of the threshold starts from ±threshold. |
+| `RepressBase_DrainStepRecords` | `0x740CA0` | The same drain as the tick's, kept apart. |
+| `RepressBase_TickOccupantTimers` | `0x740248` | Host: per-player time in the base, for the lobby statistics. |
+| `RepressBase_CreditSideInside`, `RepressBase_NoticeSideInside` | `0x740530`, `0x7406A0` | Host: statistics and notices for a side's players inside a base. |
+
+The threshold is the object's `+0xF4`, twice `NewRepressBase -time`; every stage passes
+19, so **38**. At ±38 the sign names the owner; at ±76 the gauge is clamped back to ±38
+(the replays' `75 → 38`); below 38 the owner stays, so a base under attack is still its
+owner's until the attacker fills it. In all 24 survival replays a round won on bases ends
+on the beat its last base reaches ±38, all-negative rounds read result `2` (team 0) and
+all-positive ones `3`, and a contested base flickers between the two sides' steps.
+The rule's judge (`RepressBase_RuleTickAndJudge`, `0x7A5EF0`, with
+`RepressBase_CountOwnedBy` `0x73E718` and `RepressBase_GetBaseCount` `0x73E6F8`) ends the
+round for a side owning every base and, at time-up, for the side owning more (equal
+draws, result `1`); it has no extra time.
+`BaseCaptureService` does the same from the peers' requests (`BaseGaugeHandler`, not
+relayed) and steps for a bot standing within 3 m of a base at the client's pace **[I]**.
 The pace (one step per player per 250 ms) and the 3 m radius are this host's. **[I]**
 
 ## 5. What `src/GameplayServer/Rules` does
@@ -94,7 +138,8 @@ The pace (one step per player per 250 ms) and the 3 m radius are this host's. **
   the judge's early verdict, and leaves the clock verdict in
   `RuleClockVerdictService`, which `MatchResultService.ClockResultAsync` reads.
 * `ObjectiveTargetService` is `TgtObj`'s host half; `TargetObjectHandler` hands it
-  the peers' requests and releases. A put is detected when a carrier stands within
+  the peers' requests, their `00 ff` releases and their `01` drops (§2.1). The holder
+  bytes are restated every 2 s; the target objects' `00 <holder>` is not. A put is detected when a carrier stands within
   3 m of its side's goal (puts land 0–3 m from the goal, 13 of 14). **[V]**
 * `RuleJudgeUtils` holds the judges of §4.
 
@@ -176,7 +221,11 @@ side's goal (3 m; no stage sets `-sec`, so on arrival) scores: the side's counte
 steps down, `04 12 <carrier>` is fed (the reader turns it into `0x12`/`0x13` by its own
 side), and a new goal is drawn outside both goals, both spawns and the old goal's
 links; the side's spawn becomes its old goal and `12 <team | 0x80> <goal> <spawn>` goes
-out. The replays agree on the spawn rule, 14 of 14. A counter at zero feeds `04 15`
+out. The replays agree on the spawn rule, 14 of 14. **The carrier keeps the target
+through a goal and runs on to the next one**: the tick changes no holder for an ordinary
+goal, and in the four survival Race replays no `04 12` is followed by a drop or a
+return (one carrier scores twice in 17 s). Only the round's last goal sets the target
+down (`TgtObj_SetHolderByIndex(i, −2)`, `00 fe`). **[V]** A counter at zero feeds `04 15`
 and wins; at time-up the side with fewer goals left wins. Equal counters draw unless block
 byte `0x9d` (room body `0x99`, `GameplayServerHostFlag2`, set by default) is set: then
 `P2P_ResolveRoundOverByTeamCounters` (`0x7703E0`) feeds `04 14 00` once ("Entering Extra
@@ -230,7 +279,7 @@ the replays' `255` at the open says the flag cleared it, and their `254` at a ca
 death does not fit the tick (`0xff` with a count of zero); this host keeps `254` for a
 second, as the replays show. A Base stage places
 three bases below ten stage players and five otherwise (`proc56`); one player fills a
-base's 37-step meter in the `-time 19` seconds at one step per 0.5 s **[I]**.
+base's 38-step threshold in 19 s at one step per 0.5 s (see the gauge table above).
 
 ### 7.5 Sneaking
 
@@ -278,7 +327,10 @@ reads, in all five languages, that defeating a player other than the carrier, wh
 not carrying, "will reduce time on the defeated opponent's counter". The host's defeat
 handlers (`SneakingCapture_OnPlayerDefeated` `0x76E9D0` and its twin `0x76EB40`) take
 `-timePenalty` × 3000 ticks (2 s) off a victim who is not the carrier, stopping at
-3000 ticks (1 s). This host applies it to every kill it counts. **[V]** `-recovery`
+3000 ticks (1 s). Neither handler looks at the killer. This host applies it to every
+kill it counts. **[V]** The pickup charge is kept per slot (`+0xCC`, the last slot
+charged): a player who drops the frog and takes it back is not charged again until
+someone else has held it. **[V]** `-recovery`
 and `-respPenalty` are zero on every stage and are not applied.
 
 ### 7.7 Bomb (`Bomb_TickAndJudge` `0x764228`)

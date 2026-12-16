@@ -79,7 +79,7 @@ public static class ItemBoxRecordBodiesUtils
     [
         // Box 1: the ENVG, a small box.
         HeadRecord(WorldObjectEvent.Placed, boxNumber: 1),
-        ItemRecord(WorldObjectItem.Envg, boxNumber: 1),
+        ItemRecord(WorldObjectItem.ENVG, boxNumber: 1),
         null,
         TailRecord(),
 

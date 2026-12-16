@@ -107,6 +107,13 @@ public static class PeerCommandHandlerRegistration
             registry.Register<TargetObjectHandler>(identifier);
         }
 
+        // A Base gauge's object: a peer's step request while its player stands in
+        // the base, which the round's rule applies (Rules.BaseCaptureService).
+        foreach (var identifier in Rules.RuleRecordBodiesUtils.BaseGaugeIdentifiers)
+        {
+            registry.Register<BaseGaugeHandler>(identifier);
+        }
+
         // The placed-devices object, where a peer's record of Bomb's defuse travels;
         // every record on it is still relayed as before.
         foreach (var identifier in BombDeviceHandler.Identifiers)
@@ -142,6 +149,7 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<OperationsStreamHandler>();
         services.AddSingleton<TargetObjectHandler>();
         services.AddSingleton<BombDeviceHandler>();
+        services.AddSingleton<BaseGaugeHandler>();
         return services;
     }
 }

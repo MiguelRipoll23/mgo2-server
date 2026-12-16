@@ -141,7 +141,9 @@ public sealed partial class RuleEngineService
 
         nextSecondAt += 1_000;
         var placedTeams = new HashSet<short>();
-        foreach (var target in targets.Snapshot().Where(target => target.IsPlaced))
+        // A Capture carrier keeps the target after its put; the clock only runs
+        // while it still stands in the goal.
+        foreach (var target in targets.Snapshot().Where(target => target.IsPlaced && (target.Carrier is null || target.InGoal)))
         {
             if (TeamOf(target.StateSlot) is { } team)
             {

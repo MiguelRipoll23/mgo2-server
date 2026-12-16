@@ -44,7 +44,7 @@ from one source.
 | Race rounds | this instance's own | `GAMEPLAY_SERVER_RACE_ROUNDS` |
 | Deathmatch tickets without a bank | this instance's own | `GAMEPLAY_SERVER_DEATHMATCH_TICKETS` |
 | room tail word | this instance's own | `GAMEPLAY_SERVER_ROOM_TAIL_WORD` |
-| weapon restrictions | this instance's own; all zero, so every weapon is offered | none: the room unlocks the full roster |
+| weapon restrictions | this instance's own `weaponRestrictions` setting (`WeaponRestrictionUtils.FieldOf`); empty is all zero, every weapon offered | the web's game settings page |
 | level-limit base | this instance's own | `GAMEPLAY_SERVER_LEVEL_LIMIT_BASE` |
 | auto assign teams | this instance's own; clear makes the client show its Red / Blue / Auto screen | `GAMEPLAY_SERVER_AUTO_ASSIGN_TEAMS` |
 | round length and kill limit, per rule | this instance's own bank, at the round's rule's own index | `GAMEPLAY_SERVER_RULE_TIMERS` — the reply's seventeen words |

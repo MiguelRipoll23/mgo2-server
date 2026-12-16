@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Types;
 
@@ -52,6 +53,13 @@ public static class RuleRecordBodiesUtils
 
     /// <summary>Holder byte of a target sent back to where it started.</summary>
     public const byte TargetSentHome = 0xfd;
+
+    /// <summary>
+    /// Holder byte of a target set down as an object of its own: a planted bomb, a
+    /// Team Sneaking target put in the goal (holder −2 of <c>TgtObj_SetHolder</c>,
+    /// ELF <c>0x796B68</c>).
+    /// </summary>
+    public const byte TargetSetDown = 0xfe;
 
     /// <summary>Type of a Base gauge record: the actor stream's health type.</summary>
     public const byte BaseGaugeType = 0x03;
@@ -175,6 +183,35 @@ public static class RuleRecordBodiesUtils
         return null;
     }
 
+    /// <summary>
+    /// Every identifier a peer writes a Base gauge's step requests under: the five
+    /// bases, both rounds' sets, and each with and without the payload class bit.
+    /// </summary>
+    public static IReadOnlyList<ushort> BaseGaugeIdentifiers { get; } =
+    [
+        .. new[] { MatchRecordGenerationUtils.First, MatchRecordGenerationUtils.First.Sibling }
+            .SelectMany(generation => Enumerable.Range(0, BaseGaugeCount).Select(index => BaseGaugeIdentifier(generation, index)))
+            .SelectMany(identifier => new[] { identifier, (ushort)(identifier | PayloadClassBit) }),
+    ];
+
+    /// <summary>Which base an identifier names, over every form a peer sends it in.</summary>
+    /// <param name="identifier">The record's identifier.</param>
+    /// <returns>The base's index, or <c>null</c> when the identifier is no base's.</returns>
+    public static int? BaseIndexOf(ushort identifier)
+    {
+        var stream = (ushort)(identifier & ~PayloadClassBit);
+        foreach (var generation in new[] { MatchRecordGenerationUtils.First, MatchRecordGenerationUtils.First.Sibling })
+        {
+            var first = BaseGaugeIdentifier(generation, 0);
+            if (stream >= first && stream < first + BaseGaugeCount)
+            {
+                return stream - first;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The objective feed: <c>04 &lt;kind&gt; &lt;slot&gt;</c>.</summary>
     /// <param name="kind">The rule's event.</param>
     /// <param name="slot">The player it names.</param>
@@ -206,7 +243,7 @@ public static class RuleRecordBodiesUtils
 
     /// <summary>
     /// A Base gauge: <c>03 &lt;value&gt;</c>, the signed capture progress of one base
-    /// — positive toward team 0, negative toward team 1, <c>1</c> at rest.
+    /// — negative toward team 0, positive toward team 1, <c>0</c> at the open.
     /// </summary>
     /// <param name="progress">The progress, from −127 to 127.</param>
     /// <returns>The body.</returns>
@@ -230,6 +267,33 @@ public static class RuleRecordBodiesUtils
     /// <returns><c>true</c> for a release.</returns>
     public static bool IsRelease(ReadOnlySpan<byte> body) =>
         body.Length == 2 && body[0] == TargetHolderType && body[1] == TargetNoHolder;
+
+    /// <summary>
+    /// Reads a peer's drop: <c>01 &lt;its slot&gt; &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;yaw&gt;</c>, which a
+    /// carrier's own client writes when it can no longer hold the target
+    /// (<c>TgtObj_TickOwnership</c>, ELF <c>0x798EE8</c>); the host lets the target go
+    /// there when the slot is its holder (<c>TgtObj_OnLyingRecord</c>, <c>0x797DA0</c>).
+    /// </summary>
+    /// <param name="body">The record's body.</param>
+    /// <param name="slot">The writer's slot.</param>
+    /// <param name="point">Where the target lies, in stage units.</param>
+    /// <returns><c>true</c> for a drop.</returns>
+    public static bool TryReadDrop(ReadOnlySpan<byte> body, out byte slot, out RuleStagePoint point)
+    {
+        slot = 0;
+        point = default;
+        if (body.Length != 9 || body[0] != TargetLyingType)
+        {
+            return false;
+        }
+
+        slot = body[1];
+        point = new RuleStagePoint(
+            BinaryPrimitives.ReadInt16LittleEndian(body[2..]) * 10,
+            BinaryPrimitives.ReadInt16LittleEndian(body[4..]),
+            BinaryPrimitives.ReadInt16LittleEndian(body[6..]) * 10);
+        return true;
+    }
 
     /// <summary>Clamps a value into a signed sixteen.</summary>
     /// <param name="value">The value.</param>
