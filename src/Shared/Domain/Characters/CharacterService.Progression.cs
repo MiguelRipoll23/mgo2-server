@@ -133,4 +133,35 @@ public sealed partial class CharacterService
                 setters => setters.SetProperty(row => row.Experience, experience),
                 cancellationToken);
     }
+
+    /// <summary>
+    /// Adds to the reward points a character holds, which is the figure the
+    /// client prints under its "TOTAL REWARDS" label. The addition is one
+    /// statement so concurrent payments never lose an update, and the total
+    /// saturates rather than wrapping.
+    /// </summary>
+    /// <param name="characterIdentifier">Identifier of the character.</param>
+    /// <param name="amount">Reward points to add; zero or less changes nothing.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task AddTotalRewardsAsync(
+        int characterIdentifier,
+        int amount,
+        CancellationToken cancellationToken = default)
+    {
+        if (characterIdentifier <= 0 || amount <= 0)
+        {
+            return;
+        }
+
+        await using var context = await CreateContextAsync(cancellationToken);
+        await context.Characters
+            .Where(row => row.Identifier == characterIdentifier)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(
+                    row => row.TotalRewards,
+                    row => row.TotalRewards > int.MaxValue - amount
+                        ? int.MaxValue
+                        : row.TotalRewards + amount),
+                cancellationToken);
+    }
 }
