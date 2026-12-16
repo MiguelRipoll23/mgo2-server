@@ -162,6 +162,20 @@ a new capture verifies, not a value to hand-tune.
   exchange a record travels in, and the kind byte is its sub-command. A client's
   own roster entry is the one body that is a profile.
 
+* **Every copy is a new target.** The client's objective manager (channel 3,
+  `ObjectiveItemManager_Construct`, ELF `0x79B3C0`) hands each kind-`0x03` create
+  to `ObjectiveItem_ReadSnapshot` (`0x79B0F0`), which constructs a new
+  `ObjectiveItem` every time and binds it to the id the record names. The body
+  is the item's own snapshot (`ObjectiveItem_WriteSnapshot`, `0x79AEB0`): tag,
+  two points, holder (`fd` = home), a flag, and the lying point when the holder
+  is `ff`. A record that reaches a client already holding the stage therefore
+  adds a second target at the same spot. A fresh room's briefing run used to
+  carry the points as well as the round's run, and the client had already
+  loaded the stage: two KEROTANs, and a take of one dropped at once because
+  the other was the one in the player's hands. The briefing run now writes none
+  while the room has no round behind it, as `mgo2-game-started-on-briefing`
+  does.
+
 ## 7. Open
 
 * **Rescue's and Team Sneaking's task bytes** — `0x10` and `0x20` are inferred from

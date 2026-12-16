@@ -196,7 +196,19 @@ public sealed partial class MatchStartRunService
         // The round's objectives are its rule's and its stage's; a rule that places
         // no target is written no kind-0x03 record at all, which is what keeps
         // KEROTAN and GA-KO out of a mode with no use for them (CustomPointSet).
-        var customPoints = CustomPointSet.For(round);
+        //
+        // A fresh room's briefing writes none either. The client builds a new target
+        // for every kind-0x03 record its stage's objective manager reads
+        // (ObjectiveItem_ReadSnapshot, ELF 0x79B0F0, constructs one each time), and a
+        // client in a fresh room already holds the stage while it is briefed. The
+        // briefing's copy and the round's run then left two KEROTANs at one spot; the
+        // carrier took one, its client let go of it at once because the other was the
+        // one in its hands, and the pair repeated every two seconds. The reference
+        // `mgo2-game-started-on-briefing` writes no kind-0x03 body in a fresh room's
+        // briefing, and the countdown's own copies are gated the same way.
+        var customPoints = briefing && !roundState.HasRoundEnded
+            ? new CustomPointSet([], CustomPointUtils.NoTask)
+            : CustomPointSet.For(round);
 
         // The run's 0x1001 identifiers take the roster exchange's counter's next
         // values — the arrays, the close pair, the round's points and the roster
