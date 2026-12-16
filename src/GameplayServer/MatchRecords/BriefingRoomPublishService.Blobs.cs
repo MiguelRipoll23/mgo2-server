@@ -4,9 +4,9 @@ using Mgo2Server.Shared.Types;
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
-/// The state-blob half of the briefing's publication: one record per player of the
-/// room, carrying this host's own measurement of that player and nothing it has not
-/// measured.
+/// The link-quality half of the briefing's publication: one <c>0x0002</c> slot state
+/// transfer per player of the room, carrying this host's own score for its link to
+/// that player and nothing it has not measured.
 /// </summary>
 /// <remarks>
 /// Split out of <c>BriefingRoomPublishService.cs</c> so neither file exceeds the
@@ -19,7 +19,7 @@ public sealed partial class BriefingRoomPublishService
     private const byte HostOwnSlot = 0;
 
     /// <summary>
-    /// Writes one state blob per player of the room on its own ten-second tick,
+    /// Writes one link-quality record per player of the room on its own tick,
     /// once the sparse phase has written its last one.
     /// </summary>
     /// <remarks>
@@ -38,23 +38,26 @@ public sealed partial class BriefingRoomPublishService
     /// <b>The record is a one-field state transfer, and the class is its state.</b>
     /// The class byte is a slot state's index — one of the session's 24 slot states
     /// — and the body behind it is a 21-byte presence map plus the one field bit 150
-    /// names, a single byte (`MatchStateBodiesUtils.StateBlobBody`);
+    /// names, a single byte (`SlotLinkQualityBodiesUtils.Body`);
     /// `docs/analysis/join-stall-after-mode2.md` §28.7 carries the parse and the
     /// client's handler that reads it.
     /// </para>
     /// <para>
-    /// <b>This host writes its own measurement of the peer, which is the round trip
-    /// it times from the records the peer answers.</b>
-    /// The field is the host's figure for that player: 50 before it has one
-    /// (`mgo2-game1`'s class `0c` reads 50, 55, 73, 83, 77, 78, 83, 78, 73, 85, and
-    /// class `10` 50, 91, 90, 94, 98, 99), 100 for the host's own player in every
-    /// capture that holds it, and 0 once the player has gone. The figure reads as the
-    /// ladder's top less the round trip in milliseconds
-    /// (<see cref="MatchStateBodiesUtils.StateBlobValueFor"/>), so a peer whose
-    /// answer took 12 ms is written 88 and one that has answered nothing yet is
-    /// written 50.
+    /// <b>The field is the slot's link quality, the host's 0–100 score for its link to
+    /// that player.</b> The client's host writes it in <c>P2P_UpdateSlotLinkQuality</c>
+    /// (<c>0x2750F8</c>): 100 for its own player, 50 for a player it has no link object
+    /// for yet, and otherwise <c>100 × sqrt(latency × throughput)</c>
+    /// (<see cref="SlotLinkQualityBodiesUtils.LinkQualityFor(int, int)"/>). The captures
+    /// agree — `mgo2-game1`'s class `0c` reads 50, 55, 73, 83, 77, 78, 83, 78, 73, 85,
+    /// class `10` 50, 91, 90, 94, 98, 99 — and a slot whose player has gone reads 0. This
+    /// host times the round trip but not the throughput, so it scores the latency term
+    /// alone (<see cref="SlotLinkQualityBodiesUtils.LinkQualityFor(int)"/>): a player whose
+    /// answer took 150 ms is written 86, one at 100 ms or less 100, one that has answered
+    /// nothing yet 50, and a bot 100.
+    /// </para>
     /// <para>
-    /// The measurement is <see cref="Shared.Types.PeerSession.RoundTripMilliseconds"/>:
+    /// Each slot is scored from its own player's session (<see cref="LinkQualityOf"/>),
+    /// and the measurement is <see cref="Shared.Types.PeerSession.RoundTripMilliseconds"/>:
     /// every record written is stamped with its instant and a client answers one
     /// record per answer, so the pairing is the wire's own. It is an upper bound —
     /// the peer's frame handling is inside it — and it is smoothed over four samples.
@@ -62,11 +65,11 @@ public sealed partial class BriefingRoomPublishService
     /// </remarks>
     /// <param name="context">Context the records are written through.</param>
     /// <param name="frames">Passes this publication has made.</param>
-    private async Task PublishStateBlobAsync(
+    private async Task PublishLinkQualityAsync(
         PeerContext context,
         int frames)
     {
-        if (frames % StateBlobFrameInterval != 0)
+        if (frames % LinkQualityFrameInterval != 0)
         {
             return;
         }
@@ -81,6 +84,9 @@ public sealed partial class BriefingRoomPublishService
         // (`myserver.pcapng`, 2026-11-12).
 
         var present = new HashSet<byte>();
+        var members = roster.Snapshot()
+            .GroupBy(member => member.SessionSlot)
+            .ToDictionary(group => group.Key, group => group.First());
         // The class is the client's slot state index, 0x01-0x18; the client indexes its
         // 26-entry state table with it unchecked (0x27FB60), so a slot past the
         // session's 24 has no record rather than one that faults the client.
@@ -89,15 +95,10 @@ public sealed partial class BriefingRoomPublishService
             var key = (byte)(slot.Slot + 1);
             present.Add(key);
 
-            // The host's own player is 100 by definition — it is the reference's value
-            // in every capture that holds it — and a peer is that less the round trip
-            // this session has measured, or the unmeasured 50 until it has one.
-            var value = slot.Slot == HostOwnSlot
-                ? MatchStateBodiesUtils.MeasuredStateBlobValue
-                : MatchStateBodiesUtils.StateBlobValueFor(context.Session.RoundTripMilliseconds);
+            var value = LinkQualityOf(context, slot.Slot, members.GetValueOrDefault(slot.Slot));
             await context.Send(
-                UdpCommandConstants.GameStateBlob,
-                MatchStateBodiesUtils.StateBlobBody(value),
+                UdpCommandConstants.SlotStateTransfer,
+                SlotLinkQualityBodiesUtils.Body(value),
                 key);
         }
 
@@ -105,7 +106,7 @@ public sealed partial class BriefingRoomPublishService
         // the captures do rather than dropping the slot: `mgo2-game1`'s slot 15 reads
         // 50 at t+6.7 and 0 on every tick from t+78.3, and the solo capture's slot 04
         // reads 50 at t+6.0 and 0 from t+92.9
-        // (`MatchStateBodiesUtils.EmptyStateBlobValue`).
+        // (`SlotLinkQualityBodiesUtils.NoLinkQuality`).
         List<byte> gone;
         announcedSlots.UnionWith(present);
         gone = [.. announcedSlots.Where(slot => !present.Contains(slot))];
@@ -113,8 +114,8 @@ public sealed partial class BriefingRoomPublishService
         foreach (var slot in gone)
         {
             await context.Send(
-                UdpCommandConstants.GameStateBlob,
-                MatchStateBodiesUtils.StateBlobBody(MatchStateBodiesUtils.EmptyStateBlobValue),
+                UdpCommandConstants.SlotStateTransfer,
+                SlotLinkQualityBodiesUtils.Body(SlotLinkQualityBodiesUtils.NoLinkQuality),
                 slot);
         }
     }
@@ -128,4 +129,40 @@ public sealed partial class BriefingRoomPublishService
     /// that empties is empty for all of them.
     /// </remarks>
     private readonly HashSet<byte> announcedSlots = [];
+    /// <summary>
+    /// The link quality this host writes for one slot: its own score for its link to
+    /// that slot's player, the way the client's host scores it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The host's own player and every bot score <see cref="SlotLinkQualityBodiesUtils.LocalLinkQuality"/>:
+    /// the client's scorer gives 100 to an entry flagged <c>0x20000</c> or <c>0x2</c>,
+    /// and <c>Bot_AddPassivePlayerEntry</c> (<c>0x8D5FC8</c>) adds every bot with
+    /// <c>0x20000</c>, a player with no link because it runs on the host.
+    /// </para>
+    /// <para>
+    /// A player is scored from the round trip measured on <em>that player's own</em>
+    /// session, found by its roster endpoint, and not from the session the record is
+    /// written to: each slot is the host's link to its own player, and every peer is
+    /// told the same score for it.
+    /// </para>
+    /// </remarks>
+    /// <param name="context">Context the records are written through.</param>
+    /// <param name="slot">Session slot being scored.</param>
+    /// <param name="member">The roster member holding the slot, when one does.</param>
+    /// <returns>The link quality, 0–100.</returns>
+    private static byte LinkQualityOf(PeerContext context, byte slot, Rooms.RosterMember? member)
+    {
+        if (slot == HostOwnSlot || member is null || member.IsBot)
+        {
+            return SlotLinkQualityBodiesUtils.LocalLinkQuality;
+        }
+
+        var roundTrip = context.RoundTripOf?.Invoke(member.RemoteAddress)
+            ?? (member.RemoteAddress == context.Session.RemoteAddress
+                || member.RemoteAddress == context.Session.DialBackAddress
+                    ? context.Session.RoundTripMilliseconds
+                    : -1);
+        return SlotLinkQualityBodiesUtils.LinkQualityFor(roundTrip);
+    }
 }

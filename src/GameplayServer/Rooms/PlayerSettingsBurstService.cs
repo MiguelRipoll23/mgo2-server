@@ -22,7 +22,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// It opens with a one-byte <see cref="UdpCommandConstants.InGameControl"/>
 /// record, carries the room's own settings and the payloads under
 /// <see cref="UdpCommandConstants.RoomRecord"/> and closes with a
-/// <see cref="UdpCommandConstants.GameStateBlob"/>. A seventh record, a second
+/// <see cref="UdpCommandConstants.SlotStateTransfer"/>. A seventh record, a second
 /// one-byte control record, follows 300 µs later on its own counter.
 ///
 /// The room's population is not in it: that state transfer closes the roster run
@@ -313,7 +313,7 @@ public sealed partial class PlayerSettingsBurstService(
                 roster.TakeRunOrdinal()));
         }
 
-        burst.Add(new(UdpCommandConstants.GameStateBlob, BuildClosingStateBlob(), answeringSlot));
+        burst.Add(new(UdpCommandConstants.SlotStateTransfer, BuildClosingStateBlob(), answeringSlot));
         return burst;
     }
 
@@ -355,15 +355,16 @@ public sealed partial class PlayerSettingsBurstService(
     }
 
     /// <summary>
-    /// Builds the state blob the burst closes with: a presence map with bit 150
-    /// set, then that field's one byte.
+    /// Builds the slot state transfer (<c>0x0002</c>) the burst closes with: a
+    /// presence map with bit 150 set, then that field's one byte.
     /// </summary>
     /// <remarks>
-    /// <b>It is a one-field state transfer, not a body with a marker</b>: a presence
-    /// map with field 150's bit set, then that field's one byte, which is the host's
-    /// still-unmeasured figure for the peer — 50. The parse is
-    /// `docs/analysis/join-stall-after-mode2.md` §28.7 and what the field measures is
-    /// **[U]**.
+    /// <b>It is a one-field state transfer, not a body with a marker</b>: field 150 is
+    /// the slot's <b>link quality</b> (client <c>state+0x11F</c>, 0–100, written by
+    /// <c>P2P_UpdateSlotLinkQuality</c> at <c>0x2750F8</c>), and a peer the host has no
+    /// link object for yet scores 50. The full reading is
+    /// <c>MatchRecords.SlotLinkQualityBodiesUtils</c>; the parse is
+    /// `docs/analysis/join-stall-after-mode2.md` §28.7.
     /// </remarks>
     /// <returns>The record body.</returns>
     public static byte[] BuildClosingStateBlob()

@@ -355,8 +355,8 @@ public static partial class MatchRecordFramesUtils
     /// <returns>The insertion record.</returns>
     public static RecordMessage StateBlobInsertion(bool live) =>
         live
-            ? new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), StateBlobSteadyLiveAttributeClass)
-            : new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SteadyZeroStateBlob(), StateBlobSteadyZeroAttributeClass);
+            ? new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), StateBlobSteadyLiveAttributeClass)
+            : new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.EmptyBody(), StateBlobSteadyZeroAttributeClass);
 
     /// <summary>Body of the early sparse-phase control record.</summary>
     /// <returns>The body bytes.</returns>

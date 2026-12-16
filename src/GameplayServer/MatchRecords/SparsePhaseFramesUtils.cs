@@ -44,21 +44,21 @@ public static class SparsePhaseFramesUtils
     public static List<IReadOnlyList<MatchRecordFramesUtils.RecordMessage>> SparseSteps() =>
     [
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x02)],
-        [new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
+        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x02)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x03)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x03)],
-        [new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
+        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x04)],
-        [new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
+        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x05)],
-        [new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
+        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x06)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x07)],
-        [new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
+        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x08)],
-        [new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
+        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
         [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x09)],
-        [new(UdpCommandConstants.GameStateBlob, MatchStateBodiesUtils.SparseStateBlob(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
+        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
     ];
 }

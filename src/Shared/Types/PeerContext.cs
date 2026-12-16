@@ -46,6 +46,13 @@ namespace Mgo2Server.Shared.Types;
 /// endpoint. Null where the context was built without it, and a caller that needs
 /// a subset falls back to <paramref name="Broadcast"/>.
 /// </param>
+/// <param name="RoundTripOf">
+/// The round trip this host has measured to the peer the caller names, in
+/// milliseconds, or -1 while it has none. A name is a roster endpoint
+/// ("address:port"), matched against a session's observed or dial-back endpoint
+/// the way <paramref name="BroadcastTo"/> matches it. Null where the context was
+/// built without it.
+/// </param>
 public sealed record PeerContext(
     PeerSession Session,
     UdpMessage Message,
@@ -55,4 +62,5 @@ public sealed record PeerContext(
     Func<ushort, byte[], byte, Task> Broadcast,
     Func<IReadOnlyList<UdpMessage>, Task>? SendRecords = null,
     Func<ushort, byte[], byte, Task>? Relay = null,
-    Func<IReadOnlyCollection<string>, ushort, byte[], byte, Task>? BroadcastTo = null);
+    Func<IReadOnlyCollection<string>, ushort, byte[], byte, Task>? BroadcastTo = null,
+    Func<string, int>? RoundTripOf = null);

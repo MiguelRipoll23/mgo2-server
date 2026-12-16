@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Mgo2Server.GameplayServer.Bots;
 using Mgo2Server.GameplayServer.Match;
 using Microsoft.Extensions.Logging;
@@ -45,6 +46,32 @@ public sealed class LobbySlotService(
     Rules.SneakingRuleService sneaking,
     ILogger<LobbySlotService> logger)
 {
+    /// <summary>The value a team-change vote gives for the spectators.</summary>
+    public const byte SpectatorTeam = 0xfe;
+
+    private readonly ConcurrentDictionary<int, short?> votedSides = new();
+
+    /// <summary>
+    /// Puts a player on the side a passed team-change vote gave it, ahead of the lobby's rows,
+    /// for as long as the player stays in the room.
+    /// </summary>
+    /// <remarks>
+    /// Every client applies the vote itself (<c>Vote_End</c>, <c>0x777F10</c>), so the tables
+    /// this host publishes afterwards must agree with it. <see cref="SpectatorTeam"/> leaves
+    /// the slot taken and on no side. An event room's lineup still decides its sides.
+    /// </remarks>
+    /// <param name="characterIdentifier">The player's character.</param>
+    /// <param name="team">The vote's value: <c>0</c>–<c>2</c> a side, <see cref="SpectatorTeam"/> none.</param>
+    public void NoteVotedTeam(int characterIdentifier, byte team)
+    {
+        short? side = RoomSideUtils.IsSide(team) ? team : null;
+        votedSides[characterIdentifier] = side;
+        logger.LogInformation(
+            "Character {CharacterIdentifier} moved to side {Side} by a team-change vote",
+            characterIdentifier,
+            side?.ToString() ?? "none");
+    }
+
     /// <summary>
     /// The room's players, each with the slot it holds and the side it is on.
     /// </summary>
@@ -76,12 +103,23 @@ public sealed class LobbySlotService(
         var slots = new List<LobbyTeamSlot>(members.Count);
         var unknown = 0;
 
+        // A vote's side lasts while its player is in the room.
+        foreach (var character in votedSides.Keys)
+        {
+            if (members.All(member => member.CharacterId != character))
+            {
+                votedSides.TryRemove(character, out _);
+            }
+        }
+
         // Bots are named by the population service with the side it resolved for
         // them; their roster rows hold no team, because a bot has no row there.
         foreach (var member in members.Where(member => !member.IsBot))
         {
             var team = lineup?.SideOf(member.CharacterId)
-                ?? (teams.TryGetValue(member.CharacterId, out var stored) ? stored : (short?)null);
+                ?? (votedSides.TryGetValue(member.CharacterId, out var voted)
+                    ? voted
+                    : teams.TryGetValue(member.CharacterId, out var stored) ? stored : (short?)null);
             if (!RoomSideUtils.IsSide(team))
             {
                 // A side the match does not have — including the 0xFE the client

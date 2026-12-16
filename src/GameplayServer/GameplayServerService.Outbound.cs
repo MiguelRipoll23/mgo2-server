@@ -106,6 +106,25 @@ public sealed partial class GameplayServerService
     }
 
     /// <summary>
+    /// The round trip measured to the peer a roster endpoint names, or -1 while this
+    /// host has no session for it or has not timed one.
+    /// </summary>
+    /// <param name="endpoint">Roster endpoint, "address:port".</param>
+    /// <returns>The smoothed round trip in milliseconds, or -1.</returns>
+    private int RoundTripOf(string endpoint)
+    {
+        foreach (var session in sessions.Snapshot())
+        {
+            if (session.RemoteAddress == endpoint || session.DialBackAddress == endpoint)
+            {
+                return session.RoundTripMilliseconds;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     /// Whether a session has a roster entry under either endpoint it is known by. A
     /// session without one has contacted the host but has not joined the room.
     /// </summary>

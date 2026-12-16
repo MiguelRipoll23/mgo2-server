@@ -146,15 +146,17 @@ public static class UdpCommandConstants
     public const ushort JoinProbe = 0x0709;
 
     /// <summary>
-    /// Fixed-length state blob carried in the gameplay stream.
+    /// Slot state transfer: the class byte names a slot state (slot key + 1), the
+    /// body is a 21-byte presence map over that state's 164 fields and the bytes of
+    /// each field it sets.
     /// </summary>
     /// <remarks>
-    /// Every one of the 141 blobs the round contains is 22 bytes and every one
-    /// of them goes server to client. Eighteen are zero, then a marker, a zero,
-    /// and a sixteen-bit big-endian value that is the only part that moves.
-    /// This host neither builds nor sends it.
+    /// Only the host sends it, and every captured copy (3325) sets field 150 alone:
+    /// the slot's link quality, 0–100. The client's reader is
+    /// <c>apply_state_transfer_record</c> (<c>0x27E8B0</c>); the body is built by
+    /// <c>SlotLinkQualityBodiesUtils</c> in the gameplay server.
     /// </remarks>
-    public const ushort GameStateBlob = 0x0002;
+    public const ushort SlotStateTransfer = 0x0002;
 
     /// <summary>Reliable-class base: an acknowledgement of frame sequence N travels as this value ORed with N.</summary>
     public const ushort AcknowledgementClass = 0x1000;
