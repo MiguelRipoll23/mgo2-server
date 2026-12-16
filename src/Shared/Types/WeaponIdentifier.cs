@@ -10,14 +10,21 @@ namespace Mgo2Server.Shared.Types;
 /// <c>0x1035834</c> with a stride of <c>0x2c</c>, and its first column is each row's
 /// display name (<c>docs/WEAPONS.md</c> carries the category bitmask, the non-lethal
 /// flag and the live anchors as well). The ids are the confirmed layer: a round's tally
-/// list is indexed by them, <see cref="StKnife"/> is where a knife kill lands and
-/// <see cref="MosinN"/> where a Mosin faint does, and the replay console's item table
+/// list is indexed by them, <see cref="Knife"/> is where a knife kill lands and
+/// <see cref="MosinNagant"/> where a Mosin faint does, and the replay console's item table
 /// names <c>0x14</c> the P90, the one row a capture has also been read on
 /// (<see cref="WorldObjectItem.P90"/>). The names are the table's own strings and sit
 /// one tier lower: it lists a duplicate SBS (36 and 74) and repeats PUNCH, CLAYMORE,
 /// DOLL, GROUND FIRE and seven SURPRESSOR rows. Where a string repeats, the later
 /// member carries its id and the table's string in a comment, so every member stays
 /// distinct and traceable to its row.
+/// </para>
+/// <para>
+/// <b>A weapon mgo2pc.com names takes mgo2pc.com's name.</b> The site's weapon list (its
+/// room settings' Weapons tab) is the source of truth for every weapon it covers, written
+/// as a C# identifier: <see cref="Mk2"/> rather than the table's RUGER, <see cref="Vz83"/>
+/// rather than SKORPION, <see cref="SVD"/> rather than DRAGNOV,
+/// <see cref="SleepingGasMine"/> rather than SLEEP CLAYMORE. The rest keep the table's string.
 /// </para>
 /// <para>
 /// <b>The one member that is not a row.</b> <see cref="Unreported"/> is <c>0xff</c>, the
@@ -31,50 +38,50 @@ public enum WeaponIdentifier : byte
     Unreported = 0xFF,
 
     None = 0,
-    StKnife = 1,
-    Ruger = 2,
+    Knife = 1,
+    Mk2 = 2,
     Operator = 3,
-    Socom = 4,
+    Mk23 = 4,
     Pmm = 5,
     Fiveseven = 6,
-    SigGsr = 7,
-    DEagle = 8,
+    GSR = 7,
+    DesertEagle = 8,
     DEagleL = 9,
     Thor = 10,
     M1911A1 = 11,
     RaceGun = 12,
     GunDelSol = 13,
     Pss = 14,
-    Glock = 15,
+    G18C = 15,
     T17 = 16,
     MP7 = 17,
-    MP5 = 18,
+    MP5SD2 = 18,
     Ingram = 19,
     P90 = 20,
     Bizon = 21,
     Patriot = 22,
-    Skorpion = 23,
-    M4 = 24,
+    Vz83 = 23,
+    M4Custom = 24,
     AK102 = 25,
     G3A3 = 26,
     AN94 = 27,
     Fal = 28,
     Tane = 29,
-    MK17 = 30,
+    Mk17 = 30,
     XM8 = 31,
     Lmg = 32,
     HK21E = 33,
     Pk = 34,
     M60E4 = 35,
     Sbs = 36,
-    M870 = 37,
-    Saiga = 38,
-    Vss = 39,
+    M870Custom = 37,
+    Saiga12 = 38,
+    VSS = 39,
     M82A2 = 40,
     DSR1 = 41,
     M14EBR = 42,
-    MosinN = 43,
-    Dragnov = 44,
+    MosinNagant = 43,
+    SVD = 44,
     Railgun = 45,
     Mgl140 = 46,
     XM25 = 47,
@@ -83,42 +90,42 @@ public enum WeaponIdentifier : byte
     RPG7 = 50,
     M72A3 = 51,
     Grenade = 52,
-    WpG = 53,
-    StunG = 54,
-    ChaffG = 55,
-    SmokeG = 56,
-    SmokeGR = 57,
-    SmokeGG = 58,
-    SmokeGY = 59,
+    WPGrenade = 53,
+    StunGrenade = 54,
+    ChaffGrenade = 55,
+    SmokeGrenade = 56,
+    SmokeGrenadeRed = 57,
+    SmokeGrenadeGreen = 58,
+    SmokeGrenadeYellow = 59,
     SmokeGP = 60,
     PetroBomb = 61,
-    Magazine = 62,
+    EmptyMagazine = 62,
     EmpGrenade = 63,
     Claymore = 64,
-    SleepClaymore = 65,
+    SleepingGasMine = 65,
     C4 = 66,
-    SleepC4 = 67,
+    SleepingGasSatchel = 67,
     BaseBuster = 68,
     Book = 69,
     AffectBook = 70,
     Doll = 71,
     Doll72 = 72,  // table "DOLL"
     Shield = 73,
-    Sbs74 = 74,  // table "SBS"
+    Masterkey = 74,  // table "SBS"
     XM320 = 75,
     GP30 = 76,
-    Surpressor = 77,
-    Surpressor78 = 78,  // table "SURPRESSOR"
-    Surpressor79 = 79,  // table "SURPRESSOR"
-    Surpressor80 = 80,  // table "SURPRESSOR"
-    Surpressor81 = 81,  // table "SURPRESSOR"
-    Surpressor82 = 82,  // table "SURPRESSOR"
-    Surpressor83 = 83,  // table "SURPRESSOR"
+    Suppressor = 77,
+    Suppressor78 = 78,  // table "SURPRESSOR"
+    Suppressor79 = 79,  // table "SURPRESSOR"
+    Suppressor80 = 80,  // table "SURPRESSOR"
+    Suppressor81 = 81,  // table "SURPRESSOR"
+    Suppressor82 = 82,  // table "SURPRESSOR"
+    Suppressor83 = 83,  // table "SURPRESSOR"
     Scope = 84,
-    Dotsight = 85,
+    DotSight = 85,
     MP7Dotsight = 86,
     Light = 87,
-    Lasersight = 88,
+    LaserSight = 88,
     Light89 = 89,  // table "LIGHT"
     GripA = 90,
     GripB = 91,
@@ -146,7 +153,7 @@ public enum WeaponIdentifier : byte
     RollingDrum = 113,
     MK2Spark = 114,
     DoorAttack = 115,
-    Drumcan = 116,
+    DrumCan = 116,
     GroundFire = 117,
     GroundFire118 = 118,  // table "GROUND FIRE"
     AnimalStrong = 119,
@@ -170,5 +177,5 @@ public enum WeaponIdentifier : byte
     RayKick = 137,
     RayBody = 138,
     Binocular = 139,
-    Envg = 140,
+    ENVG = 140,
 }

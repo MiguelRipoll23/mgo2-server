@@ -34,14 +34,14 @@ public static class BotWeaponLoadoutUtils
 {
     private static readonly WeaponIdentifier[] AssaultWeapons =
     [
-        WeaponIdentifier.M4,
+        WeaponIdentifier.M4Custom,
         WeaponIdentifier.AK102
     ];
 
     private static readonly WeaponIdentifier[] SupportWeapons =
     [
         WeaponIdentifier.AK102,
-        WeaponIdentifier.M4,
+        WeaponIdentifier.M4Custom,
         WeaponIdentifier.XM8,
         WeaponIdentifier.P90,
     ];
@@ -49,7 +49,7 @@ public static class BotWeaponLoadoutUtils
     private static readonly WeaponIdentifier[] SniperWeapons =
     [
         WeaponIdentifier.AK102,
-        WeaponIdentifier.M4,
+        WeaponIdentifier.M4Custom,
         WeaponIdentifier.XM8,
         WeaponIdentifier.P90,
     ];
@@ -57,7 +57,7 @@ public static class BotWeaponLoadoutUtils
     private static readonly WeaponIdentifier[] ReconWeapons =
     [
         WeaponIdentifier.AK102,
-        WeaponIdentifier.M4,
+        WeaponIdentifier.M4Custom,
         WeaponIdentifier.XM8,
         WeaponIdentifier.P90,
     ];
@@ -65,7 +65,7 @@ public static class BotWeaponLoadoutUtils
     private static readonly WeaponIdentifier[] InfiltratorWeapons =
     [
         WeaponIdentifier.AK102,
-        WeaponIdentifier.M4,
+        WeaponIdentifier.M4Custom,
         WeaponIdentifier.XM8,
         WeaponIdentifier.P90,
     ];

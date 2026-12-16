@@ -129,6 +129,12 @@ public sealed class ObjectiveTarget
     /// <summary>When a dropped target goes home, in milliseconds of <see cref="Environment.TickCount64"/>.</summary>
     public long? ReturnsAt { get; set; }
 
+    /// <summary>
+    /// Whether the carrier stood in its goal on the last beat: a Capture carrier keeps
+    /// the target in the goal, and each step back into the goal is fed again.
+    /// </summary>
+    public bool InGoal { get; set; }
+
     /// <summary>Whether the target stands in a goal, set down there (or planted).</summary>
     public bool IsPlaced => (StateHolder & RuleObjectiveUtils.HolderPlacedFlag) != 0
         && (StateHolder & RuleObjectiveUtils.HolderSlotMask) < RuleObjectiveUtils.HolderNobody;

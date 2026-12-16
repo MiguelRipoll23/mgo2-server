@@ -169,6 +169,18 @@ public sealed partial class RuleEngineService(
             return true;
         }
 
+        // A carrier's client lets go of the target itself, with where it fell: the
+        // host answers with its own lying record, so the peer's is not relayed.
+        if (RuleRecordBodiesUtils.TryReadDrop(body, out var writer, out var lying))
+        {
+            if (writer == slot)
+            {
+                targets.DropAt(index, slot, lying, GameClockUtils.NowMilliseconds);
+            }
+
+            return true;
+        }
+
         return false;
     }
 

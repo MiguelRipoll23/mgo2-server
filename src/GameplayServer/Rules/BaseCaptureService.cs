@@ -3,56 +3,67 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
-/// Base's five capture points: the progress a side makes standing on one, the
-/// side that owns it, and the gauge record that tells the room.
+/// Base's capture points: the signed progress the players standing on one make,
+/// the side that owns it, and the gauge record that tells the room.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The gauge is signed progress, and the owner moves when it crosses the
-/// threshold.</b> The replay decoder reads one gauge per point
-/// (<c>0x267</c>…<c>0x26b</c>, ten of ten Base replays and no other mode), a signed
-/// byte that climbs toward team 0 and falls toward team 1, steps by one per player
-/// standing on it (two at a time when two are), and rests at <c>1</c>. A run that
-/// reaches 37–45 changes the base's hands — confirmed against the side holding the
-/// majority near the point in 95% of 3 601 changes — and a side filling the meter
-/// on a base it already holds takes nothing.
+/// <b>The players step the gauge, the host keeps it.</b> Each client standing in a
+/// base it may capture writes a step request on the base's object every 0.5 s
+/// (<c>RepressBase_SendLocalStep</c>, ELF <c>0x7411B8</c>): <c>02 &lt;slot&gt;</c> from
+/// side 0, <c>01 &lt;slot&gt;</c> from side 1, or <c>00 &lt;slot&gt; &lt;delta&gt;</c>. Nothing
+/// looks for the enemy: two sides on one base each step it their own way. The host
+/// applies the step (<c>RepressBase_ApplyStep</c>, <c>0x73F658</c>), and its tick
+/// (<c>RepressBase_Tick</c>, <c>0x741710</c>) settles the owner and writes
+/// <c>03 &lt;progress&gt;</c> to every peer whenever the value moved. **[V]**
 /// </para>
 /// <para>
-/// **[I]** the pace and the radius: the replays carry change points, not the rate.
-/// One step per player every half second fills the measured 37 in the 19 s each
-/// stage gives a base (<c>NewRepressBase -time 19</c>); the three-metre point is this
-/// host's choice.
+/// <b>The step.</b> Side 0 counts down and side 1 up. A step against the gauge's
+/// sign first zeroes it; a step by the owning side on a gauge short of the threshold
+/// first sets it to the threshold, which is why a base its owner walks back onto
+/// jumps to ±39. **[V]**
+/// </para>
+/// <para>
+/// <b>The settle.</b> At ±threshold the sign names the owner (negative side 0);
+/// at twice the threshold the gauge is clamped back to ±threshold, the replays'
+/// <c>75 → 38</c>. Below the threshold the owner stays: a base under attack is still
+/// its owner's until the attacker fills it. The threshold is the object's
+/// <c>+0xF4</c>, twice <c>NewRepressBase -time</c>; every stage passes 19, so 38,
+/// the value at which all 24 replays' bases change hands and the round ends. **[V]**
+/// </para>
+/// <para>
+/// A bot has no client to ask for it, so this host steps for a bot standing within
+/// <see cref="BaseRadius"/> of a base at the client's pace **[I]**.
 /// </para>
 /// </remarks>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
 {
-    /// <summary>Progress at which a base changes hands: the measured run peaks start at 37.</summary>
-    public const int CaptureThreshold = 37;
+    /// <summary>Progress at which a base changes hands: twice the stages' <c>-time 19</c>.</summary>
+    public const int CaptureThreshold = 38;
 
-    /// <summary>Progress a gauge rests at.</summary>
-    public const int RestingProgress = 1;
-
-    /// <summary>
-    /// Milliseconds between two steps of a gauge: one player fills the 37-step meter
-    /// in the stages' <c>NewRepressBase -time 19</c> seconds.
-    /// </summary>
+    /// <summary>Milliseconds between two steps of one player's client (<c>0x5DC</c> ticks).</summary>
     public const int StepMilliseconds = 500;
 
-    /// <summary>Radius of a base, in stage units.</summary>
+    /// <summary>Radius of a base for a bot's steps, in stage units **[I]**.</summary>
     public const int BaseRadius = 3_000;
 
+    /// <summary>Side a base no one owns is kept under.</summary>
+    private const short Neutral = -1;
+
     private readonly int[] progress = new int[RuleRecordBodiesUtils.BaseGaugeCount];
-    private readonly short?[] owners = new short?[RuleRecordBodiesUtils.BaseGaugeCount];
-    private long nextStepAt;
+    private readonly int[] written = new int[RuleRecordBodiesUtils.BaseGaugeCount];
+    private readonly short[] owners = new short[RuleRecordBodiesUtils.BaseGaugeCount];
+    private readonly Dictionary<byte, long> botNextStepAt = [];
 
     /// <summary>Puts every base back to neutral for a new round.</summary>
     /// <param name="now">The round's open, in milliseconds of <see cref="Environment.TickCount64"/>.</param>
     public void Begin(long now)
     {
-        Array.Fill(progress, RestingProgress);
-        Array.Fill(owners, null);
-        nextStepAt = now + StepMilliseconds;
+        Array.Fill(progress, 0);
+        Array.Fill(written, 0);
+        Array.Fill(owners, Neutral);
+        botNextStepAt.Clear();
     }
 
     /// <summary>How many bases each side owns.</summary>
@@ -63,10 +74,41 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     }
 
     /// <summary>
-    /// Steps every gauge a side stands on alone, and returns the gauges that moved.
+    /// A peer's step request on a base's object: <c>01 &lt;slot&gt;</c>,
+    /// <c>02 &lt;slot&gt;</c> or <c>00 &lt;slot&gt; &lt;delta&gt;</c>.
+    /// </summary>
+    /// <param name="index">The base.</param>
+    /// <param name="body">The record's body.</param>
+    /// <returns><c>true</c> when the body was a step request.</returns>
+    public bool NoteStepRequest(int index, ReadOnlySpan<byte> body)
+    {
+        if (index < 0 || index >= progress.Length || body.Length < 2)
+        {
+            return false;
+        }
+
+        int? delta = body[0] switch
+        {
+            0x01 => 1,
+            0x02 => -1,
+            0x00 when body.Length >= 3 => (sbyte)body[2],
+            _ => null,
+        };
+        if (delta is not { } step)
+        {
+            return false;
+        }
+
+        Step(index, step);
+        return true;
+    }
+
+    /// <summary>
+    /// Steps for every bot standing on a base, settles every gauge, and returns the
+    /// gauges that moved since they were last written.
     /// </summary>
     /// <param name="participants">The round's players.</param>
-    /// <param name="bases">The stage's five points.</param>
+    /// <param name="bases">The stage's bases in play.</param>
     /// <param name="now">The beat's time.</param>
     /// <returns>The gauge records owed.</returns>
     public IReadOnlyList<RuleRecord> Advance(
@@ -74,42 +116,14 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
         IReadOnlyList<RuleStagePoint> bases,
         long now)
     {
-        if (now < nextStepAt)
-        {
-            return [];
-        }
-
-        nextStepAt = now + StepMilliseconds;
+        StepBots(participants, bases, now);
         var records = new List<RuleRecord>();
         for (var index = 0; index < Math.Min(bases.Count, progress.Length); index++)
         {
-            var point = bases[index];
-            var present = participants
-                .Where(participant => participant is { Alive: true, Team: 0 or 1, Position: not null }
-                    && RuleObjectiveUtils.IsAt(participant.Position!.Value, point, BaseRadius))
-                .GroupBy(participant => participant.Team!.Value)
-                .ToDictionary(group => group.Key, group => group.Count());
-            if (present.Count != 1)
+            Settle(index);
+            if (progress[index] != written[index])
             {
-                continue;
-            }
-
-            var (team, count) = present.First();
-            var before = progress[index];
-            progress[index] = Math.Clamp(before + (team == 0 ? count : -count), -127, 127);
-            if (Math.Abs(progress[index]) >= CaptureThreshold && Math.Sign(progress[index]) == (team == 0 ? 1 : -1))
-            {
-                if (owners[index] != team)
-                {
-                    owners[index] = team;
-                    logger.LogInformation("Team {Team} captured base {Base}", team, index + 1);
-                }
-
-                progress[index] = RestingProgress;
-            }
-
-            if (progress[index] != before)
-            {
+                written[index] = progress[index];
                 records.Add(new RuleRecord(
                     RuleRecordStream.BaseGauge,
                     index,
@@ -131,5 +145,94 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
                 index,
                 RuleRecordBodiesUtils.BaseGauge(value))),
         ];
+    }
+
+    /// <summary>
+    /// <c>RepressBase_ApplyStep</c>: a step against the sign zeroes the gauge, and
+    /// the owner's step on a gauge short of the threshold starts from it.
+    /// </summary>
+    private void Step(int index, int delta)
+    {
+        if (delta == 0)
+        {
+            return;
+        }
+
+        var value = progress[index];
+        if (value != 0 && Math.Sign(value) != Math.Sign(delta))
+        {
+            value = 0;
+        }
+
+        var side = delta < 0 ? (short)0 : (short)1;
+        if (owners[index] == side && Math.Abs(value) < CaptureThreshold)
+        {
+            value = side == 0 ? -CaptureThreshold : CaptureThreshold;
+        }
+
+        progress[index] = Math.Clamp(value + delta, sbyte.MinValue + 1, sbyte.MaxValue);
+    }
+
+    /// <summary><c>RepressBase_Tick</c>'s settle: the owner at the threshold, the clamp at twice it.</summary>
+    private void Settle(int index)
+    {
+        var value = progress[index];
+        if (Math.Abs(value) < CaptureThreshold)
+        {
+            return;
+        }
+
+        var side = value < 0 ? (short)0 : (short)1;
+        if (owners[index] != side)
+        {
+            owners[index] = side;
+            logger.LogInformation("Team {Team} captured base {Base}", side, index + 1);
+        }
+
+        if (Math.Abs(value) >= CaptureThreshold * 2)
+        {
+            progress[index] = Math.Clamp(value, -CaptureThreshold, CaptureThreshold);
+        }
+    }
+
+    /// <summary>Steps, at a client's pace, for each living bot standing on a base.</summary>
+    private void StepBots(IReadOnlyList<RuleParticipant> participants, IReadOnlyList<RuleStagePoint> bases, long now)
+    {
+        foreach (var bot in participants)
+        {
+            if (bot is not { IsBot: true, Alive: true, Team: 0 or 1, Position: { } position })
+            {
+                botNextStepAt.Remove(bot.Slot);
+                continue;
+            }
+
+            var index = -1;
+            for (var candidate = 0; candidate < Math.Min(bases.Count, progress.Length); candidate++)
+            {
+                if (RuleObjectiveUtils.IsAt(position, bases[candidate], BaseRadius))
+                {
+                    index = candidate;
+                    break;
+                }
+            }
+
+            if (index < 0)
+            {
+                botNextStepAt.Remove(bot.Slot);
+                continue;
+            }
+
+            if (!botNextStepAt.TryGetValue(bot.Slot, out var due))
+            {
+                botNextStepAt[bot.Slot] = now + StepMilliseconds;
+                continue;
+            }
+
+            if (now >= due)
+            {
+                botNextStepAt[bot.Slot] = now + StepMilliseconds;
+                Step(index, bot.Team == 0 ? -1 : 1);
+            }
+        }
     }
 }

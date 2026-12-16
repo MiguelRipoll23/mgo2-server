@@ -48,6 +48,7 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
                 StateHolder = target.StateHolder,
                 LyingAt = target.LyingAt,
                 ReturnsAt = target.ReturnsAt,
+                InGoal = target.InGoal,
             }),
         ];
     }
@@ -74,7 +75,9 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <returns><c>true</c> when the target is now the asker's.</returns>
     public bool RequestTake(int index, byte slot)
     {
-        if (Find(index) is not { } target || target.Carrier is not null)
+        // A target set down as an object of its own (a planted bomb, a Team Sneaking
+        // target in its goal) is nobody's to take until it is sent home.
+        if (Find(index) is not { } target || target.Carrier is not null || target.IsPlaced)
         {
             return false;
         }
@@ -97,6 +100,19 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     }
 
     /// <summary>
+    /// A carrier's client says it can no longer hold the target and where it let go
+    /// of it: <c>01 &lt;slot&gt; &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;yaw&gt;</c>. The host only
+    /// takes the word of the target's own holder (<c>TgtObj_OnLyingRecord</c>, ELF
+    /// <c>0x797DA0</c>).
+    /// </summary>
+    /// <param name="index">The target.</param>
+    /// <param name="slot">The sender's slot.</param>
+    /// <param name="at">Where the sender says the target lies.</param>
+    /// <param name="now">The time, in milliseconds of <see cref="Environment.TickCount64"/>.</param>
+    public void DropAt(int index, byte slot, RuleStagePoint at, long now) =>
+        Release(index, slot, at, now);
+
+    /// <summary>
     /// A player set a carried target down as a device: Bomb's plant, which the
     /// planter's client decides itself (the bomb can only be placed in a target
     /// area) and every peer learns from the device's set-down event.
@@ -114,6 +130,27 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
 
         Place(target, slot, at);
         return true;
+    }
+
+    /// <summary>
+    /// Takes a target off its carrier and sets it down where it is, as Race's last
+    /// goal does (<c>TgtObj_SetHolderByIndex(i, -2)</c> in <c>Race_TickAndJudge</c>):
+    /// <c>00 fe</c> to the room, and no return.
+    /// </summary>
+    /// <param name="index">The target.</param>
+    public void SetDown(int index)
+    {
+        if (Find(index) is not { } target)
+        {
+            return;
+        }
+
+        target.Carrier = null;
+        target.ReturnsAt = null;
+        pending.Add(new RuleRecord(
+            RuleRecordStream.Target,
+            target.Index,
+            RuleRecordBodiesUtils.TargetHolder(RuleRecordBodiesUtils.TargetSetDown)));
     }
 
     /// <summary>
@@ -159,10 +196,18 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
                     continue;
                 }
 
-                if (holder is { Team: not null, Position: not null }
-                    && goalOf(holder) is { } goal)
+                // Only a step into the goal is a put: a Capture carrier keeps the
+                // target while it stands there, and is fed again each time it comes
+                // back in (a real host's 04 02 repeats with the holder unchanged).
+                var goal = holder is { Team: not null, Position: not null } ? goalOf(holder) : null;
+                if (goal is { } reached && !target.InGoal)
                 {
-                    Place(target, carrier, goal);
+                    target.InGoal = true;
+                    Place(target, carrier, reached);
+                }
+                else if (goal is null)
+                {
+                    target.InGoal = false;
                 }
 
                 continue;
@@ -190,28 +235,19 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     }
 
     /// <summary>
-    /// The whole standing state again: every holder byte and every carrier, for a
-    /// peer that came into the round after the change was written.
+    /// The holder bytes again, for a peer that came into the round after the change
+    /// was written.
     /// </summary>
+    /// <remarks>
+    /// The target objects' own <c>00 &lt;holder&gt;</c> is not restated. A real host
+    /// writes it only when the holder changes, and a carrier's client that is told
+    /// its own slot again lets go of the target and takes it back
+    /// (<c>TgtObj_SetHolder</c>, ELF <c>0x796B68</c>, runs its lose and gain hooks on
+    /// an unchanged holder), which showed as a drop right after every take.
+    /// </remarks>
     /// <returns>The records.</returns>
-    public IReadOnlyList<RuleRecord> Restate()
-    {
-        var records = new List<RuleRecord>();
-        if (targets.Count > 0)
-        {
-            records.Add(StateRecord(0, [.. targets.Select(target => target.StateHolder)]));
-        }
-
-        foreach (var target in targets.Where(target => target.Carrier is not null))
-        {
-            records.Add(new RuleRecord(
-                RuleRecordStream.Target,
-                target.Index,
-                RuleRecordBodiesUtils.TargetHolder(target.Carrier!.Value)));
-        }
-
-        return records;
-    }
+    public IReadOnlyList<RuleRecord> Restate() =>
+        targets.Count > 0 ? [StateRecord(0, [.. targets.Select(target => target.StateHolder)])] : [];
 
     private ObjectiveTarget? Find(int index) => targets.FirstOrDefault(target => target.Index == index);
 
@@ -221,6 +257,7 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
         target.StateHolder = (byte)(slot & RuleObjectiveUtils.HolderSlotMask);
         target.ReturnsAt = null;
         target.LyingAt = null;
+        target.InGoal = false;
         Write(target, ObjectiveEventKind.Taken, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombTaken : RuleRecordBodiesUtils.FeedTaken);
         pending.Add(new RuleRecord(RuleRecordStream.Target, target.Index, RuleRecordBodiesUtils.TargetHolder(slot)));
         logger.LogInformation("Slot {Slot} took target {Index}", slot, target.Index);
@@ -233,43 +270,65 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
         target.StateHolder = RuleObjectiveUtils.HolderDropped;
         target.LyingAt = position;
         target.ReturnsAt = now + returnMilliseconds;
+        target.InGoal = false;
         Write(target, ObjectiveEventKind.Dropped, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombDropped : RuleRecordBodiesUtils.FeedDropped);
+
+        // A host's drop is the lying record alone (TgtObj_SetHolder, ELF 0x796B68,
+        // holder −1): every peer lets go of the target where it says. 121 of 121
+        // Capture drops in the replays carry it and none a 00 ff. Without a place
+        // to name, 00 ff still lets every peer drop it where its carrier stood.
         pending.Add(new RuleRecord(
             RuleRecordStream.Target,
             target.Index,
-            RuleRecordBodiesUtils.TargetHolder(RuleRecordBodiesUtils.TargetNoHolder)));
-        if (position is { } lying)
-        {
-            pending.Add(new RuleRecord(RuleRecordStream.Target, target.Index, RuleRecordBodiesUtils.TargetLying(lying)));
-        }
+            position is { } lying
+                ? RuleRecordBodiesUtils.TargetLying(lying)
+                : RuleRecordBodiesUtils.TargetHolder(RuleRecordBodiesUtils.TargetNoHolder)));
 
         logger.LogInformation("Slot {Slot} let target {Index} go", slot, target.Index);
     }
 
     private void Place(ObjectiveTarget target, byte slot, RuleStagePoint? goal)
     {
-        // The carrier lets go of it in the goal: nobody carries it any more, and the
-        // holder byte keeps the slot with the placed flag for as long as it stands
-        // there. A target standing in its goal does not go home.
-        target.Carrier = null;
+        // The holder byte keeps the slot with the placed flag from now on. What the
+        // target object does depends on the rule (the SaveMGO replays, 24 matches):
+        // * Capture: the carrier keeps it in the goal. No target record is written;
+        //   the flag stays until the carrier loses it (52 of 52 puts end in a drop).
+        // * Team Sneaking and Bomb: it is set down as an object of its own, 00 fe.
+        // * Rescue: the put ends the round; a real host feeds nothing for it.
         target.StateHolder = (byte)((slot & RuleObjectiveUtils.HolderSlotMask) | RuleObjectiveUtils.HolderPlacedFlag);
-        target.LyingAt = goal;
         target.ReturnsAt = null;
-        Write(target, ObjectiveEventKind.Placed, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombPlanted : RuleRecordBodiesUtils.FeedPut);
-        pending.Add(new RuleRecord(
-            RuleRecordStream.Target,
-            target.Index,
-            RuleRecordBodiesUtils.TargetHolder(RuleRecordBodiesUtils.TargetNoHolder)));
-        if (goal is { } point)
+        if (CarrierKeepsPut)
         {
-            pending.Add(new RuleRecord(RuleRecordStream.Target, target.Index, RuleRecordBodiesUtils.TargetLying(point)));
+            target.LyingAt = null;
+        }
+        else
+        {
+            target.Carrier = null;
+            target.LyingAt = goal;
         }
 
-        logger.LogInformation("Slot {Slot} set target {Index} down in its goal", slot, target.Index);
+        if (rule == MatchRuleUtils.Rescue)
+        {
+            events.Add(new ObjectiveEvent(ObjectiveEventKind.Placed, target.Index, slot));
+        }
+        else
+        {
+            Write(target, ObjectiveEventKind.Placed, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombPlanted : RuleRecordBodiesUtils.FeedPut);
+            if (!CarrierKeepsPut)
+            {
+                pending.Add(new RuleRecord(
+                    RuleRecordStream.Target,
+                    target.Index,
+                    RuleRecordBodiesUtils.TargetHolder(RuleRecordBodiesUtils.TargetSetDown)));
+            }
+        }
+
+        logger.LogInformation("Slot {Slot} brought target {Index} to its goal", slot, target.Index);
     }
 
     private void SendHome(ObjectiveTarget target)
     {
+        target.InGoal = false;
         target.ReturnsAt = null;
         target.LyingAt = null;
         target.StateHolder = RuleObjectiveUtils.HolderNobody;
@@ -299,4 +358,6 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
             MatchRecords.MatchRecordBodiesUtils.StateWrite(RuleObjectiveUtils.HolderOffset + firstIndex, values));
 
     private bool IsBomb => rule == MatchRuleUtils.Bomb;
+
+    private bool CarrierKeepsPut => rule is MatchRuleUtils.Capture or MatchRuleUtils.Interval;
 }

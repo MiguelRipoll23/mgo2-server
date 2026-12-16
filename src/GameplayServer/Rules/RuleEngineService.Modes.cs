@@ -84,11 +84,11 @@ public sealed partial class RuleEngineService
                 break;
 
             case MatchRuleUtils.Race:
-                var (raceRecords, scorers, home) = race.Advance(targets.Snapshot(), players);
+                var (raceRecords, scorers, setDown) = race.Advance(targets.Snapshot(), players);
                 records.AddRange(raceRecords);
-                foreach (var index in home)
+                foreach (var index in setDown)
                 {
-                    targets.SendHome(index);
+                    targets.SetDown(index);
                 }
 
                 foreach (var scorer in scorers)
@@ -203,6 +203,31 @@ public sealed partial class RuleEngineService
             {
                 logger.LogInformation("Slot {Slot} planted the bomb", slot);
             }
+        }
+        finally
+        {
+            tickGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// A peer's step request on a Base gauge (<see cref="BaseCaptureService.NoteStepRequest"/>);
+    /// the next beat settles it and writes the gauge.
+    /// </summary>
+    /// <param name="index">The base.</param>
+    /// <param name="body">The record's body.</param>
+    /// <returns><c>true</c> when this host took the record as a step.</returns>
+    public async Task<bool> NoteBaseStepAsync(int index, byte[] body)
+    {
+        if (!roundState.IsOpen || rule != MatchRuleUtils.Base || (baseCount > 0 && index >= baseCount))
+        {
+            return false;
+        }
+
+        await tickGate.WaitAsync();
+        try
+        {
+            return bases.NoteStepRequest(index, body);
         }
         finally
         {

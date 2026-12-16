@@ -115,17 +115,22 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
     /// </summary>
     /// <param name="targets">The carried targets.</param>
     /// <param name="participants">The round's players.</param>
-    /// <returns>The records and the slots that scored.</returns>
-    public (List<RuleRecord> Records, List<byte> Scorers, List<int> TargetsHome) Advance(
+    /// <returns>
+    /// The records, the slots that scored, and the target set down by the round's last
+    /// goal. A carrier keeps the target through every other goal: <c>Race_TickAndJudge</c>
+    /// changes no holder for it, and in the four Race replays no score is followed by
+    /// a drop or a return.
+    /// </returns>
+    public (List<RuleRecord> Records, List<byte> Scorers, List<int> TargetsSetDown) Advance(
         IReadOnlyList<ObjectiveTarget> targets,
         IReadOnlyList<RuleParticipant> participants)
     {
         var records = new List<RuleRecord>();
         var scorers = new List<byte>();
-        var home = new List<int>();
+        var setDown = new List<int>();
         if (points is not { } race || Finished is not null)
         {
-            return (records, scorers, home);
+            return (records, scorers, setDown);
         }
 
         foreach (var target in targets.Where(target => target.Carrier is not null))
@@ -144,11 +149,11 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
 
             remaining[team] = Math.Max(0, remaining[team] - 1);
             scorers.Add(carrier.Slot);
-            home.Add(target.Index);
             records.Add(new RuleRecord(RuleRecordStream.Operations, 0, RuleRecordBodiesUtils.TeamCounter(team, remaining[team])));
             if (remaining[team] == 0 || InExtraTime)
             {
                 Finished = team;
+                setDown.Add(target.Index);
                 records.Add(Feed(RuleRecordBodiesUtils.FeedRaceFinished, carrier.Slot));
                 logger.LogInformation("Team {Team} scored its last Race goal through slot {Slot}", team, carrier.Slot);
                 break;
@@ -172,7 +177,7 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
                 remaining[team]);
         }
 
-        return (records, scorers, home);
+        return (records, scorers, setDown);
     }
 
     /// <summary>Both sides' goals and counters as they stand.</summary>

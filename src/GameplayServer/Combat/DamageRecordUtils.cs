@@ -116,7 +116,7 @@ public static class DamageRecordUtils
     public const byte StunStabAlternativeSubtype = 0x2D;
 
     /// <summary>Weapon a stun record carries: <c>0x02</c>, the MK2 tranquilliser.</summary>
-    public const byte StunWeapon = (byte)ItemIdentifier.StKnife;
+    public const byte StunWeapon = (byte)ItemIdentifier.Knife;
 
     /// <summary>Weapon a blast record carries: <c>0x34</c>, the grenade.</summary>
     public const byte ExplosiveWeapon = (byte)ItemIdentifier.Grenade;

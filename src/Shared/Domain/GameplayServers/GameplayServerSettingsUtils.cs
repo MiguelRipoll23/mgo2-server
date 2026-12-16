@@ -70,6 +70,7 @@ public static class GameplayServerSettingsUtils
         Flag("autoAssignTeams", options => options.GameplayServerAutoAssignTeams, (options, value) => options.GameplayServerAutoAssignTeams = value),
         Flag("levelLimitEnabled", options => options.GameplayServerLevelLimitEnabled, (options, value) => options.GameplayServerLevelLimitEnabled = value),
         Flag("captureExtraTime", options => options.GameplayServerCaptureExtraTime, (options, value) => options.GameplayServerCaptureExtraTime = value),
+        Text("weaponRestrictions", options => options.GameplayServerWeaponRestrictions, (options, value) => options.GameplayServerWeaponRestrictions = value, 1024, allowEmpty: true),
         Flag("uniqueCharacters", options => options.GameplayServerUniqueCharacters, (options, value) => options.GameplayServerUniqueCharacters = value),
     ];
 

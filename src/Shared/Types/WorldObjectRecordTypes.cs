@@ -169,7 +169,7 @@ public enum WorldObjectRemovalReason : byte
 /// <para>
 /// What the rest name is measured from behaviour rather than from a name table: carriers
 /// of <see cref="DrumCan"/> spend their time in the drum can's own motion states and
-/// carriers of <see cref="Envg"/> fight as normal, over 17 replays, and the magazine and
+/// carriers of <see cref="ENVG"/> fight as normal, over 17 replays, and the magazine and
 /// the destabilizer are named by their placement events
 /// (<c>rpdt.js</c>, <c>app.js</c>). The client's own module for the boxes is
 /// <c>object/itembox_mng.cc</c> and its online half <c>online/other/online_itembox.cc</c>
@@ -229,20 +229,20 @@ public enum WorldObjectItem : byte
     Claymore = 0x40,
 
     /// <summary>The non-lethal claymore, a trap like <see cref="Claymore"/>.</summary>
-    SleepClaymore = 0x41,
+    SleepingGasMine = 0x41,
 
     /// <summary>A C4 charge set down as a trap; the console's <c>TRAP_ITEM</c>.</summary>
     C4 = 0x42,
 
     /// <summary>The non-lethal C4, set down and removed like the other three.</summary>
-    SleepC4 = 0x43,
+    SleepingGasSatchel = 0x43,
 
     /// <summary>The magazine set down as a trap; the pool's <c>BOOK</c> slot.</summary>
-    Magazine = 0x45,
+    EmptyMagazine = 0x45,
 
     /// <summary>The drum can, a box a player hides in; <c>0x71</c>.</summary>
     DrumCan = 0x71,
 
     /// <summary>The ENVG, the small box of Team Sneaking's defenders; <c>0x8c</c>.</summary>
-    Envg = 0x8c,
+    ENVG = 0x8c,
 }
