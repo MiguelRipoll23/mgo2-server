@@ -1,4 +1,5 @@
 using Mgo2Server.Shared.Domain;
+using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Persistence.Entities;
@@ -31,9 +32,11 @@ public readonly record struct EventPayout(
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="options">Event configuration carrying the reward table.</param>
+/// <param name="characterService">Character service that holds each member's reward balance.</param>
 public sealed class EventRewardService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
-    IOptions<EventOptions> options)
+    IOptions<EventOptions> options,
+    CharacterService characterService)
     : DomainService(contextFactory)
 {
     /// <summary>Pays both teams of a completed match.</summary>
@@ -105,6 +108,20 @@ public sealed class EventRewardService(
             // updated in the same transaction, so read the recorded streaks back
             // rather than leaving the two disagreeing.
             return await ReadRecordedPayoutsAsync(matchIdentifier, cancellationToken);
+        }
+
+        // Only a payment the ledger accepted reaches the balance, so a replayed
+        // completion credits nothing twice.
+        foreach (var team in teams)
+        {
+            var paid = payouts.First(payout => payout.TeamIdentifier == team.Identifier).Reward;
+            foreach (var member in team.Members)
+            {
+                await characterService.AddTotalRewardsAsync(
+                    member.CharacterIdentifier,
+                    paid,
+                    cancellationToken);
+            }
         }
 
         return payouts;

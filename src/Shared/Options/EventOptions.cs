@@ -43,15 +43,19 @@ public sealed class EventOptions
     /// <summary>Minute of the day the window closes, counted from local midnight.</summary>
     public int EndMinute { get; set; } = 1440;
 
-    /// <summary>Reward paid to a team for entering, win or lose.</summary>
-    public int ParticipationReward { get; set; }
+    /// <summary>
+    /// Reward paid to a team that loses (or draws). The original schedule pays
+    /// 100 for taking part.
+    /// </summary>
+    public int ParticipationReward { get; set; } = 100;
 
     /// <summary>
     /// Rewards paid to a team for its first through tenth consecutive wins, as a
     /// comma-separated list. Missing entries are zero, so a deployment states
-    /// only the streak it pays for.
+    /// only the streak it pays for. The default is the original schedule: 200,
+    /// 300, 400, 500 and 1000 for the first to fifth consecutive win.
     /// </summary>
-    public string WinRewards { get; set; } = "100,200,300,400,500";
+    public string WinRewards { get; set; } = "200,300,400,500,1000";
 
     /// <summary>
     /// Rule byte the client copies into its information common-rule field. Bits
