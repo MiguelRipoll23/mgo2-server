@@ -95,19 +95,10 @@ public sealed class BriefingReadyPublishService(
                 return;
             }
 
-            try
-            {
-                await PublishOnceAsync(context);
-            }
-            catch (Exception exception)
-            {
-                logger.LogDebug(
-                    exception,
-                    "UDP {LocalPort}: the ready-set publication to {RemoteAddress} stopped on a failed send",
-                    context.LocalPort,
-                    session.RemoteAddress);
-                return;
-            }
+            // **Nothing is repeated before the run.** This loop only runs before this
+            // peer's run, and no reference capture writes a `0x1b06` row there (or
+            // anywhere); the report handler writes the set once the run has gone out
+            // (live joins of 2026-12-16: the map faded out and in before the rules screen).
         }
 
         // The one repeat the run is followed by. It is written on the same tick the

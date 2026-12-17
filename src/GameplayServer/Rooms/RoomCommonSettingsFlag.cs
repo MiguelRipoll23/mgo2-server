@@ -61,4 +61,15 @@ internal enum RoomCommonSettingsFlag : uint
     /// disabled limit still carries a base and a tolerance.
     /// </summary>
     LevelLimitEnabled = 0x0040_0000,
+
+    /// <summary>
+    /// Bit <c>0x200000</c>: the room records no stats. The client's round-result commit
+    /// (<c>Match_HostCommitRoundResult</c>, <c>0x7A8248</c>) reads it from state block 0
+    /// <c>+0x4c</c> as its unranked gate, next to the training, clan and Interval rules:
+    /// it copies the live counters over the baseline, so every report carries zeros, and
+    /// skips the experience pass. Every reference-server room in <c>.pcapngs</c> sets it
+    /// (<c>0x00204022</c>), matching that server's "Record stats" option being off by
+    /// default.
+    /// </summary>
+    StatsDisabled = 0x0020_0000,
 }

@@ -92,6 +92,14 @@ public sealed class OperationsStreamHandler(
     public async Task HandleAsync(PeerContext context)
     {
         var body = context.Message.Body;
+
+        // The joiner's own rows (`1d` and `22`) are what a briefing's run is spaced behind.
+        if (body.Length > 0
+            && body[0] is (byte)OperationsOpcode.JoinerRecord or (byte)OperationsOpcode.JoinerTail)
+        {
+            matchStart.OnOperationsRows(context.Session);
+        }
+
         if (IsKillFeed(body))
         {
             var killer = body[1];

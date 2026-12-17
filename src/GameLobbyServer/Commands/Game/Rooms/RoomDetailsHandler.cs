@@ -32,6 +32,9 @@ public sealed class GetGameDetailsHandler(
     /// <summary>Maximum number of player entries.</summary>
     private const int MaximumPlayers = 16;
 
+    /// <summary>Width of the weapon-restriction field at reply offset <c>0x0da</c>.</summary>
+    private const int RestrictionFieldLength = 16;
+
     /// <summary>Number of rotation entries.</summary>
     private const int RotationRounds = 16;
 
@@ -121,7 +124,13 @@ public sealed class GetGameDetailsHandler(
 
         writer.WriteUInt8(0);
         writer.WriteUInt8(0);
-        writer.WritePadding(16);
+
+        // 0x0da is the room's sixteen-byte weapon-restriction field, the host block's
+        // 0xd5-0xe4 as it was stored. A joiner's Create Game summary reads it from here.
+        var restrictions = new byte[RestrictionFieldLength];
+        hostSettings?.WeaponRestrictions?.AsSpan(0, Math.Min(hostSettings.WeaponRestrictions.Length, RestrictionFieldLength))
+            .CopyTo(restrictions);
+        writer.WriteBytes(restrictions);
         writer.WriteUInt8(Math.Min(game.MaximumPlayers, MaximumPlayers));
         writer.WriteUInt8(roster.Count);
 

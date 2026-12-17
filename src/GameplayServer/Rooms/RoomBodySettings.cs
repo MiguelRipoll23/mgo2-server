@@ -39,6 +39,14 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// word at body <c>0x4f</c> (<see cref="RoomCommonSettingsFlag.FriendlyFire"/>). Clear in
 /// <see cref="Defaults"/>, which is the working capture.
 /// </param>
+/// <param name="RecordStats">
+/// Whether the rounds count toward personal stats. Clear writes
+/// <see cref="RoomCommonSettingsFlag.StatsDisabled"/> into the switches word.
+/// </param>
+/// <param name="WeaponRestrictions">
+/// The room's sixteen-byte weapon-restriction field, body <c>0x0a</c>–<c>0x19</c>, or
+/// <c>null</c> for a room that locks nothing.
+/// </param>
 public sealed record RoomBodySettings(
     int MaximumCharacters,
     int BriefingMinutes,
@@ -55,7 +63,9 @@ public sealed record RoomBodySettings(
     bool HostFlag2,
     int DeathmatchTickets,
     ushort RoomTailWord,
-    bool FriendlyFire = false)
+    bool FriendlyFire = false,
+    bool RecordStats = true,
+    byte[]? WeaponRestrictions = null)
 {
     /// <summary>
     /// The defaults: every field the working capture states, before a room

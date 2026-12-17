@@ -146,6 +146,23 @@ public sealed partial class TeamArrayService
         await RosterRunSendUtils.SendAsync(context, pair);
     }
 
+    /// <summary>
+    /// Drops the pair held for every peer, so each one's next tick builds the pair again
+    /// from the room's sides as they now are.
+    /// </summary>
+    /// <remarks>
+    /// A held pair is repeated as it was written until its peer moves past its sequence,
+    /// which a round only does at its next open. A side that changes inside the round —
+    /// a passed team-change vote — would otherwise be told to every peer as the old side
+    /// for the rest of the round. The rebuilt pair keeps the sequence the peer holds, as
+    /// an echo's answer does (<see cref="AnswerEchoAsync"/>).
+    /// </remarks>
+    public void RefreshSides()
+    {
+        republished.Clear();
+        nextRepublish.Clear();
+    }
+
     /// <summary>Drops every pair held for a peer, because the room has emptied.</summary>
     private void ResetRepublished()
     {

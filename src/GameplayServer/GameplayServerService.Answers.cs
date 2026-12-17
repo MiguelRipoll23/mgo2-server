@@ -19,6 +19,28 @@ namespace Mgo2Server.GameplayServer;
 public sealed partial class GameplayServerService
 {
     /// <summary>
+    /// Whether a record is the client's one-byte <c>00</c> poll on the roster
+    /// identifier, heard before it has reported the map it loaded.
+    /// </summary>
+    /// <remarks>
+    /// The answer's control byte is a one-shot "advance" for the screen the client is
+    /// on (<see cref="PeerControlByteService"/>), and the poll arrives while it is
+    /// still on its loading screen. `briefing-then-solo-game` leaves it unanswered:
+    /// the client sends it at t+5.867 and again at t+8.661, reports at t+8.696, and
+    /// is answered <c>08</c> at t+9.496. Answering the first copy at once moved the
+    /// loading screen on, and the map faded out and in ahead of the rules screen on
+    /// every join of 2026-12-16. The client re-sends it until it is answered.
+    /// </remarks>
+    /// <param name="message">Record that waits for an answer.</param>
+    /// <param name="session">Session it arrived on.</param>
+    /// <returns><c>true</c> when the answer is withheld for now.</returns>
+    private bool IsEarlyPoll(UdpMessage message, PeerSession session) =>
+        (message.Type & 0x7fff) == UdpCommandConstants.RoomRecord
+        && message.Body.Length == 1
+        && message.Body[0] == 0
+        && !briefingStates.HasJoined(session.CharacterId);
+
+    /// <summary>
     /// Answers the reliable records of a keyed frame, before they reach their
     /// handlers.
     /// </summary>
@@ -142,6 +164,7 @@ public sealed partial class GameplayServerService
             .Where(PeerAcknowledgementUtils.WaitsForAcknowledgement)
             .Where(message => !TeamArrayFramesUtils.IsArrayEcho(message.Body))
             .Where(message => !IsSyncedTableRequest(message))
+            .Where(message => !IsEarlyPoll(message, session))
             .Select(message => PeerAcknowledgementUtils.AcknowledgementOf(message, answerByte))
             .ToList();
         if (answers.Count == 0)

@@ -165,15 +165,13 @@ public sealed partial class MatchStartRunService
     }
 
     /// <summary>
-    /// Writes the groups a repeated fresh-briefing run carries, on the counters the
-    /// run's own groups left behind.
+    /// Writes the groups the tick behind a fresh briefing's run carries, on the
+    /// counters the run's own groups left behind.
     /// </summary>
     /// <remarks>
     /// <b>The repeat continues the numbering and does not repeat it.</b> The
     /// captured repeat two seconds behind the run writes ordinals <c>6</c>/<c>7</c>
-    /// and on where the run left off at <c>4</c>/<c>5</c>, which is why the run's
-    /// own group is stripped from the repeated records
-    /// (<see cref="MatchStartRunFramesUtils.RepeatOf"/>): the same bytes twice would
+    /// and on where the run left off at <c>4</c>/<c>5</c>: the same bytes twice would
     /// be a duplicate sequence number, and the item-box family is keyed on it.
     /// </remarks>
     /// <param name="context">Context the groups are written through.</param>

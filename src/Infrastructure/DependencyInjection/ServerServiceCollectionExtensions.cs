@@ -104,6 +104,11 @@ public static class ServerServiceCollectionExtensions
             {
                 options.GameplayServerFriendlyFire = parsedFriendlyFire;
             }
+            var recordStats = configuration.ReadText("GAMEPLAY_SERVER_RECORD_STATS");
+            if (bool.TryParse(recordStats, out var parsedRecordStats))
+            {
+                options.GameplayServerRecordStats = parsedRecordStats;
+            }
             options.GameplayServerAccountName = configuration.ReadText("GAMEPLAY_SERVER_ACCOUNT_NAME")
                 ?? options.GameplayServerAccountName;
             options.GameplayServerAccountPassword = configuration.ReadText("GAMEPLAY_SERVER_ACCOUNT_PASSWORD")

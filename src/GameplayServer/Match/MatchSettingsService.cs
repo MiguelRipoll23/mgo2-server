@@ -58,9 +58,18 @@ public sealed class MatchSettingsService(
 
     /// <summary>
     /// The generation a room that has opened no round writes at body <c>0x9d</c>:
-    /// <c>1</c>.
+    /// <c>0</c>, an even value.
     /// </summary>
-    public const byte SettingsGenerationSeed = 1;
+    /// <remarks>
+    /// <b>The parity is the client's identifier set.</b> Across the 31 reference
+    /// captures, every joiner told an even generation reports its map on
+    /// <c>0x12de</c> and the one told an odd one (<c>0x03</c>,
+    /// `switching-standing-crouching-prone`) on <c>0x1ade</c>, the set a host swaps
+    /// to when it opens its next round. A fresh room told <c>1</c> put its joiner on
+    /// the next round's set while it loaded, and the client switched to it: the map
+    /// faded out and back in before the rules screen (live joins of 2026-12-16).
+    /// </remarks>
+    public const byte SettingsGenerationSeed = 0;
 
     /// <summary>
     /// The settings generation this room writes at body <c>0x9d</c>: the seed plus the
@@ -68,7 +77,7 @@ public sealed class MatchSettingsService(
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>The seed is one and the step is the round.</b> A room that has opened no round
+    /// <b>The seed is zero and the step is the round.</b> A room that has opened no round
     /// — the briefing of a fresh room — writes <see cref="SettingsGenerationSeed"/>, and
     /// each round it opens takes the next value. The increment point is
     /// <see cref="MatchRecords.MatchRoundStateService.Open"/>, where
@@ -133,9 +142,9 @@ public sealed class MatchSettingsService(
             ? 0
             : MatchRoundPlanUtils.At(
                 rotations.Plan,
-                roundState.IsOpen || roundState.IsStageEnding
+                rotations.PlanRoundOf(roundState.IsOpen || roundState.IsStageEnding
                     ? roundState.RoundNumber
-                    : roundState.RoundNumber + 1).RotationIndex;
+                    : roundState.RoundNumber + 1)).RotationIndex;
 
     /// <summary>The room's configured seventeen-word rule timer bank.</summary>
     public IReadOnlyList<int> RuleTimers => ruleTimers;
@@ -164,7 +173,10 @@ public sealed class MatchSettingsService(
         options.GameplayServerHostFlag2,
         options.GameplayServerDeathmatchTickets,
         (ushort)options.GameplayServerRoomTailWord,
-        options.GameplayServerFriendlyFire);
+        options.GameplayServerFriendlyFire,
+        options.GameplayServerRecordStats,
+        Mgo2Server.Shared.Domain.GameplayServers.WeaponRestrictionUtils.FieldOf(
+            options.GameplayServerWeaponRestrictions));
 
     /// <summary>
     /// The room's current SNE dog-tag count, body <c>0x8e</c>: the number Snake must
@@ -212,6 +224,12 @@ public sealed class MatchSettingsService(
     /// choices the lobby stores.
     /// </summary>
     public bool AutoAssignTeams => options.GameplayServerAutoAssignTeams;
+
+    /// <summary>
+    /// Whether the room's rounds count toward personal stats; clear, the host writes no
+    /// round reports and the room states its stats-off switch.
+    /// </summary>
+    public bool RecordStats => options.GameplayServerRecordStats;
 
     /// <summary>
     /// The room's level restriction: the band the client tests a joining player's level
@@ -270,7 +288,7 @@ public sealed class MatchSettingsService(
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
     /// <returns><c>true</c> when the round is its stage's last.</returns>
     public bool IsLastRoundOfGame(int roundNumber) =>
-        MatchRoundPlanUtils.IsLastRoundOfStage(rotations.Plan, roundNumber);
+        MatchRoundPlanUtils.IsLastRoundOfStage(rotations.Plan, rotations.PlanRoundOf(roundNumber));
 
     /// <summary>
     /// How many rounds of its stage a round number has reached, counting itself.
@@ -283,7 +301,33 @@ public sealed class MatchSettingsService(
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
     /// <returns>Rounds into the stage, one at least.</returns>
     public int RoundsInGame(int roundNumber) =>
-        MatchRoundPlanUtils.RoundsIntoStage(rotations.Plan, roundNumber);
+        MatchRoundPlanUtils.RoundsIntoStage(rotations.Plan, rotations.PlanRoundOf(roundNumber));
+
+    /// <summary>
+    /// Rounds of its stage still to play after a round, zero for the stage's last.
+    /// </summary>
+    /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
+    /// <returns>The rounds left in the stage.</returns>
+    public int RoundsLeftInStage(int roundNumber)
+    {
+        var left = 0;
+        while (left < rotations.Plan.Count && !IsLastRoundOfGame(roundNumber + left))
+        {
+            left++;
+        }
+
+        return left;
+    }
+
+    /// <summary>
+    /// Moves the plan a passed restart or next-stage vote asks for
+    /// (<see cref="MatchRotationService.ShiftPlan"/>).
+    /// </summary>
+    /// <param name="rounds">Rounds to move by: negative replays, positive skips.</param>
+    public void ShiftPlan(int rounds) => rotations.ShiftPlan(rounds);
+
+    /// <summary>Returns the plan to its own order, for a room that starts over.</summary>
+    public void ResetPlanShift() => rotations.ResetPlanShift();
 
     /// <summary>
     /// Writes the rotation entry the briefing after a stage end plays into the
@@ -317,6 +361,7 @@ public sealed class MatchSettingsService(
             options.GameplayServerSnakeDefeats)
         {
             Plan = rotations.Plan,
+            PlanShift = rotations.PlanShift,
         };
         logger.LogDebug(
             "Room {GameIdentifier} ({GameName}) runs {RoundCount} round(s) on maps {Maps} with a "

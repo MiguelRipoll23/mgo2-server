@@ -76,6 +76,7 @@ public sealed partial class MatchStartRunService
         }
 
         var dropped = roundState.Reset();
+        matchSettings.ResetPlanShift();
         score.Reset();
         score.ResetRoundWins();
         results.Reset();
@@ -135,17 +136,22 @@ public sealed partial class MatchStartRunService
     /// dedicated host keeps the classification and does not send the <c>0x0e</c>
     /// record (<see cref="MatchResultService.WriteResultAsync"/>).
     /// </param>
+    /// <param name="closesStage">
+    /// Whether the round ends its stage, when the caller decides it rather than the
+    /// rotation: a restart vote ends a round that is not the stage's end.
+    /// </param>
     /// <returns><c>true</c> when a round was playing and has now ended.</returns>
     public bool End(
         string reason,
         byte? roundResult = null,
-        RoundOverReason roundOverReason = RoundOverReason.None)
+        RoundOverReason roundOverReason = RoundOverReason.None,
+        bool? closesStage = null)
     {
         // The rotation is what says how many rounds a game is, and the count only
         // moves when the next round opens: the round now playing is the one that
         // ends, so it is read before the close names it.
         var playing = roundState.RoundNumber;
-        var closesGame = matchSettings.IsLastRoundOfGame(playing);
+        var closesGame = closesStage ?? matchSettings.IsLastRoundOfGame(playing);
         var round = roundState.RoundSettings;
         var openedAt = roundState.OpenedAt;
 

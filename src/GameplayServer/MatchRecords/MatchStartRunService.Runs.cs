@@ -197,18 +197,15 @@ public sealed partial class MatchStartRunService
         // no target is written no kind-0x03 record at all, which is what keeps
         // KEROTAN and GA-KO out of a mode with no use for them (CustomPointSet).
         //
-        // A fresh room's briefing writes none either. The client builds a new target
-        // for every kind-0x03 record its stage's objective manager reads
-        // (ObjectiveItem_ReadSnapshot, ELF 0x79B0F0, constructs one each time), and a
-        // client in a fresh room already holds the stage while it is briefed. The
-        // briefing's copy and the round's run then left two KEROTANs at one spot; the
-        // carrier took one, its client let go of it at once because the other was the
-        // one in its hands, and the pair repeated every two seconds. The reference
-        // `mgo2-game-started-on-briefing` writes no kind-0x03 body in a fresh room's
-        // briefing, and the countdown's own copies are gated the same way.
-        var customPoints = briefing && !roundState.HasRoundEnded
-            ? new CustomPointSet([], CustomPointUtils.NoTask)
-            : CustomPointSet.For(round);
+        // A fresh room's briefing writes them too, as `briefing-then-solo-game` does:
+        // its briefing run carries Blood Bath's two Capture targets at t+9.780 and the
+        // round's run the same two again at t+147.650. A briefing run without them left
+        // the client's objectives unset under its briefing, and the client faded the map
+        // out and in before the rules screen (live joins of 2026-12-16). The duplicate
+        // KEROTAN that once dropped them came from the run's repeat, which went out
+        // renumbered 2.5 s later so the client built every target twice; that repeat
+        // is gone (WriteRunCoreAsync).
+        var customPoints = CustomPointSet.For(round);
 
         // The run's 0x1001 identifiers take the roster exchange's counter's next
         // values — the arrays, the close pair, the round's points and the roster
@@ -277,19 +274,20 @@ public sealed partial class MatchStartRunService
             round.TimeLimitMinutes,
             carriesRoundState ? "with the round's clock and payload" : "as a fresh briefing, with no round state");
 
-        // Written once, in one frame, as every capture writes it — and written
-        // again whole on the tick behind it, which is the other half of the same
-        // measurement. The run used to be written three times inside one pass on a
-        // count taken from the rounds that carry two and three whole runs; those
-        // repetitions are spaced — `mgo2-started-briefing-then-solo-game` writes
-        // the run's records at t+57.626 and again at t+59.993 — and three copies
-        // inside one pass are not a repeat: they are the same frame three times, which gives
-        // a client that lost the first one nothing (`docs/analysis/connection-not-stable-disconnect.md` §4).
-        // The repeat a capture writes is the one below: the same set one briefing tick later,
-        // with the marker left out (`MatchStartRunFramesUtils.RepeatOf`).
+        // Written once, in one frame, and **not written again**. The captures write
+        // the run's set a second time one tick behind it (`mgo2-started-briefing-then-solo-game`
+        // t+57.626 and t+59.993), but that copy keeps the fourth bytes the run gave
+        // it, so the client reads it as a duplicate and drops it: it is a loss
+        // repair and nothing else. This host stamps a record's byte on the send
+        // path (`GameplayServerService.NumberOwnRecords`), so a copy written later
+        // goes out on fresh bytes and the client takes it as a second run — a
+        // second state block, which plays the briefing's transition twice. The
+        // stream window already re-sends any record the client did not answer, on
+        // the byte it waits for (`StreamRetransmitService`), which is the repair
+        // the captured copy was.
         //
         // The phase the run is being written for is read before it goes out, so
-        // the repeat can tell whether the room moved on in the tick between.
+        // the item boxes behind it can tell whether the room moved on in the tick between.
         var roundNumber = roundState.RoundNumber;
         var wasOpen = roundState.IsOpen;
 
@@ -306,39 +304,38 @@ public sealed partial class MatchStartRunService
 
         roundState.NoteRunWritten(context.Session);
 
-        // The repeat runs beside this worker rather than inside it: a run the tick
-        // wait sat in front of would hold this peer's next run — the round's, when
-        // the room opens inside that tick — behind a timer nothing is waiting on.
-        _ = RepeatRunAsync(context, generation, run, roundNumber, wasOpen);
+        // A fresh briefing's item-box groups go on one tick behind the run. They run
+        // beside this worker rather than inside it: a run the tick wait sat in front of
+        // would hold this peer's next run — the round's, when the room opens inside
+        // that tick — behind a timer nothing is waiting on.
+        if (!wasOpen)
+        {
+            _ = ContinueBriefingItemBoxesAsync(context, generation, roundNumber);
+        }
     }
 
     /// <summary>
-    /// Writes a peer the run's records again, one room tick after the run.
+    /// Writes a fresh briefing's item-box groups one room tick after its run, and
+    /// keeps the pair going behind them.
     /// </summary>
     /// <remarks>
-    /// <b>Only while the room is still in the phase the run was written for.</b>
-    /// A briefing whose round opened inside the tick is a room whose run the
-    /// round's own writer is about to replace, and repeating the briefing's set
-    /// over it would put a whole clock on a round already playing. The repeat does
-    /// not fault: it runs beside the waits for the round, so an exception here
-    /// would be an unobserved one, and a send that fails says the peer is gone,
-    /// which is what ending quietly means.
+    /// <b>Only while the room is still in the briefing the run was written for.</b> A
+    /// briefing whose round opened inside the tick is a room whose run the round's own
+    /// writer is about to replace. This does not fault: it runs beside the waits for
+    /// the round, so an exception here would be an unobserved one, and a send that
+    /// fails says the peer is gone, which is what ending quietly means.
     /// </remarks>
-    /// <param name="context">Context the repeat is written through.</param>
+    /// <param name="context">Context the groups are written through.</param>
     /// <param name="generation">Identifier set the run was written under.</param>
-    /// <param name="run">The run as it was written.</param>
     /// <param name="roundNumber">Round number the run was written for.</param>
-    /// <param name="wasOpen">Whether a round was playing when it was written.</param>
-    private async Task RepeatRunAsync(
+    private async Task ContinueBriefingItemBoxesAsync(
         PeerContext context,
         MatchRecordGenerationUtils generation,
-        IReadOnlyList<MatchRecordFramesUtils.RecordMessage> run,
-        int roundNumber,
-        bool wasOpen)
+        int roundNumber)
     {
         try
         {
-            // The room's tick: the captures repeat the run 2.1 to 2.4 s after it.
+            // The room's tick: the captures write the next groups 2.1 to 2.4 s after the run.
             await ticks.DelayAsync(MatchRoundStateService.BriefingTickMilliseconds);
 
             if (!MatchRecordPeerUtils.IsAlive(context.Session))
@@ -346,44 +343,27 @@ public sealed partial class MatchStartRunService
                 return;
             }
 
-            if (roundState.RoundNumber != roundNumber || roundState.IsOpen != wasOpen)
+            if (roundState.RoundNumber != roundNumber || roundState.IsOpen)
             {
                 logger.LogDebug(
                     "UDP {LocalPort}: the room moved on before the tick behind the run written to "
-                    + "{RemoteAddress}, so the run is not repeated",
+                    + "{RemoteAddress}, so its briefing's item boxes are not continued",
                     context.LocalPort,
                     context.Remote);
                 return;
             }
 
-            logger.LogDebug(
-                "UDP {LocalPort}: repeating the run written to {RemoteAddress} one tick behind it, "
-                + "without its opening answer",
-                context.LocalPort,
-                context.Remote);
-            await MatchRecordSendUtils.SendAsync(
-                context,
-                MatchStartRunFramesUtils.RepeatOf(generation, run));
-
-            // A briefing's repeat carries the item-box groups again, numbered on
-            // from the run's own, and the pair goes on behind it for the stretch
-            // every capture holds before the briefing goes quiet
-            // (ContinueItemBoxGroupsAsync).
-            //
             // Its shape is the room's and not the round number's: a room staged
             // mid-rotation writes the filler and keeps writing it, and the two must
             // agree or the groups stop after the first tick (`AddRunItemBoxes`).
-            if (!wasOpen)
-            {
-                await RepeatItemBoxGroupsAsync(context, generation);
-                await ContinueItemBoxGroupsAsync(context, generation);
-            }
+            await RepeatItemBoxGroupsAsync(context, generation);
+            await ContinueItemBoxGroupsAsync(context, generation);
         }
         catch (Exception exception)
         {
             logger.LogDebug(
                 exception,
-                "UDP {LocalPort}: the run written to {RemoteAddress} was not repeated",
+                "UDP {LocalPort}: the briefing's item boxes behind the run written to {RemoteAddress} were not continued",
                 context.LocalPort,
                 context.Remote);
         }

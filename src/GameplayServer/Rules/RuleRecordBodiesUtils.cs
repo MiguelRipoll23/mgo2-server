@@ -223,10 +223,16 @@ public static class RuleRecordBodiesUtils
     /// <returns>The body.</returns>
     public static byte[] TargetHolder(byte holder) => [TargetHolderType, holder];
 
-    /// <summary>Where a dropped target lies: <c>01 00 &lt;x&gt; &lt;y&gt; &lt;z&gt; 00</c>.</summary>
+    /// <summary>
+    /// Where a dropped target lies: <c>01 00 &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;yaw&gt;</c>. The
+    /// second byte is the writer's slot, the host's own <c>00</c>; a real host answers a
+    /// carrier's drop with the carrier's own place and facing under it
+    /// (<c>capture-rule-drop-grabbing-and-dropping-objetives.pcapng</c>, 61.70 s → 61.88 s).
+    /// </summary>
     /// <param name="point">The point, in stage units.</param>
+    /// <param name="yaw">The facing, the high byte of the sixteen-bit angle; <c>0</c> when unknown.</param>
     /// <returns>The nine-byte body.</returns>
-    public static byte[] TargetLying(RuleStagePoint point)
+    public static byte[] TargetLying(RuleStagePoint point, byte yaw = 0)
     {
         var x = Clamp(point.X / 10);
         var y = Clamp(point.Y);
@@ -237,7 +243,7 @@ public static class RuleRecordBodiesUtils
             (byte)x, (byte)(x >> 8),
             (byte)y, (byte)(y >> 8),
             (byte)z, (byte)(z >> 8),
-            0x00,
+            yaw,
         ];
     }
 
@@ -277,17 +283,20 @@ public static class RuleRecordBodiesUtils
     /// <param name="body">The record's body.</param>
     /// <param name="slot">The writer's slot.</param>
     /// <param name="point">Where the target lies, in stage units.</param>
+    /// <param name="yaw">The facing the writer gave it.</param>
     /// <returns><c>true</c> for a drop.</returns>
-    public static bool TryReadDrop(ReadOnlySpan<byte> body, out byte slot, out RuleStagePoint point)
+    public static bool TryReadDrop(ReadOnlySpan<byte> body, out byte slot, out RuleStagePoint point, out byte yaw)
     {
         slot = 0;
         point = default;
+        yaw = 0;
         if (body.Length != 9 || body[0] != TargetLyingType)
         {
             return false;
         }
 
         slot = body[1];
+        yaw = body[8];
         point = new RuleStagePoint(
             BinaryPrimitives.ReadInt16LittleEndian(body[2..]) * 10,
             BinaryPrimitives.ReadInt16LittleEndian(body[4..]),

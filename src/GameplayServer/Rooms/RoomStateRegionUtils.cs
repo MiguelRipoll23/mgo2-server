@@ -68,18 +68,38 @@ internal static class RoomStateRegionUtils
         body.Add(0x3f); // 0x30-0x35
     }
 
-    /// <summary>Body <c>0x09</c>–<c>0x19</c>: the room state, then sixteen reserved bytes.</summary>
+    /// <summary>Body <c>0x09</c>–<c>0x19</c>: the room state, then the room's weapon restrictions.</summary>
     /// <remarks>
     /// The state is the room's own and is the same value state <c>0x00</c>'s field 0
     /// carries on its own (<see cref="RoomState"/>). The client compares it with
     /// <c>0</c>, <c>3</c> and <c>7</c>; the captures carry <c>2</c> to <c>5</c>.
+    /// <para>
+    /// The sixteen bytes after it are state field 1, the room's weapon-restriction field
+    /// in the same layout as the <c>0x4310</c> block's <c>0xd5</c>–<c>0xe4</c>
+    /// (<see cref="Mgo2Server.Shared.Domain.GameplayServers.WeaponRestrictionUtils"/>):
+    /// byte 0 bit <c>0x01</c> is the enable and every other bit locks one weapon. The
+    /// reference-server rooms show it: <c>stun-by-knife.pcapng</c> carries
+    /// <c>9d 81 80 40 40 08 f0 8f 2f</c>, every handgun and grenade locked and the knife
+    /// bit clear, and <c>grabbing-items-and-objetives.pcapng</c> carries the enable with
+    /// only the stun and chaff grenades locked. The in-game client takes the restriction
+    /// from this field, so a room that wrote zeros here locked nothing.
+    /// </para>
     /// </remarks>
     /// <param name="body">The body being built.</param>
     /// <param name="state">The room state.</param>
-    internal static void WriteRoundPhase(List<byte> body, RoomState state)
+    /// <param name="weaponRestrictions">
+    /// The room's sixteen-byte restriction field, or <c>null</c> for a room that locks nothing.
+    /// </param>
+    internal static void WriteRoundPhase(List<byte> body, RoomState state, byte[]? weaponRestrictions = null)
     {
         body.Add((byte)state);
-        StateBodyWriterUtils.WriteZeroBytes(body, 16);
+
+        for (var index = 0; index < 16; index++)
+        {
+            body.Add(weaponRestrictions is not null && index < weaponRestrictions.Length
+                ? weaponRestrictions[index]
+                : (byte)0);
+        }
     }
 
     /// <summary>

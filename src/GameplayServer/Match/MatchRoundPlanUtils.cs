@@ -143,6 +143,26 @@ public static class MatchRoundPlanUtils
         && left.Map == right.Map
         && left.RoundOptions == right.RoundOptions;
 
+    /// <summary>
+    /// The plan round a room round plays once the plan has been moved by a vote: the room
+    /// counts every round it opens, and a restart or a skip moves where in the plan that
+    /// count lands rather than the count itself.
+    /// </summary>
+    /// <param name="planLength">Rounds in the plan.</param>
+    /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
+    /// <param name="shift">Rounds the plan has been moved by, negative for a replay.</param>
+    /// <returns>The plan's round, counting from one.</returns>
+    public static int Shift(int planLength, int roundNumber, int shift)
+    {
+        if (planLength <= 0 || shift == 0)
+        {
+            return roundNumber;
+        }
+
+        var index = (Math.Max(roundNumber, 1) - 1 + shift) % planLength;
+        return (index < 0 ? index + planLength : index) + 1;
+    }
+
     private static int IndexOf(IReadOnlyList<MatchRoundPlanEntry> plan, int roundNumber) =>
         plan.Count == 0 ? 0 : (Math.Max(roundNumber, 1) - 1) % plan.Count;
 }

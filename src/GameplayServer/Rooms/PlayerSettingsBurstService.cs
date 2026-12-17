@@ -92,23 +92,6 @@ public sealed partial class PlayerSettingsBurstService(
     public const int RoomRotationPayloadLength = RoomRotationPayloadUtils.PayloadLength;
 
     /// <summary>
-    /// Control byte the burst opens with: <c>0x06</c>, the value the capture whose
-    /// briefing appears writes on the control record ahead of its settings burst
-    /// (`briefing-then-solo-game` t+4.71), and the value the joining pass answers
-    /// with. It was <c>0x28</c>'s neighbour <c>0x24</c> — the byte two other
-    /// captures use for a joining pass — and the capture that came back with no
-    /// briefing at all (`myserver.pcapng`, 2026-11-03) carried <c>24</c>, <c>02</c>
-    /// and <c>03</c> where this one carries <c>06</c> and <c>08</c>.
-    /// </summary>
-    public const byte OpeningControlByte = 0x06;
-
-    /// <summary>
-    /// Control byte of the record that follows the burst: the second value
-    /// `briefing-then-solo-game` writes in its briefing phase, <c>0x08</c>.
-    /// </summary>
-    public const byte ClosingControlByte = 0x08;
-
-    /// <summary>
     /// Offset of the rotation's first triple in the room's settings body
     /// (<c>0x1a</c>).
     /// </summary>
@@ -269,11 +252,13 @@ public sealed partial class PlayerSettingsBurstService(
         // second loadouts (<see cref="RoomRosterService.TakeRunOrdinal"/>).
         // Writing zero on all of them, as this did, tells the peer the same
         // sequence over and over.
-        List<RosterRecord> burst =
-        [
-            new(UdpCommandConstants.InGameControl, [OpeningControlByte]),
-            .. JoinPreamble(rotationBody),
-        ];
+        // No control record opens it. The client reads every `0xd001` body as a
+        // one-shot "advance" token for the screen it is on (PeerControlByteService),
+        // and `briefing-then-solo-game` writes its only early one as the answer to the
+        // client's own `9001 0a` (t+4.712), which the answer path already writes. An
+        // unasked one moved the loading screen on: the map faded out and in before
+        // the rules screen on every join of 2026-12-16.
+        List<RosterRecord> burst = [.. JoinPreamble(rotationBody)];
 
         // One loadout per player of the room, the host's included. The recorded
         // burst of a two-player room carries three bodies — `mgo2-game1`
@@ -316,15 +301,6 @@ public sealed partial class PlayerSettingsBurstService(
         burst.Add(new(UdpCommandConstants.SlotStateTransfer, BuildClosingStateBlob(), answeringSlot));
         return burst;
     }
-
-    /// <summary>
-    /// Builds the single one-byte control record the recorded host sends on the
-    /// counter after the burst, 300 µs behind it.
-    /// </summary>
-    /// <returns>The record, ready to be sent.</returns>
-    public static RosterRecord BuildClosingControl() =>
-        new(UdpCommandConstants.InGameControl, [ClosingControlByte]);
-
 
     /// <summary>
     /// Builds a settings-record body: the type byte, the slot, and zeros for the
@@ -370,20 +346,20 @@ public sealed partial class PlayerSettingsBurstService(
     public static byte[] BuildClosingStateBlob()
     {
         var body = new byte[StateBlobLength];
-        body[ClosingStateFieldIndex / 8] = (byte)(1 << (ClosingStateFieldIndex % 8));
-        body[ClosingStateMapLength] = JoinStateValue;
+        body[LinkQualityFieldIndex / 8] = (byte)(1 << (LinkQualityFieldIndex % 8));
+        body[PresenceMapLength] = UnlinkedLinkQuality;
         return body;
     }
 
     /// <summary>Body length of the state blob: the map, then the field's byte.</summary>
     public const int StateBlobLength = 22;
 
-    /// <summary>The slot state's field the blob carries, one byte at <c>state+287</c>.</summary>
-    private const int ClosingStateFieldIndex = 150;
+    /// <summary>The slot state's link quality field, one byte at <c>state+0x11F</c>.</summary>
+    private const int LinkQualityFieldIndex = 150;
 
     /// <summary>Length of the presence map the blob opens with, <c>ceil(164 / 8)</c>.</summary>
-    private const int ClosingStateMapLength = 21;
+    private const int PresenceMapLength = 21;
 
-    /// <summary>The value the captured burst carries: the figure before any measurement.</summary>
-    private const byte JoinStateValue = 50;
+    /// <summary>The link quality the captured burst carries: a peer with no link object yet.</summary>
+    private const byte UnlinkedLinkQuality = 50;
 }

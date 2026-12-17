@@ -105,6 +105,26 @@ public static class SettingsHeaderBodiesUtils
     }
 
     /// <summary>
+    /// A slot-state write of one player's team: the header with field 1, the slot's
+    /// team byte, set to <paramref name="team"/>.
+    /// </summary>
+    /// <remarks>
+    /// Field 1 is the byte <c>PlayerEntry_SetTeamByte</c> (<c>0x275050</c>) writes at
+    /// offset 1 of the slot's state block, marking it for publishing. The client's host
+    /// does that for every other slot when a team-change vote passes (<c>Vote_End</c>,
+    /// <c>0x777F10</c>), so the room's copies of the slot's state carry the new side.
+    /// </remarks>
+    /// <param name="slot">The player's key plus one.</param>
+    /// <param name="team">The side: <c>0</c>, <c>1</c>, <c>2</c>, or <c>0xFE</c> for none.</param>
+    /// <returns>The record body.</returns>
+    public static byte[] BuildTeam(byte slot, byte team)
+    {
+        var body = Build(slot);
+        body[ValueOffset] = team;
+        return body;
+    }
+
+    /// <summary>
     /// Body length of the header's join-time form, one byte longer than
     /// <see cref="PayloadLength"/> because it carries a second field.
     /// </summary>

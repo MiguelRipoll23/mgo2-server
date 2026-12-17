@@ -79,6 +79,9 @@ public sealed partial class BriefingCountdownService(
     /// </remarks>
     public const int PublishPeriodMilliseconds = BriefingCountdownBodiesUtils.PublishPeriodMilliseconds;
 
+    /// <summary>How long the first count waits behind the peer's run (<c>briefing-then-solo-game</c> t+9.780 to t+12.887).</summary>
+    public const int FirstCountAfterRunMilliseconds = 3000;
+
     /// <summary>
     /// Operations identifier the countdown travels under: the briefing's own,
     /// which the report that armed it named (<see cref="Begin"/>). It starts as the
@@ -126,6 +129,12 @@ public sealed partial class BriefingCountdownService(
         // by the peer (WaitForRunWrittenAsync) rather than by a timer, because a
         // report may arrive at any point in the room's briefing.
         await roundState.WaitForRunWrittenAsync(session);
+
+        // **The first count is three seconds behind the run, not on it.**
+        // `briefing-then-solo-game` writes its run at t+9.780 and its first count at
+        // t+12.887; written in the run's own frame it reached a client still drawing the
+        // briefing the run opened (live joins of 2026-12-16).
+        await Task.Delay(FirstCountAfterRunMilliseconds);
 
         var ticked = false;
 

@@ -118,6 +118,11 @@ public sealed record MatchSettings(
     public IReadOnlyList<MatchRoundPlanEntry> Plan { get; init; } = [];
 
     /// <summary>
+    /// Rounds a vote has moved the plan by (<see cref="MatchRotationService.PlanShift"/>).
+    /// </summary>
+    public int PlanShift { get; init; }
+
+    /// <summary>
     /// The entry a round plays: the plan is walked in order, so the first round plays
     /// entry zero's first round and a plan that runs out starts again.
     /// </summary>
@@ -134,6 +139,6 @@ public sealed record MatchSettings(
     /// <returns>The round's rule, map and length.</returns>
     public MatchRotationEntry Round(int roundNumber) =>
         Plan.Count > 0
-            ? MatchRoundPlanUtils.At(Plan, roundNumber).Entry
+            ? MatchRoundPlanUtils.At(Plan, MatchRoundPlanUtils.Shift(Plan.Count, roundNumber, PlanShift)).Entry
             : Rotation[(Math.Max(roundNumber, 1) - 1) % Rotation.Count];
 }

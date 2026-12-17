@@ -95,7 +95,7 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     {
         if (Find(index) is { Carrier: var carrier } target && carrier == slot)
         {
-            Drop(target, position, now);
+            Drop(target, position, 0, now);
         }
     }
 
@@ -108,9 +108,15 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// <param name="index">The target.</param>
     /// <param name="slot">The sender's slot.</param>
     /// <param name="at">Where the sender says the target lies.</param>
+    /// <param name="yaw">The facing the sender gave it.</param>
     /// <param name="now">The time, in milliseconds of <see cref="Environment.TickCount64"/>.</param>
-    public void DropAt(int index, byte slot, RuleStagePoint at, long now) =>
-        Release(index, slot, at, now);
+    public void DropAt(int index, byte slot, RuleStagePoint at, byte yaw, long now)
+    {
+        if (Find(index) is { Carrier: var carrier } target && carrier == slot)
+        {
+            Drop(target, at, yaw, now);
+        }
+    }
 
     /// <summary>
     /// A player set a carried target down as a device: Bomb's plant, which the
@@ -192,7 +198,12 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
             {
                 if (!bySlot.TryGetValue(carrier, out var holder) || !holder.Alive)
                 {
-                    Drop(target, holder?.Position, now);
+                    logger.LogInformation(
+                        "Target {Index} is taken from slot {Slot}: the carrier is {Reason}",
+                        target.Index,
+                        carrier,
+                        holder is null ? "no longer in the round" : "down");
+                    Drop(target, holder?.Position, 0, now);
                     continue;
                 }
 
@@ -239,11 +250,21 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
     /// was written.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Only the round's opening owes them: a real host writes a holder byte once per
+    /// change and never again (<c>grabbing-items-and-objetives.pcapng</c>: 29 writes at
+    /// <c>0x28</c> and 15 at <c>0x29</c>, each beside a take, a drop or a return). A
+    /// beat that restated them while a player carried a target wrote the carrier's
+    /// holder byte to its client over and over, and the room's rule restates them no
+    /// more (<c>RuleEngineService.Restate</c>).
+    /// </para>
+    /// <para>
     /// The target objects' own <c>00 &lt;holder&gt;</c> is not restated. A real host
     /// writes it only when the holder changes, and a carrier's client that is told
     /// its own slot again lets go of the target and takes it back
     /// (<c>TgtObj_SetHolder</c>, ELF <c>0x796B68</c>, runs its lose and gain hooks on
     /// an unchanged holder), which showed as a drop right after every take.
+    /// </para>
     /// </remarks>
     /// <returns>The records.</returns>
     public IReadOnlyList<RuleRecord> Restate() =>
@@ -258,12 +279,15 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
         target.ReturnsAt = null;
         target.LyingAt = null;
         target.InGoal = false;
-        Write(target, ObjectiveEventKind.Taken, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombTaken : RuleRecordBodiesUtils.FeedTaken);
+
+        // The real host's order: the holder record, then the feed, then the state
+        // write (capture-rule-drop-grabbing-and-dropping-objetives.pcapng, 35.78 s).
         pending.Add(new RuleRecord(RuleRecordStream.Target, target.Index, RuleRecordBodiesUtils.TargetHolder(slot)));
+        Write(target, ObjectiveEventKind.Taken, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombTaken : RuleRecordBodiesUtils.FeedTaken);
         logger.LogInformation("Slot {Slot} took target {Index}", slot, target.Index);
     }
 
-    private void Drop(ObjectiveTarget target, RuleStagePoint? position, long now)
+    private void Drop(ObjectiveTarget target, RuleStagePoint? position, byte yaw, long now)
     {
         var slot = target.Carrier ?? RuleObjectiveUtils.HolderNobody;
         target.Carrier = null;
@@ -271,18 +295,20 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
         target.LyingAt = position;
         target.ReturnsAt = now + returnMilliseconds;
         target.InGoal = false;
-        Write(target, ObjectiveEventKind.Dropped, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombDropped : RuleRecordBodiesUtils.FeedDropped);
 
         // A host's drop is the lying record alone (TgtObj_SetHolder, ELF 0x796B68,
         // holder −1): every peer lets go of the target where it says. 121 of 121
         // Capture drops in the replays carry it and none a 00 ff. Without a place
-        // to name, 00 ff still lets every peer drop it where its carrier stood.
+        // to name, 00 ff still lets every peer drop it where its carrier stood. It
+        // goes before the feed and the state write, as the real host's does
+        // (capture-rule-drop-grabbing-and-dropping-objetives.pcapng, 61.88 s).
         pending.Add(new RuleRecord(
             RuleRecordStream.Target,
             target.Index,
             position is { } lying
-                ? RuleRecordBodiesUtils.TargetLying(lying)
+                ? RuleRecordBodiesUtils.TargetLying(lying, yaw)
                 : RuleRecordBodiesUtils.TargetHolder(RuleRecordBodiesUtils.TargetNoHolder)));
+        Write(target, ObjectiveEventKind.Dropped, slot, IsBomb ? RuleRecordBodiesUtils.FeedBombDropped : RuleRecordBodiesUtils.FeedDropped);
 
         logger.LogInformation("Slot {Slot} let target {Index} go", slot, target.Index);
     }
@@ -343,12 +369,14 @@ public sealed class ObjectiveTargetService(ILogger<ObjectiveTargetService> logge
 
     private void Write(ObjectiveTarget target, ObjectiveEventKind kind, byte slot, byte feed)
     {
+        // The feed goes before the state write: 04 00 <slot>, then 02 28 01 <slot>.
         events.Add(new ObjectiveEvent(kind, target.Index, slot));
-        pending.Add(StateRecord(target.Index, [target.StateHolder]));
         if (slot < RuleObjectiveUtils.HolderNobody)
         {
             pending.Add(new RuleRecord(RuleRecordStream.Operations, 0, RuleRecordBodiesUtils.ObjectiveFeed(feed, slot)));
         }
+
+        pending.Add(StateRecord(target.Index, [target.StateHolder]));
     }
 
     private static RuleRecord StateRecord(int firstIndex, byte[] values) =>

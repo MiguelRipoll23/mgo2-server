@@ -176,9 +176,13 @@ public sealed partial class MatchStartRunService
             // arrives is what let the run land 1.97 s after the entry, level
             // with the client's own operations rows, in the join of 30 October
             // 15:48 (`docs/analysis/join-stall-after-mode2.md` §73).
+            // Waited in short steps: the client's operations rows can arrive inside
+            // the wait and end it early (OperationsRowsRunDwellMilliseconds).
             while (EntryRunDwellRemaining(session) is { } owed)
             {
-                await ticks.DelayAsync(owed);
+                await ticks.DelayAsync(TimeSpan.FromMilliseconds(Math.Min(
+                    owed.TotalMilliseconds,
+                    MatchRoundStateService.BriefingRunPollMilliseconds)));
                 if (roundState.IsOpen)
                 {
                     // The briefing ended inside the dwell, so the round's own run

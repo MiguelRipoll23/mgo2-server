@@ -158,10 +158,16 @@ public static class MatchStateBodiesUtils
     /// briefing seconds limit and the round clock.
     /// </summary>
     /// <remarks>
-    /// The reference run opens `00 00 00 ff`: the first result byte zero and the
-    /// second the sentinel. Both are written together when a round decides the
-    /// match (<see cref="MatchRecordBodiesUtils.StateMatchResultIndex"/>,
-    /// `docs/protocol/STATE_VECTOR.md` §3).
+    /// The reference run's body opens `00 00 00 ff 00`: the opcode, then
+    /// <c>state[0..1]</c>, then the round's result at <c>state[2]</c> as the
+    /// sentinel and the match's at <c>state[3]</c> as zero — in every capture of a
+    /// working server (`docs/protocol/STATE_VECTOR.md` §3). The opcode is the
+    /// body's first byte and not the vector's, so the sentinel is <c>state[2]</c>;
+    /// counting it into the vector put the sentinel on the match's result and a
+    /// zero round result in front of it, which faded a joining client's map out and
+    /// back in before its briefing (live session of 2026-12-16). Both are written
+    /// together when a round decides the match
+    /// (<see cref="MatchRecordBodiesUtils.StateMatchResultIndex"/>).
     /// </remarks>
     /// <param name="stateOpcode">Opcode the operations stream uses for its state block.</param>
     /// <param name="roundClockUnits">Round clock the vector carries, in 125 ms units.</param>
@@ -174,8 +180,8 @@ public static class MatchStateBodiesUtils
             Array.Fill(vector, value, offset, length);
         }
 
-        vector[StateRoundResultIndex] = 0;
-        vector[StateLastRoundResultIndex] = StateUnwritten;
+        vector[StateRoundResultIndex] = StateUnwritten;
+        vector[StateLastRoundResultIndex] = 0;
         vector[StateObjectiveHolderFirstIndex] = StateUnclaimed;
         vector[StateObjectiveHolderSecondIndex] = StateUnclaimed;
         vector[StateCaptureClockFirstIndex] = StateUnclaimed;

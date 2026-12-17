@@ -31,34 +31,18 @@ public static class SparsePhaseFramesUtils
     /// The sparse phase, in send order: each entry is written as one datagram.
     /// </summary>
     /// <remarks>
-    /// <b>The controls' fourth bytes are the capture's own values and not the
-    /// exchange's counter.</b> They read <c>02</c>…<c>09</c> across the phase, and
-    /// those values overlap the ones the join's run and its burst take from the
-    /// room's exchange (<c>00</c>–<c>02</c> and <c>03</c>–<c>06</c> under a
-    /// one-player roster), so a stream that took them from
-    /// <see cref="MatchRecordSequenceService"/> would number them differently from
-    /// the capture. They are pinned for that reason, not by oversight; what the
-    /// values mean is **[U]**.
+    /// <b>One state blob and no control record.</b> `briefing-then-solo-game`, the
+    /// capture whose join shows no fade, writes a single <c>0x0002</c> between its
+    /// roster answer and its run (t+3.445) and no <c>0xd001</c> the client did not ask
+    /// for. The client reads every <c>0xd001</c> body as a one-shot "advance" token
+    /// for the screen it is on (<see cref="Rooms.PeerControlByteService"/>), so the
+    /// nine unrequested controls `mgo2-game1` spread over 42 s, written here at once,
+    /// moved the loading screen on before the briefing existed: the map faded out and
+    /// back in ahead of the rules screen on every join of 2026-12-16.
     /// </remarks>
-    /// <returns>The steps in send order, ending at the last state blob.</returns>
+    /// <returns>The steps in send order.</returns>
     public static List<IReadOnlyList<MatchRecordFramesUtils.RecordMessage>> SparseSteps() =>
     [
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x02)],
-        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x02)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x03)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x03)],
-        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x04)],
-        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x05)],
-        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x06)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x07)],
-        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.EarlyControl(), 0x08)],
-        [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
-        [new(UdpCommandConstants.InGameControl, MatchRecordBodiesUtils.AlternateControl(), 0x09)],
         [new(UdpCommandConstants.SlotStateTransfer, SlotLinkQualityBodiesUtils.LocalBody(), MatchRecordFramesUtils.StateBlobSparseAttributeClass)],
     ];
 }

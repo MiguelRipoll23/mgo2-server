@@ -164,6 +164,10 @@ public static class MatchSettingsUtils
             AutoAssign = options.GameplayServerAutoAssignTeams,
             FriendlyFire = options.GameplayServerFriendlyFire,
 
+            // The web's "Stats recorded" reads this column; the room itself states the
+            // setting as the stats-off switch of its gameplay body.
+            NonStat = !options.GameplayServerRecordStats,
+
             // The 16 bytes at block 0xd5 are one lock bit per item (1 = locked),
             // and byte 0 bit 0 is the master enable, so all zero is "Weapon
             // Restrictions off". The row is what 0x4305 replays through

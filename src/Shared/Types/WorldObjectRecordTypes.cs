@@ -127,6 +127,22 @@ public enum WorldObjectEvent : byte
     /// </summary>
     Placed = 0x74,
 
+    /// <summary>
+    /// A peer asking the host for an object lying in the world — an item box, a dropped
+    /// item: state 3, action 3, the asker in the head's slot bits, followed by the item
+    /// record. The host answers with <see cref="Taken"/>; until it does, the client does
+    /// not pick the item up (<c>grabbing-items-and-objetives.pcapng</c>, 63.19 s and
+    /// 378.73 s).
+    /// </summary>
+    TakeRequested = 0x63,
+
+    /// <summary>
+    /// A peer that has been given an object asking the host to take it out of the world:
+    /// state 3, action 2, sent right after it reads <see cref="Taken"/>. The host answers
+    /// with <see cref="Removed"/>.
+    /// </summary>
+    TakenRemovalRequested = 0x62,
+
     /// <summary>Picked up: the head's slot byte names the player who took it.</summary>
     Taken = 0x83,
 

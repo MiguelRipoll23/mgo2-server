@@ -120,6 +120,46 @@ public sealed partial class MatchStartRunService
     public const int EntryRunDwellMilliseconds = 2500;
 
     /// <summary>
+    /// How long a briefing's run is spaced from the client's own operations rows once
+    /// they have arrived, which ends the dwell early.
+    /// </summary>
+    /// <remarks>
+    /// The dwell exists to put the run behind those rows, so once they are heard it
+    /// has nothing left to wait for. `briefing-then-solo-game` writes its run 0.79 s
+    /// after the rows (t+8.993, t+9.780) and `pcapng3` 0.42 s after an entry that asked
+    /// to be acknowledged (t+46.873, t+47.291). A client whose entry carries that flag
+    /// re-sends it after about a second without an answer, and the run is that answer:
+    /// the full dwell let the re-send go out and the client faded its map out and back in
+    /// before the rules screen (live joins of 2026-12-16).
+    /// </remarks>
+    public const int OperationsRowsRunDwellMilliseconds = 500;
+
+    /// <summary>
+    /// When each peer's own operations rows were first heard in the current briefing.
+    /// </summary>
+    private readonly Dictionary<PeerSession, DateTimeOffset> operationsRowInstants = [];
+
+    /// <summary>
+    /// Notes that a peer has written its own operations rows (its briefing states), which
+    /// is the transition a briefing's run is spaced behind.
+    /// </summary>
+    /// <param name="session">Session the rows arrived on.</param>
+    public void OnOperationsRows(PeerSession session)
+    {
+        if (operationsRowInstants.TryGetValue(session, out var heardAt)
+            && (briefingReportInstant is not { } reportedAt || heardAt >= reportedAt))
+        {
+            return;
+        }
+
+        operationsRowInstants[session] = GameClockUtils.Now;
+        logger.LogDebug(
+            "{RemoteAddress} wrote its own operations rows; its briefing's run follows them in {DwellMilliseconds} ms",
+            session.DialBack,
+            OperationsRowsRunDwellMilliseconds);
+    }
+
+    /// <summary>
     /// Notes that a peer has asked to be placed in the room, which is what a
     /// briefing's run is written in answer to.
     /// </summary>
@@ -294,7 +334,17 @@ public sealed partial class MatchStartRunService
             ? heardAt
             : reportedAt;
 
-        var left = anchor.AddMilliseconds(EntryRunDwellMilliseconds) - GameClockUtils.Now;
+        var due = anchor.AddMilliseconds(EntryRunDwellMilliseconds);
+        if (operationsRowInstants.TryGetValue(session, out var rowsAt) && rowsAt >= reportedAt)
+        {
+            var behindRows = (rowsAt > anchor ? rowsAt : anchor).AddMilliseconds(OperationsRowsRunDwellMilliseconds);
+            if (behindRows < due)
+            {
+                due = behindRows;
+            }
+        }
+
+        var left = due - GameClockUtils.Now;
         return left > TimeSpan.Zero ? left : null;
     }
 
@@ -308,5 +358,6 @@ public sealed partial class MatchStartRunService
         entrySequences.Remove(session);
         entryAnswers.Remove(session);
         entryInstants.Remove(session);
+        operationsRowInstants.Remove(session);
     }
 }

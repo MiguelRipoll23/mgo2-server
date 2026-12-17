@@ -79,6 +79,11 @@ internal static class RoomStateFieldUtils
             switches |= RoomCommonSettingsFlag.FriendlyFire;
         }
 
+        if (!settings.RecordStats)
+        {
+            switches |= RoomCommonSettingsFlag.StatsDisabled;
+        }
+
         if (levelLimit.Enabled)
         {
             switches |= RoomCommonSettingsFlag.LevelLimitEnabled;

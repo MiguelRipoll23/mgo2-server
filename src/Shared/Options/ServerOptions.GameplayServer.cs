@@ -214,6 +214,15 @@ public sealed partial class ServerOptions
     public bool GameplayServerFriendlyFire { get; set; } = true;
 
     /// <summary>
+    /// Whether the room's rounds count toward personal stats. Clear writes the room's
+    /// stats-off switch (bit <c>0x200000</c> of the room-settings word), which the
+    /// client's round-result commit (<c>0x7A8248</c>) treats as an unranked room: every
+    /// report carries zeros and no experience is rated. The host stops writing round
+    /// reports as well. On by default.
+    /// </summary>
+    public bool GameplayServerRecordStats { get; set; } = true;
+
+    /// <summary>
     /// Password of the room the gameplay server publishes; empty leaves the room open.
     /// The lobby asks a joining player for it, and its password field is sixteen bytes.
     /// </summary>

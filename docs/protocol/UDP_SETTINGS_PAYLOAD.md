@@ -237,7 +237,7 @@ writes as `01 00`; it is not the field at `0x66`.
 | state field | body offset | wire type | working-capture value | finding |
 | ---: | ---: | --- | --- | --- |
 | 0 | `0x09` | `u8` | `02` | Round-phase value, matching standalone field-0 updates. **[I]** |
-| 1 | `0x0a` | 16 bytes | all zero | Meaning unresolved. |
+| 1 | `0x0a` | 16 bytes | all zero | **Weapon restrictions**, the `0x4310` block's `0xd5`–`0xe4` layout: byte 0 bit `0x01` the enable, every other bit one locked weapon (`WeaponRestrictionUtils`). `stun-by-knife.pcapng` carries `9d 81 80 40 40 08 f0 8f 2f` (every handgun and grenade locked, knife bit clear); `grabbing-items-and-objetives.pcapng` the enable plus stun and chaff. **[V]** |
 | 2 | `0x1a` | 48 bytes | 16 rotation triples | Map, rule, third byte as above. |
 | 3–8 | `0x4a`–`0x54` | `u8`, `u16`, `u8`, `u8`, `u32`, `u16` | `11 b4 00 02 03 22 40 27 00 00 00` | Field 3 is the character cap, 4 a client constant, 5 the setup state (`0x02` in game, `0x14` at briefing), 6 the team-kill kick, 7 the room's switch word and 8 the idle kick in seconds — **not** the briefing time, which is `0x61`–`0x62` — see below. |
 | 9 | `0x55` | `u8` | `04` | Current rotation-slot index; native readers use it to select a triple. **[V]** |
@@ -315,6 +315,7 @@ room except the option under test. Two regions of the body carry them.
 | 17 | `0x00020000` | **Teams Switch Positions** — the sides swap between rounds | `swap-spawnpoint-side-between-rounds-enabled` |
 | 18 | `0x00040000` | **Lock On (AUTO AIM)** | `auto-aim-enabled` |
 | 22 | `0x00400000` | **Level Limit** enable | `level-limit-enabled-level-8-giveortake-±2` |
+| 21 | `0x00200000` | **Stats off** — the client's round-result commit `Match_HostCommitRoundResult` (`0x7A8248`) reads it as its unranked gate: reports carry zeros and no experience is rated. Set in every reference-server room ("Record stats" defaults off there). `GAMEPLAY_SERVER_RECORD_STATS` / web `recordStats` | ELF |
 | 0 and 4 | `0x00000011` | **Friendly Fire** — both bits moved in the one capture, and no capture separates them | `friendly-fire-enabled` |
 
 The field is a **bitmask**, not a one-of-N value: the single-variable captures
@@ -341,7 +342,7 @@ enable clear, which is a band retained while the limit is switched off.
 Other native consumers narrow, but do not fully resolve, a few fields:
 
 * Field 1 is copied as a 16-byte indexed array; a native accessor returns the
-  selected byte, but its meaning is unknown.
+  selected byte. It is the weapon-restriction field (see the table above).
 * Field 7 is a four-byte word. Native readers test masks `0x20` and `0x40`;
   those bits' meanings are not established.
 * Field 15 is an eight-byte container. Accessors expose bytes at container
