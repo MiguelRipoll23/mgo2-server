@@ -281,7 +281,7 @@ public sealed partial class RoomRecordHandler(
     /// between it and the settings burst 3.0 s later: no second copy, no trailing
     /// head. A repeat of the same records inside one pass is not the measured
     /// repeat either, which is a whole set written again seconds later on the
-    /// tick (`MatchStartRunService.RepeatRunAsync`); the two extra frames only put
+    /// tick, and which the stream window now stands in for; the two extra frames only put
     /// three copies of one roster in front of a client that has not answered yet.
     /// </remarks>
     /// <remarks>

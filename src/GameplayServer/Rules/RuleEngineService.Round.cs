@@ -34,6 +34,10 @@ public sealed partial class RuleEngineService
         clockVerdicts.Note(round, null);
         var opening = BeginModes(map, now);
 
+        // The holder bytes, once: nobody (0x18) holds a target at the open, as the
+        // real host's opening state says (`18 18` at 0x28/0x29).
+        opening.AddRange(targets.Restate());
+
         // Extra time only where a goal can end it: a stage whose placements this
         // host has not read would hold a level round open for good.
         var room = matchSettings.RoomBody;
@@ -180,7 +184,10 @@ public sealed partial class RuleEngineService
     /// <returns>The records.</returns>
     private List<RuleRecord> Restate()
     {
-        var records = new List<RuleRecord>(targets.Restate())
+        // The holder bytes are not among them: a real host writes each once per
+        // change (ObjectiveTargetService.Restate), and restating a carrier's own
+        // holder every two seconds is not what its client is shown by one.
+        var records = new List<RuleRecord>
         {
             new(
                 RuleRecordStream.Operations,

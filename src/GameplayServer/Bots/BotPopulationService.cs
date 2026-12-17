@@ -306,7 +306,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming);
 
         var roundNumber = roundState.RoundNumber;
-        var entry = MatchRoundPlanUtils.At(rotations.Plan, Math.Max(0, roundNumber) + 1).Entry;
+        var entry = MatchRoundPlanUtils.At(rotations.Plan, rotations.PlanRoundOf(Math.Max(0, roundNumber) + 1)).Entry;
 
         // The population changes between rounds and never inside one. The
         // working-server capture writes every bot's actor block from the round's run

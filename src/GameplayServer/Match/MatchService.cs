@@ -180,7 +180,9 @@ public sealed class MatchService(
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
     /// <returns>The slot in the rotation the client is told.</returns>
     private int RotationIndexOfRound(int roundNumber) =>
-        rotations.Plan is { Count: > 0 } plan ? MatchRoundPlanUtils.At(plan, roundNumber).RotationIndex : 0;
+        rotations.Plan is { Count: > 0 } plan
+            ? MatchRoundPlanUtils.At(plan, rotations.PlanRoundOf(roundNumber)).RotationIndex
+            : 0;
 
     private async Task PublishGameAsync(int index, CancellationToken cancellationToken)
     {

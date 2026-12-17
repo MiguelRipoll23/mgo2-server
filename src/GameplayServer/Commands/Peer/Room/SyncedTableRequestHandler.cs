@@ -144,18 +144,16 @@ public sealed partial class SyncedTableRequestHandler(
 
         briefingStates.NoteSyncedTableRequest(context.Session.CharacterId, reported);
 
-        // The join state record the client sends in the same datagram as its report
-        // is answered here as well as inside the round's run. Both captures write
-        // the answer beside the report it follows — within half a second of it,
-        // and again as the set changes — and its first byte is the room's own
-        // reporters, so a client whose join was heard is told so while the
-        // briefing still waits rather than only when the round opens
-        // (docs/protocol/BRIEFING_FLOW.md §1).
+        // **The join state is answered by the run and not beside the report.** Every
+        // reference capture answers the report with its bare acknowledgement and
+        // writes the join state answer once, inside the run that follows 0.24 to
+        // 1.1 s later (`briefing-then-solo-game` t+9.780, `pcapng1` t+9.984,
+        // `rounded-ended-by-reaching-tickets-limit` t+9.485, t+15.975 and t+97.516).
+        // A second answer is a second "you have joined" on the record the client's
+        // join path starts from: a briefing answered here and again in its run
+        // faded the map out and back in before its rules screen (live session of
+        // 2026-12-16). Only the result screens, which no run follows, are answered here.
         var generation = MatchRecordGenerationUtils.OfSyncedTableRequest(context.Message.Type);
-        await context.Send(
-            generation.JoinState,
-            MatchStartBodiesUtils.JoinStateAnswer(briefingStates.JoinedMask),
-            MatchStartBodiesUtils.JoinStateAnswerClass);
 
         // The fill seated its bots in the pass that answered this player's profile,
         // so the roster it holds already names them and this pass has nothing to
@@ -195,10 +193,10 @@ public sealed partial class SyncedTableRequestHandler(
             // bare acknowledgement below, which are records of the round's own.
             if (!roundState.IsOpen)
             {
-                // The publication goes out on every report and not only on the first: it
-                // is the host's answer to the report, and a client whose report changed
-                // nothing is still waiting to be answered.
-                await PublishAsync(context, generation, OwedSnapshot(context, reported, player));
+
+                // Nothing is published: no reference writes a `0x1b06` row in a briefing
+                // (`briefing-then-solo-game` t+0–150), and the report's answer is its
+                // acknowledgement alone.
             }
             else
             {
@@ -219,6 +217,12 @@ public sealed partial class SyncedTableRequestHandler(
         }
         else
         {
+            // The result screens have no run to carry the join state answer.
+            await context.Send(
+                generation.JoinState,
+                MatchStartBodiesUtils.JoinStateAnswer(briefingStates.JoinedMask),
+                MatchStartBodiesUtils.JoinStateAnswerClass);
+
             // **The report on the result screens is answered with the round's own
             // record, and that answer is what the client's fade waits on.** A client
             // that has finished its result screens sends the same synced-table request again

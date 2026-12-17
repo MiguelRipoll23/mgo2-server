@@ -67,6 +67,7 @@ public static class GameplayServerSettingsUtils
         BotFlag("botsPermanent", bots => bots.PopulationMode.Trim().Equals("PERMANENT", StringComparison.OrdinalIgnoreCase), (bots, permanent) => bots.PopulationMode = permanent ? "PERMANENT" : "FILL"),
         BotNumber("botCount", 0, 16, bots => bots.Count, (bots, value) => bots.Count = value),
         Flag("friendlyFire", options => options.GameplayServerFriendlyFire, (options, value) => options.GameplayServerFriendlyFire = value),
+        Flag("recordStats", options => options.GameplayServerRecordStats, (options, value) => options.GameplayServerRecordStats = value),
         Flag("autoAssignTeams", options => options.GameplayServerAutoAssignTeams, (options, value) => options.GameplayServerAutoAssignTeams = value),
         Flag("levelLimitEnabled", options => options.GameplayServerLevelLimitEnabled, (options, value) => options.GameplayServerLevelLimitEnabled = value),
         Flag("captureExtraTime", options => options.GameplayServerCaptureExtraTime, (options, value) => options.GameplayServerCaptureExtraTime = value),

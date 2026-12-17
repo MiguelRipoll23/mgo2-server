@@ -114,6 +114,13 @@ public static class PeerCommandHandlerRegistration
             registry.Register<BaseGaugeHandler>(identifier);
         }
 
+        // The world-object stream, where a peer asks for an item box or a dropped
+        // item: the host's answer is what lets it pick the item up.
+        foreach (var identifier in WorldObjectPickupHandler.Identifiers)
+        {
+            registry.Register<WorldObjectPickupHandler>(identifier);
+        }
+
         // The placed-devices object, where a peer's record of Bomb's defuse travels;
         // every record on it is still relayed as before.
         foreach (var identifier in BombDeviceHandler.Identifiers)
@@ -146,6 +153,7 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<ChatMacroAudienceService>();
         services.AddSingleton<ChatMacroHandler>();
         services.AddSingleton<PlayerVitalsHandler>();
+        services.AddSingleton<WorldObjectPickupHandler>();
         services.AddSingleton<OperationsStreamHandler>();
         services.AddSingleton<TargetObjectHandler>();
         services.AddSingleton<BombDeviceHandler>();

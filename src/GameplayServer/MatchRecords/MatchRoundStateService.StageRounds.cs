@@ -26,6 +26,14 @@ public sealed partial class MatchRoundStateService
         }
     }
 
+    /// <summary>
+    /// Stops counting closed rounds toward the stage: a restarted round, or every round
+    /// of a restarted stage, is played again and is not one of the stage's rounds.
+    /// </summary>
+    /// <param name="rounds">Closed rounds to stop counting.</param>
+    public void DiscardStageRounds(int rounds) =>
+        stageRoundsBaseline = Math.Min(roundsClosed, stageRoundsBaseline + Math.Max(0, rounds));
+
     /// <summary>Starts the stage's count over.</summary>
     private void StartStageRoundCount() => stageRoundsBaseline = roundsClosed;
 }

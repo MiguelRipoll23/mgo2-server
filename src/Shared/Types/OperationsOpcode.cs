@@ -67,7 +67,7 @@ public enum OperationsOpcode : byte
     /// The host starts a room vote: <c>07 &lt;kind&gt; &lt;slot&gt; &lt;value&gt;</c>, read by
     /// <c>Vote_Begin</c> (<c>0x778688</c>) on every peer. The slot asked for the vote and the
     /// value is the kind's: the slot to kick, or the team asked for (<c>0xfe</c> spectator).
-    /// The vote lasts 45 seconds. The request is <see cref="VoteRequest"/>.
+    /// The vote shows a 15-second countdown the host writes into the state block. The request is <see cref="VoteRequest"/>.
     /// </summary>
     VoteBegin = 0x07,
 

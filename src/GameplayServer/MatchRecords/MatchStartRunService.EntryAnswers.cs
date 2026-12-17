@@ -70,8 +70,8 @@ public sealed partial class MatchStartRunService
     /// </returns>
     public IReadOnlyList<UdpMessage> NoteEntryAnswers(PeerSession session, IReadOnlyList<UdpMessage> answers)
     {
-        // The open round's run has gone out, and the repeat behind it leaves the answers
-        // out (`MatchStartRunFramesUtils.RepeatOf`), so nothing would ever write a hold.
+        // The open round's run has gone out and is not written again, so nothing would
+        // ever write a hold.
         if (roundState.IsOpen && roundState.HasRunWritten(session))
         {
             return answers;

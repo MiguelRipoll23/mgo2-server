@@ -143,7 +143,6 @@ public sealed partial class BriefingRoomPublishService(
     public async Task PublishAsync(PeerContext context)
     {
         var session = context.Session;
-        var sentCount = NoCountSent;
 
         // Counted from the join's own first pass, because that is where the reference
         // writes its fan-out: `actions.pcapng` sends it 5.2 s after the burst and the
@@ -175,7 +174,14 @@ public sealed partial class BriefingRoomPublishService(
                 // an early pair is a record the reference never writes; this host
                 // sent two 0x0a61 and a 0x1a58 at t+1.5, eight seconds ahead of the
                 // 0x12de the client then reported on (`myserver.pcapng`).
-                if (matchStart.LastSyncedTableRequestIdentifier is null)
+                //
+                // Nor before this peer's run: `briefing-then-solo-game` writes its first
+                // `0x0261` pair 0.95 s behind the run (t+9.780, t+10.726) and no `0x1258`
+                // through the briefing. Ahead of the run they were the last records of
+                // the briefing's that no reference writes before it (live joins of
+                // 2026-12-16, the map faded out and in before the rules screen).
+                if (matchStart.LastSyncedTableRequestIdentifier is null
+                    || !roundState.HasRunWritten(session))
                 {
                     frames++;
                     await roundState.WaitBriefingFrameAsync(session, PublishPeriodMilliseconds);
@@ -203,7 +209,8 @@ public sealed partial class BriefingRoomPublishService(
 
                 pairFrames++;
 
-                sentCount = await PublishCountAsync(context, sentCount);
+                // No player count: `briefing-then-solo-game` writes no `0x1258` through
+                // its briefing.
                 frames++;
             }
             catch (Exception exception)

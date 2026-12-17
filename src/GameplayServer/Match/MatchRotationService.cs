@@ -107,6 +107,28 @@ public sealed class MatchRotationService(
         }
     }
 
+    /// <summary>
+    /// Rounds a passed restart or next-stage vote has moved the plan by. The room's round
+    /// count only moves forward, because the settings generation and the record streams
+    /// are numbered from it; a vote moves where that count lands in the plan instead.
+    /// </summary>
+    public int PlanShift { get; private set; }
+
+    /// <summary>The plan round a room round plays, after any vote's shift.</summary>
+    /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
+    /// <returns>The plan's round, counting from one.</returns>
+    public int PlanRoundOf(int roundNumber) => MatchRoundPlanUtils.Shift(Plan.Count, roundNumber, PlanShift);
+
+    /// <summary>Moves the plan by a number of rounds: negative replays, positive skips.</summary>
+    /// <param name="rounds">Rounds to move by.</param>
+    public void ShiftPlan(int rounds)
+    {
+        PlanShift = Plan.Count == 0 ? 0 : (PlanShift + rounds) % Plan.Count;
+    }
+
+    /// <summary>Returns the plan to its own order, for a room that starts over.</summary>
+    public void ResetPlanShift() => PlanShift = 0;
+
     /// <summary>Records the lobby the room is published in, which decides what is exposed.</summary>
     /// <param name="subtype">Game type of that lobby.</param>
     public void UseLobby(int subtype)

@@ -35,7 +35,7 @@ public sealed partial class MatchPersistenceService
         CancellationToken cancellationToken = default)
     {
         var gameIdentifier = match.MatchIdentifier;
-        if (gameIdentifier == 0 || member.IsBot || member.CharacterId <= 0)
+        if (gameIdentifier == 0 || member.IsBot || member.CharacterId <= 0 || !matchSettings.RecordStats)
         {
             return;
         }

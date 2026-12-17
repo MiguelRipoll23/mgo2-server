@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.GameplayServer.Rooms;
+using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
 
@@ -7,23 +8,41 @@ namespace Mgo2Server.GameplayServer.Votes;
 
 /// <summary>
 /// Runs the room's votes as the client's host does: starts one on a peer's request, counts the
-/// ballots, and ends it once every human has voted or its 45 seconds are up.
+/// ballots, and ends it when its countdown reaches zero.
 /// </summary>
 /// <remarks>
+/// <para>
+/// <b>The vote lives in the state block as much as in its records.</b> The real host opens
+/// it with <c>07 &lt;kind&gt; &lt;slot&gt; &lt;value&gt;</c> and three state writes — the
+/// timer at <c>0x08</c> (15), the yes count at <c>0x0d</c> and the kind at <c>0x0f</c> —
+/// writes the timer down once a second, and closes it with <c>08 &lt;yes&gt; &lt;no&gt;</c>
+/// and the three bytes back at zero
+/// (<c>team-switching-enabled-tried-blue-then-spectator-two-times-req-denied.pcapng</c>).
+/// They are the client host's own vote fields (<c>+0x54</c>, <c>+0x59</c>–<c>+0x5b</c>),
+/// which <c>Vote_Begin</c>, <c>Vote_Cast</c> and <c>Vote_End</c> keep current. The asker
+/// counts as a yes from the start: its client casts that yes itself as soon as it reads
+/// the start.
+/// </para>
+/// <para>
 /// Every peer applies the result itself from the end record (<c>Vote_End</c>, <c>0x777F10</c>):
 /// a passed team change sets the asking slot's team byte, which this host's team table then
 /// follows (<see cref="LobbySlotService.NoteVotedTeam"/>), and a passed kick is announced by the
 /// host with <c>06 &lt;slot&gt;</c>, which the kicked client acts on. Only one vote runs at a
 /// time, and a request during one is dropped, as <c>Vote_Begin</c> drops it.
+/// </para>
 /// </remarks>
 /// <param name="roster">The room's members, which say who may vote.</param>
 /// <param name="lobbySlots">The room's team table, which a passed team change updates.</param>
+/// <param name="teamArrays">The room's side pair, rebuilt when a team change passes.</param>
+/// <param name="matchStart">The room's rounds, which a passed restart or next-stage vote ends.</param>
 /// <param name="roundState">The room's round, whose identifier set the records travel under.</param>
 /// <param name="sequences">The ordinals of the host's own records.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class RoomVoteService(
     RoomRosterService roster,
     LobbySlotService lobbySlots,
+    TeamArrayService teamArrays,
+    MatchStartRunService matchStart,
     MatchRoundStateService roundState,
     MatchRecordSequenceService sequences,
     ILogger<RoomVoteService> logger)
@@ -50,22 +69,31 @@ public sealed class RoomVoteService(
             }
 
             vote = new ActiveVote(kind, slot, value, context);
+            vote.Ballots[slot] = true;
             active = vote;
         }
 
         logger.LogInformation(
             "Slot {Slot} started vote kind {Kind} with value 0x{Value:x2}", slot, kind, value);
-        var body = VoteBodiesUtils.BeginBody(kind, slot, value);
-        await SendToRoomAsync(context, body);
-        _ = EndAfterDurationAsync(vote);
+        await SendToRoomAsync(context, VoteBodiesUtils.BeginBody(kind, slot, value));
+        await SendToRoomAsync(context, StateWrite(VoteBodiesUtils.TimerOffset, VoteBodiesUtils.Seconds));
+        await SendToRoomAsync(context, StateWrite(VoteBodiesUtils.YesOffset, 1));
+        await SendToRoomAsync(context, StateWrite(VoteBodiesUtils.KindOffset, (int)kind));
+        _ = CountDownAsync(vote);
     }
 
-    /// <summary>Counts a ballot, and ends the vote when every human has voted.</summary>
+    /// <summary>Counts a ballot and writes the counts it moved.</summary>
+    /// <remarks>
+    /// A ballot does not end the vote: the client's host only ends one on its timer
+    /// (<c>Vote_Cast</c>, <c>0x778428</c>, counts and returns).
+    /// </remarks>
     /// <param name="ballot">The ballot body: <c>1b &lt;slot&gt;</c> or <c>1c &lt;slot&gt;</c>.</param>
-    /// <returns>A task that completes once any end is sent.</returns>
+    /// <returns>A task that completes once the counts are sent.</returns>
     public async Task CastAsync(byte[] ballot)
     {
-        ActiveVote? finished = null;
+        ActiveVote vote;
+        int yes;
+        int no;
         lock (gate)
         {
             if (active is null || !active.Ballots.TryAdd(ballot[1], ballot[0] == VoteBodiesUtils.YesOpcode))
@@ -73,40 +101,49 @@ public sealed class RoomVoteService(
                 return;
             }
 
-            var voters = roster.Snapshot().Count(member => !member.IsBot);
-            if (active.Ballots.Count >= voters)
-            {
-                finished = active;
-                active = null;
-            }
+            vote = active;
+            yes = vote.Ballots.Values.Count(value => value);
+            no = vote.Ballots.Count - yes;
         }
 
-        if (finished is not null)
-        {
-            await EndAsync(finished);
-        }
+        await SendToRoomAsync(
+            vote.Context,
+            ballot[0] == VoteBodiesUtils.YesOpcode
+                ? StateWrite(VoteBodiesUtils.YesOffset, yes)
+                : StateWrite(VoteBodiesUtils.NoOffset, no));
     }
 
-    private async Task EndAfterDurationAsync(ActiveVote vote)
+    private async Task CountDownAsync(ActiveVote vote)
     {
-        await Task.Delay(VoteBodiesUtils.Duration);
-        lock (gate)
-        {
-            if (!ReferenceEquals(active, vote))
-            {
-                return;
-            }
-
-            active = null;
-        }
-
         try
         {
+            for (var left = VoteBodiesUtils.Seconds - 1; left >= 0; left--)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                lock (gate)
+                {
+                    if (!ReferenceEquals(active, vote))
+                    {
+                        return;
+                    }
+
+                    if (left == 0)
+                    {
+                        active = null;
+                    }
+                }
+
+                if (left > 0)
+                {
+                    await SendToRoomAsync(vote.Context, StateWrite(VoteBodiesUtils.TimerOffset, left));
+                }
+            }
+
             await EndAsync(vote);
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "The vote's end could not be sent");
+            logger.LogWarning(exception, "The vote's countdown or end could not be sent");
         }
     }
 
@@ -123,7 +160,26 @@ public sealed class RoomVoteService(
             no,
             passed ? "passed" : "failed");
         await SendToRoomAsync(vote.Context, VoteBodiesUtils.EndBody(yes, no));
-        if (passed && vote.Kind == VoteKind.Kick)
+        await SendToRoomAsync(vote.Context, StateWrite(VoteBodiesUtils.TimerOffset, 0));
+        await SendToRoomAsync(vote.Context, StateWrite(VoteBodiesUtils.YesOffset, 0));
+        if (no > 0)
+        {
+            await SendToRoomAsync(vote.Context, StateWrite(VoteBodiesUtils.NoOffset, 0));
+        }
+
+        await SendToRoomAsync(vote.Context, StateWrite(VoteBodiesUtils.KindOffset, 0));
+        if (passed && vote.Kind is VoteKind.RestartRound or VoteKind.RestartStage or VoteKind.NextStage)
+        {
+            // The client's host does these itself and only on the host; with no client
+            // host in the room, this host ends the round and opens the one asked for.
+            _ = vote.Kind switch
+            {
+                VoteKind.RestartRound => matchStart.RestartRound(),
+                VoteKind.RestartStage => matchStart.RestartStage(),
+                _ => matchStart.SkipToNextStage(),
+            };
+        }
+        else if (passed && vote.Kind == VoteKind.Kick)
         {
             await SendToRoomAsync(vote.Context, VoteBodiesUtils.KickedBody(vote.Value));
         }
@@ -132,7 +188,34 @@ public sealed class RoomVoteService(
         {
             // The clients have moved the asking slot already; the host's own tables follow.
             lobbySlots.NoteVotedTeam(asker.CharacterId, vote.Value);
+            await PublishTeamChangeAsync(vote);
         }
+    }
+
+    /// <summary>
+    /// Tells the room the asking slot's new side the way the client's host does, and
+    /// stops repeating the side pair that still names the old one.
+    /// </summary>
+    /// <remarks>
+    /// The client's host applies a passed change to another slot with
+    /// <c>PlayerEntry_SetTeamByte</c>, which writes the slot's state field 1 and marks it
+    /// for publishing, so every peer's copy of that slot's state follows. The side pair
+    /// is the room's other statement of sides; without a rebuild the round keeps
+    /// repeating the pair written before the vote, and each repeat puts the old side
+    /// back on the player whose spawn already moved.
+    /// </remarks>
+    private async Task PublishTeamChangeAsync(ActiveVote vote)
+    {
+        teamArrays.RefreshSides();
+
+        var body = SettingsHeaderBodiesUtils.BuildTeam((byte)(vote.Slot + 1), vote.Value);
+        var ordinal = sequences.Take(UdpCommandConstants.RoomRecord);
+        await vote.Context.Send(UdpCommandConstants.RoomRecord, body, ordinal);
+        await vote.Context.Broadcast(UdpCommandConstants.RoomRecord, body, ordinal);
+        logger.LogInformation(
+            "Slot {Slot} moved to side 0x{Team:x2}: its state and the side pair were republished",
+            vote.Slot,
+            vote.Value);
     }
 
     private async Task SendToRoomAsync(PeerContext context, byte[] body)
@@ -142,6 +225,9 @@ public sealed class RoomVoteService(
         await context.Send(identifier, body, ordinal);
         await context.Broadcast(identifier, body, ordinal);
     }
+
+    private static byte[] StateWrite(int offset, int value) =>
+        MatchRecordBodiesUtils.StateWrite(offset, (byte)Math.Clamp(value, 0, byte.MaxValue));
 
     private sealed record ActiveVote(VoteKind Kind, byte Slot, byte Value, PeerContext Context)
     {

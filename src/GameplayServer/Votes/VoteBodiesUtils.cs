@@ -18,8 +18,26 @@ namespace Mgo2Server.GameplayServer.Votes;
 /// </remarks>
 public static class VoteBodiesUtils
 {
-    /// <summary>A vote's length on the client: 45 seconds (<c>Vote_Begin</c> sets 45000 ms).</summary>
-    public static readonly TimeSpan Duration = TimeSpan.FromSeconds(45);
+    /// <summary>
+    /// Seconds a vote runs: the real host counts its timer byte down from 15 to 0, one a
+    /// second, and ends the vote at 0
+    /// (<c>team-switching-enabled-tried-blue-then-spectator-two-times-req-denied.pcapng</c>,
+    /// 28.36 s to 43.36 s). The client's own host starts the same byte at 15
+    /// (<c>Vote_Begin</c>, <c>0x778688</c>: 45 000 ms as <c>(ms / 50 + 59) / 60</c>).
+    /// </summary>
+    public const int Seconds = 15;
+
+    /// <summary>State-block byte of the vote's timer (<c>Vote</c> object <c>+0x54</c>).</summary>
+    public const int TimerOffset = 0x08;
+
+    /// <summary>State-block byte of the yes count (<c>Vote</c> object <c>+0x59</c>).</summary>
+    public const int YesOffset = 0x0d;
+
+    /// <summary>State-block byte of the no count (<c>Vote</c> object <c>+0x5a</c>).</summary>
+    public const int NoOffset = 0x0e;
+
+    /// <summary>State-block byte of the running vote's kind, 0 for none (<c>Vote</c> object <c>+0x5b</c>).</summary>
+    public const int KindOffset = 0x0f;
 
     /// <summary>Opcode of a client's vote request.</summary>
     public const byte RequestOpcode = (byte)OperationsOpcode.VoteRequest;
@@ -82,6 +100,18 @@ public enum VoteKind : byte
 {
     /// <summary>Kick the slot in the value byte; the host then writes <c>06 &lt;slot&gt;</c>.</summary>
     Kick = 0x01,
+
+    /// <summary>Restart the round: the host plays it again (<c>Vote_ApplyRestartRound</c>, <c>0x77A9F0</c>).</summary>
+    RestartRound = 0x02,
+
+    /// <summary>
+    /// Restart the stage: the host plays it again from its first round
+    /// (<c>Vote_ApplyRestartStage</c>, <c>0x77AE10</c>).
+    /// </summary>
+    RestartStage = 0x03,
+
+    /// <summary>Go on to the next stage now (<c>Vote_ApplyNextStage</c>, <c>0x77A8D8</c>).</summary>
+    NextStage = 0x04,
 
     /// <summary>Move the asking slot to the team in the value byte; <c>0xfe</c> is spectator.</summary>
     TeamChange = 0x05,

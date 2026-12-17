@@ -1459,7 +1459,7 @@ result slot and trips the error branch — so it targets some other build and wa
 | `0x0a7` | 1 | u8 | echo writes `1` verbatim; meaning unknown |
 | `0x0a8` | 48 | u8×3 ×16 | round rotation: 16 triples of (rule, map, flags). We fill round 0 from the stored rule and map; the rest are zero until the `0x4310` blob is persisted. Echo splits this region as 15 triples + 5 zeros; the parser reads 16 triples and wins |
 | `0x0d8` | 2 | u8, u8 | two separate reads; echo zeroes both, meaning unknown |
-| `0x0da` | 16 | — | weapon restrictions (echo's `WeaponRestrictions.toBytes()`); zeros until stored |
+| `0x0da` | 16 | — | weapon restrictions, the stored row's 16-byte field (`characters_host_settings.weapon_restrictions`, block `0xd5`–`0xe4`) |
 | `0x0ea` | 1 | u8 | max players |
 | `0x0eb` | 1 | u8 | current player count |
 | `0x0ec` | 4 | u32 | briefing time |

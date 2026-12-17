@@ -73,11 +73,11 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </remarks>
 public static partial class MatchStartRunFramesUtils
 {
-    // The run is built once and written once, and then written again whole one
-    // tick later: the captures' repeats are whole record sets seconds apart on a
-    // later tick and never the same frame twice, which is what a number of copies
-    // stamped inside the pass that built the run got wrong — those stood or fell
-    // with one datagram. The repeat's own shape is RepeatOf below.
+    // The run is built once and written once. The captures write its set again a
+    // tick later on the same fourth bytes, which the client drops as a duplicate;
+    // this host stamps the byte on the send path, so a later copy would be a second
+    // run, and the stream window's re-send is the repair that copy was
+    // (`MatchStartRunService.WriteRunCoreAsync`).
 
     /// <summary>
     /// Operations records the run writes — its state block, the short record behind

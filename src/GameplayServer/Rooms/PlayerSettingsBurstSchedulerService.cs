@@ -247,17 +247,13 @@ public sealed class PlayerSettingsBurstSchedulerService(
         {
             await RosterRunSendUtils.SendAsync(context, seatRows);
         }
+        // No closing control follows. `briefing-then-solo-game` writes its `0xd001 08`
+        // only as the answer to the client's own `9001 00`, after the map-loaded report
+        // (t+9.496); an unasked one is an "advance" token the client takes on its
+        // loading screen (PeerControlByteService).
         logger.LogDebug(
-            "UDP {LocalPort}: settings burst sent to {RemoteAddress}; sending its closing control",
+            "UDP {LocalPort}: settings burst sent to {RemoteAddress}",
             context.LocalPort,
-            context.Remote);
-
-        var closing = PlayerSettingsBurstService.BuildClosingControl();
-        await context.Send(closing.Type, closing.Body, 0);
-        logger.LogDebug(
-            "UDP {LocalPort}: closing control 0x{MessageType:x4} sent to {RemoteAddress}",
-            context.LocalPort,
-            closing.Type,
             context.Remote);
     }
 
