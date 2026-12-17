@@ -39,6 +39,26 @@ public static class WorldObjectPickupBodiesUtils
     public static bool IsHead(ReadOnlySpan<byte> body, WorldObjectEvent worldEvent) =>
         body.Length == RecordLength && body[0] == (byte)WorldObjectRecordType.Head && body[1] == (byte)worldEvent;
 
+    /// <summary>Mask of the action bits in a head's event byte.</summary>
+    private const byte ActionMask = 0x0f;
+
+    /// <summary>
+    /// Whether a body is a head asking the host for the given event's action, in whatever
+    /// state the asker holds the object.
+    /// </summary>
+    /// <remarks>
+    /// The host's dispatch (<c>PlacedDevice_HostDispatchAction</c>, ELF <c>0x7321C0</c>)
+    /// jumps on the event byte's low four bits alone, so a take asked as <c>03</c> — a
+    /// dropped object the asker still holds at state 0 — is the same take as <c>63</c>.
+    /// </remarks>
+    /// <param name="body">The record's body.</param>
+    /// <param name="request">The request whose action is wanted.</param>
+    /// <returns><c>true</c> for a head of that action.</returns>
+    public static bool IsRequest(ReadOnlySpan<byte> body, WorldObjectEvent request) =>
+        body.Length == RecordLength
+        && body[0] == (byte)WorldObjectRecordType.Head
+        && (body[1] & ActionMask) == ((byte)request & ActionMask);
+
     /// <summary>Whether a body is an item record.</summary>
     /// <param name="body">The record's body.</param>
     /// <returns><c>true</c> for an item record.</returns>

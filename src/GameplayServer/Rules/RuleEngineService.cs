@@ -38,6 +38,7 @@ public sealed partial class RuleEngineService(
     MatchScoreService score,
     RuleParticipantService participants,
     ObjectiveTargetService targets,
+    CarriedItemService carriedItems,
     BaseCaptureService bases,
     BaseDestabilizerService destabilizers,
     RaceRuleService race,
@@ -71,6 +72,7 @@ public sealed partial class RuleEngineService(
     private IReadOnlyDictionary<byte, short?> sides = new Dictionary<byte, short?>();
     private RuleExtraTime extraTime;
     private byte? lastBombCarrier;
+    private long nextCarrierLogAt;
 
     /// <summary>
     /// Advances the round's rule one beat and returns the records it owes the room.
@@ -111,6 +113,8 @@ public sealed partial class RuleEngineService(
                 .GroupBy(player => player.Slot)
                 .ToDictionary(group => group.Key, group => group.First().Team);
             targets.Advance(players, GoalOf, now);
+            LogCaptureCarriers(players, now);
+            owed.AddRange(DropCarriedItems(players));
             var (targetRecords, events) = targets.Drain();
             owed.AddRange(targetRecords);
             var scoreChanged = Note(events, players, now, owed);
@@ -232,6 +236,47 @@ public sealed partial class RuleEngineService(
             ? GoalsOf(team).Cast<RuleStagePoint?>().FirstOrDefault(goal => RuleObjectiveUtils.IsAt(at, goal!.Value))
             : null;
 
+    /// <summary>
+    /// Logs, every two seconds, what the rules hold for each Capture carrier: its side,
+    /// whether it stands, where it is, its goal and how far it is from it. A client
+    /// shows its own countdown in its goal; this says why the host's clock does or
+    /// does not run.
+    /// </summary>
+    /// <param name="players">The round's players.</param>
+    /// <param name="now">The beat's time.</param>
+    private void LogCaptureCarriers(IReadOnlyList<RuleParticipant> players, long now)
+    {
+        if (rule != MatchRuleUtils.Capture || points is not { } stage || now < nextCarrierLogAt
+            || !logger.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
+        nextCarrierLogAt = now + 2_000;
+        foreach (var target in targets.Snapshot().Where(target => target.Carrier is not null))
+        {
+            var carrier = players.FirstOrDefault(player => player.Slot == target.Carrier);
+            var goal = carrier?.Team is { } team ? RuleObjectiveUtils.CaptureGoalOf(stage, team, roundInGame) : (RuleStagePoint?)null;
+            var distance = carrier?.Position is { } at && goal is { } own
+                ? Math.Sqrt(Math.Pow(at.X - own.X, 2) + Math.Pow(at.Z - own.Z, 2))
+                : double.NaN;
+            logger.LogDebug(
+                "Capture carrier of target {Index}: slot {Slot}, side {Team}, alive {Alive}, at {Position}; "
+                + "goal {Goal} ({GoalPoint}) {Distance:F0} away (reach {Reach}); holder byte 0x{Holder:x2}, in goal {InGoal}",
+                target.Index,
+                target.Carrier,
+                carrier?.Team?.ToString() ?? "none",
+                carrier?.Alive.ToString() ?? "not in the round",
+                carrier?.Position?.ToString() ?? "unknown",
+                goal is null ? "none" : goal == stage.CaptureGoalA ? "A" : "B",
+                goal,
+                distance,
+                RuleObjectiveUtils.GoalRadius,
+                target.StateHolder,
+                target.InGoal);
+        }
+    }
+
     /// <summary>The goals a side sets a carried target down in, by rule.</summary>
     /// <param name="team">The carrier's side.</param>
     /// <returns>The goals, empty when this side has none in this rule.</returns>
@@ -253,6 +298,18 @@ public sealed partial class RuleEngineService(
         };
     }
 
+    /// <summary>
+    /// The drops owed for the carriers of a box's item that fell or left: the head under
+    /// the payload class bit and the rest plain, as the reference writes them.
+    /// </summary>
+    /// <param name="players">The round's players.</param>
+    /// <returns>The records.</returns>
+    private IEnumerable<RuleRecord> DropCarriedItems(IReadOnlyList<RuleParticipant> players) =>
+        carriedItems.Advance(players).Select((body, index) => new RuleRecord(
+            RuleRecordStream.WorldObject,
+            index % CarriedItemBodiesUtils.DropRecords == 0 ? 1 : 0,
+            body));
+
     /// <summary>Turns the rule's records into the round's, each numbered on its own stream.</summary>
     /// <param name="generation">The round's identifier set.</param>
     /// <param name="owed">The records.</param>
@@ -266,6 +323,7 @@ public sealed partial class RuleEngineService(
             {
                 RuleRecordStream.Target => RuleRecordBodiesUtils.TargetIdentifier(generation, record.Index),
                 RuleRecordStream.BaseGauge => RuleRecordBodiesUtils.BaseGaugeIdentifier(generation, record.Index),
+                RuleRecordStream.WorldObject => (ushort)(generation.ItemBox | (record.Index == 1 ? RuleRecordBodiesUtils.PayloadClassBit : 0)),
                 _ => generation.Operations,
             };
             messages.Add(UdpMessage.Create(identifier, record.Body, sequences.Take(identifier)));

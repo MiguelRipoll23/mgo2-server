@@ -46,7 +46,7 @@ public sealed class RuleParticipantService(
 
     private readonly SemaphoreSlim sideGate = new(1, 1);
     private IReadOnlyDictionary<byte, short?> sides = new Dictionary<byte, short?>();
-    private long sidesReadAt = long.MinValue;
+    private long? sidesReadAt;
 
     /// <summary>The round's players as the rules read them.</summary>
     /// <param name="map">The round's map, which a bot's body is read for.</param>
@@ -91,7 +91,7 @@ public sealed class RuleParticipantService(
     public void Reset()
     {
         sides = new Dictionary<byte, short?>();
-        sidesReadAt = long.MinValue;
+        sidesReadAt = null;
     }
 
     /// <summary>The room's sides by slot, read at most once a second.</summary>
@@ -99,7 +99,9 @@ public sealed class RuleParticipantService(
     /// <returns>The side of every slot the room's rows name.</returns>
     private async Task<IReadOnlyDictionary<byte, short?>> SidesAsync(long now)
     {
-        if (now - sidesReadAt < SideReadMilliseconds)
+        // Never read is a read owed: `now - long.MinValue` overflowed to a negative
+        // span, so the sides were never read and every player stood on no side.
+        if (sidesReadAt is { } readAt && now - readAt < SideReadMilliseconds)
         {
             return sides;
         }
@@ -107,12 +109,18 @@ public sealed class RuleParticipantService(
         await sideGate.WaitAsync();
         try
         {
-            if (now - sidesReadAt >= SideReadMilliseconds)
+            if (sidesReadAt is not { } lastRead || now - lastRead >= SideReadMilliseconds)
             {
                 try
                 {
+                    // The same read the loadout announces each player's side from
+                    // (LobbyLoadoutService.ReadSidesAsync): a slot's entries with no
+                    // side do not hide one that has it. Keeping the first entry of the
+                    // slot instead read a player announced on side 1 as no side at
+                    // all, and its carrier was never counted in its goal.
                     var slots = await lobbySlots.ReadAsync();
                     sides = slots
+                        .Where(slot => RoomSideUtils.IsSide(slot.Team))
                         .GroupBy(slot => slot.Slot)
                         .ToDictionary(group => group.Key, group => group.First().Team);
                 }
