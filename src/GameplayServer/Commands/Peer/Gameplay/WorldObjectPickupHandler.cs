@@ -34,11 +34,15 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// relayed as before.
 /// </para>
 /// </remarks>
+/// <param name="carriedItems">Who carries a box's item, so the host drops it when the carrier falls.</param>
 /// <param name="logger">Logger of this handler.</param>
-public sealed class WorldObjectPickupHandler(ILogger<WorldObjectPickupHandler> logger) : IPeerCommandHandler
+public sealed class WorldObjectPickupHandler(
+    Rules.CarriedItemService carriedItems,
+    ILogger<WorldObjectPickupHandler> logger) : IPeerCommandHandler
 {
     private readonly ConcurrentDictionary<string, (ushort Type, byte[] Head)> pendingHeads = new();
     private readonly ConcurrentDictionary<ushort, byte> takers = new();
+    private readonly ConcurrentDictionary<string, List<UdpMessage>> pendingDrops = new();
 
     /// <summary>
     /// The object stream's identifiers: both rounds' sets, each with and without the
@@ -56,8 +60,8 @@ public sealed class WorldObjectPickupHandler(ILogger<WorldObjectPickupHandler> l
         var body = context.Message.Body;
         var sender = context.Remote.ToString();
 
-        if (WorldObjectPickupBodiesUtils.IsHead(body, WorldObjectEvent.TakeRequested)
-            || WorldObjectPickupBodiesUtils.IsHead(body, WorldObjectEvent.TakenRemovalRequested))
+        if (WorldObjectPickupBodiesUtils.IsRequest(body, WorldObjectEvent.TakeRequested)
+            || WorldObjectPickupBodiesUtils.IsRequest(body, WorldObjectEvent.TakenRemovalRequested))
         {
             pendingHeads[sender] = (context.Message.Type, body);
             return;
@@ -69,9 +73,52 @@ public sealed class WorldObjectPickupHandler(ILogger<WorldObjectPickupHandler> l
             return;
         }
 
+        // A peer's drop — head, item, position, tail — is kept whole and published
+        // back to the dropper as well as to the room (DropAsync).
+        if (WorldObjectPickupBodiesUtils.IsRequest(body, WorldObjectEvent.Dropped))
+        {
+            await FlushDropAsync(context, sender);
+            pendingDrops[sender] = [context.Message];
+            return;
+        }
+
+        if (pendingDrops.TryGetValue(sender, out var drop))
+        {
+            drop.Add(context.Message);
+            if (drop.Count < Rules.CarriedItemBodiesUtils.DropRecords)
+            {
+                return;
+            }
+
+            pendingDrops.TryRemove(sender, out _);
+            await DropAsync(context, drop);
+            return;
+        }
+
+        // A head this host does not answer is passed on; its bytes are logged, since
+        // no other line says what a peer asked of an object.
+        if (body.Length == WorldObjectPickupBodiesUtils.RecordLength
+            && body[0] == (byte)WorldObjectRecordType.Head
+            && body.AsSpan(1).IndexOfAnyExcept((byte)0) >= 0)
+        {
+            logger.LogDebug(
+                "UDP {LocalPort}: object head {Body} (0x{Type:x4}) from {Sender} is relayed unanswered",
+                context.LocalPort,
+                Convert.ToHexString(body),
+                context.Message.Type,
+                sender);
+        }
+
         // A head that is not followed by its item is passed on as it came.
         if (pendingHeads.TryRemove(sender, out var orphan))
         {
+            logger.LogDebug(
+                "UDP {LocalPort}: object head {Head} from {Sender} was followed by {Body} (0x{Type:x4}), not its item; both are relayed unanswered",
+                context.LocalPort,
+                Convert.ToHexString(orphan.Head),
+                sender,
+                Convert.ToHexString(body),
+                context.Message.Type);
             await RelayAsync(context, orphan.Type, orphan.Head);
         }
 
@@ -84,7 +131,7 @@ public sealed class WorldObjectPickupHandler(ILogger<WorldObjectPickupHandler> l
         var slot = WorldObjectHeadUtils.ActorSlotOf(head);
         byte[] answerHead;
         byte[] answerItem;
-        if (head[1] == (byte)WorldObjectEvent.TakeRequested)
+        if (WorldObjectPickupBodiesUtils.IsRequest(head, WorldObjectEvent.TakeRequested))
         {
             if (takers.TryGetValue(objectId, out var taker) && taker != slot)
             {
@@ -98,6 +145,7 @@ public sealed class WorldObjectPickupHandler(ILogger<WorldObjectPickupHandler> l
             }
 
             takers[objectId] = slot;
+            carriedItems.NoteTaken(objectId, slot);
             answerHead = WorldObjectPickupBodiesUtils.Taken(head);
             answerItem = item;
             logger.LogInformation(
@@ -138,6 +186,91 @@ public sealed class WorldObjectPickupHandler(ILogger<WorldObjectPickupHandler> l
 
         await context.Broadcast(headType, answerHead, context.Message.Flags);
         await context.Broadcast(itemType, answerItem, context.Message.Flags);
+    }
+
+    /// <summary>
+    /// Publishes a peer's drop to the room and back to the dropper.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The dropper's client writes the drop and waits for the host to publish it.</b>
+    /// Its drop writer (ELF <c>0x729888</c>) sends action 4 under its own object id —
+    /// its slot above its serial — and only a host applies it locally. The host's
+    /// action-4 arm of <c>PlacedDevice_HostDispatchAction</c> (<c>0x732998</c>) stores
+    /// the record and publishes it as <c>0x64</c> (the client asks with <c>0x04</c>, as the local run's log shows) and publishes the entry to
+    /// every peer, the dropper among them, which is the <c>0x64</c> group
+    /// <c>grabbing-items-and-objetives.pcapng</c> shows a third player at 232.28 s. A
+    /// drop relayed to the others alone left it on the dropper's side as a request
+    /// nobody answered, and that player could not take the item up again.
+    /// </para>
+    /// <para>
+    /// The item record's placement order is the host's (<c>0x7315A8</c>); the peer's
+    /// carries whatever its buffer held, so this host writes its own.
+    /// </para>
+    /// </remarks>
+    private async Task DropAsync(PeerContext context, List<UdpMessage> records)
+    {
+        // The client asks with state 0 (`04`); the host publishes state 3 (`64`), the
+        // event every peer places the dropped object on.
+        var head = records[0].Body;
+        if (head[1] != (byte)WorldObjectEvent.Dropped)
+        {
+            head = [.. head];
+            head[1] = (byte)WorldObjectEvent.Dropped;
+            records[0] = records[0] with { Body = head };
+        }
+
+        // The published head rides under the payload class bit and the rest plain, as
+        // the reference host writes a drop (CarriedItemBodiesUtils).
+        records[0] = records[0] with { Type = (ushort)(records[0].Type | Rules.RuleRecordBodiesUtils.PayloadClassBit) };
+
+        var slot = WorldObjectHeadUtils.ActorSlotOf(head);
+        var objectId = WorldObjectPickupBodiesUtils.ObjectIdOf(head);
+        var item = records[1].Body;
+        if (WorldObjectPickupBodiesUtils.IsItem(item))
+        {
+            var order = carriedItems.NoteDroppedByPeer(slot, objectId, item[1]);
+            item = [.. item];
+            item[3] = (byte)order;
+            item[4] = (byte)(order >> 8);
+            records[1] = records[1] with { Body = item };
+        }
+
+        logger.LogInformation(
+            "UDP {LocalPort}: slot {Slot} drops object 0x{ObjectId:x4} (item 0x{Item:x2}); published to the room and back to the dropper",
+            context.LocalPort,
+            slot,
+            objectId,
+            item.Length > 1 ? item[1] : 0);
+
+        if (context.SendRecords is { } sendRecords)
+        {
+            await sendRecords([.. records]);
+        }
+        else
+        {
+            foreach (var record in records)
+            {
+                await context.Send(record.Type, record.Body, record.Flags);
+            }
+        }
+
+        foreach (var record in records)
+        {
+            await context.Broadcast(record.Type, record.Body, record.Flags);
+        }
+    }
+
+    /// <summary>Relays an unfinished drop as it came, when the next head starts.</summary>
+    private async Task FlushDropAsync(PeerContext context, string sender)
+    {
+        if (pendingDrops.TryRemove(sender, out var unfinished))
+        {
+            foreach (var record in unfinished)
+            {
+                await RelayAsync(context, record.Type, record.Body);
+            }
+        }
     }
 
     private static async Task RelayAsync(PeerContext context, ushort type, byte[] body)

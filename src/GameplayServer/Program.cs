@@ -114,6 +114,7 @@ builder.Services.AddSingleton<BotActorPublishService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleClockVerdictService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleParticipantService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.ObjectiveTargetService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.CarriedItemService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseCaptureService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseDestabilizerService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RaceRuleService>();

@@ -30,6 +30,7 @@ public sealed partial class RuleEngineService
         Array.Fill(captureClocks, RuleObjectiveUtils.CaptureClockSeconds);
         lastBombCarrier = null;
         targets.Begin(roundRule, points);
+        carriedItems.Begin();
         bases.Begin(now);
         clockVerdicts.Note(round, null);
         var opening = BeginModes(map, now);
@@ -131,9 +132,20 @@ public sealed partial class RuleEngineService
     }
 
     /// <summary>
-    /// Takes a second off the capture clock of every side with a target standing
-    /// in its goal, once a second.
+    /// Drains the capture clock of the side holding more targets in its goal, once a
+    /// second, by the number of targets it holds there more than the other side.
     /// </summary>
+    /// <remarks>
+    /// <c>Capture_TickGoalHolds</c> (ELF <c>0x7653A8</c>) nets every target standing in
+    /// its carrier's goal, team 0 as +1 and team 1 as −1, and drains the netted side's
+    /// clock by the net's size (<c>CaptureGoal_DrainClockByHeldCount</c>, <c>0x78D6C0</c>:
+    /// net × frame time), so a side with both targets in its goal counts down twice as
+    /// fast. At a net of zero with a goal held — each side holding one — it sets both
+    /// clocks back to <c>-time</c> (<c>Rule_ResetObjectiveClock</c>, <c>0x7488C0</c>)
+    /// unless the round clock is out (<c>Capture_ShouldResetClocks</c>, <c>0x748F00</c>),
+    /// and drains nothing either way. A target lying on the ground counts for nobody,
+    /// and its return wait (<see cref="ObjectiveTargetService"/>) runs on its own.
+    /// </remarks>
     /// <param name="now">The beat's time.</param>
     /// <returns>The clock writes owed.</returns>
     private List<RuleRecord> AdvanceClocks(long now)
@@ -144,40 +156,55 @@ public sealed partial class RuleEngineService
         }
 
         nextSecondAt += 1_000;
-        var placedTeams = new HashSet<short>();
-        // A Capture carrier keeps the target after its put; the clock only runs
-        // while it still stands in the goal.
+        var held = 0;
+        var net = 0;
+
+        // A Capture carrier keeps the target after its put; it counts only while it
+        // still stands in the goal.
         foreach (var target in targets.Snapshot().Where(target => target.IsPlaced && (target.Carrier is null || target.InGoal)))
         {
-            if (TeamOf(target.StateSlot) is { } team)
+            switch (TeamOf(target.StateSlot))
             {
-                placedTeams.Add(team);
+                case 0:
+                    held++;
+                    net++;
+                    break;
+                case 1:
+                    held++;
+                    net--;
+                    break;
             }
         }
 
-        var records = new List<RuleRecord>();
-
-        // Both goals holding a target sets both clocks back to -time: the goal tick
-        // (0x7653A8) nets team 0 as +1 and team 1 as -1 and, at zero, calls the rule's
-        // clock reset (0x7488C0) with the value Capture's setup stored (0x766CD8).
-        // The reset waits on the round clock (0x748F00 reads the synced clock at
-        // rule +0xAC, which the 01 record sets through 0x753B10): past time-up, in
-        // extra time, the clocks run on.
-        var bothHeld = placedTeams.Contains(0) && placedTeams.Contains(1) && roundState.RemainingUnits > 0;
-        foreach (var team in placedTeams.Where(team => team is 0 or 1))
+        if (held == 0)
         {
-            captureClocks[team] = bothHeld
-                ? RuleObjectiveUtils.CaptureClockSeconds
-                : Math.Max(0, captureClocks[team] - 1);
-            records.Add(new RuleRecord(
+            return [];
+        }
+
+        if (net == 0)
+        {
+            // Contested: both clocks back to -time, but not once the round clock is out.
+            if (roundState.RemainingUnits <= 0)
+            {
+                return [];
+            }
+
+            Array.Fill(captureClocks, RuleObjectiveUtils.CaptureClockSeconds);
+            logger.LogInformation("Round {RoundNumber}: both goals hold a target, the capture clocks are reset", round);
+            return [ClockRecord(captureClocks.Length)];
+        }
+
+        var team = net > 0 ? 0 : 1;
+        captureClocks[team] = Math.Max(0, captureClocks[team] - Math.Abs(net));
+        return
+        [
+            new RuleRecord(
                 RuleRecordStream.Operations,
                 0,
                 MatchRecordBodiesUtils.StateWrite(
                     RuleObjectiveUtils.CaptureClockOffset + team,
-                    (byte)captureClocks[team])));
-        }
-
-        return records;
+                    (byte)captureClocks[team])),
+        ];
     }
 
     /// <summary>The standing objectives again, for a peer that came into the round late.</summary>

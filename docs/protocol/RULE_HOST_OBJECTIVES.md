@@ -84,7 +84,11 @@ script event `0x15000b` (`P2P_HandleQueuedOpcode04`), the HUD notice. **[V]**
 | SNE | `SRSne_Judge` `0x101F4C90` | `SneManager` (dog tags) **[U]** | team record compare; this host keeps its score verdict |
 
 Capture's clocks start at 30 and lose one a second while that side has a target
-standing in its goal (63 of 63 replay ticks, 1.0 s apart). **[V]** **Both goals holding a
+standing in its goal (63 of 63 replay ticks, 1.0 s apart). **[V]** **Two targets in one
+goal drain it twice as fast**: the goal tick nets team 0's held targets as +1 each and
+team 1's as −1 each, and drains only the netted side's clock by the net's size
+(`CaptureGoal_DrainClockByHeldCount`, `0x78D6C0`: net × frame time; the goal test is
+`CaptureGoal_ContainsPoint`, `0x78D698`). **[V]** **Both goals holding a
 target sets both clocks back to 30** — the panel's "If both goals have a KEROTAN or
 GA-KO, the timer is reset". `Capture_TickGoalHolds` (`0x7653A8`) counts team 0's
 goal as +1 and team 1's as −1, and at a net of zero calls `Rule_ResetObjectiveClock`
@@ -142,6 +146,17 @@ The pace (one step per player per 250 ms) and the 3 m radius are this host's. **
   bytes are restated every 2 s; the target objects' `00 <holder>` is not. A put is detected when a carrier stands within
   3 m of its side's goal (puts land 0–3 m from the goal, 13 of 14). **[V]**
 * `RuleJudgeUtils` holds the judges of §4.
+* A box's item (drum can, ENVG) is dropped by its carrier's own client
+  (`WorldObject_PublishDrop`, ELF `0x729888`: action 4, object id `slot << 11 | serial`).
+  The client asks with event `0x04` (state 0, action 4); the host publishes the group as
+  `0x64` (state 3), its head under the payload class bit, to every peer, the dropper included
+  (`PlacedDevice_HostPublishEntry`, `0x7306C0`); `WorldObjectPickupHandler` does the same.
+  `CarriedItemService` writes the group itself only for a carrier who left the round. **[V]**
+* The host dispatches an object request on its event byte's low four bits, the action, and
+  ignores the state bits (`PlacedDevice_HostDispatchAction`, `0x7321C0`): a dropped object
+  the asker still holds at state 0 is taken with `03` and removed with `02`, the same
+  requests as a box's `63`/`62`, and answered `83`/`a0` alike. `WorldObjectPickupHandler`
+  matches on the action the same way. **[V]**
 
 **Past the clock.** `RuleJudgeUtils.HoldsAtTimeUp` names the rounds that play on once
 their clock is out: a burning bomb, and a level Race or Capture round with its extra time

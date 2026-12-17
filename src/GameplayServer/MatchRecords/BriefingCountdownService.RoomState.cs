@@ -63,7 +63,7 @@ public sealed partial class BriefingCountdownService
     private sealed class RoomStateClock
     {
         /// <summary>Milliseconds since boot, the unit the write paths pace in.</summary>
-        public long LastWrittenAt { get; set; } = long.MinValue;
+        public long? LastWrittenAt { get; set; }
     }
 
     /// <param name="context">Context the points are written through.</param>
@@ -92,7 +92,9 @@ public sealed partial class BriefingCountdownService
         // group, so it is only built when its own period has elapsed for this peer.
         var clock = roomStateClocks.GetOrCreateValue(context.Session);
         var now = GameClockUtils.NowMilliseconds;
-        if (now - clock.LastWrittenAt < MatchRoundStateService.BriefingTickMilliseconds)
+        // A clock never written is owed its first write: `now - long.MinValue`
+        // overflowed to a negative span and held every write back.
+        if (clock.LastWrittenAt is { } writtenAt && now - writtenAt < MatchRoundStateService.BriefingTickMilliseconds)
         {
             return;
         }

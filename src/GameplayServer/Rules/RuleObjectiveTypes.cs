@@ -67,6 +67,13 @@ public enum RuleRecordStream
 
     /// <summary>One of Base's ownership gauges (<see cref="RuleRecord.Index"/> names which).</summary>
     BaseGauge,
+
+    /// <summary>
+    /// The object stream, where a carried item is dropped (<see cref="CarriedItemService"/>);
+    /// <see cref="RuleRecord.Index"/> <c>1</c> sends it under the payload class bit, as an
+    /// event's head travels.
+    /// </summary>
+    WorldObject,
 }
 
 /// <summary>A record a rule owes the room, before the round's identifiers are applied.</summary>
