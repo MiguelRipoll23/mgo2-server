@@ -43,6 +43,10 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// Whether the rounds count toward personal stats. Clear writes
 /// <see cref="RoomCommonSettingsFlag.StatsDisabled"/> into the switches word.
 /// </param>
+/// <param name="AutoAim">
+/// Whether the room allows Lock On (AUTO AIM): <see cref="RoomCommonSettingsFlag.LockOnAutoAim"/>
+/// in the settings switches word. Set in <see cref="Defaults"/>, which is the working capture.
+/// </param>
 /// <param name="WeaponRestrictions">
 /// The room's sixteen-byte weapon-restriction field, body <c>0x0a</c>–<c>0x19</c>, or
 /// <c>null</c> for a room that locks nothing.
@@ -65,6 +69,7 @@ public sealed record RoomBodySettings(
     ushort RoomTailWord,
     bool FriendlyFire = false,
     bool RecordStats = true,
+    bool AutoAim = true,
     byte[]? WeaponRestrictions = null)
 {
     /// <summary>

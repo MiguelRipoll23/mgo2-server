@@ -79,6 +79,12 @@ internal static class RoomStateFieldUtils
             switches |= RoomCommonSettingsFlag.FriendlyFire;
         }
 
+        // The pinned word states Lock On; a room that does not allow it clears the bit.
+        if (!settings.AutoAim)
+        {
+            switches &= ~RoomCommonSettingsFlag.LockOnAutoAim;
+        }
+
         if (!settings.RecordStats)
         {
             switches |= RoomCommonSettingsFlag.StatsDisabled;
