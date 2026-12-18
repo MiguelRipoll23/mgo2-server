@@ -163,6 +163,10 @@ public static class MatchSettingsUtils
             LevelLimitTolerance = (short)Math.Clamp(options.GameplayServerLevelLimitTolerance, 0, byte.MaxValue),
             AutoAssign = options.GameplayServerAutoAssignTeams,
             FriendlyFire = options.GameplayServerFriendlyFire,
+            AutoAim = options.GameplayServerAutoAim,
+            Ghosts = options.GameplayServerGhosts,
+            EnemyNametags = options.GameplayServerEnemyNametags,
+            SilentMode = options.GameplayServerSilentMode,
 
             // The web's "Stats recorded" reads this column; the room itself states the
             // setting as the stats-off switch of its gameplay body.

@@ -175,6 +175,7 @@ public sealed class MatchSettingsService(
         (ushort)options.GameplayServerRoomTailWord,
         options.GameplayServerFriendlyFire,
         options.GameplayServerRecordStats,
+        options.GameplayServerAutoAim,
         Mgo2Server.Shared.Domain.GameplayServers.WeaponRestrictionUtils.FieldOf(
             options.GameplayServerWeaponRestrictions));
 

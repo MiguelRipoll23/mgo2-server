@@ -214,6 +214,32 @@ public sealed partial class ServerOptions
     public bool GameplayServerFriendlyFire { get; set; } = true;
 
     /// <summary>
+    /// Whether the room allows <c>Lock On (AUTO AIM)</c>: bit <c>0x40000</c> of the
+    /// room-settings word (<c>auto-aim-enabled.pcapng</c>), and the <c>auto_aim</c> column
+    /// of the room's host-settings row. On by default, as every body this server has
+    /// sent states it.
+    /// </summary>
+    public bool GameplayServerAutoAim { get; set; } = true;
+
+    /// <summary>
+    /// Whether the room allows <c>Ghost Pranks</c>, the <c>ghosts</c> column of the room's
+    /// host-settings row (the <c>0x4310</c> common-A bit 4). Off by default.
+    /// </summary>
+    public bool GameplayServerGhosts { get; set; }
+
+    /// <summary>
+    /// Whether the room shows <c>Enemy Nametag Display</c>, the <c>enemy_nametags</c> column
+    /// of the room's host-settings row (the <c>0x4310</c> common-B bit 3). Off by default.
+    /// </summary>
+    public bool GameplayServerEnemyNametags { get; set; }
+
+    /// <summary>
+    /// Whether the room is in <c>Silent Mode</c>, the <c>silent_mode</c> column of the room's
+    /// host-settings row (the <c>0x4310</c> common-B bit 2). Off by default.
+    /// </summary>
+    public bool GameplayServerSilentMode { get; set; }
+
+    /// <summary>
     /// Whether the room's rounds count toward personal stats. Clear writes the room's
     /// stats-off switch (bit <c>0x200000</c> of the room-settings word), which the
     /// client's round-result commit (<c>0x7A8248</c>) treats as an unranked room: every
