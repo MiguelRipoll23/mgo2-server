@@ -249,7 +249,7 @@ internal static class RoomRotationPayloadUtils
         RoomStateRegionUtils.WritePresenceMap(body);
         RoomStateRegionUtils.WriteRoundPhase(body, state, settings.WeaponRestrictions);
         RoomStateRegionUtils.WriteRotationTriples(body, rotation);
-        RoomStateFieldUtils.WriteRoomSettings(body, playerCount, settings, autoAssignTeams, levelBand);
+        RoomStateFieldUtils.WriteRoomSettings(body, playerCount, settings, autoAssignTeams, levelBand, uniqueCharacters);
         RoomStateRegionUtils.WriteCurrentSlotAndPopulation(body, currentRotationIndex, playerCount);
         RoomStateFieldUtils.WriteUniqueCharacterSetting(body, uniqueCharacters);
         RoomStateFieldUtils.WriteTeamTicketBlock(body, teamTickets);

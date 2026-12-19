@@ -193,14 +193,15 @@ public sealed partial class MatchStartRunService
 
             await WriteRunCoreAsync(context, generation, round, round.TimeLimitUnits, briefing: true);
 
-            // The room's state while this peer is briefed: the value the room body
-            // it joined with carries, so the state record and the room agree
-            // (Rooms.RoomState.Briefing). The stage-end briefing writes it here as
-            // well: its opening states the transition and the phase in front of the
-            // roster, and the run is followed by the same briefing state a room's
-            // first briefing writes, so both briefings leave the room on the value
-            // their run is drawn under.
-            await WriteRoomStateAsync(context, Rooms.RoomState.Briefing);
+            // **No briefing state behind the run.** The room's settings transfer the
+            // peer joined with already carries field 0 at the briefing's value, and
+            // no reference writes the state again on its own: across
+            // `rounded-ended-by-reaching-tickets-limit`, `base-enemy-won-first-round`
+            // and `bomb-rule` field 0 is written 0 and 1 at the round's open and the
+            // round's own value after it, and never 2. Written behind the run
+            // (t+7.495 of `my-server-disconnected-after-round-end-in-capture-rule`)
+            // it reached a client already on its briefing, which entered the
+            // briefing again before settling on its rules screen.
 
             // The peer's own round state is not started here. It is the round's
             // state and not the briefing's, and a room's first briefing draws

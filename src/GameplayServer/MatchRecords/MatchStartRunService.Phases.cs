@@ -307,8 +307,19 @@ public sealed partial class MatchStartRunService
         // Both sides start the round on its own limit, the one the room body states
         // (RoomRotationPayloadUtils.TeamTickets), whatever the last round left them on.
         var tickets = roundState.RoundSettings?.Tickets ?? Rooms.RoomStateBodyConstants.TicketLimit;
-        foreach (var body in Rooms.RoundStateBodiesUtils.RoundOpenTransfers(stageRound, nextSequence, tickets))
+        var transfers = Rooms.RoundStateBodiesUtils.RoundOpenTransfers(stageRound, nextSequence, tickets);
+        for (var index = 0; index < transfers.Count; index++)
         {
+            var body = transfers[index];
+
+            // The hold and the release are 0.37 s apart in the reference (t+96.112 and
+            // t+96.482 of `rounded-ended-by-reaching-tickets-limit`), the release riding
+            // in the frame with the room's state.
+            if (index > 0)
+            {
+                await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
+            }
+
             try
             {
                 await context.Send(

@@ -77,6 +77,13 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
         return Feed(RuleRecordBodiesUtils.FeedRaceExtraTime, noticeSlot);
     }
 
+    /// <summary>
+    /// Each side's spawn point, numbered as <see cref="RuleRacePointTableUtils"/> numbers
+    /// them, while a round with a course plays; the run writes them as the sides' team
+    /// areas (<c>Match.StageAreaUtils</c>).
+    /// </summary>
+    public (int TeamZero, int TeamOne)? Spawns => points is null || Finished is not null ? null : (spawns[0], spawns[1]);
+
     /// <summary>Goals each side still needs.</summary>
     /// <returns>Team 0's and team 1's.</returns>
     public (int TeamZero, int TeamOne) Remaining()

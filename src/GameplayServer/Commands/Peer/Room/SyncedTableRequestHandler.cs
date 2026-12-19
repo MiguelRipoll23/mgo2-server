@@ -144,6 +144,8 @@ public sealed partial class SyncedTableRequestHandler(
 
         briefingStates.NoteSyncedTableRequest(context.Session.CharacterId, reported);
 
+        context.Session.HasReportedLoadedMap = true;
+
         // **The join state is answered by the run and not beside the report.** Every
         // reference capture answers the report with its bare acknowledgement and
         // writes the join state answer once, inside the run that follows 0.24 to

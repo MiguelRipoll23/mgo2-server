@@ -196,6 +196,16 @@ followed by the item `01 2e …` (and the position record, which places the lyin
 target). Its own bots, which write no device, still plant by standing within 3 m of
 an area.
 
+`Match/StageAreaTableUtils` and `Match/StageRaceAreaTableUtils` hold the areas the run writes
+as kind `0x01`/`0x02` records (`Match/StageAreaUtils`). They come from the same `.geom` props,
+but each name is hashed directly with `StageNameHashUtils.Hash` rather than looked up in
+Haven's dictionary, which lacks some of them (`PRP_BOMB_AREA01`). Per stage: the ten
+`PRP_<TDM|CAP|BOMB|CT>_SUPBASE_A/B`, `PRP_DM_SUPBASE` and `PRP_SCAP_SUPBASE`; `PRP_HOMEBASE_A/B`
+with `PRP_RES_HOMEBASE_A01`…`04`/`B01`…`04`; `PRP_BASE01`…`05` with `PRP_RES_BASE0N_01`…`04`;
+`PRP_BOMB_AREA01/02`; and for Race `PRP_HOMEGATE_A/B` and `PRP_GATE01`…`10` with their
+`PRP_RES_*` corners, all truncated toward zero. Which rule raises which is each stage's
+`proc 46`/`55`/`56`/`58`/`59`/`60`; every stage's script names the same props.
+
 `RuleRacePointTableUtils` comes from the same props plus each stage's decompiled
 `scenerio/script.gcl` (the GCL extension's output beside `scenerio.gcx`): the Race
 placement proc's `[2b1307]` order (`PRP_HOMEGATE_A`, `PRP_HOMEGATE_B`,

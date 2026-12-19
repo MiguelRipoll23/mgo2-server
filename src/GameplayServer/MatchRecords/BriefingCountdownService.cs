@@ -237,11 +237,15 @@ public sealed partial class BriefingCountdownService(
                 await SendBriefingEndAsync(context, session);
             }
 
-            // Nothing follows the zero in a room of one. Its count has no clock to
-            // tick and the zero is the last record the briefing writes, which is
-            // where `briefing-then-solo-game` ends the count stream (its zero at
-            // t+145.098, and no count record after it).
-            if (allReadyPublished && !IsCounting && !roundState.IsStageEnding)
+            // Nothing follows the zero. In a room of one the count has no clock to
+            // tick, and `briefing-then-solo-game` ends the count stream on its zero
+            // (t+145.098). A room that counts ends it there too: `base-enemy-won-first-round`
+            // writes `0b 31` at t+11.646, its zero `0b 00 00 1e` at t+12.545 and no count
+            // after it, and `bomb-rule` the same at t+13.274. A tick written behind the
+            // zero put the briefing's clock back on a client whose screen was already
+            // fading out (`0b 38` at t+11.061 of
+            // `my-server-disconnected-after-round-end-in-capture-rule`, 0.37 s after its zero).
+            if (allReadyPublished && !roundState.IsStageEnding)
             {
                 endedBecause = "its briefing closed on the zero";
                 break;

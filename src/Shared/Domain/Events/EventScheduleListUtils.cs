@@ -32,9 +32,11 @@ public static class EventScheduleListUtils
 
         var start = writer.Size;
         writer.WriteInt32(schedule.Identifier);
-        // Kind byte the client reads but this server never discriminates. Zero is
-        // the neutral value rather than a claim about which kind of event it is.
-        writer.WriteUInt8(0);
+        // The row's state. The client words it through lobby texts 0x3A8-0x3AF
+        // and lists only the states its screen accepts, so a zero state hides
+        // the row: the team-creation and solo-entry screens show Accepting
+        // Entries alone, and Survival also shows Accepting Players.
+        writer.WriteUInt8(StateOf(schedule));
         writer.WriteFixedString(schedule.Name, MaximumNameLength);
 
         writer.WriteUInt16((ushort)capacity);
@@ -62,6 +64,13 @@ public static class EventScheduleListUtils
                 $"An event-list row is {written} bytes, expected {EventConstants.EventScheduleListItemWireSize}.");
         }
     }
+
+    /// <summary>State a published row is listed with.</summary>
+    /// <param name="schedule">Event the row describes.</param>
+    public static byte StateOf(EventSchedule schedule) =>
+        schedule.LobbySubtype == EventConstants.SurvivalSelector
+            ? EventConstants.EventListStateAcceptingPlayers
+            : EventConstants.EventListStateAcceptingEntries;
 
     private static int MaximumPlayers(int teamCapacity)
     {

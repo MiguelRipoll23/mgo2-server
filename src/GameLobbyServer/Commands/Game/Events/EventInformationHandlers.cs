@@ -66,11 +66,19 @@ public sealed class GetEventInformationHandler(
             cancellationToken);
 }
 
-/// <summary>Serves the event information record for one cached event identifier.</summary>
+/// <summary>
+/// Serves the event information record for one event, which is what a detail
+/// screen opened from a browse-list row asks for. The client keeps the
+/// identifier it sent and drops a <c>0x4905</c> whose identifier differs
+/// (<c>0xF16850</c>), leaving the screen loading forever, so the reply always
+/// echoes the identifier asked for.
+/// </summary>
 /// <param name="informationService">Service that builds the record.</param>
+/// <param name="scheduleService">Service that owns the listed events.</param>
 /// <param name="sessionHelper">Helper used to write the reply.</param>
 public sealed class GetEventInformationByIdHandler(
     EventInformationService informationService,
+    EventScheduleService scheduleService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -80,9 +88,12 @@ public sealed class GetEventInformationByIdHandler(
             ? (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(packet.Payload)
             : 0;
 
-        // The reply echoes the record the client cached, so only the transient
-        // correlation this server publishes is answerable.
-        if (eventIdentifier != EventConstants.TransientEventIdentifier)
+        // The transient record is the standing Survival event; any other
+        // identifier is a browse-list row and is described as its own mode.
+        int? selector = eventIdentifier == EventConstants.TransientEventIdentifier
+            ? EventConstants.SurvivalSelector
+            : (await scheduleService.FindPublishedAsync(eventIdentifier, cancellationToken))?.LobbySubtype;
+        if (selector is null)
         {
             await sessionHelper.SendResultAsync(
                 session,
@@ -95,7 +106,7 @@ public sealed class GetEventInformationByIdHandler(
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetEventInformationByIdResult,
-            informationService.BuildRecord(eventIdentifier, EventConstants.SurvivalSelector, DateTimeOffset.UtcNow, EventHostEnvironment.CreateDefault()),
+            informationService.BuildRecord(eventIdentifier, selector.Value, DateTimeOffset.UtcNow, EventHostEnvironment.CreateDefault()),
             cancellationToken);
     }
 }

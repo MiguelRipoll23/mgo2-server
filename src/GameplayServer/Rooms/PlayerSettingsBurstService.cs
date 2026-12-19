@@ -162,7 +162,6 @@ public sealed partial class PlayerSettingsBurstService(
         bool uniqueCharacters = false)
     {
         var unique = UniqueCharacterAssignmentUtils.Assign(
-            loadouts,
             rotation,
             currentRotationIndex,
             uniqueCharacters,
@@ -213,7 +212,6 @@ public sealed partial class PlayerSettingsBurstService(
         bool uniqueCharacters = false)
     {
         var unique = UniqueCharacterAssignmentUtils.Assign(
-            loadouts,
             rotation,
             currentRotationIndex,
             uniqueCharacters,

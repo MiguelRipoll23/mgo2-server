@@ -119,6 +119,16 @@ public sealed class PeerSession
     public bool Established { get; set; }
 
     /// <summary>
+    /// True once the peer has reported the map it loaded at least once on this session.
+    /// </summary>
+    /// <remarks>
+    /// Latched, unlike the briefing's own record of the report, which a round's end
+    /// clears. The one-byte <c>00</c> poll is held only on the join's loading screen,
+    /// and a peer between two rounds of the same session is past it.
+    /// </remarks>
+    public bool HasReportedLoadedMap { get; set; }
+
+    /// <summary>
     /// True once a newer session has replaced this one for the same peer.
     /// </summary>
     /// <remarks>

@@ -222,38 +222,6 @@ public static class MatchRecordBodiesUtils
     /// <summary>The header's branch byte: nought hands the payload to the kind's node.</summary>
     private const byte PayloadBranch = 0x00;
 
-    /// <summary>The header's index of a pair's first record, which its payload tag repeats.</summary>
-    internal const byte FirstRecordIndex = 0x00;
-
-    /// <summary>Index of a pair's second record: one, and its payload tag with it.</summary>
-    internal const byte SecondRecordIndex = 0x01;
-
-    /// <summary>
-    /// Kind of the close pair: the stage's two team areas, each a centre with no outline
-    /// (<see cref="RoomRecordKind.TeamArea"/>).
-    /// </summary>
-    private const byte CloseKind = (byte)RoomRecordKind.TeamArea;
-
-    /// <summary>Length of either record of the match-start run's close pair.</summary>
-    public const int CloseRecordLength = 20;
-
-    /// <summary>
-    /// The first close record's twelve bytes behind its tag: the area's variant (<c>2</c>),
-    /// its centre as a packed position, its yaw (<c>0</c>) and an outline of no points.
-    /// </summary>
-    /// <remarks>
-    /// The client's reader is <c>0x78AF50</c>; the packed position is three signed 21-bit
-    /// values, x in bits 42–62, y in bits 21–41 and z in bits 0–20 (<c>0x7505B0</c>).
-    /// These decode to (−23560, 0, 23250), and the second record's to (23430, 0, −23500).
-    /// They are the recording's.
-    /// </remarks>
-    private static ReadOnlySpan<byte> CloseFirstPayload =>
-        [0x02, 0xd2, 0x5a, 0x00, 0x00, 0x00, 0xe0, 0x8f, 0x7e, 0x00, 0x00, 0x00];
-
-    /// <summary>The second close record's twelve bytes behind its tag.</summary>
-    private static ReadOnlySpan<byte> CloseSecondPayload =>
-        [0x02, 0x34, 0xa4, 0x1f, 0x00, 0x00, 0x18, 0x6e, 0x01, 0x00, 0x00, 0x00];
-
     /// <summary>
     /// The two-byte operations body the match-start run carries: the owner
     /// identifier opcode and the writer's owner, low byte first.
@@ -331,26 +299,6 @@ public static class MatchRecordBodiesUtils
     /// <param name="count">Players the room holds.</param>
     /// <returns>The record body.</returns>
     public static byte[] RoomCount(byte count) => [RoomCountLeadingByte, count];
-
-    /// <summary>The first record of the match-start run's close pair.</summary>
-    /// <returns>The record body.</returns>
-    public static byte[] MatchStartCloseFirst() =>
-        RosterShapedRecord(
-            CloseRecordLength,
-            CloseKind,
-            FirstRecordIndex,
-            FirstRecordIndex,
-            CloseFirstPayload);
-
-    /// <summary>The second record of the match-start run's close pair.</summary>
-    /// <returns>The record body.</returns>
-    public static byte[] MatchStartCloseSecond() =>
-        RosterShapedRecord(
-            CloseRecordLength,
-            CloseKind,
-            SecondRecordIndex,
-            SecondRecordIndex,
-            CloseSecondPayload);
 
     /// <summary>
     /// Builds one record of the family from its header fields and the payload
