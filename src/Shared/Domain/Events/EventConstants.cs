@@ -242,6 +242,20 @@ public static class EventConstants
     /// </summary>
     public const int EventScheduleListItemWireSize = 98;
 
+    /// <summary>
+    /// Row state the browse list (<c>0x4A42</c>) shows as "Accepting Entries".
+    /// The team-creation and solo-entry screens list only rows in this state
+    /// (the filter after <c>0x9D5044</c>), so an open Tournament row carries it.
+    /// </summary>
+    public const byte EventListStateAcceptingEntries = 0x01;
+
+    /// <summary>
+    /// Row state shown as "Accepting Players". Besides Accepting Entries it is
+    /// the only state the Survival screen lists, and Survival is entered at any
+    /// moment of its window rather than registered for ahead of it.
+    /// </summary>
+    public const byte EventListStateAcceptingPlayers = 0x33;
+
     /// <summary>Size of an event-list boundary record.</summary>
     public const int EventListBoundaryWireSize = 4;
 

@@ -12,15 +12,6 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// <remarks>Split from <c>RuleEngineService.cs</c> for the size rule.</remarks>
 public sealed partial class RuleEngineService
 {
-    /// <summary>
-    /// Players below which a Base stage places three bases rather than five: the
-    /// stages' <c>if (ComGetStagePlayers &lt; 10) proc59 3 else proc59 5</c>.
-    /// </summary>
-    private const int FullBaseStagePlayers = 10;
-
-    /// <summary>Bases a Base stage places for a room below <see cref="FullBaseStagePlayers"/>.</summary>
-    private const int SmallBaseCount = 3;
-
     /// <summary>The records a round's own rule opens with.</summary>
     /// <param name="map">The round's map.</param>
     /// <param name="now">The round's open.</param>
@@ -58,7 +49,7 @@ public sealed partial class RuleEngineService
                 // round's first beat runs: the script asks once, at the stage's start.
                 if (baseCount == 0)
                 {
-                    baseCount = players.Count < FullBaseStagePlayers ? SmallBaseCount : stage.Bases.Length;
+                    baseCount = Math.Min(StageAreaUtils.BaseCount(players.Count), stage.Bases.Length);
                 }
 
                 records.AddRange(bases.Advance(players, stage.Bases.Take(baseCount).ToList(), now));

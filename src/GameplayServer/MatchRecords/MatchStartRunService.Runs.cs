@@ -207,6 +207,18 @@ public sealed partial class MatchStartRunService
         // is gone (WriteRunCoreAsync).
         var customPoints = CustomPointSet.For(round);
 
+        // The round's areas are its rule's and its stage's too: Base's home areas and
+        // bases, Bomb's areas, Race's spawns, every other rule's team areas
+        // (StageAreaUtils). A briefing opens a game, whose first round plays its sides
+        // in place. A run into a round that has played has Race's spawns moved by its
+        // scores; one that opens a round has the home gates.
+        var areas = StageAreaUtils.For(
+            round.Map,
+            round.Rule,
+            roster.JoinerCount,
+            !briefing && matchSettings.SidesSwapped(roundState.RoundNumber),
+            !briefing && clockUnits < round.TimeLimitUnits ? race.Spawns : null);
+
         // The run's 0x1001 identifiers take the roster exchange's counter's next
         // values — the arrays, the close pair, the round's points and the roster
         // close — and every record under those identifiers behind this one takes
@@ -214,8 +226,8 @@ public sealed partial class MatchStartRunService
         // for the arrays and 9, 10 and 11 for the closes (GAMEPLAY_SERVER.md §7).
         var runOrdinals = roster.TakeRunOrdinals(
             carriesRoundState
-                ? MatchStartRunFramesUtils.RosterOrdinalCount(customPoints.Count)
-                : MatchStartRunFramesUtils.BriefingRosterOrdinalCount(customPoints.Count));
+                ? MatchStartRunFramesUtils.RosterOrdinalCount(areas.Count + customPoints.Count)
+                : MatchStartRunFramesUtils.BriefingRosterOrdinalCount(areas.Count + customPoints.Count));
 
         // The run's operations records take its stream's first values. The stream
         // was restarted where the run's own stage began — the briefing restarted
@@ -242,6 +254,7 @@ public sealed partial class MatchStartRunService
             slots,
             runOrdinals,
             customPoints,
+            areas,
             operationsOrdinals,
             briefingStates.JoinedMask,
             clockUnits,

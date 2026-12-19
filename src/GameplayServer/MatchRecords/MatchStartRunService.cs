@@ -102,6 +102,10 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// The bots' simulation, whose bodies are returned to their spawns when a round
 /// opens.
 /// </param>
+/// <param name="race">
+/// Race's rule, whose sides' spawns a run joined into a playing Race round writes as
+/// the sides' team areas.
+/// </param>
 /// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchStartRunService(
@@ -119,6 +123,7 @@ public sealed partial class MatchStartRunService(
     MatchRecordSequenceService sequences,
     Gameplay.PlayerVitalsService vitals,
     Bots.BotSimulationService botSimulation,
+    Rules.RaceRuleService race,
     GameTickService ticks,
     ILogger<MatchStartRunService> logger)
 {

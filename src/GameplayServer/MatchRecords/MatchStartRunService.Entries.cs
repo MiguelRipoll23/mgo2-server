@@ -264,7 +264,20 @@ public sealed partial class MatchStartRunService
         // it has already echoed: it echoes that one again and never asks to be
         // placed, which is the round that starts with no body in the map.
         var sequence = roster.PairSequenceOf(context.Remote.ToString());
-        var next = await teamArrays.ConfirmAsync(context, sequence, writeAnsweredPair: false);
+        //
+        // **And without the next-sequence group.** That group is the stage's first-round
+        // hold and its `0`/`1` release, which the open's own transfers write 0.35 s later
+        // (WriteRoundOpenTransfersAsync). Written here too, every open carried the hold
+        // twice, and a stage's second round carried a first-round hold (no field 13)
+        // ahead of its own: `81 01`, `0b 00 01 00 00 00 00 00 08 07 02`, `0`, `1` at
+        // t+96.812 of `my-server-disconnected-after-round-end-in-capture-rule`, where the
+        // reference writes `81 01` alone and the field-13 hold behind it
+        // (`rounded-ended-by-reaching-tickets-limit` t+95.763, t+96.112).
+        var next = await teamArrays.ConfirmAsync(
+            context,
+            sequence,
+            writeAnsweredPair: false,
+            writeNextSequenceGroup: false);
 
         // The confirmation republishes the pair at the sequence after the one the
         // client answered, and the round's run names that same pair. Noting it here

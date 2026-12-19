@@ -353,8 +353,8 @@ internal static class RoomStateBodyConstants
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The pair is the slots that hold Snake and Metal Gear Mk.II, one field two bytes
-    /// wide at object <c>0x9e</c>. The builder fills it from the block's
+    /// The pair is two entries of the client's unique-character table at <c>0xFDC2F0</c>,
+    /// not player slots, one field two bytes wide at object <c>0x9e</c>. The builder fills it from the block's
     /// <c>unique_red</c>/<c>unique_blue</c> (<c>+0xA8</c>/<c>+0xA9</c>) and writes
     /// <c>7f 7f</c> when both are zero. <b>The client also assigns it itself:</b>
     /// <c>0x77b628</c> draws two values with an LCG, retries while the second repeats the

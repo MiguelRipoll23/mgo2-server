@@ -30,15 +30,31 @@ public sealed partial class GameplayServerService
     /// is answered <c>08</c> at t+9.496. Answering the first copy at once moved the
     /// loading screen on, and the map faded out and in ahead of the rules screen on
     /// every join of 2026-12-16. The client re-sends it until it is answered.
+    /// <para>
+    /// <b>Only the join's loading screen holds it.</b> A round's end clears the briefing's
+    /// reports, and reading that as "not joined" withheld every poll of the result screen:
+    /// `my-server-disconnected-after-round-end-in-capture-rule` re-sends ordinals 23 to 26
+    /// from t+80.2, unanswered until its next report at t+98.2, and the client drops the
+    /// host at t+99.5. The reference answers each within 0.2 s
+    /// (`base-enemy-won-first-round` t+265.842 → t+266.035). Once a session has reported,
+    /// <see cref="PeerSession.HasReportedLoadedMap"/> stays set.
+    /// </para>
     /// </remarks>
     /// <param name="message">Record that waits for an answer.</param>
     /// <param name="session">Session it arrived on.</param>
     /// <returns><c>true</c> when the answer is withheld for now.</returns>
-    private bool IsEarlyPoll(UdpMessage message, PeerSession session) =>
-        (message.Type & 0x7fff) == UdpCommandConstants.RoomRecord
-        && message.Body.Length == 1
-        && message.Body[0] == 0
-        && !briefingStates.HasJoined(session.CharacterId);
+    private bool IsEarlyPoll(UdpMessage message, PeerSession session)
+    {
+        if (!session.HasReportedLoadedMap && briefingStates.HasJoined(session.CharacterId))
+        {
+            session.HasReportedLoadedMap = true;
+        }
+
+        return (message.Type & 0x7fff) == UdpCommandConstants.RoomRecord
+            && message.Body.Length == 1
+            && message.Body[0] == 0
+            && !session.HasReportedLoadedMap;
+    }
 
     /// <summary>
     /// Answers the reliable records of a keyed frame, before they reach their

@@ -22,17 +22,16 @@ public static class CustomPointRunRecordsUtils
     /// Builds the run's point records, each under the ordinal the roster exchange's
     /// counter gave it.
     /// </summary>
-    /// <param name="points">
-    /// The round's points and task; the points start at
-    /// <see cref="MatchStartRunFramesUtils.CustomPointOrdinalOffset"/> in the run.
-    /// </param>
+    /// <param name="points">The round's points and task.</param>
     /// <param name="runOrdinals">The run's own values from the roster exchange's counter.</param>
+    /// <param name="firstOrdinal">Where in <paramref name="runOrdinals"/> the first point goes.</param>
     /// <returns>One message per point, in the order they are sent.</returns>
     public static IEnumerable<MatchRecordFramesUtils.RecordMessage> Build(
         CustomPointSet points,
-        IReadOnlyList<byte> runOrdinals) =>
+        IReadOnlyList<byte> runOrdinals,
+        int firstOrdinal) =>
         points.Points.Select((point, index) => new MatchRecordFramesUtils.RecordMessage(
             UdpCommandConstants.RoomRecord,
             CustomPointRecordBodiesUtils.Build(index, points.Task, point),
-            runOrdinals[MatchStartRunFramesUtils.CustomPointOrdinalOffset + index]));
+            runOrdinals[firstOrdinal + index]));
 }

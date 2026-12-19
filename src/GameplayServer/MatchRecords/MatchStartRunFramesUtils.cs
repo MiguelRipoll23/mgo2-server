@@ -33,7 +33,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// &lt;ops&gt;   len 2            0f 00
 /// 0x1001  len 26          the team array      (index)
 /// 0x1001  len 26          the occupancy array (index)
-/// 0x1001  len 20          the close pair
+/// 0x1001  len 20          the team areas (Capture's, Blood Bath)
 /// 0x1001  len 20
 /// 0x1001  len 7           07 00 00 00 00 00 03 — the roster close
 /// &lt;ops&gt;   len 3            the round clock
@@ -57,8 +57,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// One thing in that shape was missing here before it was measured: the roster
 /// close that ends the run's <c>0x1001</c> tail
 /// (<c>PlayerProfileRecordUtility.BuildRosterClose()</c>, the same seven-byte
-/// record a join's roster run closes on). The close pair is therefore a close
-/// <em>triple</em>.
+/// record a join's roster run closes on). What sits between the arrays and that
+/// close is the stage's: the rule's areas and objective points
+/// (<see cref="Match.StageAreaUtils"/>, <see cref="Match.CustomPointUtils"/>).
 /// </para>
 /// <para>
 /// The companion's answer is not in either capture's run — both write it beside
@@ -89,56 +90,11 @@ public static partial class MatchStartRunFramesUtils
     public const int OperationsRecordCount = 3;
 
     /// <summary>
-    /// Values the run's own <c>0x1001</c>-family records take from the roster
-    /// exchange's counter, in send order: the two lobby-slot arrays, the close pair
-    /// behind them, one record per objective point the round's rule places, the
-    /// roster close that ends the tail and the pair the run writes again behind its
-    /// payload.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The values are consecutive because one counter hands them out:
-    /// `briefing-then-solo-game`'s round numbers its family <c>19</c>…<c>21</c>.
-    /// </para>
-    /// <para>
-    /// <b>Three of the values are not fixed, because the stage's points are not.</b>
-    /// A rule with no objectives carries none of them and its roster close sits
-    /// where the captured pair did; Capture carries two and sits where the capture
-    /// puts it; Bomb and Sneaking Capture carry one and Race two. The count is
-    /// therefore the five before the points, the points, and the two behind them
-    /// (<see cref="CustomPointOrdinalOffset"/>).
-    /// </para>
-    /// </remarks>
-    /// <param name="customPointCount">Objective points the round's rule places.</param>
-    /// <returns>Values the run takes from the roster exchange's counter.</returns>
-    public static int RosterOrdinalCount(int customPointCount) =>
-        CustomPointOrdinalOffset + customPointCount + 3;
-
-    /// <summary>
-    /// Ordinal the run's first objective point takes: the two lobby-slot arrays and
-    /// the close pair come before it.
-    /// </summary>
-    public const int CustomPointOrdinalOffset = 4;
-
-    /// <summary>
     /// Operations records a fresh room's briefing run writes: its state block and
     /// the short record behind it. The round's clock is the third, and a briefing
     /// of a room that has not played a round has no round to carry one for.
     /// </summary>
     public const int BriefingOperationsRecordCount = 2;
-
-    /// <summary>
-    /// Values a fresh room's briefing run takes from the roster exchange's counter:
-    /// the two arrays, the close pair, the round's objective points and the roster
-    /// close. It is two fewer than <see cref="RosterOrdinalCount"/> because the run
-    /// carries no payload and so no second array pair, which is what puts the
-    /// reference's roster close on <c>0d</c> (`briefing-then-solo-game` t+9.780,
-    /// whose two points are Blood Bath's Capture pair).
-    /// </summary>
-    /// <param name="customPointCount">Objective points the round's rule places.</param>
-    /// <returns>Values the briefing's run takes from the roster exchange's counter.</returns>
-    public static int BriefingRosterOrdinalCount(int customPointCount) =>
-        CustomPointOrdinalOffset + customPointCount + 1;
 
     /// <summary>
     /// Records a run that answers the report opens on and its repeat leaves out:
@@ -178,7 +134,7 @@ public static partial class MatchStartRunFramesUtils
     /// The values the run's own <c>0x1001</c> identifiers take, in send order and
     /// <see cref="RosterOrdinalCount"/> of them, from the roster exchange's counter
     /// (<see cref="Rooms.RoomRosterService.TakeRunOrdinals"/>) rather than pinned:
-    /// the two lobby-slot arrays, the close pair, one record per objective point
+    /// the two lobby-slot arrays, one record per area and objective point
     /// and the roster close. The replay parser tells a pair by its two records
     /// being consecutive, and they are consecutive because they are the values one
     /// counter handed out — the recorded run carries 7 and 8 for the arrays and 9,
@@ -190,6 +146,10 @@ public static partial class MatchStartRunFramesUtils
     /// (<see cref="CustomPointSet.For"/>). Empty for a rule with no objectives — and
     /// then the run carries none, which is the difference between a Capture round
     /// that spawns KEROTAN and GA-KO and a Team Deathmatch round that does not.
+    /// </param>
+    /// <param name="areas">
+    /// The areas the round's rule raises on its stage (<see cref="Match.StageAreaUtils"/>):
+    /// its team areas, and Base's bases or Bomb's two areas.
     /// </param>
     /// <param name="operationsOrdinals">
     /// The three values the run's operations records take, in send order
@@ -222,8 +182,8 @@ public static partial class MatchStartRunFramesUtils
     /// carries none of them, which is the reference's fresh-room run: the records
     /// tell a client a round exists, and a client told that while it is still being
     /// briefed enters the game instead of showing the briefing screen. The room's
-    /// stage and its close pair are not among them: the reference's fresh briefing
-    /// writes both, the close pair at <c>09</c>/<c>0a</c>, the stage at
+    /// stage's areas and points are not among them: the reference's fresh briefing
+    /// writes both, the team areas at <c>09</c>/<c>0a</c>, the points at
     /// <c>0b</c>/<c>0c</c> and the roster close at <c>0d</c>
     /// (`briefing-then-solo-game` t+9.780).
     /// </param>
@@ -243,6 +203,7 @@ public static partial class MatchStartRunFramesUtils
         IReadOnlyList<Rooms.LobbyTeamSlot> slots,
         IReadOnlyList<byte> runOrdinals,
         Match.CustomPointSet customPoints,
+        Match.StageAreaSet areas,
         IReadOnlyList<byte> operationsOrdinals,
         byte reportingSet,
         int timeLimitUnits,
@@ -261,6 +222,7 @@ public static partial class MatchStartRunFramesUtils
         // `briefing-then-solo-game` because the list is empty, not because the run is a
         // briefing. Dropping the list here left every seat white until the next pair.
         var (teams, occupancy) = Rooms.TeamArrayFramesUtils.BuildPair(teamArraySequence, slots);
+        var stageRecordCount = areas.Count + customPoints.Count;
 
         // The run does not open on empty <c>0x5001</c> heads, because the reference
         // writes none: every empty <c>0x5001</c> on its wire is the record-level
@@ -330,34 +292,22 @@ public static partial class MatchStartRunFramesUtils
             MatchStartBodiesUtils.JoinStateAnswer(carriesRoundState ? reportingSet : (byte)0),
             MatchStartBodiesUtils.JoinStateAnswerClass),
 
-        // The close pair, then the round's objective points, then the seven-byte
-        // roster close that ends a 0x1001 tail: the order `briefing-then-solo-game`
-        // writes at t+9.780, where the twenty-byte pair takes ordinals 09 and 0a,
-        // Blood Bath's two Capture targets 0b and 0c and the roster close 0d. The
-        // points are written whether or not a round has played — the reference's
-        // fresh briefing carries them — so the values follow the close pair in both
-        // cases, and a rule with none leaves the close where the first would be.
-        new(
-            UdpCommandConstants.RoomRecord,
-            MatchRecordBodiesUtils.MatchStartCloseFirst(),
-            runOrdinals[2]),
-        new(
-            UdpCommandConstants.RoomRecord,
-            MatchRecordBodiesUtils.MatchStartCloseSecond(),
-            runOrdinals[3]),
-        // The round's objective points: one kind-0x03 record per target the rule's
-        // script places, behind the close pair. The recording writes them before
-        // its first round exists — `briefing-then-solo-game` t+9.780 carries the
-        // close pair at 09/0a, Blood Bath's two Capture targets at 0b/0c and the
-        // roster close at 0d — and a run that dropped them is the join whose client
-        // never sees the mode's targets. They are the round's rule's, not the
-        // room's: a rule with no objectives writes none, and its roster close takes
-        // the ordinal the first point would have (<see cref="CustomPointUtils"/>).
-        .. CustomPointRunRecordsUtils.Build(customPoints, runOrdinals),
+        // The round's areas and objective points, then the seven-byte roster close
+        // that ends a 0x1001 tail: the order `briefing-then-solo-game` writes at
+        // t+9.780, where Capture's two team areas take ordinals 09 and 0a, Blood
+        // Bath's two Capture targets 0b and 0c and the roster close 0d. The areas are
+        // the rule's and the stage's, read from the stage's script and props
+        // (StageAreaUtils): Base's home areas and bases (`base-enemy-won-first-round`
+        // t+7.959), Bomb's bomb, then its areas and team areas (`bomb-rule` t+7.642).
+        // A run that wrote Blood Bath's Capture pair for every rule and map left
+        // Base without its bases and Bomb without its areas. The points are written
+        // whether or not a round has played — the reference's fresh briefing carries
+        // them — and a rule with none leaves the close where the first would be.
+        .. StageRecords(customPoints, areas, runOrdinals),
         new(
             UdpCommandConstants.RoomRecord,
             PlayerProfileRecordUtility.BuildRosterClose(),
-            runOrdinals[CustomPointOrdinalOffset + customPoints.Count]),
+            runOrdinals[StageRecordOrdinalOffset + stageRecordCount]),
 
         // The round's clock, the answer to the report and the rules pair belong
         // to a round. A fresh room's briefing carries none of them: the reference
@@ -383,14 +333,13 @@ public static partial class MatchStartRunFramesUtils
                 new(
                     UdpCommandConstants.RoomRecord,
                     teams,
-                    runOrdinals[CustomPointOrdinalOffset + customPoints.Count + 1]),
+                    runOrdinals[StageRecordOrdinalOffset + stageRecordCount + 1]),
                 new(
                     UdpCommandConstants.RoomRecord,
                     occupancy,
-                    runOrdinals[CustomPointOrdinalOffset + customPoints.Count + 2]),
+                    runOrdinals[StageRecordOrdinalOffset + stageRecordCount + 2]),
             }
             : []),
         ];
     }
-
 }

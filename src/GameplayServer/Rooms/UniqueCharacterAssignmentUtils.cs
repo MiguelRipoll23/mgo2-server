@@ -3,11 +3,11 @@ using Mgo2Server.GameplayServer.Match;
 namespace Mgo2Server.GameplayServer.Rooms;
 
 /// <summary>
-/// The two player slots a round assigns its unique characters to, or <c>0x7f</c>
-/// for a slot that holds none.
+/// The unique-character pair a round carries at object <c>0x9e</c>: two entries of the
+/// client's candidate table, or <c>0x7f</c> for none.
 /// </summary>
-/// <param name="Red">Slot of the first unique character.</param>
-/// <param name="Blue">Slot of the second unique character.</param>
+/// <param name="Red">First value of the pair.</param>
+/// <param name="Blue">Second value of the pair.</param>
 public readonly record struct UniqueCharacterSlots(byte Red, byte Blue)
 {
     /// <summary>The pair a round that assigns none writes: <c>7f 7f</c>.</summary>
@@ -17,33 +17,36 @@ public readonly record struct UniqueCharacterSlots(byte Red, byte Blue)
 }
 
 /// <summary>
-/// Assigns the two unique-character slots with the client's own selection.
+/// Assigns the unique-character pair the way the client's own picker does.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The client's picker is <c>P2P_AssignRoleSlots</c> at <c>0x77b628</c>.</b> The
-/// start-round sequence calls it once per round (<c>0x7828e4</c>), and it advances a
-/// 32-bit LCG with <c>state = state * 0x5d588b65 + 1</c>, draws an index with
-/// <c>(draw + state + settings+0xa1) % count</c>, takes two values and redraws the
-/// second while it repeats the first. The two values are written to object
-/// <c>0x9e</c>, body <c>0x9a</c>/<c>0x9b</c>.
+/// <b>The client's picker is <c>P2P_AssignRoleSlots</c> at <c>0x77B628</c>.</b> The
+/// start-round sequence calls it once per round (<c>0x7828E4</c>). It copies the
+/// eight-entry table at <c>0xFDC2F0</c> (<c>2, 3, 4, 5, 6, 9, 0, 1</c>) and uses its
+/// first six entries when room switch <c>0x100000</c> is set, or its first four when
+/// only <c>0x80000</c> is. A room with neither draws nothing. A host that owns content
+/// bit <c>0x11</c> appends <c>0</c> on a non-Sneaking round; a server owns no content,
+/// so it never does. The values are entries of that table, not the room's player slots:
+/// the pairs a reference room carried (<c>03/02</c>, <c>03/06</c>, <c>04/09</c>) all
+/// come from the six-entry set.
 /// </para>
 /// <para>
-/// <b>The candidates are the room's player slots.</b> The client's candidate list is
-/// filled by its own roster; a server has no such list, so it takes the slots the
-/// room's loadouts publish. The rule gate is the capture's: the pair appears only in
-/// Sneaking and Team Sneaking, so every other rule writes <c>7f 7f</c>.
+/// <b>The draw.</b> Each draw advances the 32-bit LCG <c>state = state * 0x5D588B65 + 1</c>
+/// (the client's global at <c>0x012296D0</c>, seeded with <c>1</c>) and takes
+/// <c>(clock + state + block[0xA1]) % count</c>, where the clock is the session time in
+/// seconds (<c>0x6F010</c>) and <c>block[0xA1]</c> is the settings generation. The second
+/// value is redrawn while it repeats the first, and the pair is written to object
+/// <c>0x9E</c> (body <c>0x9A</c>/<c>0x9B</c>). The client shares that LCG with every
+/// other <c>rand()</c> call, so the seed, the step and the index are the game's while
+/// the sequence is the server's own.
 /// </para>
 /// <para>
-/// <b>The draw is the client's clock, not a random value of its own.</b>
-/// <c>_opd_FUN_0006f010</c> converts the frame counter at 1/59.94 and adds the base
-/// time, so it is the current time in seconds; the picker adds it to the LCG step and
-/// the settings generation. The LCG state is the client's global at <c>0x012296d0</c>,
-/// which the ELF seeds with <c>1</c>; this server keeps a process-wide state from that
-/// seed and advances it once per draw. The client shares that state with every other
-/// <c>rand()</c> call, so its value at a round depends on calls this server never
-/// makes; the seed, the step and the index are the game's, the sequence is the
-/// server's own.
+/// <b>Once per round.</b> The client draws once per round, but this server builds a
+/// settings body for every join, so the pair is kept for the round it was drawn for and
+/// a player joining mid-round sees the same pair as everyone else. The rule gate is the
+/// captures': a pair appears only in Sneaking and Team Sneaking, so every other rule
+/// writes <c>7f 7f</c>.
 /// </para>
 /// </remarks>
 public static class UniqueCharacterAssignmentUtils
@@ -55,26 +58,30 @@ public static class UniqueCharacterAssignmentUtils
     // the seed the game's own rand() state begins with.
     private const uint LcgSeed = 1;
 
+    // The client's candidate table at 0xfdc2f0. A room with the extended switch draws
+    // from its first six entries, which is the switch this server writes.
+    private static readonly byte[] Candidates = [2, 3, 4, 5, 6, 9];
+
+    private static readonly Lock Gate = new();
     private static uint lcgState = LcgSeed;
+    private static (int RotationIndex, byte Generation, UniqueCharacterSlots Pair)? lastDraw;
 
     /// <summary>
-    /// The pair a round writes: two distinct player slots when the room enables the
+    /// The pair a round writes: two distinct candidates when the room enables the
     /// setting on a Sneaking or Team Sneaking round, and <c>7f 7f</c> otherwise.
     /// </summary>
-    /// <param name="loadouts">The room's players, whose slots are the candidates.</param>
     /// <param name="rotation">The room's rotation, or <c>null</c> when it is unknown.</param>
     /// <param name="currentRotationIndex">Slot of the round being briefed or played.</param>
     /// <param name="enabled">Whether the room's unique-character setting is on.</param>
     /// <param name="settingsGeneration">The room's settings generation at body <c>0x9d</c>.</param>
     /// <returns>The pair to write.</returns>
     public static UniqueCharacterSlots Assign(
-        IReadOnlyList<LobbyLoadout>? loadouts,
         IReadOnlyList<MatchRotationEntry>? rotation,
         int currentRotationIndex,
         bool enabled,
         byte settingsGeneration)
     {
-        if (!enabled || loadouts is not { Count: > 0 } || rotation is not { Count: > 0 })
+        if (!enabled || rotation is not { Count: > 0 })
         {
             return UniqueCharacterSlots.Unassigned;
         }
@@ -85,47 +92,37 @@ public static class UniqueCharacterAssignmentUtils
             return UniqueCharacterSlots.Unassigned;
         }
 
-        var candidates = loadouts
-            .Select(loadout => loadout.Slot)
-            .Distinct()
-            .OrderBy(playerSlot => playerSlot)
-            .ToArray();
-
-        if (candidates.Length == 0)
+        lock (Gate)
         {
-            return UniqueCharacterSlots.Unassigned;
+            if (lastDraw is { } last
+                && last.RotationIndex == currentRotationIndex
+                && last.Generation == settingsGeneration)
+            {
+                return last.Pair;
+            }
+
+            var first = Draw(settingsGeneration);
+            byte second;
+            do
+            {
+                second = Draw(settingsGeneration);
+            }
+            while (second == first);
+
+            var pair = new UniqueCharacterSlots(first, second);
+            lastDraw = (currentRotationIndex, settingsGeneration, pair);
+            return pair;
         }
-
-        var first = Draw(candidates, settingsGeneration);
-
-        if (candidates.Length == 1)
-        {
-            return new UniqueCharacterSlots(
-                first,
-                RoomStateBodyConstants.UnassignedUniqueCharacterSlot);
-        }
-
-        byte second;
-        do
-        {
-            second = Draw(candidates, settingsGeneration);
-        }
-        while (second == first);
-
-        return new UniqueCharacterSlots(first, second);
     }
 
-    private static byte Draw(byte[] candidates, byte settingsGeneration)
+    private static byte Draw(byte settingsGeneration)
     {
-        uint state;
         lcgState = unchecked((lcgState * LcgMultiplier) + LcgIncrement);
-        state = lcgState;
 
-        // `0x6f010` is the client's session clock: the frame counter at 1/59.94 plus
-        // the base time, which is the current time in seconds. The picker adds it to
-        // the LCG step and the settings generation.
-        var draw = unchecked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        var index = (int)((draw + state + settingsGeneration) % (uint)candidates.Length);
-        return candidates[index];
+        // 0x6f010 is the client's session clock: the frame counter at 1/59.94 plus the
+        // base time, which is the current time in seconds.
+        var clock = unchecked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var index = (int)(unchecked(clock + lcgState + settingsGeneration) % (uint)Candidates.Length);
+        return Candidates[index];
     }
 }

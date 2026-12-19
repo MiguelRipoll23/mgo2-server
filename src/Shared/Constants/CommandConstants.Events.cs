@@ -322,13 +322,21 @@ public static partial class CommandConstants
     /// <summary>Carries the result of <see cref="GetSurvivalAdjacentList"/>.</summary>
     public const ushort GetSurvivalAdjacentListResult = 0x49E1;
 
-    /// <summary>A directly reachable Survival screen whose body is unrecovered.</summary>
+    /// <summary>
+    /// A team-screen action, not the Tournament list (that is <see cref="GetEventList"/>).
+    /// Body: <c>u32, u32, u8</c> (<c>0xF1F1B4</c>); the <c>0x4F14</c> reply is a
+    /// lone result, and success sets bit <c>0x20</c> of the team record's flags.
+    /// </summary>
     public const ushort GetTournamentAdjacentList = 0x4F13;
 
     /// <summary>Carries the result of <see cref="GetTournamentAdjacentList"/>.</summary>
     public const ushort GetTournamentAdjacentListResult = 0x4F14;
 
-    /// <summary>A directly reachable Survival screen whose body is unrecovered.</summary>
+    /// <summary>
+    /// A team-leader action, not an event detail (that is <see cref="GetEventInformationById"/>).
+    /// Body: <c>u32, u8</c>, sent only by the team's leader (<c>0xF1A3B0</c>); the
+    /// <c>0x4921</c> reply is a lone result.
+    /// </summary>
     public const ushort GetEventAdjacentDetail = 0x4920;
 
     /// <summary>Carries the result of <see cref="GetEventAdjacentDetail"/>.</summary>

@@ -43,6 +43,22 @@ internal enum RoomCommonSettingsFlag : uint
     /// </summary>
     FriendlyFire = 0x0000_0011,
 
+    /// <summary>
+    /// Bit <c>0x80000</c>: the room assigns unique characters from the first four
+    /// entries of the client's candidate table (<c>2, 3, 4, 5</c>).
+    /// <c>P2P_AssignRoleSlots</c> (<c>0x77B628</c>) draws the pair only while this bit
+    /// or <see cref="UniqueCharactersExtended"/> is set.
+    /// </summary>
+    UniqueCharacters = 0x0008_0000,
+
+    /// <summary>
+    /// Bit <c>0x100000</c>: the room assigns unique characters from the first six
+    /// entries of the candidate table (<c>2, 3, 4, 5, 6, 9</c>). The one captured
+    /// room that carried a pair (<c>03/06</c>, <c>04/09</c>) also carried this bit
+    /// (<c>0x00126073</c>), and only the six-entry set holds <c>6</c> and <c>9</c>.
+    /// </summary>
+    UniqueCharactersExtended = 0x0010_0000,
+
     /// <summary>Bit <c>0x10000</c>: <c>Auto Assign Teams</c>.</summary>
     AutoAssignTeams = 0x0001_0000,
 

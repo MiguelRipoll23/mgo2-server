@@ -56,6 +56,7 @@ public readonly record struct EventEntryResult(EventEntryOutcome Outcome, int Te
 /// <param name="matchmakingService">Service that pairs the Survival field.</param>
 /// <param name="characterService">Service that owns the characters entering.</param>
 /// <param name="informationService">Source of the configured event window.</param>
+/// <param name="scheduleService">Source of the listed events and their windows.</param>
 /// <param name="options">Event configuration, which carries the level limits.</param>
 public sealed class EventEntryService(
     EventTeamService teamService,
@@ -63,6 +64,7 @@ public sealed class EventEntryService(
     EventMatchmakingService matchmakingService,
     CharacterService characterService,
     EventInformationService informationService,
+    EventScheduleService scheduleService,
     IOptions<EventOptions> options)
 {
     /// <summary>Enters one character into an event.</summary>
@@ -83,8 +85,12 @@ public sealed class EventEntryService(
             return new EventEntryResult(EventEntryOutcome.CharacterMissing, 0);
         }
 
-        if (eventIdentifier != EventConstants.TransientEventIdentifier
-            || !IsWindowOpen(DateTimeOffset.UtcNow))
+        // The entry names the transient record or the listed schedule whose
+        // detail screen was opened; a schedule carries its own window.
+        var isOpen = eventIdentifier == EventConstants.TransientEventIdentifier
+            ? IsWindowOpen(DateTimeOffset.UtcNow)
+            : await scheduleService.FindOpenAsync(eventIdentifier, lobbySubtype, cancellationToken) is not null;
+        if (!isOpen)
         {
             // An entry into an event that is not running is one the server
             // cannot honour, and reporting success would say it had.

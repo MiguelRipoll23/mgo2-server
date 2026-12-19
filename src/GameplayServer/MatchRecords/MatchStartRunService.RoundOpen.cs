@@ -69,9 +69,8 @@ public sealed partial class MatchStartRunService
         // two state-0 transfers the reference writes ahead of the state ride in
         // the same frame here.
         // Field 51 is the sequence the confirmation named (`81 03` then `07 04`).
+        // The release gap is taken between the hold and the release, inside the writer.
         await WriteRoundOpenTransfersAsync(context, stageRound, nextPairSequence ?? round);
-
-        await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
 
         // **The open states the transition, not the round's start.** Both
         // captures write field 0 at `1` in the frame that opens a round —

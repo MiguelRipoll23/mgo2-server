@@ -48,6 +48,23 @@ public sealed class EventScheduleService(
         return IsOpen(schedule, mode, DateTimeOffset.UtcNow) ? schedule : null;
     }
 
+    /// <summary>
+    /// Finds a schedule the browse list is showing right now. The list rows carry
+    /// schedule identifiers, so this is what the detail screens opened from a
+    /// row are asking about.
+    /// </summary>
+    /// <param name="eventIdentifier">Event the client named.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<EventSchedule?> FindPublishedAsync(
+        int eventIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        var schedule = await FindAsync(eventIdentifier, cancellationToken);
+        return schedule is not null && IsPublished(schedule, DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            ? schedule
+            : null;
+    }
+
     /// <summary>Finds an event's schedule whatever state it is in.</summary>
     /// <param name="eventIdentifier">Event to look for.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>

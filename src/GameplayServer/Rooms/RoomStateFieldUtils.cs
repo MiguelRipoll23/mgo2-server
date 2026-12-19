@@ -38,12 +38,17 @@ internal static class RoomStateFieldUtils
     /// <param name="levelLimit">
     /// The room's level band, whose enable bit is the <c>0x400000</c> switch.
     /// </param>
+    /// <param name="uniqueCharacters">
+    /// Whether the room assigns unique characters, which sets the
+    /// <see cref="RoomCommonSettingsFlag.UniqueCharactersExtended"/> switch.
+    /// </param>
     internal static void WriteRoomSettings(
         List<byte> body,
         byte playerCount,
         RoomBodySettings settings,
         bool autoAssignTeams,
-        LevelLimitBand levelLimit)
+        LevelLimitBand levelLimit,
+        bool uniqueCharacters = false)
     {
         // 0x4a: a cap at or below the population reads as a full room to a joining
         // client, so the population is the floor under the room's configured cap.
@@ -93,6 +98,13 @@ internal static class RoomStateFieldUtils
         if (levelLimit.Enabled)
         {
             switches |= RoomCommonSettingsFlag.LevelLimitEnabled;
+        }
+
+        // The client draws the unique pair only while one of its two switches is on;
+        // the six-entry one is the switch the only captured room with a pair carried.
+        if (uniqueCharacters)
+        {
+            switches |= RoomCommonSettingsFlag.UniqueCharactersExtended;
         }
 
         StateBodyWriterUtils.WriteUInt32LittleEndian(body, (uint)switches);

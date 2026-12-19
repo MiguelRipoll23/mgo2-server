@@ -97,6 +97,7 @@ public sealed class GetEventListHandler(
 /// and the bytes are written together rather than independently.
 /// </summary>
 public sealed class GetEventDetailHandler(
+    EventScheduleService scheduleService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -116,7 +117,11 @@ public sealed class GetEventDetailHandler(
         var eventIdentifier = requested == 0
             ? EventConstants.TransientEventIdentifier
             : requested;
-        if (eventIdentifier != EventConstants.TransientEventIdentifier)
+        // A browse-list row names its schedule, and the registration lobby
+        // files a new team under whichever schedule was opened here, so a
+        // listed schedule is answerable as well as the transient record.
+        if (eventIdentifier != EventConstants.TransientEventIdentifier
+            && await scheduleService.FindPublishedAsync(eventIdentifier, cancellationToken) is null)
         {
             // The routing context is cleared on a refusal so the commands that
             // follow cannot act on an event this screen never served.
