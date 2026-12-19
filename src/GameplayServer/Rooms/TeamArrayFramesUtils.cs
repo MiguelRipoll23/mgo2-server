@@ -192,8 +192,9 @@ public static class TeamArrayFramesUtils
             var index = 2 + slot.Slot;
             if (!teams)
             {
-                // The second table is the round's roles (0x07 ordinary; Sneaking's
-                // Snake is role 0, ELF 0x7A3728).
+                // The second table is the round's roles (0x07 ordinary; a unique
+                // character's value for its holder; Sneaking's Snake 0 and Mk. II 1,
+                // ELF 0x7A3728).
                 body[index] = slot.Role ?? OccupancyOccupied;
                 continue;
             }

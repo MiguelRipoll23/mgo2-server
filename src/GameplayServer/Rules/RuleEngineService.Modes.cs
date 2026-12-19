@@ -25,7 +25,7 @@ public sealed partial class RuleEngineService
             MatchRuleUtils.Base => [destabilizers.Begin()],
             MatchRuleUtils.Bomb => [bomb.Begin()],
             MatchRuleUtils.SneakingCapture => [sneakingCapture.Begin(now)],
-            MatchRuleUtils.Sneaking => [sneaking.Restate()],
+            MatchRuleUtils.Sneaking => sneaking.Restate(),
             MatchRuleUtils.Race => race.Begin(
                 map,
                 matchSettings.Checkpoints,
@@ -90,12 +90,9 @@ public sealed partial class RuleEngineService
                 break;
 
             case MatchRuleUtils.Sneaking:
-                // The Snake is placed where the room's sides are read; a change
-                // (a Snake who left) is written to the round here.
-                if (sneaking.DrainChange() is { } snake)
-                {
-                    records.Add(snake);
-                }
+                // The Snake and Mk. II are placed where the room's sides are read; a
+                // change (one who left) is written to the round here.
+                records.AddRange(sneaking.DrainChanges());
 
                 break;
 
@@ -116,7 +113,7 @@ public sealed partial class RuleEngineService
         MatchRuleUtils.Bomb => [bomb.Restate()],
         MatchRuleUtils.SneakingCapture => [sneakingCapture.Restate()],
         MatchRuleUtils.Race => race.Restate(),
-        MatchRuleUtils.Sneaking => [sneaking.Restate()],
+        MatchRuleUtils.Sneaking => sneaking.Restate(),
         _ => [],
     };
 

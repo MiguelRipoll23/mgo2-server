@@ -34,7 +34,8 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="bots">The bots' sides.</param>
 /// <param name="matchSettings">The room's rotation, which names the round's rule.</param>
 /// <param name="roundState">The round being played, whose rule it is.</param>
-/// <param name="sneaking">Sneaking's rule, which seats the Snake on the third side.</param>
+/// <param name="uniqueHolders">The players who play each team's unique character.</param>
+/// <param name="sneaking">Sneaking's rule, which seats the Snake and Mk. II on the third side.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbySlotService(
     RoomRosterService roster,
@@ -43,6 +44,7 @@ public sealed class LobbySlotService(
     BotSideService bots,
     Match.MatchSettingsService matchSettings,
     MatchRecords.MatchRoundStateService roundState,
+    UniqueCharacterHolderService uniqueHolders,
     Rules.SneakingRuleService sneaking,
     ILogger<LobbySlotService> logger)
 {
@@ -136,13 +138,22 @@ public sealed class LobbySlotService(
 
         slots.AddRange(bots.TeamSlots);
 
-        // Sneaking seats one player as Snake, on raw side 2 with role 0, in every
-        // table built from this read (Rules.SneakingRuleService).
+        // The host gives each team's holder the team's unique character first, and
+        // Sneaking's check runs after it (P2P_HostPlacePlayer, 0x7A3728): one player
+        // is Snake, on raw side 2 with role 0, and at twelve players another is Mk. II
+        // with role 1, in every table built from this read (Rules.SneakingRuleService).
+        HashSet<byte> playerSlots = [.. members.Where(member => !member.IsBot).Select(member => member.SessionSlot)];
+        var rotationIndex = matchSettings.CurrentRotationIndex;
+        var generation = matchSettings.SettingsGeneration;
+        var pair = UniqueCharacterAssignmentUtils.Assign(
+            matchSettings.FindPublished()?.Rotation,
+            rotationIndex,
+            matchSettings.UniqueCharacters,
+            generation);
+        slots = uniqueHolders.Apply(slots, playerSlots, pair, rotationIndex, generation, matchSettings.UniqueCharacters);
+
         var rule = roundState.RoundSettings?.Rule ?? matchSettings.CurrentRule;
-        slots = sneaking.Apply(
-            slots,
-            rule == Match.MatchRuleUtils.Sneaking,
-            [.. members.Where(member => !member.IsBot).Select(member => member.SessionSlot)]);
+        slots = sneaking.Apply(slots, rule == Match.MatchRuleUtils.Sneaking, playerSlots);
 
         logger.LogDebug(
             "Match {GameIdentifier}: the lobby-slot arrays name {PlayerCount} player(s) in slot(s) {Slots}; "

@@ -120,6 +120,7 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseDestabilizerSe
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RaceRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingCaptureRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BombRuleService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rooms.UniqueCharacterHolderService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleEngineService>();
 builder.Services.AddSingleton<PeerCommandRegistry>();

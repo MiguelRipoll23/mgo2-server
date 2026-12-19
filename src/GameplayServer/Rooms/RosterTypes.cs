@@ -39,13 +39,15 @@ public sealed record LobbyTeamSlot(byte Slot, short? Team)
 {
     /// <summary>
     /// The player's role in the round, written in the role array (<c>0x86</c>):
-    /// <c>null</c> for an ordinary player (<c>0x07</c>), <c>0</c> for Sneaking's Snake.
+    /// <c>null</c> for an ordinary player (<c>0x07</c>), <c>0</c> for Sneaking's Snake,
+    /// <c>1</c> for its Mk. II, or a team's unique character for that team's holder.
     /// </summary>
     /// <remarks>
     /// The host's team placement (ELF <c>0x7A3728</c>) stores each player's side and
     /// role and publishes the two per-slot tables on channels <c>0x85</c> and
-    /// <c>0x86</c>; Sneaking's own check (<c>0x7A9038</c>) gives the Snake side
-    /// <c>2</c> and role <c>0</c>.
+    /// <c>0x86</c>. A team's unique-character holder takes the team's value of the
+    /// pair, then Sneaking's own check (<c>0x7A9038</c>) gives the Snake side <c>2</c>
+    /// and role <c>0</c>, and Mk. II side <c>2</c> and role <c>1</c>.
     /// </remarks>
     public byte? Role { get; init; }
 }

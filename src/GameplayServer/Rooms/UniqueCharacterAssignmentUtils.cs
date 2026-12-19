@@ -6,8 +6,8 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// The unique-character pair a round carries at object <c>0x9e</c>: two entries of the
 /// client's candidate table, or <c>0x7f</c> for none.
 /// </summary>
-/// <param name="Red">First value of the pair.</param>
-/// <param name="Blue">Second value of the pair.</param>
+/// <param name="Red">First value of the pair, team <c>0</c>'s character.</param>
+/// <param name="Blue">Second value of the pair, team <c>1</c>'s character.</param>
 public readonly record struct UniqueCharacterSlots(byte Red, byte Blue)
 {
     /// <summary>The pair a round that assigns none writes: <c>7f 7f</c>.</summary>
@@ -49,11 +49,13 @@ public readonly record struct UniqueCharacterSlots(byte Red, byte Blue)
 /// the sequence is the server's own.
 /// </para>
 /// <para>
-/// <b>Once per round.</b> The client draws once per round, but this server builds a
-/// settings body for every join, so the pair is kept for the round it was drawn for and
-/// a player joining mid-round sees the same pair as everyone else. The rule gate is the
-/// captures': a pair appears only in Sneaking and Team Sneaking, so every other rule
-/// writes <c>7f 7f</c>.
+/// <b>Once per round, on every rule.</b> The client draws once per round, but this
+/// server builds a settings body for every join, so the pair is kept for the round it
+/// was drawn for and a player joining mid-round sees the same pair as everyone else.
+/// The picker reads no rule: Sneaking only takes Old Snake out of the candidates, and
+/// Sneaking's own Snake and Mk. II are roles that rule places
+/// (<c>Sneaking_AssignSnake</c>, <c>0x7A9038</c>). Which player of each team plays
+/// the team's value is <see cref="UniqueCharacterHolderService"/>'s.
 /// </para>
 /// </remarks>
 public static class UniqueCharacterAssignmentUtils
@@ -82,7 +84,7 @@ public static class UniqueCharacterAssignmentUtils
 
     /// <summary>
     /// The pair a round writes: two distinct candidates when the room enables the
-    /// setting on a Sneaking or Team Sneaking round, and <c>7f 7f</c> otherwise.
+    /// setting, whatever the round's rule, and <c>7f 7f</c> otherwise.
     /// </summary>
     /// <param name="rotation">The room's rotation, or <c>null</c> when it is unknown.</param>
     /// <param name="currentRotationIndex">Slot of the round being briefed or played.</param>
@@ -101,11 +103,6 @@ public static class UniqueCharacterAssignmentUtils
         }
 
         var slot = ((currentRotationIndex % rotation.Count) + rotation.Count) % rotation.Count;
-        if (rotation[slot].Rule is not (MatchRuleUtils.Sneaking or MatchRuleUtils.TeamSneaking))
-        {
-            return UniqueCharacterSlots.Unassigned;
-        }
-
         lock (Gate)
         {
             if (lastDraw is { } last

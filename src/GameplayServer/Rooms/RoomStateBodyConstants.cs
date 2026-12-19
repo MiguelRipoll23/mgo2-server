@@ -363,8 +363,8 @@ internal static class RoomStateBodyConstants
     /// <c>03/06</c> → <c>04/09</c>).
     /// </para>
     /// <para>
-    /// The pair is written when the room enables the unique-character setting and the
-    /// round is Sneaking or Team Sneaking; every other body carries this in both bytes.
+    /// The pair is written whenever the room enables the unique-character setting, on
+    /// every rule; a room without it carries this in both bytes.
     /// </para>
     /// </remarks>
     internal const byte UnassignedUniqueCharacterSlot = 0x7f;
