@@ -25,11 +25,18 @@ public readonly record struct UniqueCharacterSlots(byte Red, byte Blue)
 /// start-round sequence calls it once per round (<c>0x7828E4</c>). It copies the
 /// eight-entry table at <c>0xFDC2F0</c> (<c>2, 3, 4, 5, 6, 9, 0, 1</c>) and uses its
 /// first six entries when room switch <c>0x100000</c> is set, or its first four when
-/// only <c>0x80000</c> is. A room with neither draws nothing. A host that owns content
-/// bit <c>0x11</c> appends <c>0</c> on a non-Sneaking round; a server owns no content,
-/// so it never does. The values are entries of that table, not the room's player slots:
-/// the pairs a reference room carried (<c>03/02</c>, <c>03/06</c>, <c>04/09</c>) all
-/// come from the six-entry set.
+/// only <c>0x80000</c> is. A room with neither draws nothing. The values are entries of
+/// that table, not the room's player slots: the pairs a reference room carried
+/// (<c>03/02</c>, <c>03/06</c>, <c>04/09</c>) all come from the six-entry set.
+/// </para>
+/// <para>
+/// <b>Old Snake is the seventh candidate.</b> With the six-entry switch, a host that owns
+/// content bit <c>0x11</c> appends <c>0</c> (<c>0x77B8AC</c>) unless the current or the
+/// next rotation entry is Sneaking (rule <c>4</c>, read through <c>0x7500B0</c> and
+/// <c>0x750238</c>). Bit <c>0x11</c> gates the Unique Characters row, whose own help text
+/// (lobby <c>0x28B</c>) says Old Snake cannot be selected while Sneaking Mission is in
+/// the rule settings. The lobby grants that bit to every player (its content mask's
+/// byte 2 is <c>0xCB</c>), so the server's draw includes Old Snake under the same rule.
 /// </para>
 /// <para>
 /// <b>The draw.</b> Each draw advances the 32-bit LCG <c>state = state * 0x5D588B65 + 1</c>
@@ -61,6 +68,13 @@ public static class UniqueCharacterAssignmentUtils
     // The client's candidate table at 0xfdc2f0. A room with the extended switch draws
     // from its first six entries, which is the switch this server writes.
     private static readonly byte[] Candidates = [2, 3, 4, 5, 6, 9];
+
+    // Old Snake, the seventh candidate the extended switch allows when content bit 0x11
+    // is owned and neither this round nor the next is Sneaking.
+    private static readonly byte[] CandidatesWithOldSnake = [2, 3, 4, 5, 6, 9, 0];
+
+    // The lobby's content mask grants bit 0x11 (byte 2 is 0xcb) to every player.
+    private const bool OldSnakeUnlocked = true;
 
     private static readonly Lock Gate = new();
     private static uint lcgState = LcgSeed;
@@ -101,11 +115,15 @@ public static class UniqueCharacterAssignmentUtils
                 return last.Pair;
             }
 
-            var first = Draw(settingsGeneration);
+            var candidates = OldSnakeUnlocked && !IsSneakingAround(rotation, slot)
+                ? CandidatesWithOldSnake
+                : Candidates;
+
+            var first = Draw(candidates, settingsGeneration);
             byte second;
             do
             {
-                second = Draw(settingsGeneration);
+                second = Draw(candidates, settingsGeneration);
             }
             while (second == first);
 
@@ -115,14 +133,23 @@ public static class UniqueCharacterAssignmentUtils
         }
     }
 
-    private static byte Draw(byte settingsGeneration)
+    /// <summary>
+    /// Whether the round or the one after it is Sneaking. The client reads the next
+    /// entry as the slot after this one, wrapping to the first when it runs past the
+    /// rotation.
+    /// </summary>
+    private static bool IsSneakingAround(IReadOnlyList<MatchRotationEntry> rotation, int slot) =>
+        rotation[slot].Rule == MatchRuleUtils.Sneaking
+        || rotation[(slot + 1) % rotation.Count].Rule == MatchRuleUtils.Sneaking;
+
+    private static byte Draw(byte[] candidates, byte settingsGeneration)
     {
         lcgState = unchecked((lcgState * LcgMultiplier) + LcgIncrement);
 
         // 0x6f010 is the client's session clock: the frame counter at 1/59.94 plus the
         // base time, which is the current time in seconds.
         var clock = unchecked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        var index = (int)(unchecked(clock + lcgState + settingsGeneration) % (uint)Candidates.Length);
-        return Candidates[index];
+        var index = (int)(unchecked(clock + lcgState + settingsGeneration) % (uint)candidates.Length);
+        return candidates[index];
     }
 }
