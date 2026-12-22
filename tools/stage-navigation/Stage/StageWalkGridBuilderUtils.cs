@@ -22,6 +22,14 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// route never cuts a corner through a wall.
 /// </para>
 /// <para>
+/// <b>A placed object marks the ground and does not close it.</b> The doors and crates of
+/// a stage are references of their own, apart from its walls. Players of 29 recorded
+/// matches walk through them (1 020 times on Tomb of Tubes, whose doors otherwise cut it
+/// into sixteen pieces) and through a wall next to never, because a door opens and a crate
+/// is set out for some rules only. A level inside one carries
+/// <see cref="BotWalkGrid.PlacedFlag"/>, which a route goes round where it can.
+/// </para>
+/// <para>
 /// <b>Only ground a spawn can reach is kept.</b> Roofs, the stage's outer
 /// shell and sealed rooms are islands no placement stands in, and dropping them
 /// keeps a bot from being routed to ground it could never walk to.
@@ -47,6 +55,9 @@ public static class StageWalkGridBuilderUtils
     /// <summary>Collision bit of geometry bodies stop against.</summary>
     public const ulong PlayerBit = 0x10;
 
+    /// <summary>Collision bit of the walls that keep a body from walking off a ledge.</summary>
+    public const ulong DontFallBit = 0x20000;
+
     /// <summary>Collision bit of geometry bullets stop against.</summary>
     public const ulong BulletBit = 0x40;
 
@@ -61,8 +72,11 @@ public static class StageWalkGridBuilderUtils
     public static BotWalkGrid BuildWalk(StageBounds bounds, IReadOnlyList<StageTriangle> triangles, IReadOnlyList<BotPosition> anchors)
     {
         var layout = StageColumnLayout.Over(bounds, WalkCellSize);
-        var body = triangles.Where(triangle => (triangle.Attribute & PlayerBit) != 0).ToList();
+        var body = triangles.Where(triangle => (triangle.Attribute & PlayerBit) != 0 && !triangle.IsPlaced).ToList();
         var solids = StageRasterUtils.Spans(layout, body);
+        var placed = StageRasterUtils.Spans(
+            layout,
+            triangles.Where(triangle => (triangle.Attribute & PlayerBit) != 0 && triangle.IsPlaced));
         var candidates = StageRasterUtils.Floors(
             layout,
             body.Where(triangle => StageRasterUtils.Upness(triangle) >= FloorUpness));
@@ -81,7 +95,10 @@ public static class StageWalkGridBuilderUtils
             var merged = new List<float>();
             foreach (var floor in floors)
             {
-                if (merged.Count > 0 && floor - merged[^1] <= 150f)
+                // A platform within a step of the floor under it leaves no room between
+                // them: the body stands on the platform, and a level kept below it is a
+                // way under it that no body has.
+                if (merged.Count > 0 && floor - merged[^1] <= StepHeight)
                 {
                     merged[^1] = floor;
                 }
@@ -101,7 +118,25 @@ public static class StageWalkGridBuilderUtils
         }
 
         var keep = Reachable(layout, levels, anchors);
-        return Pack(layout, levels, keep);
+        var grid = Pack(layout, levels, keep, placed);
+
+        // A ledge's own invisible wall stops a walk and not a climb or a jump over it.
+        var hops = StageHopBuilderUtils.Build(
+            grid,
+            StageRasterUtils.Spans(
+                layout,
+                triangles.Where(triangle => (triangle.Attribute & (PlayerBit | DontFallBit)) == PlayerBit)));
+        return new BotWalkGrid(
+            grid.CellSize,
+            grid.OriginX,
+            grid.OriginZ,
+            grid.Width,
+            grid.Depth,
+            grid.ColumnStart,
+            grid.Heights,
+            grid.Links,
+            grid.Flags,
+            hops);
     }
 
     /// <summary>Builds the sight grid.</summary>
@@ -294,7 +329,11 @@ public static class StageWalkGridBuilderUtils
     }
 
     /// <summary>Packs the kept levels into the grid's arrays, with their links and flags.</summary>
-    private static BotWalkGrid Pack(StageColumnLayout layout, List<float>[] levels, HashSet<(int Column, int Level)> keep)
+    private static BotWalkGrid Pack(
+        StageColumnLayout layout,
+        List<float>[] levels,
+        HashSet<(int Column, int Level)> keep,
+        List<(float Bottom, float Top)>?[] placed)
     {
         // Renumber each column's kept levels so the local index is dense.
         var local = new int[layout.Count][];
@@ -341,7 +380,8 @@ public static class StageWalkGridBuilderUtils
                 }
 
                 links[node] = word;
-                flags[node] = open < 8 ? BotWalkGrid.EdgeFlag : (byte)0;
+                flags[node] = (byte)((open < 8 ? BotWalkGrid.EdgeFlag : 0)
+                    | (Fits(placed[column], height) ? 0 : BotWalkGrid.PlacedFlag));
             }
         }
 

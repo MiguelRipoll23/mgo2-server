@@ -32,6 +32,15 @@ public sealed class BotWalkGrid
     /// <summary>Node flag: a level at the edge of the walkable ground, next to a wall or a drop.</summary>
     public const byte EdgeFlag = 0x01;
 
+    /// <summary>
+    /// Node flag: a level inside a door or a crate the stage places, which a body passes
+    /// when the door opens or the rule leaves the crate out.
+    /// </summary>
+    public const byte PlacedFlag = 0x02;
+
+    /// <summary>Node flag: a level a hop leaves (<see cref="Hops"/>).</summary>
+    public const byte HopFlag = 0x04;
+
     /// <summary>Column offsets of the eight link directions, counter-clockwise from +X.</summary>
     public static readonly (int X, int Z)[] Directions =
     [
@@ -48,6 +57,7 @@ public sealed class BotWalkGrid
     /// <param name="heights">Floor height of each node, in stage units.</param>
     /// <param name="links">Link word of each node.</param>
     /// <param name="flags">Flags of each node.</param>
+    /// <param name="hops">The ways between levels no step joins.</param>
     public BotWalkGrid(
         float cellSize,
         float originX,
@@ -57,7 +67,8 @@ public sealed class BotWalkGrid
         int[] columnStart,
         float[] heights,
         uint[] links,
-        byte[] flags)
+        byte[] flags,
+        IEnumerable<BotWalkHop>? hops = null)
     {
         if (columnStart.Length != (width * depth) + 1
             || heights.Length != columnStart[^1]
@@ -76,6 +87,16 @@ public sealed class BotWalkGrid
         Heights = heights;
         Links = links;
         Flags = flags;
+        this.hops = [.. (hops ?? []).OrderBy(hop => hop.From)];
+        foreach (var hop in this.hops)
+        {
+            if (hop.From < 0 || hop.To < 0 || hop.From >= heights.Length || hop.To >= heights.Length)
+            {
+                throw new InvalidDataException("A hop of a walk grid leaves or lands on no level of it.");
+            }
+
+            flags[hop.From] |= HopFlag;
+        }
 
         nodeColumns = new int[heights.Length];
         for (var column = 0; column < width * depth; column++)
@@ -89,55 +110,44 @@ public sealed class BotWalkGrid
 
     private readonly int[] nodeColumns;
 
-    private int[]? components;
+    private BotGroundReach? ground;
+
+    /// <summary>Which of the grid's levels a body can reach from which.</summary>
+    public BotGroundReach Ground => ground ??= new BotGroundReach(this);
+
+    /// <summary>The ways between levels no step joins, in the order of the level they leave.</summary>
+    public IReadOnlyList<BotWalkHop> Hops => hops;
+
+    private readonly BotWalkHop[] hops;
 
     /// <summary>
-    /// The connected piece of ground a node belongs to: two nodes with the same
-    /// value can be routed between, and a rooftop reached only by a ladder is a
-    /// piece of its own.
+    /// Where a node's hops start in <see cref="Hops"/>, or the end of the list when it has none.
     /// </summary>
     /// <param name="node">The node.</param>
-    /// <returns>The component's number.</returns>
-    public int ComponentOf(int node)
+    /// <returns>The index of its first hop; the rest follow it.</returns>
+    public int FirstHop(int node)
     {
-        components ??= BuildComponents();
-        return components[node];
-    }
-
-    /// <summary>Numbers the connected pieces of ground by a flood over the links.</summary>
-    private int[] BuildComponents()
-    {
-        var result = new int[NodeCount];
-        Array.Fill(result, -1);
-        var pending = new Stack<int>();
-        var next = 0;
-        for (var seed = 0; seed < NodeCount; seed++)
+        if ((Flags[node] & HopFlag) == 0)
         {
-            if (result[seed] >= 0)
-            {
-                continue;
-            }
-
-            result[seed] = next;
-            pending.Push(seed);
-            while (pending.TryPop(out var node))
-            {
-                var column = nodeColumns[node];
-                for (var direction = 0; direction < Directions.Length; direction++)
-                {
-                    var neighbour = Neighbour(node, column, direction);
-                    if (neighbour >= 0 && result[neighbour] < 0)
-                    {
-                        result[neighbour] = next;
-                        pending.Push(neighbour);
-                    }
-                }
-            }
-
-            next++;
+            return hops.Length;
         }
 
-        return result;
+        var low = 0;
+        var high = hops.Length;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (hops[middle].From < node)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>Width of a column, in stage units.</summary>

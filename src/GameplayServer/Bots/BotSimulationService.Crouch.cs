@@ -159,9 +159,7 @@ public sealed partial class BotSimulationService
         body.Tactics.Crouched = now < body.Tactics.CrouchUntilMilliseconds && !body.HitReacting;
         if (body.Tactics.Crouched)
         {
-            body.Route = [];
-            body.RouteIndex = 0;
-            body.RouteKey = string.Empty;
+            body.ClearRoute();
             body.Moving = false;
         }
     }

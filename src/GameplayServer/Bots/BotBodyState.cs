@@ -168,13 +168,24 @@ public sealed class BotBodyState
     public BotTacticsState Tactics { get; } = new();
 
     /// <summary>Route it is following, if any.</summary>
-    public IReadOnlyList<BotPosition> Route { get; set; } = [];
+    public IReadOnlyList<BotWaypoint> Route { get; set; } = [];
+
+    /// <summary>The ledge, wall or drop it is crossing, or <c>null</c> on the ground.</summary>
+    public BotHop? Hop { get; set; }
 
     /// <summary>Waypoint on that route it is walking towards.</summary>
     public int RouteIndex { get; set; }
 
     /// <summary>Destination the route was planned for, so a new one replaces it.</summary>
     public string RouteKey { get; set; } = string.Empty;
+
+    /// <summary>Drops the route, so the next step plans one from where the body then stands.</summary>
+    public void ClearRoute()
+    {
+        Route = [];
+        RouteIndex = 0;
+        RouteKey = string.Empty;
+    }
 
     /// <summary>When the route may be planned again, in monotonic milliseconds.</summary>
     public long NextRouteMilliseconds { get; set; }

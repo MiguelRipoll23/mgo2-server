@@ -73,7 +73,7 @@ foreach (var directory in Directory.EnumerateDirectories(stageDirectory).Order(S
         written++;
         Console.WriteLine(
             $"{stage}: {triangles.Count} triangle(s) -> {walk.NodeCount} floor level(s) over "
-            + $"{walk.Width}x{walk.Depth} columns, {sight.Bottoms.Length} sight span(s), "
+            + $"{walk.Width}x{walk.Depth} columns, {walk.Hops.Count} hop(s), {sight.Bottoms.Length} sight span(s), "
             + $"{new FileInfo(output).Length} bytes, {clock.ElapsedMilliseconds} ms");
     }
     catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException)

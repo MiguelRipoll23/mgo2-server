@@ -105,9 +105,8 @@ public sealed class BotLocomotionService(
         body.Stamina = BotBodyState.MaximumVitals;
         body.PendingDeathAtMilliseconds = 0;
         body.TargetSlot = BotBodyState.NoTarget;
-        body.Route = [];
-        body.RouteIndex = 0;
-        body.RouteKey = string.Empty;
+        body.ClearRoute();
+        body.Hop = null;
         body.LastAdvanceMilliseconds = 0;
         body.ShotThisBeat = false;
         body.MagazineRounds = BotBurstUtils.MagazineRounds;
@@ -168,11 +167,28 @@ public sealed class BotLocomotionService(
             return placement;
         }
 
-        var spawns = MapSpawnUtils.For(map);
-        var side = (byte)(bot.Team == 1 ? 1 : 0);
-        var facing = spawns.FacingOf(side);
-        return new BotPosition(spawns.SpawnOf(side).Along, facing.First, facing.Along);
+        return SpawnOf(bot, map);
     }
+
+    /// <summary>The point a bot's side spawns at, on the stage's floor at body height.</summary>
+    /// <remarks>
+    /// The height a spawn's record states is one a client puts 800 over a floor at zero, so
+    /// it is the stage and not the record that says where the floor is.
+    /// </remarks>
+    private BotPosition SpawnOf(BotParticipant bot, int map)
+    {
+        var spawns = MapSpawnUtils.For(map);
+        var side = SideOf(bot);
+        var facing = spawns.FacingOf(side);
+        return destinations.StandOn(
+            map,
+            new BotPosition(
+                spawns.SpawnOf(side).Along,
+                facing.First - BotPositionBodiesUtils.WireHeightOffset,
+                facing.Along));
+    }
+
+    private static byte SideOf(BotParticipant bot) => (byte)(bot.Team == 1 ? 1 : 0);
 
     /// <summary>
     /// Plans a route when the destination moved or the last one is used up.
@@ -193,15 +209,15 @@ public sealed class BotLocomotionService(
     {
         if (destination is null)
         {
-            body.Route = [];
+            body.ClearRoute();
             return;
         }
 
-        // The same destination is planned once per refresh, whether the route is
-        // still being walked, has been walked, or could not be found: a refused
-        // route asked again on every beat is a search a beat for nothing.
+        // A route still being walked to the same destination stands. One walked to its end
+        // or refused is asked again once per refresh: asked on every beat, it is a search
+        // a beat for nothing.
         var key = RouteKeyOf(destination);
-        if (key == body.RouteKey && now < body.NextRouteMilliseconds)
+        if (key == body.RouteKey && (body.RouteIndex < body.Route.Count || now < body.NextRouteMilliseconds))
         {
             return;
         }
@@ -247,7 +263,15 @@ public sealed class BotLocomotionService(
         var remaining = WalkUnitsPerSecond * elapsed;
         while (remaining > 0f && body.RouteIndex < body.Route.Count)
         {
-            var waypoint = body.Route[body.RouteIndex];
+            var (waypoint, crest) = body.Route[body.RouteIndex];
+            if (crest is { } height)
+            {
+                body.RouteIndex++;
+                BotHopUtils.Begin(body, waypoint, height, now);
+                body.Moving = true;
+                break;
+            }
+
             var deltaX = waypoint.X - body.X;
             var deltaZ = waypoint.Z - body.Z;
             var distance = MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ));
@@ -310,19 +334,13 @@ public sealed class BotLocomotionService(
     /// <param name="body">Its body.</param>
     /// <param name="bot">The bot.</param>
     /// <param name="map">The round's map.</param>
-    private static void Place(BotBodyState body, BotParticipant bot, int map)
+    private void Place(BotBodyState body, BotParticipant bot, int map)
     {
-        var spawns = MapSpawnUtils.For(map);
-        var side = (byte)(bot.Team == 1 ? 1 : 0);
-        var spawn = spawns.SpawnOf(side);
-        var facing = spawns.FacingOf(side);
-
-        // The spawn's height is the one its record writes, which a client puts 800
-        // over the floor; the body is simulated that offset lower.
-        body.X = spawn.Along;
-        body.Y = facing.First - BotPositionBodiesUtils.WireHeightOffset;
-        body.Z = facing.Along;
-        body.Yaw = (ushort)spawn.First;
+        var stand = SpawnOf(bot, map);
+        body.X = stand.X;
+        body.Y = stand.Y;
+        body.Z = stand.Z;
+        body.Yaw = (ushort)MapSpawnUtils.For(map).SpawnOf(SideOf(bot)).First;
         AimForward(body);
     }
 

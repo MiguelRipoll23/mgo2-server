@@ -99,6 +99,9 @@ public sealed partial class BotSimulationService(
         var canShoot = !botsPaused && allowShooting;
         RecoverStamina(body, now);
 
+        // A body over a ledge or a drop lands, dead or stunned as it may be by then.
+        var isHopping = BotHopUtils.Continue(body, now);
+
         // A hold whose records stopped coming lets go here, before the stun's early
         // return, so a body choked out in a grab is not left in the hold's pose.
         ReleaseExpiredGrab(body, now);
@@ -169,6 +172,10 @@ public sealed partial class BotSimulationService(
         }
 
         body.ShotThisBeat = false;
+        if (isHopping)
+        {
+            return new BotAdvance(body, false, null);
+        }
 
         // A bot that has just put a body down keeps naming it until the feed that
         // credits the kill has gone out (`BotBodyState.KillAimSlot`). The working

@@ -71,7 +71,12 @@ public static class StageCollisionFileUtils
             {
                 if (seen.Add(blockOffset))
                 {
+                    var first = triangles.Count;
                     ReadBlock(bytes, blockOffset, triangles, source);
+                    for (var index = first; index < triangles.Count; index++)
+                    {
+                        triangles[index] = triangles[index] with { IsPlaced = true };
+                    }
                 }
             }
         }
@@ -117,6 +122,8 @@ public static class StageCollisionFileUtils
 
     /// <summary>The offset of every block a placed reference holds.</summary>
     /// <remarks>
+    /// A reference whose own box covers the stage's origin is a model the stage's script
+    /// sets out elsewhere (<see cref="IsTemplate"/>), so its blocks are left out.
     /// A reference's blocks follow one another, and a block that is not flagged
     /// <c>0x10</c> carries a material header behind it (<c>LoadReferences</c>);
     /// that header's length is its first word of entries, four bytes each, after a
@@ -132,6 +139,11 @@ public static class StageCollisionFileUtils
             if (blockCount == 0)
             {
                 break;
+            }
+
+            if (IsTemplate(bytes[cursor..]))
+            {
+                continue;
             }
 
             var blockOffset = BinaryPrimitives.ReadInt32LittleEndian(bytes[(cursor + 0x68)..]);
@@ -154,6 +166,24 @@ public static class StageCollisionFileUtils
 
         return blocks;
     }
+
+    /// <summary>
+    /// Whether a reference is a model kept at the origin for the stage's script to set
+    /// out, rather than an object that stands where the file puts it.
+    /// </summary>
+    /// <remarks>
+    /// Item boxes, trees, vehicles and sliding doors (<c>COL_ibox_d</c>,
+    /// <c>COL_s02a_tree01</c>, <c>COL_s04a31a_slidedoor_a_l</c>) all lie on the origin of
+    /// the stages that hold them, on top of one another. Read as they lie, they are a
+    /// pile of obstacles in the middle of a stage that has none there.
+    /// </remarks>
+    /// <param name="reference">The reference's record: its half sizes, then its centre.</param>
+    /// <returns><c>true</c> when the object's box covers the origin.</returns>
+    private static bool IsTemplate(ReadOnlySpan<byte> reference) =>
+        MathF.Abs(BinaryPrimitives.ReadSingleLittleEndian(reference[16..]))
+            <= BinaryPrimitives.ReadSingleLittleEndian(reference)
+        && MathF.Abs(BinaryPrimitives.ReadSingleLittleEndian(reference[24..]))
+            <= BinaryPrimitives.ReadSingleLittleEndian(reference[8..]);
 
     /// <summary>
     /// Where a reference block's material header ends, which is where the next
