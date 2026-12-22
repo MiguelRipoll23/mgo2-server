@@ -23,6 +23,8 @@
     <Compile Include="../../src/GameplayServer/Bots/Stage/StageNavigationTypes.cs" />
     <Compile Include="../../src/GameplayServer/Bots/Navigation/BotNavigationTypes.cs" />
     <Compile Include="../../src/GameplayServer/Bots/Navigation/BotWalkGrid.cs" />
+    <Compile Include="../../src/GameplayServer/Bots/Navigation/BotWalkHop.cs" />
+    <Compile Include="../../src/GameplayServer/Bots/Navigation/BotGroundReach.cs" />
     <Compile Include="../../src/GameplayServer/Bots/Navigation/BotNavigationFileUtils.cs" />
   </ItemGroup>
 

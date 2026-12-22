@@ -39,12 +39,20 @@ public enum BotNavigationStatus
 /// </remarks>
 public sealed record BotPosition(float X, float Y, float Z);
 
+/// <summary>One point of a route.</summary>
+/// <param name="Position">The point, at body height.</param>
+/// <param name="Crest">
+/// The height a body gets over on its way to the point when it hops there
+/// (<see cref="BotWalkHop"/>), or <c>null</c> when it walks.
+/// </param>
+public sealed record BotWaypoint(BotPosition Position, float? Crest = null);
+
 /// <summary>
 /// A route: the points a bot would walk through, in order.
 /// </summary>
 /// <remarks>An empty path is a route of nothing, which a successful result never is.</remarks>
 /// <param name="Waypoints">The points to walk through, destination last.</param>
-public sealed record BotPath(IReadOnlyList<BotPosition> Waypoints)
+public sealed record BotPath(IReadOnlyList<BotWaypoint> Waypoints)
 {
     /// <summary>Whether the path names no point at all.</summary>
     public bool IsEmpty => Waypoints.Count == 0;

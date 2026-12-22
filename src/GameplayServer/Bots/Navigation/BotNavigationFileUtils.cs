@@ -52,7 +52,7 @@ public static class BotNavigationFileUtils
     /// <summary>Stage units per stored height step.</summary>
     public const float HeightScale = 4f;
 
-    private static readonly byte[] Magic = "MGO2BNV1"u8.ToArray();
+    private static readonly byte[] Magic = "MGO2BNV2"u8.ToArray();
 
     /// <summary>Opens the data this assembly ships for a stage, or <c>null</c>.</summary>
     /// <param name="stage">Stage name, such as <c>n007a</c>.</param>
@@ -107,6 +107,13 @@ public static class BotNavigationFileUtils
         }
 
         writer.Write(walk.Flags);
+        writer.Write(walk.Hops.Count);
+        foreach (var hop in walk.Hops)
+        {
+            writer.Write(hop.From);
+            writer.Write(hop.To);
+            writer.Write(ToStored(hop.Crest));
+        }
 
         var sight = map.Sight;
         WriteGridHeader(writer, sight.CellSize, sight.OriginX, sight.OriginZ, sight.Width, sight.Depth);
@@ -172,7 +179,13 @@ public static class BotNavigationFileUtils
             }
 
             var flags = ReadExactly(reader, nodes);
-            var walk = new BotWalkGrid(walkCell, walkX, walkZ, walkWidth, walkDepth, walkStart, heights, links, flags);
+            var hops = new List<BotWalkHop>();
+            for (var remaining = reader.ReadInt32(); remaining > 0; remaining--)
+            {
+                hops.Add(new BotWalkHop(reader.ReadInt32(), reader.ReadInt32(), FromStored(reader.ReadInt16())));
+            }
+
+            var walk = new BotWalkGrid(walkCell, walkX, walkZ, walkWidth, walkDepth, walkStart, heights, links, flags, hops);
 
             var (sightCell, sightX, sightZ, sightWidth, sightDepth) = ReadGridHeader(reader);
             var sightStart = ReadCounts(reader, sightWidth * sightDepth, byte.MaxValue);

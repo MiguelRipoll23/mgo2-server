@@ -128,6 +128,16 @@ what a bot leans towards and never becomes a second implementation.
     neighbouring columns within a step of each other are linked, a diagonal
     only when both columns beside it are open; and only ground a placement
     stands on is kept, so roofs and the stage's outer shell are dropped.
+  - **Doors and crates are ground, at a price.** An object the GEOM places by
+    reference stands there in some rules or opens, so it blocks nothing: the levels
+    inside it carry `PlacedFlag` and a route goes round it unless it is the only
+    way. A reference nobody placed (its box covers the origin) is skipped.
+  - **Hops** (`BotWalkHop`) join levels no step does: a ledge climbed (up to
+    1 050), a wall vaulted (1 200) or a drop taken (7 000, the longest that did not
+    hurt a player in 29 recorded matches). They are one way, and the walls that only
+    keep a body from walking off a ledge (`0x20000`) do not stop them. A body crosses
+    one at the pace players do (`BotHopUtils`), and lands even when it is shot on the
+    way.
   - **The sight grid** (200-unit columns) comes from the triangles flagged as
     stopping bullets (`Bullet`, `0x40`, as in `0x100840DC2`), less those bullets
     pass through (`0x8000`): each column holds the merged vertical spans that
@@ -137,15 +147,18 @@ what a bot leans towards and never becomes a second implementation.
   the primitive type and its high byte the count — which Haven names in
   big-endian order, so Haven's little-endian mode reads every polygon as a line
   (`StageCollisionFileUtils`). `BotGridNavigationService` routes with A* over the
-  walk grid and pulls the chain straight to its corners
-  (`BotPathfindingService`), a step onto a level beside a wall or a drop costs
-  more so a route keeps to the middle of a corridor, and a patrol never sets out
-  for ground its own connected piece does not reach (`BotWalkGrid.ComponentOf`).
+  walk grid and its hops and pulls the chain straight to its corners where the
+  straight line costs no more (`BotRouteUtils`), a step onto a level beside a wall
+  or a drop costs more so a route keeps to the middle of a corridor, and a patrol
+  never sets out for ground no route reaches, nor for a pit it could not leave
+  (`BotGroundReach`).
   A map the build carries no data for is `Unavailable` with the stage named, and
   never a straight line dressed as a route.
 
 * **Where a bot's position comes from.** It is simulated. `BotLocomotionService`
-  owns the body, starts it at the side's spawn and walks it along a route at the
+  owns the body, starts it at the side's spawn, on the floor the stage has there
+  (a spawn's record assumes one at zero, which eleven stages do not have:
+  `BotMovementDestinationService.StandOn`), and walks it along a route at the
   working-server capture's pace (fifteen tenths of a stage unit per 33 ms beat),
   and the beat writes that pose. A player's position is read back from the
   client's own record (`PlayerPositionService`), which is what a bot walks

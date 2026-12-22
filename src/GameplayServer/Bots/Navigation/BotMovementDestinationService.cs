@@ -6,11 +6,12 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Every point it returns is on ground the bot can reach.</b> A patrol point
-/// is a placement or a floor level of the same connected piece of ground as the
-/// bot's own (<see cref="BotWalkGrid.ComponentOf"/>), so a bot never sets out for
-/// a rooftop only a ladder reaches, and a side-step is a straight walk the grid
-/// links the whole way.
+/// <b>Every point it returns is on ground the bot can reach.</b> A patrol point is a
+/// placement or a floor level a route leads to (<see cref="BotGroundReach.Reaches"/>),
+/// so a bot never sets out for a rooftop only a ladder reaches, and it lies on the
+/// stage's main ground or the bot's own, so a bot drops out of its base and does not
+/// drop into a pit it cannot leave. A side-step is a straight walk the grid links the
+/// whole way.
 /// </para>
 /// <para>
 /// <b>A patrol crosses the map.</b> The working host's bots walk the whole stage
@@ -33,6 +34,9 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
 
     /// <summary>Longest distance to a new patrol point, in stage units.</summary>
     public const float MaximumPatrolLeg = 30000f;
+
+    /// <summary>How far from a spawn the stage's placement for it may be.</summary>
+    private const float SpawnReach = 1000f;
 
     /// <summary>Where a bot in a slot would move to on a map: its mode's placement.</summary>
     /// <param name="map">The round's map, in the replay decoder's numbering.</param>
@@ -81,15 +85,15 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
             return new BotMovementDestination(null, $"The bot stands on no ground stage {data.Stage}'s data knows.");
         }
 
-        var component = grid.ComponentOf(start);
         var placements = data.Spawns.SelectMany(set => set.Placements).ToList();
         for (var attempt = 0; attempt < 48; attempt++)
         {
             var candidate = attempt % 2 == 0 && placements.Count > 0
                 ? BotPathfindingService.NodeAt(grid, Lift(placements[Random.Shared.Next(placements.Count)]), radius: 2)
                 : Random.Shared.Next(grid.NodeCount);
-            if (candidate < 0 || grid.ComponentOf(candidate) != component
-                || (grid.Flags[candidate] & BotWalkGrid.EdgeFlag) != 0)
+            if (candidate < 0
+                || (grid.Flags[candidate] & (BotWalkGrid.EdgeFlag | BotWalkGrid.PlacedFlag)) != 0
+                || !CanPatrol(grid.Ground, start, candidate))
             {
                 continue;
             }
@@ -105,6 +109,43 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
         }
 
         return new BotMovementDestination(null, $"No patrol point of stage {data.Stage} lies on the bot's ground.");
+    }
+
+    /// <summary>
+    /// The point on the floor under a spawn, at body height, or the point itself when the
+    /// map has no data.
+    /// </summary>
+    /// <remarks>
+    /// A spawn's record states no height, only the lift over a floor at zero, and eleven
+    /// stages have none there: Silo Sunset's floor is at -6 000. The stage's own placement
+    /// at the spawn states the floor.
+    /// </remarks>
+    /// <param name="map">The round's map.</param>
+    /// <param name="spawn">The spawn, at the height its record gives.</param>
+    /// <returns>The point a body stands on there.</returns>
+    public BotPosition StandOn(int map, BotPosition spawn)
+    {
+        ArgumentNullException.ThrowIfNull(spawn);
+
+        if (!catalog.TryRead(map, out var data, out _))
+        {
+            return spawn;
+        }
+
+        var placement = data.Spawns.SelectMany(set => set.Placements).MinBy(point => Distance(point, spawn));
+        var near = placement is not null && Distance(placement, spawn) <= SpawnReach ? Lift(placement) with
+        {
+            X = spawn.X,
+            Z = spawn.Z,
+        } : spawn;
+        var node = BotPathfindingService.NodeAt(data.Walk, near);
+        if (node < 0)
+        {
+            return near;
+        }
+
+        var floor = Lift(data.Walk.PositionOf(node));
+        return data.Walk.ColumnAt(spawn.X, spawn.Z) == data.Walk.ColumnOf(node) ? near with { Y = floor.Y } : floor;
     }
 
     /// <summary>
@@ -139,7 +180,7 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
             var reach = 500f + (Random.Shared.NextSingle() * 700f);
             var x = from.X + (-deltaZ / length * reach * side);
             var z = from.Z + (deltaX / length * reach * side);
-            var arrival = BotPathfindingService.WalkStraight(grid, start, x, z);
+            var arrival = BotRouteUtils.WalkStraight(grid, start, x, z, out _);
             if (arrival < 0)
             {
                 continue;
@@ -180,6 +221,11 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
             && BotPathfindingService.FloorAt(data.Walk, x, z, bodyHeight - BotPathfindingService.BodyAboveFloor) is { } floor
             ? floor + BotPathfindingService.BodyAboveFloor
             : null;
+
+    /// <summary>Whether a bot may set out from one level for another on its patrol.</summary>
+    private static bool CanPatrol(BotGroundReach ground, int from, int to) =>
+        ground.PieceOf(to) == ground.PieceOf(from)
+        || (ground.PieceOf(to) == ground.MainPiece && ground.Reaches(from, to));
 
     /// <summary>A floor point lifted to body height.</summary>
     private static BotPosition Lift(BotPosition floor) => floor with { Y = floor.Y + BotPathfindingService.BodyAboveFloor };

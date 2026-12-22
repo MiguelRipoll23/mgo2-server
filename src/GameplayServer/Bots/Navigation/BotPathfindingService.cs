@@ -11,9 +11,9 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <b>A route is an A* search over the floor levels, then pulled straight.</b>
 /// A step costs its length and half its rise, and a step onto a level beside a
 /// wall or a drop costs more, so a route keeps to the middle of a corridor
-/// without refusing a narrow door. The chain of levels is then reduced to the
-/// corners a body actually has to turn at: a waypoint is dropped while the
-/// straight line from the last one kept stays on linked ground.
+/// without refusing a narrow door; a ledge is climbed, vaulted or dropped off
+/// over the grid's hops. The chain of levels is then reduced to the corners a
+/// body actually has to turn at (<see cref="BotRouteUtils"/>).
 /// </para>
 /// <para>
 /// <b>Heights are a body's, not a floor's.</b> A client writes its own standing
@@ -41,11 +41,14 @@ public sealed class BotPathfindingService
     /// <summary>Levels a single search may expand before it gives up.</summary>
     private const int MaximumExpansions = 200_000;
 
-    /// <summary>Cost factor of a step onto a level beside a wall or a drop.</summary>
-    private const float EdgePenalty = 1.8f;
+    /// <summary>
+    /// How much more the distance left counts than the way made. A route is at most this
+    /// much dearer than the best one, and is found over far fewer levels.
+    /// </summary>
+    private const float Greed = 1.15f;
 
-    /// <summary>Longest straight run kept between two waypoints, in stage units.</summary>
-    private const float MaximumLeg = 8000f;
+    /// <summary>What a level walked to carries in place of a hop's index.</summary>
+    private const int NoHop = -1;
 
     private readonly ConditionalWeakTable<BotWalkGrid, SearchScratch> scratches = new();
 
@@ -120,60 +123,13 @@ public sealed class BotPathfindingService
         return node >= 0 && MathF.Abs(grid.Heights[node] - nearFloor) <= 900f ? grid.Heights[node] : null;
     }
 
-    /// <summary>
-    /// Whether a body can walk the straight line from a level to a point, staying
-    /// on linked ground the whole way.
-    /// </summary>
-    /// <param name="grid">The walk grid.</param>
-    /// <param name="from">The level it starts on.</param>
-    /// <param name="toX">Stage <c>x</c> it walks to.</param>
-    /// <param name="toZ">Stage <c>z</c> it walks to.</param>
-    /// <returns>The level it arrives on, or -1 when the line leaves the ground.</returns>
-    public static int WalkStraight(BotWalkGrid grid, int from, float toX, float toZ)
-    {
-        var start = grid.PositionOf(from);
-        var deltaX = toX - start.X;
-        var deltaZ = toZ - start.Z;
-        var length = MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ));
-        var samples = (int)MathF.Ceiling(length / (grid.CellSize * 0.4f));
-        var node = from;
-        var column = grid.ColumnOf(from);
-        for (var sample = 1; sample <= samples; sample++)
-        {
-            var t = sample / (float)samples;
-            var next = grid.ColumnAt(start.X + (deltaX * t), start.Z + (deltaZ * t));
-            if (next < 0)
-            {
-                return -1;
-            }
-
-            if (next == column)
-            {
-                continue;
-            }
-
-            var stepX = (next % grid.Width) - (column % grid.Width);
-            var stepZ = (next / grid.Width) - (column / grid.Width);
-            var direction = Array.IndexOf(BotWalkGrid.Directions, (stepX, stepZ));
-            node = direction < 0 ? -1 : grid.Neighbour(node, column, direction);
-            if (node < 0)
-            {
-                return -1;
-            }
-
-            column = next;
-        }
-
-        return node;
-    }
-
     /// <summary>Finds a route between two body positions.</summary>
     /// <param name="grid">The walk grid.</param>
     /// <param name="from">Where the body is.</param>
     /// <param name="to">Where it wants to be.</param>
     /// <param name="reason">Why there is no route, when this returns <c>null</c>.</param>
     /// <returns>The waypoints to walk through at body height, destination last.</returns>
-    public IReadOnlyList<BotPosition>? FindPath(BotWalkGrid grid, BotPosition from, BotPosition to, out string reason)
+    public IReadOnlyList<BotWaypoint>? FindPath(BotWalkGrid grid, BotPosition from, BotPosition to, out string reason)
     {
         ArgumentNullException.ThrowIfNull(grid);
 
@@ -187,7 +143,7 @@ public sealed class BotPathfindingService
             return null;
         }
 
-        if (grid.ComponentOf(start) != grid.ComponentOf(goal))
+        if (!grid.Ground.Reaches(start, goal))
         {
             reason = "The destination is on ground no walk from the body's ground reaches.";
             return null;
@@ -201,17 +157,17 @@ public sealed class BotPathfindingService
         }
 
         reason = string.Empty;
-        return Smooth(grid, chain, to);
+        return BotRouteUtils.Smooth(grid, chain, to);
     }
 
-    /// <summary>A* over the levels; the chain of nodes from start to goal.</summary>
-    private List<int>? Search(BotWalkGrid grid, int start, int goal)
+    /// <summary>A* over the levels and hops; the steps from start to goal.</summary>
+    private List<BotRouteStep>? Search(BotWalkGrid grid, int start, int goal)
     {
         var scratch = scratches.GetValue(grid, created => new SearchScratch(created.NodeCount));
         var generation = scratch.Begin();
         var goalPosition = grid.PositionOf(goal);
         var open = new PriorityQueue<int, float>();
-        scratch.Visit(start, generation, 0f, -1);
+        scratch.Visit(start, generation, 0f, -1, NoHop);
         open.Enqueue(start, Heuristic(grid, start, goalPosition));
         var expansions = 0;
 
@@ -219,14 +175,7 @@ public sealed class BotPathfindingService
         {
             if (node == goal)
             {
-                var chain = new List<int>();
-                for (var at = goal; at >= 0; at = scratch.Parent[at])
-                {
-                    chain.Add(at);
-                }
-
-                chain.Reverse();
-                return chain;
+                return Steps(grid, scratch, goal);
             }
 
             if (scratch.Closed[node] == generation)
@@ -244,73 +193,57 @@ public sealed class BotPathfindingService
             for (var direction = 0; direction < BotWalkGrid.Directions.Length; direction++)
             {
                 var neighbour = grid.Neighbour(node, column, direction);
-                if (neighbour < 0 || scratch.Closed[neighbour] == generation)
+                if (neighbour >= 0)
                 {
-                    continue;
+                    var distance = grid.CellSize * ((direction & 1) == 0 ? 1f : 1.41421356f);
+                    var rise = grid.Heights[neighbour] - grid.Heights[node];
+                    Offer(neighbour, node, BotRouteUtils.StepCost(grid, neighbour, distance, rise), NoHop);
                 }
+            }
 
-                var step = grid.CellSize * ((direction & 1) == 0 ? 1f : 1.41421356f);
-                step += MathF.Abs(grid.Heights[neighbour] - grid.Heights[node]) * 0.5f;
-                if ((grid.Flags[neighbour] & BotWalkGrid.EdgeFlag) != 0)
-                {
-                    step *= EdgePenalty;
-                }
-
-                var cost = scratch.Cost[node] + step;
-                if (scratch.Stamp[neighbour] == generation && cost >= scratch.Cost[neighbour])
-                {
-                    continue;
-                }
-
-                scratch.Visit(neighbour, generation, cost, node);
-                open.Enqueue(neighbour, cost + Heuristic(grid, neighbour, goalPosition));
+            for (var hop = grid.FirstHop(node); hop < grid.Hops.Count && grid.Hops[hop].From == node; hop++)
+            {
+                Offer(grid.Hops[hop].To, node, BotRouteUtils.HopCost(grid, grid.Hops[hop]), hop);
             }
         }
 
         return null;
-    }
 
-    /// <summary>Reduces a chain of levels to the corners a body turns at.</summary>
-    private static List<BotPosition> Smooth(BotWalkGrid grid, List<int> chain, BotPosition destination)
-    {
-        var waypoints = new List<BotPosition>();
-        var anchor = chain[0];
-        for (var index = 1; index < chain.Count; index++)
+        void Offer(int to, int from, float step, int hop)
         {
-            var candidate = grid.PositionOf(chain[index]);
-            var anchorPosition = grid.PositionOf(anchor);
-            var leg = MathF.Sqrt(
-                ((candidate.X - anchorPosition.X) * (candidate.X - anchorPosition.X))
-                + ((candidate.Z - anchorPosition.Z) * (candidate.Z - anchorPosition.Z)));
-            if (leg <= MaximumLeg && WalkStraight(grid, anchor, candidate.X, candidate.Z) >= 0)
+            var cost = scratch.Cost[from] + step;
+            if (scratch.Closed[to] == generation
+                || (scratch.Stamp[to] == generation && cost >= scratch.Cost[to]))
             {
-                continue;
+                return;
             }
 
-            anchor = chain[index - 1];
-            waypoints.Add(Body(grid.PositionOf(anchor)));
+            scratch.Visit(to, generation, cost, from, hop);
+            open.Enqueue(to, cost + Heuristic(grid, to, goalPosition));
         }
-
-        // The last point is the destination itself when it stands on the goal's
-        // column, so a body walks to the spot and not the column's centre.
-        var goal = chain[^1];
-        var last = grid.ColumnAt(destination.X, destination.Z) == grid.ColumnOf(goal)
-            ? new BotPosition(destination.X, grid.Heights[goal] + BodyAboveFloor, destination.Z)
-            : Body(grid.PositionOf(goal));
-        waypoints.Add(last);
-        return waypoints;
     }
 
-    /// <summary>A floor point lifted to body height.</summary>
-    private static BotPosition Body(BotPosition floor) => floor with { Y = floor.Y + BodyAboveFloor };
+    /// <summary>Follows a finished search back from its goal.</summary>
+    private static List<BotRouteStep> Steps(BotWalkGrid grid, SearchScratch scratch, int goal)
+    {
+        var steps = new List<BotRouteStep>();
+        for (var at = goal; at >= 0; at = scratch.Parent[at])
+        {
+            var hop = scratch.Hop[at];
+            steps.Add(new BotRouteStep(at, scratch.Cost[at], hop == NoHop ? null : grid.Hops[hop]));
+        }
 
-    /// <summary>The octile distance between a level and the goal, a lower bound of any route.</summary>
+        steps.Reverse();
+        return steps;
+    }
+
+    /// <summary>The octile distance between a level and the goal, weighted by <see cref="Greed"/>.</summary>
     private static float Heuristic(BotWalkGrid grid, int node, BotPosition goal)
     {
         var position = grid.PositionOf(node);
         var deltaX = MathF.Abs(position.X - goal.X);
         var deltaZ = MathF.Abs(position.Z - goal.Z);
-        return MathF.Max(deltaX, deltaZ) + (0.41421356f * MathF.Min(deltaX, deltaZ));
+        return Greed * (MathF.Max(deltaX, deltaZ) + (0.41421356f * MathF.Min(deltaX, deltaZ)));
     }
 
     /// <summary>One grid's search buffers, stamped per search so they are never cleared.</summary>
@@ -321,6 +254,8 @@ public sealed class BotPathfindingService
         public float[] Cost { get; } = new float[nodes];
 
         public int[] Parent { get; } = new int[nodes];
+
+        public int[] Hop { get; } = new int[nodes];
 
         public int[] Stamp { get; } = new int[nodes];
 
@@ -338,11 +273,12 @@ public sealed class BotPathfindingService
             return generation;
         }
 
-        public void Visit(int node, int stamp, float cost, int parent)
+        public void Visit(int node, int stamp, float cost, int parent, int hop)
         {
             Stamp[node] = stamp;
             Cost[node] = cost;
             Parent[node] = parent;
+            Hop[node] = hop;
         }
     }
 }

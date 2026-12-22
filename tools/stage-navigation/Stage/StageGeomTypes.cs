@@ -161,9 +161,14 @@ public readonly record struct StageVector(float X, float Y, float Z)
 /// <param name="C">Third corner.</param>
 /// <param name="Attribute">The primitive's collision attribute.</param>
 /// <param name="PolygonAttribute">The polygon's own attribute half-word.</param>
+/// <param name="IsPlaced">
+/// Whether it belongs to an object placed on the stage, such as a door or a crate, rather
+/// than to the stage itself.
+/// </param>
 public readonly record struct StageTriangle(
     StageVector A,
     StageVector B,
     StageVector C,
     ulong Attribute,
-    ushort PolygonAttribute);
+    ushort PolygonAttribute,
+    bool IsPlaced = false);

@@ -59,9 +59,7 @@ public sealed partial class BotSimulationService
         var tactics = body.Tactics;
         if (botsPaused || tactics.Crouched)
         {
-            body.Route = [];
-            body.RouteIndex = 0;
-            body.RouteKey = string.Empty;
+            body.ClearRoute();
             body.NextRouteMilliseconds = 0;
             body.Moving = false;
             body.LastAdvanceMilliseconds = now;

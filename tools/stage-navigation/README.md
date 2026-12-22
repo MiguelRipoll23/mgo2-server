@@ -25,7 +25,10 @@ little-endian arrays) holding:
 * **a walk grid** of 250-unit columns: the floor levels a standing body fits on,
   cut from the triangles flagged as colliding with bodies (`0x10`), with a link per
   direction to the level of each neighbouring column a body can step to, and only
-  the ground a placement stands on kept;
+  the ground a placement stands on kept. Levels inside a placed object (a door, a
+  crate) are kept and flagged;
+* **its hops**: the ledges, low walls and drops between levels no step joins
+  (`StageHopBuilderUtils`), each one way;
 * **a sight grid** of 200-unit columns: the vertical spans the triangles that stop
   bullets (`0x40`, less `0x8000` pass-through) fill in each column.
 

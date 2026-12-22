@@ -316,6 +316,9 @@ public static class CqcGrabUtils
         body.X = (grab.X * 10f) + (MathF.Sin(angle) * distance);
         body.Z = (grab.Z * 10f) + (MathF.Cos(angle) * distance);
         body.Yaw = (ushort)(turnedAbout ? grab.Heading ^ 0x8000 : grab.Heading);
+
+        // The route it was on started somewhere else.
+        body.ClearRoute();
     }
 
     /// <summary>
