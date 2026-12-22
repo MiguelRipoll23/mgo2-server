@@ -73,6 +73,12 @@ public sealed partial class GameplayServerService
         // record of the frame that no later stage can alter.
         TrafficLogger.LogUdpTraffic(logger, LogPrefix, remoteAddress, "IN", work);
 
+        // A spectator's datagram never reaches the players' pipeline.
+        if (TryHandleSpectator(work, remoteAddress))
+        {
+            return;
+        }
+
         // The digest key classifies the frame before the chain is removed:
         // pre-keyed frames verify with the bare constant, keyed frames with the
         // session key combined with it.

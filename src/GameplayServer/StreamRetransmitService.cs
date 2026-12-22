@@ -297,6 +297,29 @@ public sealed partial class StreamRetransmitService(
         return due;
     }
 
+    /// <summary>Takes every record a peer has left unanswered for too long, on any stream.</summary>
+    /// <param name="session">Peer the records were written to.</param>
+    /// <returns>The records to write again, oldest stream first.</returns>
+    public IReadOnlyList<UdpMessage> TakeUnanswered(PeerSession session)
+    {
+        var due = new List<UdpMessage>();
+        if (!windows.TryGetValue(session, out var byStream))
+        {
+            return due;
+        }
+
+        var now = GameClockUtils.NowMilliseconds;
+        foreach (var (stream, window) in byStream)
+        {
+            if (window.Pending.Count > 0 && now - window.Pending[0].WrittenAt >= pacing.IntervalFor(session))
+            {
+                AddRetries(stream, window.Pending, due, now);
+            }
+        }
+
+        return due;
+    }
+
     /// <summary>
     /// Adds a stream's held records to a write, in order, and counts the attempt.
     /// </summary>

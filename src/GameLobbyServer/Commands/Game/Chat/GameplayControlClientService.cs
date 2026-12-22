@@ -55,6 +55,37 @@ public sealed class GameplayControlClientService(
             return new BotPauseResult(false, "The gameplay server did not answer.");
         }
     }
+
+    /// <summary>
+    /// Reports a chat line to the gameplay server that hosts the room, which shows it to the
+    /// people watching the room from the web. The players have it already, so a line that does
+    /// not arrive is not retried.
+    /// </summary>
+    /// <param name="gameIdentifier">Room the line was written in.</param>
+    /// <param name="characterIdentifier">Character that wrote it.</param>
+    /// <param name="line">Line as it was sent.</param>
+    /// <returns>A task that completes once the line is handed over, and never fails.</returns>
+    public async Task RelayChatLineAsync(int gameIdentifier, int characterIdentifier, ChatRequest line)
+    {
+        try
+        {
+            using var channel = GrpcChannel.ForAddress(options.Value.ServerUrl);
+            var client = new GameplayCoordination.GameplayCoordinationClient(channel);
+            await client.RelayChatLineAsync(
+                new RelayChatLineRequest
+                {
+                    GameIdentifier = gameIdentifier,
+                    CharacterIdentifier = characterIdentifier,
+                    ChannelDigit = (uint)line.ChannelDigit,
+                    Text = line.Text,
+                },
+                deadline: DateTime.UtcNow.Add(Deadline));
+        }
+        catch (Exception exception) when (exception is RpcException or UriFormatException or InvalidOperationException)
+        {
+            logger.LogDebug(exception, "Room {GameIdentifier}: a chat line was not shown to its spectators", gameIdentifier);
+        }
+    }
 }
 
 /// <summary>Outcome of one bot pause request to a gameplay room.</summary>

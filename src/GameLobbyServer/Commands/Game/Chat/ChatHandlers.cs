@@ -45,6 +45,7 @@ public sealed class SetTeamHandler(
 /// <param name="gameService">Service the room's teams are read from.</param>
 /// <param name="publicIpChatCommand">Service the public-address command is answered by.</param>
 /// <param name="botPauseChatCommand">Service the room's bot commands are answered by.</param>
+/// <param name="gameplayControl">Service the room's gameplay server is told of each line by.</param>
 /// <param name="chatCommandHelp">Service the lobby's command list is answered by.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 public sealed class SendChatHandler(
@@ -52,6 +53,7 @@ public sealed class SendChatHandler(
     GameService gameService,
     PublicIpChatCommandService publicIpChatCommand,
     BotPauseChatCommandService botPauseChatCommand,
+    GameplayControlClientService gameplayControl,
     ChatCommandHelpService chatCommandHelp,
     SessionHelper sessionHelper) : ICommandHandler
 {
@@ -131,5 +133,8 @@ public sealed class SendChatHandler(
                 await sessionHelper.SendPacketAsync(target, CommandConstants.SendChatResult, payload, cancellationToken);
             }
         }
+
+        // Not awaited: the players have the line, and theirs must not wait for the web's.
+        _ = gameplayControl.RelayChatLineAsync(gameIdentifier, characterIdentifier, request);
     }
 }
