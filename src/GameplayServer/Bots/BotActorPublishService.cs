@@ -81,7 +81,7 @@ public sealed partial class BotActorPublishService(
             "UDP {LocalPort}: writing the room's bot actors to {RemoteAddress} while its rounds play",
             context.LocalPort,
             context.Remote);
-        seats.Note(context.Session);
+        seats.NoteIfUntracked(context.Session);
         _ = RunAsync(context);
     }
 

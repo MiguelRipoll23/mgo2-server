@@ -83,12 +83,12 @@ public static class StageEndTransferBodiesUtils
     public static IReadOnlyList<byte[]> Build(byte roundsPlayed) =>
     [
         RoundStateBodiesUtils.TransferBody(
-            (RoundStateBodiesUtils.RoundStateField.RoomState, RoundStateBodiesUtils.PlacementHoldValue),
-            (RoundStateBodiesUtils.RoundStateField.RoundsPlayedCompanion, 0),
-            (RoundStateBodiesUtils.RoundStateField.FollowsAnotherRound, 0),
-            (RoundStateBodiesUtils.RoundStateField.FirstTeamRoundsWon, 0),
-            (RoundStateBodiesUtils.RoundStateField.SecondTeamRoundsWon, 0),
-            (RoundStateBodiesUtils.RoundStateField.RoundsPlayed, roundsPlayed)),
+            (RoundStateField.RoomState, RoundStateBodiesUtils.PlacementHoldValue),
+            (RoundStateField.RoundsPlayedCompanion, 0),
+            (RoundStateField.FollowsAnotherRound, 0),
+            (RoundStateField.FirstTeamRoundsWon, 0),
+            (RoundStateField.SecondTeamRoundsWon, 0),
+            (RoundStateField.RoundsPlayed, roundsPlayed)),
         RoundStateBodiesUtils.RoomStateBody(RoomState.NotReady),
     ];
 }

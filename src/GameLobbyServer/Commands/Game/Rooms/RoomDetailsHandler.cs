@@ -38,15 +38,6 @@ public sealed class GetGameDetailsHandler(
     /// <summary>Number of rotation entries.</summary>
     private const int RotationRounds = 16;
 
-    /// <summary>Always-set bit of the first common byte.</summary>
-    private const int CommonAlwaysBit = 0b100;
-
-    /// <summary>Auto-assign bit of the second common byte.</summary>
-    private const int CommonAutoAssignBit = 0b10;
-
-    /// <summary>Voice-chat bit of the second common byte.</summary>
-    private const int CommonVoiceChatBit = 0b1000000;
-
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
     {
@@ -141,7 +132,7 @@ public sealed class GetGameDetailsHandler(
         writer.WriteUInt32((uint)GameDetailsSettingsUtils.BriefingMinutes(hostSettings));
         writer.WritePadding(22);
         writer.WriteUInt8(game.Stance);
-        writer.WriteUInt8(0);
+        writer.WriteUInt8((byte)(hostSettings?.LevelLimitTolerance ?? 0));
         writer.WriteUInt32((uint)GameDetailsSettingsUtils.LevelLimitBase(hostSettings));
 
         // 0x10c is the per-rule block, and a round's own length is read out of it.
@@ -150,20 +141,21 @@ public sealed class GetGameDetailsHandler(
             writer.WriteUInt32((uint)timer);
         }
 
-        writer.WriteUInt8(0);
-        writer.WriteUInt8(0);
+        // 0x150 on: the rest of the settings block, in the host row's own values, so the
+        // details state the switches the room is played with.
+        writer.WriteUInt8((byte)(hostSettings?.UniqueRed ?? 0));
+        writer.WriteUInt8((byte)(hostSettings?.UniqueBlue ?? 0));
         writer.WritePadding(7);
-        writer.WriteUInt8(CommonAlwaysBit);
-        writer.WriteUInt8(CommonAutoAssignBit | CommonVoiceChatBit);
+        writer.WriteUInt8(RoomCommonSettingsUtils.CommonA(hostSettings));
+        writer.WriteUInt8(RoomCommonSettingsUtils.CommonB(hostSettings));
         writer.WriteUInt8(0);
-        writer.WriteUInt16(0);
-        writer.WriteUInt16(0);
+        writer.WriteUInt16((ushort)(hostSettings?.IdleKick ?? 0));
+        writer.WriteUInt16((ushort)(hostSettings?.TeamKillKick ?? 0));
         writer.WriteUInt32((uint)game.Ping);
-        writer.WriteUInt8(0);
-        writer.WriteUInt8(0);
-        writer.WritePadding(8);
-        writer.WriteUInt8(0);
-        writer.WriteUInt8(0);
+        writer.WriteUInt8(hostSettings is { CaptureExtraTime: true } ? 1 : 0);
+        writer.WriteUInt8((byte)(hostSettings?.SneakingSnakeKills ?? 0));
+        writer.WritePadding(9);
+        writer.WriteUInt8(RoomCommonSettingsUtils.HostOptions(hostSettings));
         writer.WritePadding(4);
 
         if (writer.Size != FixedSize)

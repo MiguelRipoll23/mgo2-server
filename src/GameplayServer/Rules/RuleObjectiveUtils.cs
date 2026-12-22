@@ -99,14 +99,14 @@ public static class RuleObjectiveUtils
     /// <summary>
     /// The goal a side scores at in Capture. **[V]** over 328 puts on 8 maps: in a
     /// game's first round team 0 scores at goal A and team 1 at goal B, and the two
-    /// swap every round.
+    /// swap every round of a room whose teams switch positions.
     /// </summary>
     /// <param name="points">The stage's placements.</param>
     /// <param name="team">The side.</param>
-    /// <param name="roundInGame">The round's number inside its game, from one.</param>
+    /// <param name="sidesSwapped">Whether the round's sides are swapped.</param>
     /// <returns>The goal.</returns>
-    public static RuleStagePoint CaptureGoalOf(RuleStagePoints points, short team, int roundInGame) =>
-        (team == 0) == SidesInPlace(roundInGame) ? points.CaptureGoalA : points.CaptureGoalB;
+    public static RuleStagePoint CaptureGoalOf(RuleStagePoints points, short team, bool sidesSwapped) =>
+        (team == 0) != sidesSwapped ? points.CaptureGoalA : points.CaptureGoalB;
 
     /// <summary>
     /// The side that attacks in the rules with one: Rescue, Team Sneaking and Bomb.
@@ -117,21 +117,16 @@ public static class RuleObjectiveUtils
     /// <c>0xa4</c>): team 0 attacks unless the round's sides are swapped. The host's
     /// round advance (<c>0x7A8AD0</c>) toggles that byte on every round of a game when
     /// the room's "Teams Switch Positions" switch (<c>0x20000</c>) is set and clears it
-    /// on a new game; this host's rooms always set the switch, and the rule engine
-    /// writes the byte (<see cref="SideSwapOffset"/>), so the swap is the round's
-    /// parity.
+    /// on a new game; this host decides the same
+    /// (<see cref="Match.MatchSettingsService.SidesSwapped"/>) and the rule engine writes
+    /// the byte (<see cref="SideSwapOffset"/>).
     /// </remarks>
-    /// <param name="roundInGame">The round's number inside its game, from one.</param>
+    /// <param name="sidesSwapped">Whether the round's sides are swapped.</param>
     /// <returns>The attacking side.</returns>
-    public static short AttackerOf(int roundInGame) => (short)(SidesInPlace(roundInGame) ? 0 : 1);
+    public static short AttackerOf(bool sidesSwapped) => (short)(sidesSwapped ? 1 : 0);
 
     /// <summary>Write offset of the state block's side-swap byte.</summary>
     public const int SideSwapOffset = 0xa4;
-
-    /// <summary>Whether a round plays with its sides swapped: every even round of a game.</summary>
-    /// <param name="roundInGame">The round's number inside its game, from one.</param>
-    /// <returns><c>true</c> when the sides are swapped.</returns>
-    public static bool SidesSwapped(int roundInGame) => !SidesInPlace(roundInGame);
 
     /// <summary>The other of the two sides.</summary>
     /// <param name="team">A side.</param>
@@ -150,9 +145,4 @@ public static class RuleObjectiveUtils
         return (deltaX * deltaX) + (deltaZ * deltaZ) <= (long)radius * radius
             && Math.Abs(position.Y - point.Y) <= GoalHeight;
     }
-
-    /// <summary>Whether a round plays its game's sides the way the game's first round did.</summary>
-    /// <param name="roundInGame">The round's number inside its game, from one.</param>
-    /// <returns><c>true</c> on odd rounds.</returns>
-    private static bool SidesInPlace(int roundInGame) => Math.Max(roundInGame, 1) % 2 == 1;
 }

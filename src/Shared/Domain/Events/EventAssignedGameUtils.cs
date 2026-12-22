@@ -47,13 +47,77 @@ public static class EventAssignedGameUtils
                 nameof(eventIdentifier));
         }
 
+        // A separate tournament UI state precedes the roster size; zero is the
+        // neutral value for a Survival assignment.
+        WriteDetail(
+            writer,
+            eventIdentifier,
+            eventState: 0,
+            lobbyIdentifier,
+            matchType,
+            activationTimeSeconds,
+            gameName,
+            hostEnvironment);
+    }
+
+    /// <summary>
+    /// Writes the detail of a listed event, the <c>0x4A31</c> reply.
+    /// </summary>
+    /// <remarks>
+    /// The client reads it with the parser of the assigned game's detail
+    /// (<c>Parse_EventDetail</c>, ELF <c>0xF1F6E0</c>): the first word is the result,
+    /// and any other value than zero is shown as the error code of "Unable to acquire
+    /// Tournament information". The event identifier behind it must be the one the
+    /// request named, zero included, or the client drops the reply.
+    /// </remarks>
+    /// <param name="writer">Writer to append to.</param>
+    /// <param name="requestedIdentifier">Event identifier exactly as the request named it.</param>
+    /// <param name="eventState">The state its list row carries.</param>
+    /// <param name="lobbyIdentifier">Lobby the event is played in.</param>
+    /// <param name="matchType">Event mode, the lobby subtype.</param>
+    /// <param name="startTimeSeconds">When the event starts, in epoch seconds.</param>
+    /// <param name="eventName">Name of the event.</param>
+    /// <param name="hostEnvironment">Environment its games run with.</param>
+    public static void WriteEventDetail(
+        PacketWriter writer,
+        int requestedIdentifier,
+        byte eventState,
+        int lobbyIdentifier,
+        int matchType,
+        int startTimeSeconds,
+        string eventName,
+        EventHostEnvironment hostEnvironment)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(hostEnvironment);
+        WriteDetail(
+            writer,
+            requestedIdentifier,
+            eventState,
+            lobbyIdentifier,
+            matchType,
+            startTimeSeconds,
+            eventName,
+            hostEnvironment);
+    }
+
+    private static void WriteDetail(
+        PacketWriter writer,
+        int eventIdentifier,
+        byte eventState,
+        int lobbyIdentifier,
+        int matchType,
+        int activationTimeSeconds,
+        string gameName,
+        EventHostEnvironment hostEnvironment)
+    {
         var start = writer.Size;
         writer.WriteInt32(0);
         writer.WriteInt32(eventIdentifier);
+        writer.WriteUInt8(eventState);
 
-        // A separate tournament UI state precedes the roster size; zero is the
-        // neutral value for a Survival assignment.
-        writer.WriteUInt8(0);
+        // The fourth of the eight fields behind the roster size counts the bracket's
+        // rows, 32 bytes each, which would follow the name: none are written.
         writer.WriteUInt16(EventConstants.SnapshotParticipantCount);
         for (var index = 0; index < EventConstants.SnapshotParticipantCount; index++)
         {

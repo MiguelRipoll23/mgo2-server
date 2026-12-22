@@ -207,6 +207,14 @@ public sealed partial class ServerOptions
     public bool GameplayServerAutoAssignTeams { get; set; } = true;
 
     /// <summary>
+    /// Whether the two sides swap spawn sides, goals and the attacking part on every
+    /// round of a game: the room's <c>Teams Switch Positions</c> switch, bit
+    /// <c>0x20000</c> of the room-settings word. Clear keeps each side where the game's
+    /// first round put it. On by default.
+    /// </summary>
+    public bool GameplayServerTeamsSwitchPositions { get; set; } = true;
+
+    /// <summary>
     /// Whether teammates can hurt one another. Set writes the room's <c>Friendly Fire</c>
     /// switch (<c>friendly-fire-enabled.pcapng</c>: bits <c>0x01</c> and <c>0x10</c> of the
     /// room-settings word); clear leaves it off. On by default.
@@ -223,19 +231,24 @@ public sealed partial class ServerOptions
 
     /// <summary>
     /// Whether the room allows <c>Ghost Pranks</c>, the <c>ghosts</c> column of the room's
-    /// host-settings row (the <c>0x4310</c> common-A bit 4). Off by default.
+    /// host-settings row (the <c>0x4310</c> common-A bit 4), and bit
+    /// <c>0x200</c> of the room-settings word. On by default, as every body this server
+    /// has sent states it.
     /// </summary>
-    public bool GameplayServerGhosts { get; set; }
+    public bool GameplayServerGhosts { get; set; } = true;
 
     /// <summary>
     /// Whether the room shows <c>Enemy Nametag Display</c>, the <c>enemy_nametags</c> column
-    /// of the room's host-settings row (the <c>0x4310</c> common-B bit 3). Off by default.
+    /// of the room's host-settings row (the <c>0x4310</c> common-B bit 3), and
+    /// bit <c>0x4000</c> of the room-settings word. On by default, as every body this
+    /// server has sent states it.
     /// </summary>
-    public bool GameplayServerEnemyNametags { get; set; }
+    public bool GameplayServerEnemyNametags { get; set; } = true;
 
     /// <summary>
     /// Whether the room is in <c>Silent Mode</c>, the <c>silent_mode</c> column of the room's
-    /// host-settings row (the <c>0x4310</c> common-B bit 2). Off by default.
+    /// host-settings row (the <c>0x4310</c> common-B bit 2), and bit
+    /// <c>0x8000</c> of the room-settings word. Off by default.
     /// </summary>
     public bool GameplayServerSilentMode { get; set; }
 

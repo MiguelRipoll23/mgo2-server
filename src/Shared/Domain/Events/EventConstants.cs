@@ -199,6 +199,12 @@ public static class EventConstants
     /// <summary>Official event-not-found refusal(-1106), the same literal as above.</summary>
     public const uint ResultEventNotFound = unchecked((uint)-1106);
 
+    /// <summary>
+    /// The one detail refusal the client words (-1111): "Unable to locate designated
+    /// Tournament" (ELF <c>0x9DC430</c>).
+    /// </summary>
+    public const uint ResultDesignatedEventNotFound = unchecked((uint)-1111);
+
     /// <summary>Size of the terminal event-game report.</summary>
     public const int EventGameResultWireSize = 29;
 
@@ -228,12 +234,6 @@ public static class EventConstants
 
     /// <summary>Size of the active-event start record (<c>0x4A00</c>).</summary>
     public const int ActiveEventStateWireSize = 229;
-
-    /// <summary>
-    /// Size of the event-detail record without its item-state bytes. The count
-    /// occupies the third u16, so the record's length is not a constant.
-    /// </summary>
-    public const int EventDetailBaseWireSize = 96;
 
     /// <summary>
     /// Size of one row of the Tournament/Survival browse list (<c>0x4A42</c>):
@@ -288,15 +288,6 @@ public static class EventConstants
 
     /// <summary>Size of the assigned game detail.</summary>
     public const int AssignedGameDetailWireSize = 401;
-
-    /// <summary>Count of u16 fields an event detail carries.</summary>
-    public const int EventDetailU16Count = 9;
-
-    /// <summary>Count of signed values an event detail carries.</summary>
-    public const int EventDetailValueCount = 11;
-
-    /// <summary>Count of metadata bytes an event detail carries.</summary>
-    public const int EventDetailMetadataCount = 10;
 
     /// <summary>Words in one event-list bitset row.</summary>
     public const int EventRowWordCount = 8;

@@ -73,6 +73,7 @@ public static class GameplayServerSettingsUtils
         Flag("silentMode", options => options.GameplayServerSilentMode, (options, value) => options.GameplayServerSilentMode = value),
         Flag("recordStats", options => options.GameplayServerRecordStats, (options, value) => options.GameplayServerRecordStats = value),
         Flag("autoAssignTeams", options => options.GameplayServerAutoAssignTeams, (options, value) => options.GameplayServerAutoAssignTeams = value),
+        Flag("teamsSwitchPositions", options => options.GameplayServerTeamsSwitchPositions, (options, value) => options.GameplayServerTeamsSwitchPositions = value),
         Flag("levelLimitEnabled", options => options.GameplayServerLevelLimitEnabled, (options, value) => options.GameplayServerLevelLimitEnabled = value),
         Flag("captureExtraTime", options => options.GameplayServerCaptureExtraTime, (options, value) => options.GameplayServerCaptureExtraTime = value),
         Text("weaponRestrictions", options => options.GameplayServerWeaponRestrictions, (options, value) => options.GameplayServerWeaponRestrictions = value, 1024, allowEmpty: true),

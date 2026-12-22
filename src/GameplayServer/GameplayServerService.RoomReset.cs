@@ -61,6 +61,7 @@ public sealed partial class GameplayServerService
         roster.RestartExchange();
         rosterAnswers.Reset();
         teamArrays.Reset();
+        serviceProvider.GetRequiredService<Rules.SneakingRuleService>().Reset();
         serviceProvider.GetRequiredService<Rooms.SyncedTableSnapshotService>().Reset();
 
         // The record streams start over only when no session is left to read them:

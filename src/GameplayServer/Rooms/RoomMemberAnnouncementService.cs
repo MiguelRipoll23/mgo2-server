@@ -204,11 +204,11 @@ public sealed class RoomMemberAnnouncementService(
         RosterMember member,
         CancellationToken cancellationToken = default)
     {
-        short? side = null;
+        LobbyTeamSlot? seat = null;
         try
         {
             var slots = await lobbySlots.ReadAsync(cancellationToken);
-            side = slots.FirstOrDefault(slot => slot.Slot == member.SessionSlot)?.Team;
+            seat = slots.FirstOrDefault(slot => slot.Slot == member.SessionSlot);
         }
         catch (Exception exception)
         {
@@ -220,16 +220,22 @@ public sealed class RoomMemberAnnouncementService(
         }
 
         var map = roundState.RoundSettings?.Map ?? matchSettings.Map;
-        member.SpawnIndex = (byte)roster.JoinerCount;
+        var side = seat?.Team;
+        member.SpawnedAsMarkTwo = Rules.SneakingRuleService.IsMarkTwo(seat);
+        member.SpawnIndex = member.SpawnedAsMarkTwo
+            ? RoomPlayerEntryBodiesUtils.MarkTwoIndex
+            : (byte)roster.JoinerCount;
         return
         [
             new(
                 UdpCommandConstants.RoomRecord,
-                RoomPlayerEntryBodiesUtils.Build(
-                    member.SpawnIndex.Value,
-                    member.SessionSlot,
-                    RoomPlayerEntryBodiesUtils.TeamByteOf(side),
-                    map),
+                member.SpawnedAsMarkTwo
+                    ? RoomPlayerEntryBodiesUtils.BuildMarkTwo(member.SessionSlot, map)
+                    : RoomPlayerEntryBodiesUtils.Build(
+                        member.SpawnIndex.Value,
+                        member.SessionSlot,
+                        RoomPlayerEntryBodiesUtils.TeamByteOf(side),
+                        map),
                 roster.TakeRunOrdinal()),
             new(
                 UdpCommandConstants.RoomRecord,
@@ -237,7 +243,9 @@ public sealed class RoomMemberAnnouncementService(
                 roster.TakeRunOrdinal()),
             new(
                 UdpCommandConstants.RoomRecord,
-                SettingsHeaderBodiesUtils.Build((byte)(member.SessionSlot + 1)),
+                SettingsHeaderBodiesUtils.BuildTeam(
+                    (byte)(member.SessionSlot + 1),
+                    RoomPlayerEntryBodiesUtils.TeamByteOf(side)),
                 roster.TakeRunOrdinal()),
         ];
     }

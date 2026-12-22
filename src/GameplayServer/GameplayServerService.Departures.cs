@@ -56,6 +56,7 @@ public sealed partial class GameplayServerService
     private void RemoveFromRoster(PeerSession session, bool clientJoinsAgain)
     {
         var member = DepartingMemberOf(session);
+        serviceProvider.GetRequiredService<BotSeatAnnouncementService>().Forget(session);
         var removedObservedEndpoint = roster.Remove(session.RemoteAddress);
         var removedDialBackEndpoint = roster.Remove(session.DialBackAddress);
         if (!(removedObservedEndpoint | removedDialBackEndpoint))
@@ -114,7 +115,7 @@ public sealed partial class GameplayServerService
             return;
         }
 
-        var seat = new VacatedSeat(member.SessionSlot, member.SpawnIndex ?? 0);
+        var seat = new VacatedSeat(member.SessionSlot, member.SpawnIndex ?? 0, member.SpawnedAsMarkTwo);
         var bodies = new List<byte[]>(3);
         if (member.SpawnIndex is not null && roundStates.IsOpen)
         {

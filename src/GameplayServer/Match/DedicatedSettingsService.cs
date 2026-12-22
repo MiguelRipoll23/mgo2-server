@@ -63,6 +63,7 @@ public sealed class DedicatedSettingsService(
 
     private string characterName = string.Empty;
     private int startRevision;
+    private bool startRevisionRead;
     private Action? stop;
     private bool restartScheduled;
 
@@ -104,6 +105,7 @@ public sealed class DedicatedSettingsService(
         }
 
         startRevision = start.Revision;
+        startRevisionRead = true;
         var applied = GameplayServerSettingsUtils.Apply(target, start.Overrides);
         if (applied.Count == 0)
         {
@@ -195,6 +197,35 @@ public sealed class DedicatedSettingsService(
                 true,
                 $"The settings are applied once the {players.Count} player(s) in the room leave.",
                 players);
+    }
+
+    /// <summary>
+    /// Takes a change saved while the HTTP API could not reach this server. Called each
+    /// time the stream to it opens; does nothing when no newer settings are stored.
+    /// </summary>
+    /// <param name="cancellationToken">Token that cancels the revision read.</param>
+    /// <returns>A task that completes once the revision was compared.</returns>
+    public async Task RestartIfChangedAsync(CancellationToken cancellationToken)
+    {
+        // A server that could not read its settings at start knows no revision to
+        // compare with, and would restart over and over.
+        if (!startRevisionRead)
+        {
+            return;
+        }
+
+        try
+        {
+            var stored = await settings.FindRevisionAsync(characterName, cancellationToken);
+            if (stored is { } current && current > startRevision)
+            {
+                await RequestRestartAsync(characterName, current, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "The stored settings revision could not be read");
+        }
     }
 
     /// <summary>Characters of the players in the room now, bots left out.</summary>

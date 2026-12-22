@@ -5,6 +5,7 @@ using Mgo2Server.Shared.Domain.Lobbies;
 using Mgo2Server.Shared.Domain.News;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
 using Mgo2Server.Shared.Options;
+using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -18,7 +19,7 @@ namespace Mgo2Server.GameLobbyServer.Coordination;
 /// <remarks>
 /// The HTTP API is not a dependency of a gameplay lobby. A lobby whose
 /// coordination endpoint cannot be reached keeps serving its players and tries
-/// again on an interval; only the reporting and the reception of flash news are
+/// again with a growing wait; only the reporting and the reception of flash news are
 /// missing until the connection is back.
 /// </remarks>
 /// <param name="options">Options that hold the endpoint of the coordinator.</param>
@@ -148,48 +149,25 @@ public sealed class LobbyCoordinationClientService(
     }
 
     /// <summary>
-    /// Keeps a stream open, and reopens one every interval for as long as the
+    /// Keeps a stream open, and reopens one after a growing wait for as long as the
     /// process runs. A coordinator that is down, unreachable or restarted is
     /// therefore a state this lobby passes through rather than a failure of it.
     /// </summary>
     /// <param name="cancellationToken">Token that stops the loop.</param>
-    private async Task RunAsync(CancellationToken cancellationToken)
-    {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            try
-            {
-                await RunConnectionAsync(cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception exception)
-            {
-                logger.LogWarning(
-                    exception,
-                    "The coordination endpoint at {Url} is unavailable; retrying in {Interval}",
-                    options.ServerUrl,
-                    options.ReconnectInterval);
-            }
-
-            try
-            {
-                await Task.Delay(options.ReconnectInterval, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
-    }
+    private Task RunAsync(CancellationToken cancellationToken) =>
+        CoordinationReconnectUtils.RunAsync(options, logger, RunConnectionAsync, cancellationToken);
 
     /// <summary>Keeps one stream open until it ends or one of its directions fails.</summary>
     /// <param name="cancellationToken">Token that stops the connection.</param>
     private async Task RunConnectionAsync(CancellationToken cancellationToken)
     {
-        using var channel = GrpcChannel.ForAddress(options.ServerUrl);
+        using var channel = GrpcChannel.ForAddress(
+            options.ServerUrl,
+            new GrpcChannelOptions
+            {
+                HttpHandler = CoordinationReconnectUtils.CreateHandler(),
+                DisposeHttpClient = true,
+            });
         var client = new LobbyCoordination.LobbyCoordinationClient(channel);
         using var call = client.Coordinate(cancellationToken: cancellationToken);
 

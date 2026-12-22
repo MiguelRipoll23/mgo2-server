@@ -177,7 +177,11 @@ public sealed class MatchSettingsService(
         options.GameplayServerRecordStats,
         options.GameplayServerAutoAim,
         Mgo2Server.Shared.Domain.GameplayServers.WeaponRestrictionUtils.FieldOf(
-            options.GameplayServerWeaponRestrictions));
+            options.GameplayServerWeaponRestrictions),
+        options.GameplayServerTeamsSwitchPositions,
+        options.GameplayServerGhosts,
+        options.GameplayServerEnemyNametags,
+        options.GameplayServerSilentMode);
 
     /// <summary>
     /// The room's current SNE dog-tag count, body <c>0x8e</c>: the number Snake must
@@ -305,12 +309,15 @@ public sealed class MatchSettingsService(
         MatchRoundPlanUtils.RoundsIntoStage(rotations.Plan, rotations.PlanRoundOf(roundNumber));
 
     /// <summary>
-    /// Whether a round plays its game's sides swapped: every even round of a game, the
-    /// parity the rule engine writes into the state block (<c>Rules.RuleObjectiveUtils</c>).
+    /// Whether a round plays its game's sides swapped: every even round of a game, in a
+    /// room whose teams switch positions
+    /// (<see cref="ServerOptions.GameplayServerTeamsSwitchPositions"/>). The rule engine
+    /// writes it into the state block.
     /// </summary>
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
-    /// <returns><c>true</c> on a game's even rounds.</returns>
-    public bool SidesSwapped(int roundNumber) => RoundsInGame(roundNumber) % 2 == 0;
+    /// <returns><c>true</c> when the round's sides are swapped.</returns>
+    public bool SidesSwapped(int roundNumber) =>
+        options.GameplayServerTeamsSwitchPositions && RoundsInGame(roundNumber) % 2 == 0;
 
     /// <summary>
     /// Rounds of its stage still to play after a round, zero for the stage's last.

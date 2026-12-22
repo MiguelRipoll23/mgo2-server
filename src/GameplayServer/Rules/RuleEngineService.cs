@@ -59,7 +59,7 @@ public sealed partial class RuleEngineService(
     private readonly int[] captureClocks = new int[2];
     private int round;
     private int rule = -1;
-    private int roundInGame = 1;
+    private bool sidesSwapped;
     private RuleStagePoints? points;
     private long openedAt;
     private long nextSecondAt;
@@ -256,7 +256,7 @@ public sealed partial class RuleEngineService(
         foreach (var target in targets.Snapshot().Where(target => target.Carrier is not null))
         {
             var carrier = players.FirstOrDefault(player => player.Slot == target.Carrier);
-            var goal = carrier?.Team is { } team ? RuleObjectiveUtils.CaptureGoalOf(stage, team, roundInGame) : (RuleStagePoint?)null;
+            var goal = carrier?.Team is { } team ? RuleObjectiveUtils.CaptureGoalOf(stage, team, sidesSwapped) : (RuleStagePoint?)null;
             var distance = carrier?.Position is { } at && goal is { } own
                 ? Math.Sqrt(Math.Pow(at.X - own.X, 2) + Math.Pow(at.Z - own.Z, 2))
                 : double.NaN;
@@ -287,10 +287,10 @@ public sealed partial class RuleEngineService(
             return [];
         }
 
-        var attacker = RuleObjectiveUtils.AttackerOf(roundInGame);
+        var attacker = RuleObjectiveUtils.AttackerOf(sidesSwapped);
         return rule switch
         {
-            MatchRuleUtils.Capture or MatchRuleUtils.Interval => [RuleObjectiveUtils.CaptureGoalOf(stage, team, roundInGame)],
+            MatchRuleUtils.Capture or MatchRuleUtils.Interval => [RuleObjectiveUtils.CaptureGoalOf(stage, team, sidesSwapped)],
             MatchRuleUtils.Rescue when team == attacker => [stage.RescueGoal],
             MatchRuleUtils.TeamSneaking when team == attacker => [stage.TeamSneakingGoal],
             MatchRuleUtils.Bomb when team == attacker => stage.BombAreas,

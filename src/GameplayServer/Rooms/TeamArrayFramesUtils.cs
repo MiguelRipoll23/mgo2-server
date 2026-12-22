@@ -199,7 +199,8 @@ public static class TeamArrayFramesUtils
                 continue;
             }
 
-            body[index] = slot.Team is 0 or 1 or 2 ? (byte)slot.Team.Value : TeamArrayNoTeam;
+            body[index] = slot.IsSpectator ? LobbySlotService.SpectatorTeam
+                : slot.Team is 0 or 1 or 2 ? (byte)slot.Team.Value : TeamArrayNoTeam;
         }
 
         return body;

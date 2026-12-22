@@ -40,7 +40,7 @@ public sealed class UniqueCharacterHolderService
 
     private readonly Lock gate = new();
     private readonly byte[] holders = [Nobody, Nobody];
-    private (int RotationIndex, byte Generation)? chosenFor;
+    private byte? chosenFor;
 
     /// <summary>
     /// Gives each team's holder the team's unique character as its role, choosing the
@@ -49,7 +49,6 @@ public sealed class UniqueCharacterHolderService
     /// <param name="slots">The slots as the room's rows place them.</param>
     /// <param name="playerSlots">The slots held by players rather than bots.</param>
     /// <param name="pair">The round's unique-character pair, team 0's value first.</param>
-    /// <param name="currentRotationIndex">Slot of the round being briefed or played.</param>
     /// <param name="settingsGeneration">The room's settings generation, <c>block[0xA1]</c>.</param>
     /// <param name="enabled">Whether the room's unique-character setting is on.</param>
     /// <returns>The slots with the holders' roles.</returns>
@@ -57,7 +56,6 @@ public sealed class UniqueCharacterHolderService
         IReadOnlyList<LobbyTeamSlot> slots,
         IReadOnlyCollection<byte> playerSlots,
         UniqueCharacterSlots pair,
-        int currentRotationIndex,
         byte settingsGeneration,
         bool enabled)
     {
@@ -74,10 +72,10 @@ public sealed class UniqueCharacterHolderService
                 return [.. slots];
             }
 
-            if (chosenFor != (currentRotationIndex, settingsGeneration))
+            if (chosenFor != settingsGeneration)
             {
                 Choose(slots, playerSlots, settingsGeneration);
-                chosenFor = (currentRotationIndex, settingsGeneration);
+                chosenFor = settingsGeneration;
             }
 
             current = [.. holders];

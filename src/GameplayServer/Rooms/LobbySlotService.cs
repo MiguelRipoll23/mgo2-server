@@ -60,13 +60,15 @@ public sealed class LobbySlotService(
     /// <remarks>
     /// Every client applies the vote itself (<c>Vote_End</c>, <c>0x777F10</c>), so the tables
     /// this host publishes afterwards must agree with it. <see cref="SpectatorTeam"/> leaves
-    /// the slot taken and on no side. An event room's lineup still decides its sides.
+    /// the slot taken, on no side and watching. An event room's lineup still decides its sides.
     /// </remarks>
     /// <param name="characterIdentifier">The player's character.</param>
     /// <param name="team">The vote's value: <c>0</c>–<c>2</c> a side, <see cref="SpectatorTeam"/> none.</param>
     public void NoteVotedTeam(int characterIdentifier, byte team)
     {
         short? side = RoomSideUtils.IsSide(team) ? team : null;
+
+        // Kept as null for the spectators, which ReadAsync marks as such.
         votedSides[characterIdentifier] = side;
         logger.LogInformation(
             "Character {CharacterIdentifier} moved to side {Side} by a team-change vote",
@@ -118,7 +120,11 @@ public sealed class LobbySlotService(
         // them; their roster rows hold no team, because a bot has no row there.
         foreach (var member in members.Where(member => !member.IsBot))
         {
-            var team = lineup?.SideOf(member.CharacterId)
+            var lineupSide = lineup?.SideOf(member.CharacterId);
+            var isSpectator = lineupSide is null
+                && votedSides.TryGetValue(member.CharacterId, out var votedSide)
+                && votedSide is null;
+            var team = lineupSide
                 ?? (votedSides.TryGetValue(member.CharacterId, out var voted)
                     ? voted
                     : teams.TryGetValue(member.CharacterId, out var stored) ? stored : (short?)null);
@@ -133,7 +139,7 @@ public sealed class LobbySlotService(
                 unknown++;
             }
 
-            slots.Add(new LobbyTeamSlot(member.SessionSlot, team));
+            slots.Add(new LobbyTeamSlot(member.SessionSlot, team) { IsSpectator = isSpectator });
         }
 
         slots.AddRange(bots.TeamSlots);
@@ -143,17 +149,20 @@ public sealed class LobbySlotService(
         // is Snake, on raw side 2 with role 0, and at twelve players another is Mk. II
         // with role 1, in every table built from this read (Rules.SneakingRuleService).
         HashSet<byte> playerSlots = [.. members.Where(member => !member.IsBot).Select(member => member.SessionSlot)];
-        var rotationIndex = matchSettings.CurrentRotationIndex;
         var generation = matchSettings.SettingsGeneration;
         var pair = UniqueCharacterAssignmentUtils.Assign(
             matchSettings.FindPublished()?.Rotation,
-            rotationIndex,
+            matchSettings.CurrentRotationIndex,
             matchSettings.UniqueCharacters,
             generation);
-        slots = uniqueHolders.Apply(slots, playerSlots, pair, rotationIndex, generation, matchSettings.UniqueCharacters);
+        slots = uniqueHolders.Apply(slots, playerSlots, pair, generation, matchSettings.UniqueCharacters);
 
         var rule = roundState.RoundSettings?.Rule ?? matchSettings.CurrentRule;
-        slots = sneaking.Apply(slots, rule == Match.MatchRuleUtils.Sneaking, playerSlots);
+        slots = sneaking.Apply(
+            slots,
+            rule == Match.MatchRuleUtils.Sneaking,
+            playerSlots,
+            roundState.IsOpen ? roundState.RoundNumber : null);
 
         logger.LogDebug(
             "Match {GameIdentifier}: the lobby-slot arrays name {PlayerCount} player(s) in slot(s) {Slots}; "

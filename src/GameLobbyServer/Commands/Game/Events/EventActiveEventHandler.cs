@@ -92,12 +92,13 @@ public sealed class GetEventListHandler(
 }
 
 /// <summary>
-/// Answers the event detail. The client reads the item-state count out of the
-/// third u16 field and then reads exactly that many state bytes, so the count
-/// and the bytes are written together rather than independently.
+/// Answers the event detail: the event's list state, name, start and settings, in
+/// the record the assigned game's detail also uses.
 /// </summary>
 public sealed class GetEventDetailHandler(
     EventScheduleService scheduleService,
+    EventInformationService informationService,
+    IOptions<EventOptions> options,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -105,7 +106,7 @@ public sealed class GetEventDetailHandler(
     {
         if (packet.Payload.Length < sizeof(int))
         {
-            await RefuseAsync(session, cancellationToken);
+            await RefuseAsync(session, EventConstants.ResultActiveStateMismatch, cancellationToken);
             return;
         }
 
@@ -120,13 +121,13 @@ public sealed class GetEventDetailHandler(
         // A browse-list row names its schedule, and the registration lobby
         // files a new team under whichever schedule was opened here, so a
         // listed schedule is answerable as well as the transient record.
-        if (eventIdentifier != EventConstants.TransientEventIdentifier
-            && await scheduleService.FindPublishedAsync(eventIdentifier, cancellationToken) is null)
+        var schedule = await scheduleService.FindPublishedAsync(eventIdentifier, cancellationToken);
+        if (eventIdentifier != EventConstants.TransientEventIdentifier && schedule is null)
         {
             // The routing context is cleared on a refusal so the commands that
             // follow cannot act on an event this screen never served.
             session.SelectedEventIdentifier = null;
-            await RefuseAsync(session, cancellationToken);
+            await RefuseAsync(session, EventConstants.ResultDesignatedEventNotFound, cancellationToken);
             return;
         }
 
@@ -135,31 +136,17 @@ public sealed class GetEventDetailHandler(
         // identifier of its own knows which event it is entering.
         session.SelectedEventIdentifier = eventIdentifier;
 
-        // The nine u16 fields, eleven signed values and ten metadata bytes that
-        // carry the event's own presentation have no recovered meaning here, so
-        // they are neutral and the detail describes no list items. Filling them
-        // with invented values would read as a correct event with wrong data.
-        var itemStates = Array.Empty<byte>();
-        var detailFields = new ushort[EventConstants.EventDetailU16Count];
-        detailFields[2] = (ushort)itemStates.Length;
-
+        var (start, _) = informationService.ScheduleFor(DateTimeOffset.UtcNow);
         var writer = new PacketWriter();
-        EventActiveEventUtils.WriteEventDetail(
+        EventAssignedGameUtils.WriteEventDetail(
             writer,
-            activeStateIdentifier: eventIdentifier,
-            sequence: 1,
-            eventIdentifier,
-            globalState: EventConstants.ActiveEventAssignedState,
-            uiContext: 0,
-            detailFields,
-            detailValue: 0,
-            itemStates,
-            flagBits: 0,
-            detailByte: 0,
-            trailingValue: 0,
-            new int[EventConstants.EventDetailValueCount],
-            new byte[EventConstants.EventDetailMetadataCount],
-            trailingU16: 0);
+            requested,
+            schedule is null ? EventConstants.EventListStateAcceptingPlayers : EventScheduleListUtils.StateOf(schedule),
+            session.LobbyIdentifier ?? 0,
+            schedule?.LobbySubtype ?? EventConstants.SurvivalSelector,
+            start,
+            schedule?.Name ?? options.Value.Title,
+            EventHostEnvironment.CreateDefault());
 
         await sessionHelper.SendPacketAsync(
             session,
@@ -168,11 +155,11 @@ public sealed class GetEventDetailHandler(
             cancellationToken);
     }
 
-    private Task RefuseAsync(TcpSession session, CancellationToken cancellationToken) =>
+    private Task RefuseAsync(TcpSession session, uint result, CancellationToken cancellationToken) =>
         sessionHelper.SendResultAsync(
             session,
             CommandConstants.GetEventDetailResult,
-            EventConstants.ResultActiveStateMismatch,
+            result,
             cancellationToken);
 }
 
