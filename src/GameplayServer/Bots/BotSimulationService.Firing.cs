@@ -50,7 +50,7 @@ public sealed partial class BotSimulationService
         // point wanders less as the aim settles (BotAimJitterUtils).
         var (impactX, impactZ) = BotShotUtils.ImpactPoint(body.X, body.Z, target.X, target.Z);
         body.AimX = impactX + (BotAimJitterUtils.Horizontal() * spread);
-        body.AimY = target.Y + BotShotUtils.ImpactHeightOf(target.Stance, false) + (BotAimJitterUtils.Vertical() * spread);
+        body.AimY = target.Y + BotShotUtils.ImpactHeightOf(target.Posture, false) + (BotAimJitterUtils.Vertical() * spread);
         body.AimZ = impactZ + (BotAimJitterUtils.Horizontal() * spread);
 
         // The trigger, not the hit: it is held once the reaction has passed and
@@ -80,7 +80,7 @@ public sealed partial class BotSimulationService
                 body.Moving,
                 tactics.Crouched,
                 tactics.TargetSpeed,
-                target.Stance);
+                target.Posture);
         if (!lands)
         {
             if (victim is not null && Random.Shared.NextDouble() < HighMissShare)

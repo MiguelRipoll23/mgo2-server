@@ -48,6 +48,8 @@ public sealed partial class RuleEngineService(
     RuleClockVerdictService clockVerdicts,
     FriendlyFireService friendlyFire,
     SopLinkService sopLinks,
+    DogTagService dogTags,
+    StageObjects.StageObjectService stageObjects,
     MatchRecordSequenceService sequences,
     ILogger<RuleEngineService> logger)
 {
@@ -133,7 +135,7 @@ public sealed partial class RuleEngineService(
             }
 
             owed.AddRange(Judge(players, now));
-            return (Stamp(generation, owed), scoreChanged);
+            return ([.. Stamp(generation, owed), .. AdvanceStageObjects(players, now)], scoreChanged);
         }
         finally
         {
@@ -203,6 +205,8 @@ public sealed partial class RuleEngineService(
         clockVerdicts.Reset();
         friendlyFire.Reset();
         sopLinks.Reset();
+        BeginDogTags();
+        stageObjects.Reset();
     }
 
     /// <summary>
@@ -330,6 +334,7 @@ public sealed partial class RuleEngineService(
                 RuleRecordStream.Target => RuleRecordBodiesUtils.TargetIdentifier(generation, record.Index),
                 RuleRecordStream.BaseGauge => RuleRecordBodiesUtils.BaseGaugeIdentifier(generation, record.Index),
                 RuleRecordStream.WorldObject => (ushort)(generation.ItemBox | (record.Index == 1 ? RuleRecordBodiesUtils.PayloadClassBit : 0)),
+                RuleRecordStream.DogTags => StageObjects.StageObjectIdentifiersUtils.DogTagsOf(generation.Operations),
                 _ => generation.Operations,
             };
             messages.Add(UdpMessage.Create(identifier, record.Body, sequences.Take(identifier)));

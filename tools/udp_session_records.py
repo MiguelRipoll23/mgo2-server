@@ -28,7 +28,13 @@ import sys
 from collections import defaultdict
 
 from pcap_conversations import Pcapng, UDP
-from udp_frame import PRE_KEY, decode_frame, handshake_of
+from udp_frame import (
+    EXTENDED_LENGTH_BIT,
+    PRE_KEY,
+    SEQUENCED_BIT,
+    decode_frame,
+    handshake_of,
+)
 
 
 def endpoint(address: str, port: int) -> str:
@@ -98,14 +104,17 @@ def parse(content: bytes):
     end = len(content)
     while offset + 4 <= end:
         message_type = struct.unpack_from("<H", content, offset)[0]
-        length = content[offset + 2]
-        flags2 = content[offset + 3]
-        body_length = length + (-1 if message_type < 0x1000 else 0)
-        if body_length < 0 or offset + 4 + body_length > end:
+        extended = bool(message_type & EXTENDED_LENGTH_BIT)
+        body_start = offset + (5 if extended else 4)
+        if body_start > end:
             break
-        body = content[offset + 4 : offset + 4 + body_length]
-        records.append((message_type, length, flags2, body))
-        offset += 4 + body_length
+        length = struct.unpack_from("<H", content, offset + 2)[0] if extended else content[offset + 2]
+        flags2 = content[body_start - 1]
+        body_length = length - (0 if message_type & SEQUENCED_BIT else 1)
+        if body_length < 0 or body_start + body_length > end:
+            break
+        records.append((message_type, length, flags2, content[body_start : body_start + body_length]))
+        offset = body_start + body_length
     return records
 
 

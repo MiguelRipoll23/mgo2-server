@@ -31,10 +31,12 @@ public sealed class GetGameLobbyInfoHandler(
             var page = lobbies.Skip(offset).Take(MaximumLobbiesPerPacket).ToList();
             var writer = new PacketWriter();
 
-            for (var index = 0; index < page.Count; index++)
+            foreach (var lobby in page)
             {
-                var lobby = page[index];
-                writer.WriteUInt32((uint)(offset + index));
+                // The key every other record names this lobby by. The client only
+                // compares it, and reads zero as "no lobby", so the identifier
+                // serves and stays the same while lobbies start and stop.
+                writer.WriteUInt32((uint)lobby.Identifier);
                 // Attributes word: the subtype lives in the top byte.
                 writer.WriteUInt32((uint)((lobby.SubtypeIdentifier & 0xff) << 24));
                 writer.WriteUInt16(lobby.Identifier);

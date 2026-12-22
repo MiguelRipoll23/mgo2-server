@@ -34,6 +34,31 @@ public sealed partial class SyncedTableRequestHandler
         return null;
     }
 
+    /// <summary>
+    /// Takes a value a client set: this host keeps it and writes its own record of it to the
+    /// whole room, the writer included, as the game's host does.
+    /// </summary>
+    /// <param name="context">Context the record arrived through.</param>
+    private async Task ReceiveValueAsync(PeerContext context)
+    {
+        var body = context.Message.Body;
+        if (values.Note(context.Message.Type, body) is not { } record)
+        {
+            logger.LogDebug(
+                "UDP {LocalPort}: 0x{MessageType:x4} of {BodyLength} bytes from {RemoteAddress} is neither a "
+                + "synced-table request nor a value; left out",
+                context.LocalPort,
+                context.Message.Type,
+                body.Length,
+                context.Remote);
+            return;
+        }
+
+        var stream = MatchRecordGenerationUtils.OfSyncedTableRequest(context.Message.Type).MatchStartPayload;
+        await context.Send(stream, record, 0);
+        await context.Broadcast(stream, record, 0);
+    }
+
     /// <summary>Writes the table's snapshot to the requester when its slot is owed one.</summary>
     private async Task SendSnapshotAsync(
         PeerContext context,
@@ -44,6 +69,13 @@ public sealed partial class SyncedTableRequestHandler
         if (OwedSnapshot(context, slot, player) is { } owed)
         {
             await context.Send(generation.MatchStartPayload, MatchStartBodiesUtils.MatchStartPayload(owed), 0);
+
+            // The snapshot's packed fields go out empty (`SyncedValueService`), so what the
+            // room has already set follows it.
+            foreach (var value in values.Restate(generation.MatchStartPayload))
+            {
+                await context.Send(generation.MatchStartPayload, value, 0);
+            }
         }
     }
 }

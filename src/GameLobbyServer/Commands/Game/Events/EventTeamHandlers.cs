@@ -70,10 +70,10 @@ public sealed class CreateEventTeamHandler(
             return;
         }
 
-        // The team's match type is the lobby it forms in; a mismatch means a
-        // Survival team is being created in a Tournament lobby.
+        // The team's match type follows from the lobby it forms in; a mismatch
+        // means a Survival team is being created in a Tournament lobby.
         var lobby = await lobbyService.FindByIdAsync(lobbyIdentifier, cancellationToken);
-        if (matchType != lobby.SubtypeIdentifier)
+        if (matchType != EventTeamCreationUtils.MatchTypeOf(lobby.SubtypeIdentifier))
         {
             await RefuseAsync(
                 session,

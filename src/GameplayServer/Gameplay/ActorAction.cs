@@ -18,9 +18,9 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 /// them — for each thrown grenade.
 /// </para>
 /// <para>
-/// <b>The action is not the stance.</b> A walking actor still writes
-/// <see cref="Idle"/>: the stance is the position record's head
-/// (<see cref="ActorStance"/>) and this byte is what the upper body is doing.
+/// <b>The action is not the motion.</b> A walking actor still writes
+/// <see cref="Idle"/>: the motion is in the position record's
+/// state word (<see cref="ActorMotion"/>) and this byte is what the upper body is doing.
 /// </para>
 /// </remarks>
 public enum ActorAction : byte

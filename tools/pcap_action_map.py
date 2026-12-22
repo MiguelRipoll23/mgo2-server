@@ -8,14 +8,16 @@ The actor block is six tick records ten identifiers apart: state (class 0x01) at
 the base, vitals (class 0x03) at +1, position (class 0x02) at +2, the weapon pair
 (class 0x04) at +4, and aim (class 0x05) at +6 (`BotActorRecordUtils`).
 
-This prints the runs of state actions per slot, the position heads and pose
-bytes, the weapon pair, and the damage subtypes. It is the evidence tool behind
+This prints the runs of state actions per slot, the motions the position records
+play, the weapon pair, and the damage subtypes. Motion names come from
+`src/GameplayServer/Gameplay/ActorMotion.cs`. It is the evidence tool behind
 `docs/protocol/ACTOR_POSE_AND_ACTION.md`: every row there is a line this prints.
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -28,6 +30,29 @@ from pcap_gameplay_log import Replay, collect_datagrams, find_joiner  # noqa: E4
 STATE_BASES = (0x084D, 0x004D)
 SLOT_STRIDE = 0x0A
 SLOTS = 24
+
+# A tick record's own number: the class bits (0x7000) are clear, and 0x8000 only says
+# that the record is timed.
+SEQUENCED_BITS = 0x7000
+IDENTIFIER_MASK = 0x0FFF
+
+MOTION_SOURCE = (
+    Path(__file__).resolve().parent.parent
+    / "src/GameplayServer/Gameplay/ActorMotion.cs"
+)
+MOTION_NAMES = {
+    int(value, 16): name
+    for name, value in re.findall(r"^\s+(\w+) = (0x[0-9a-f]+),", MOTION_SOURCE.read_text(), re.M)
+}
+
+
+def pose_label(word: int) -> str:
+    """The state word that opens a position record, as `bytes motion name flags`."""
+    motion = (word >> 5) & 0x3FF
+    life = {0: " (not in play)", 1: "", 2: " (dead)"}.get(word & 7, f" (life {word & 7})")
+    running = " running" if word & 0x8000 else ""
+    return (f"{word & 0xFF:02x} {word >> 8:02x} motion 0x{motion:03x} "
+            f"{MOTION_NAMES.get(motion, 'unnamed')}{running}{life}")
 
 
 def slot_of(identifier: int) -> str:
@@ -83,7 +108,7 @@ def main() -> int:
         if (frame.ts - first) >= arguments.start
         and (arguments.end is None or (frame.ts - first) <= arguments.end)
         and (arguments.slot is None
-             or any(slot_number(message_type) == arguments.slot
+             or any(slot_number(message_type & IDENTIFIER_MASK) == arguments.slot
                     for message_type, *_ in frame.messages))
     ]
     print(f"{arguments.capture}: {len(window)} verified frame(s), window "
@@ -92,11 +117,10 @@ def main() -> int:
     # Consecutive runs: a slot's state or pose, closed by a different value or a
     # gap longer than a couple of beats.
     state_runs: list[tuple[int, int, int, int, float, float]] = []
-    pose_runs: list[tuple[int, int, int, int, float, float]] = []
+    pose_runs: list[tuple[int, int, int, float, float]] = []
     open_state: dict[int, tuple[int, int, int, float, float]] = {}
-    open_pose: dict[int, tuple[int, int, int, float, float]] = {}
-    poses: Counter[tuple[int, int]] = Counter()
-    heads: Counter[int] = Counter()
+    open_pose: dict[int, tuple[int, int, float, float]] = {}
+    poses: Counter[int] = Counter()
     weapons: Counter[bytes] = Counter()
     damage: Counter[tuple[int, int, int | None]] = Counter()
     body_lengths: Counter[int] = Counter()
@@ -110,8 +134,9 @@ def main() -> int:
     for frame in window:
         at = frame.ts - first
         for message_type, length, flags, body in frame.messages:
-            if message_type >= 0x1000:
+            if message_type & SEQUENCED_BITS:
                 continue
+            message_type &= IDENTIFIER_MASK
             slot = slot_number(message_type)
             if slot is None:
                 continue
@@ -136,21 +161,17 @@ def main() -> int:
                 body_lengths[length] += 1
                 if length == 32:
                     down_bodies.append((at, slot, bytes(body)))
-                if length != 16:
-                    continue
-                heads[body[0]] += 1
-                poses[(body[0], body[1])] += 1
-                head, pose = body[0], body[1]
+                word = body[0] | body[1] << 8
+                poses[word] += 1
                 if arguments.events:
                     events.append((at, slot, "pose", bytes(body[:2]), frame.source == joiner))
                 opened = open_pose.get(slot)
-                if opened is not None and opened[0] == head and opened[1] == pose \
-                        and at - opened[4] <= run_gap:
-                    open_pose[slot] = (head, pose, opened[2] + 1, opened[3], at)
+                if opened is not None and opened[0] == word and at - opened[3] <= run_gap:
+                    open_pose[slot] = (word, opened[1] + 1, opened[2], at)
                 else:
                     if opened is not None:
-                        pose_runs.append((slot, opened[0], opened[1], opened[2], opened[3], opened[4]))
-                    open_pose[slot] = (head, pose, 1, at, at)
+                        pose_runs.append((slot, *opened))
+                    open_pose[slot] = (word, 1, at, at)
             elif flags == 0x04 and length == 5:
                 weapons[bytes(body)] += 1
             elif flags == 0x00 and length in (15, 28):
@@ -175,13 +196,9 @@ def main() -> int:
         health = f"vitals {before[-1][1]:3d} at {before[-1][0]:8.2f}s" if before else "no vitals yet"
         print(f"  slot {slot:2d} {at:8.2f}s  {health}  {body[:8].hex(' ')}")
 
-    print("\nPosition heads (hex, count):")
-    print("  " + "  ".join(f"{head:02x}={count}" for head, count in heads.most_common()))
-
-    print("\nPosition head and pose pairs (hex, count):")
-    print("  " + "  ".join(
-        f"{head:02x} {pose:02x}={count}" for (head, pose), count in poses.most_common()
-    ))
+    print("\nPoses (state word, motion, count):")
+    for word, count in poses.most_common():
+        print(f"  {pose_label(word)} = {count}")
 
     print("\nWeapon pairs (hex, count):")
     print("  " + "  ".join(f"{pair.hex(' ')}={count}" for pair, count in weapons.most_common()))
@@ -194,8 +211,8 @@ def main() -> int:
 
     for slot, (action, length, count, start, last) in open_state.items():
         state_runs.append((slot, action, length, count, start, last))
-    for slot, (head, pose, count, start, last) in open_pose.items():
-        pose_runs.append((slot, head, pose, count, start, last))
+    for slot, opened in open_pose.items():
+        pose_runs.append((slot, *opened))
 
     print("\nState runs, in time order (slot action=hex length count start..end):")
     for slot, action, length, count, start, end in sorted(state_runs, key=lambda run: run[4]):
@@ -204,9 +221,9 @@ def main() -> int:
             f"  {start:8.2f}..{end:8.2f}"
         )
 
-    print("\nPose runs, in time order (slot head/pose count start..end):")
-    for slot, head, pose, count, start, end in sorted(pose_runs, key=lambda run: run[4]):
-        print(f"  slot {slot:2d} {head:02x} {pose:02x} n={count:3d}  {start:8.2f}..{end:8.2f}")
+    print("\nPose runs, in time order (slot, count, start..end, pose):")
+    for slot, word, count, start, end in sorted(pose_runs, key=lambda run: run[3]):
+        print(f"  slot {slot:2d} n={count:3d}  {start:8.2f}..{end:8.2f}  {pose_label(word)}")
 
     if wanted_action is not None:
         print(f"\nBodies of action {wanted_action:02x}:")
@@ -222,8 +239,11 @@ def main() -> int:
                     f"  {at:8.2f}s {side} slot {slot:2d} state {body[0]:02x} len={len(body)}"
                     f" target={body[1]:02x} fire={body[2] if len(body) > 2 else 0}"
                 )
+            elif kind == "pose":
+                label = pose_label(body[0] | body[1] << 8)
+                print(f"  {at:8.2f}s {side} slot {slot:2d} pose  {label}")
             else:
-                print(f"  {at:8.2f}s {side} slot {slot:2d} pose  {body[0]:02x} {body[1]:02x}")
+                print(f"  {at:8.2f}s {side} slot {slot:2d} {kind}   {body.hex(' ')}")
 
     return 0
 

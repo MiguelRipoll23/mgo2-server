@@ -314,8 +314,8 @@ table the stage scripts fill with `-rule N -score <37 ints>` in `proc 23`, not t
 BASE and TSNE — are in `MatchScoreCounterUtils`. This host counts the columns its
 records can support: kills, deaths, round wins (column 5), knock-outs dealt and
 received (the stun family of a damage record), headshots, combo, checkpoints
-(column 27, B46 `capture_put_count`), body searches and dog tags (a Sneaking CQC
-hold-up on a knocked-out enemy), and CQC hold-ups.
+(column 27, B46 `capture_put_count`), body searches and dog tags (a Sneaking search
+of a knocked-out enemy, and the tag Snake collects: `DogTagService`), and CQC hold-ups.
 
 **CAP's kill and headshot cells are the captured card's, not the script's.** The
 stage row states `5` and `3` in columns 0 and 4; the captured scoreboard of
@@ -369,7 +369,7 @@ state the endings:
 | TDM | a side's tickets reach zero | tickets, deaths, score, clock |
 | RES | GA-KO to its goal, holder at timer 0, or all enemies down | no explicit objective report; position/health only |
 | CAP | both targets in goals (timer resets), or most targets at 0 | holders/capture clocks in state; no explicit pickup/delivery report |
-| SNE | Snake's dog tags, kills on Snake, or most kills at 0 | position/health; no dog-tag record located |
+| SNE | Snake's dog tags, kills on Snake, or most kills at 0 | position/health; dog tags on `0x12e1`/`0x1ae1` (`DogTagService`) |
 | BASE | all bases, or most bases at 0 | no base-ownership field located |
 | BOMB | a planted bomb detonates, or defenders hold and clear all bombs | no plant/defuse report; `0x1a5a` devices are the candidate |
 | TSNE | all enemies down or a target brought home / both targets kept | state fields are candidates; no measured end |
@@ -396,7 +396,7 @@ fields; **Records** = optional operations/world records; **Sides** = team data;
 | TDM | rule 1, time TDM, tickets TDM | score/result only | kill feed, scoreboard, tickets, boxes | side arrays, side groups, ticket records | tickets or clock |
 | RES | rule 2, time RES | holders/clocks present, semantics **[U]** | items; objective feed candidate `0x04` | side arrays/groups | objective/clock, not host-visible |
 | CAP | rule 3, time CAP | state[40..43] holders and capture clocks | boxes; `0x04`; target props **[U]** | side arrays/groups | objective/clock; host falls back to score |
-| SNE | rule 4, time SNE | result/score | boxes; kill feed; dog-tag record **[U]** | flat/`0xe0` | dog tags/kills/clock; not host-visible |
+| SNE | rule 4, time SNE | result/score | boxes; kill feed; dog tags on `0x12e1`/`0x1ae1` | flat/`0xe0` | dog tags/kills/clock |
 | BASE | rule 5, time BASE | holders/clocks candidate **[U]** | boxes; `0x04` candidate | side arrays/groups | bases/clock; not host-visible |
 | BOMB | rule 6, time BOMB | holders/clocks candidate **[U]** | boxes/devices; `0x04` candidate | side arrays/groups | bomb/clock; not host-visible |
 | TSNE | rule 7, time TSNE | state[87..88] clock; TSNE pair **[U]** | boxes; `0x04` candidate | side arrays/groups | targets/wipe/clock; not host-visible |

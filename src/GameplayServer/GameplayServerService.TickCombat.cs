@@ -161,26 +161,6 @@ public sealed partial class GameplayServerService
                 {
                     botActors.NoteScoreChanged();
                 }
-
-                // Sneaking's dog tag is a body search, and the channel carries no
-                // such record. The host's one visible moment is the CQC hold-up on
-                // a knocked-out enemy: the mode's own rule is to hold up or take
-                // down a character and collect a tag, and this is that hold. The
-                // counter is only read when the round is actually Sneaking.
-                if (matchSettings.CurrentRule == MatchRuleUtils.Sneaking
-                    && botActors.IsActorKnockedOut(heldSlot, now)
-                    && score.NoteDogTag(holder, heldSlot))
-                {
-                    botActors.NoteScoreChanged();
-                    logger.LogInformation(
-                        "UDP {LocalPort}: slot {Holder} collected a dog tag from slot {HeldSlot}; "
-                        + "{DogTags} of {Target}",
-                        port,
-                        holder,
-                        heldSlot,
-                        score.DogTags(holder),
-                        matchSettings.SneakingDogTags);
-                }
             }
         }
 
@@ -204,6 +184,13 @@ public sealed partial class GameplayServerService
         if (grab.HeldSlot == Bots.BotBodyState.NoTarget)
         {
             botSimulation.ReleaseGrabsBy(holder);
+            return;
+        }
+
+        // Waking a team mate and searching an enemy name their partner the same way and
+        // hold nobody; the search is what a dog tag falls out of (`Rules.BodySearchUtils`).
+        if (rules.NotePartnerMotion(holder, grab))
+        {
             return;
         }
 

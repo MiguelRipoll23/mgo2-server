@@ -3,18 +3,38 @@ using Mgo2Server.Shared.Utils;
 namespace Mgo2Server.Shared.Domain.Events;
 
 /// <summary>
-/// One entry of the game-entry information screen: the room a character has been
+/// One entry of the game-entry information table: the room a character has been
 /// assigned to, or the Tournament place it holds while no room exists yet.
 /// </summary>
-/// <param name="Key">Key of the entry, which the client returns when removing it.</param>
-/// <param name="Name">Name shown for the entry.</param>
-/// <param name="TeamIdentifier">Team the entry plays for, or zero before a team is submitted.</param>
-/// <param name="LobbyIdentifier">Lobby the entry belongs to.</param>
-public readonly record struct EventGameEntry(
-    int Key,
-    string Name,
-    int TeamIdentifier,
-    int LobbyIdentifier);
+public sealed record EventGameEntry
+{
+    /// <summary>
+    /// Lobby the entry is played in. It is also the entry's key, which the client
+    /// matches against the lobby list and returns when the entry is cancelled.
+    /// </summary>
+    public required int LobbyIdentifier { get; init; }
+
+    /// <summary>Subtype of that lobby.</summary>
+    public required int LobbySubtype { get; init; }
+
+    /// <summary>
+    /// Event the entry is for. The client only opens a Tournament lobby to an
+    /// entry that names one, and offers "Cancel Entry" on the event it names.
+    /// </summary>
+    public required int EventIdentifier { get; init; }
+
+    /// <summary>State of the event, in the values its list row carries.</summary>
+    public required byte EventState { get; init; }
+
+    /// <summary>When the event starts, in epoch seconds, or -1 when it names no moment.</summary>
+    public required int StartTimeSeconds { get; init; }
+
+    /// <summary>Team the entry plays for, or zero before a team is submitted.</summary>
+    public int TeamIdentifier { get; init; }
+
+    /// <summary>Name of that team.</summary>
+    public string TeamName { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// Codec of the game-entry information reply. The record carries four slots, and
@@ -22,10 +42,10 @@ public readonly record struct EventGameEntry(
 /// are written as zeroes rather than omitted: a zero key is how the client is
 /// told a slot is empty.
 /// <para>
-/// Only three of the fifty-seven bytes have a reader in the client — the key, the
-/// team identifier and the lobby identifier. The rest are parsed and never read,
-/// so they are written as zeroes instead of being filled with values whose
-/// meaning this server would be guessing at.
+/// The record is the 41-byte one of 1.36 (<c>0xF15E88</c>); the disc build's was 57
+/// bytes. The table is what the lobby-select screen decides from
+/// (<c>0x994410</c>): a Tournament lobby opens only to an entry whose key and lobby
+/// are that lobby's and whose event is not zero.
 /// </para>
 /// </summary>
 public static class EventGameEntryUtils
@@ -75,44 +95,30 @@ public static class EventGameEntryUtils
 
     private static void WriteEntry(PacketWriter writer, EventGameEntry entry)
     {
-        var start = writer.Size;
-
-        // The key is the record's own identity and its occupied flag, so a zero
-        // key would present the entry as an empty slot. It is the character
-        // identifier because that is what the client hands back when the entry is
-        // removed, and the removal path is what reads it.
-        writer.WriteInt32(entry.Key);
-
-        // Four unread words and a byte whose meanings are not established.
-        writer.WriteUInt8(0);
-        writer.WriteUInt8(0);
-        writer.WriteInt32(0);
-        writer.WriteInt32(0);
-
-        writer.WriteFixedString(entry.Name ?? string.Empty, 16);
-
-        // The team the client asks 0x4986 and 0x491B about.
-        writer.WriteInt32(entry.TeamIdentifier);
-
-        // The second name field. Nothing reads either of them, so the name is
-        // written once, where a reader would meet it first.
-        writer.WriteFixedString(string.Empty, 16);
-        writer.WriteUInt8(0);
-
-        // The lobby whose ordinal the client shows as this entry's location. It is
-        // a u16 on the wire, and a lobby identifier that does not fit is a caller
-        // bug rather than something to truncate into a different lobby.
-        if (entry.LobbyIdentifier is < 0 or > ushort.MaxValue)
+        // A lobby is a u16 further down the record, and one that does not fit is a
+        // caller bug rather than something to truncate into a different lobby. A
+        // zero key would present the entry as an empty slot.
+        if (entry.LobbyIdentifier is <= 0 or > ushort.MaxValue)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(entry),
-                $"A game-entry lobby identifier is a u16, not {entry.LobbyIdentifier}.");
+                $"A game-entry lobby identifier is a nonzero u16, not {entry.LobbyIdentifier}.");
         }
 
-        writer.WriteUInt16(entry.LobbyIdentifier);
+        var start = writer.Size;
+        writer.WriteInt32(entry.LobbyIdentifier);
+        writer.WriteUInt8(entry.LobbySubtype);
 
-        // The trailing unread word.
+        // A byte and a word the client stores and never reads.
+        writer.WriteUInt8(0);
         writer.WriteInt32(0);
+
+        writer.WriteInt32(entry.TeamIdentifier);
+        writer.WriteFixedString(entry.TeamName, 16);
+        writer.WriteUInt16(entry.LobbyIdentifier);
+        writer.WriteInt32(entry.EventIdentifier);
+        writer.WriteUInt8(entry.EventState);
+        writer.WriteInt32(entry.StartTimeSeconds);
 
         AssertSize(writer, start, EventConstants.GameEntryRecordWireSize, "game entry");
     }

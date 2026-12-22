@@ -4,6 +4,9 @@ meta:
   endian: be
   encoding: ISO-8859-1
 doc: |
+  DISC BUILD ONLY. 1.36 parses 41-byte records (`0xF15E88`), 172 bytes in all; see
+  `EventGameEntryUtils` and mgo2-docs `tcp/game/events/0x4990.md`.
+
   Evidence: GAME reply dispatcher `0xD387C8` (compare tree at `0xD38804`) matches `cmpwi 0x4991` at `0xd38d04` and branches to the
   thunk at `0xd396d0`, which tail-calls the parser at `0xd48d40`. Channel A (lobby TCP).
 

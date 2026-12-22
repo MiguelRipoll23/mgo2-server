@@ -119,7 +119,7 @@ public static class BotMarksmanshipUtils
     /// <param name="shooterMoving">Whether the shooter is walking.</param>
     /// <param name="shooterCrouched">Whether the shooter is crouched, which steadies it.</param>
     /// <param name="targetSpeed">The target's speed over the ground.</param>
-    /// <param name="targetStance">The target's stance.</param>
+    /// <param name="targetPosture">The target's posture.</param>
     /// <returns>A probability.</returns>
     public static double HitChance(
         float distance,
@@ -127,19 +127,17 @@ public static class BotMarksmanshipUtils
         bool shooterMoving,
         bool shooterCrouched,
         float targetSpeed,
-        ActorStance targetStance)
+        ActorPosture targetPosture)
     {
         var chance = AtRange(distance);
         chance *= 0.80 + (0.20 * settle);
         chance *= shooterMoving ? 0.60 : 1.0;
         chance *= shooterCrouched ? 1.10 : 1.0;
-        // The head says nothing of movement — a body at a standstill writes `41 00` as
-        // readily as `21 00` — so the target's own speed is what decides.
         chance *= targetSpeed >= RunningSpeed / 3f ? 0.70 : 1.0;
-        chance *= targetStance switch
+        chance *= targetPosture switch
         {
-            ActorStance.Crouching or ActorStance.Lowering => 0.80,
-            ActorStance.Prone => 0.60,
+            ActorPosture.Crouched => 0.80,
+            ActorPosture.Prone => 0.60,
             _ => 1.0,
         };
 

@@ -138,6 +138,19 @@ public sealed partial class LobbyService(
     }
 
     /// <summary>
+    /// Finds the gameplay lobby of one game type that clients are being listed,
+    /// the first one when several are running.
+    /// </summary>
+    /// <param name="subtypeIdentifier">Game type to look for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The lobby, or null when none of that type is being served.</returns>
+    public async Task<LobbyResponse?> FindListedGameLobbyAsync(
+        int subtypeIdentifier,
+        CancellationToken cancellationToken = default) =>
+        (await GetLobbiesAsync(cancellationToken)).FirstOrDefault(lobby =>
+            lobby.Type == LobbyType.Game && lobby.SubtypeIdentifier == subtypeIdentifier);
+
+    /// <summary>
     /// Reads every published lobby. Rows are ordered by type before identifier,
     /// because the client expects the first two list entries to be the permanent
     /// endpoints: the gate first and the account server second, however the

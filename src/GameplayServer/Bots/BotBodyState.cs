@@ -263,16 +263,11 @@ public sealed class BotBodyState
     public byte HeldBySlot { get; set; } = BotBodyState.NoTarget;
 
     /// <summary>
-    /// Head byte of the pose a client's position grab holds this body in, or zero
-    /// when no such grab holds it (<see cref="CqcGrabUtils"/>).
+    /// The pose a client's grab, its throw's landing or a magazine holds this body in,
+    /// or <c>null</c> when nothing does (<see cref="CqcGrabUtils"/>,
+    /// <see cref="MagazineTrapUtils"/>).
     /// </summary>
-    public byte HeldHead { get; set; }
-
-    /// <summary>
-    /// Pose byte that goes with <see cref="HeldHead"/>: <c>37</c> held, <c>35</c>
-    /// choked, <c>1A</c> knocked out in the hold, <c>3A</c> dragged.
-    /// </summary>
-    public byte HeldPose { get; set; }
+    public ActorPose? HeldPose { get; set; }
 
     /// <summary>
     /// Where a throw that holds this body puts it down, set on the throw's first
@@ -299,14 +294,11 @@ public sealed class BotBodyState
     /// </summary>
     public long MagazineTrapStartedMilliseconds { get; set; }
 
-    /// <summary>The head byte of the last grab record that held this body.</summary>
-    public byte LastGrabHead { get; set; }
-
-    /// <summary>The pose byte of the last grab record that held this body.</summary>
-    public byte LastGrabPose { get; set; }
+    /// <summary>The grabber's motion in the last grab record that held this body.</summary>
+    public ActorMotion LastGrabMotion { get; set; }
 
     /// <summary>
-    /// Monotonic milliseconds at which the grabber last changed its head or animation
+    /// Monotonic milliseconds at which the grabber last changed its motion
     /// while holding this body; the held pose lags each step by a beat or three.
     /// </summary>
     public long GrabStepStartedMilliseconds { get; set; }

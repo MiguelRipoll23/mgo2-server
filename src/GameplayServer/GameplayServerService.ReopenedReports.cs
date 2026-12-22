@@ -60,6 +60,12 @@ public sealed partial class GameplayServerService
     private void RestartReopenedReportStream(PeerSession session, ushort identifier, byte ordinal, byte[] body)
     {
         var stream = MatchRecordSequenceService.StreamOf(identifier);
+        if (ObjectStreams.Contains(stream))
+        {
+            RestartReopenedObjectStream(session, identifier, ordinal, body);
+            return;
+        }
+
         if (!ReportStreams.Contains(stream) || !inboundGate.Reopen(session.RemoteAddress, identifier, ordinal))
         {
             return;
@@ -84,5 +90,44 @@ public sealed partial class GameplayServerService
             stream,
             identifier,
             abandoned ?? 0);
+    }
+
+    /// <summary>The streams of the stage objects and the dog tags, keyed by their low twelve bits.</summary>
+    private static readonly HashSet<ushort> ObjectStreams =
+    [
+        .. StageObjects.StageObjectIdentifiersUtils.Identifiers
+            .Concat(StageObjects.StageObjectIdentifiersUtils.DogTagIdentifiers)
+            .Select(MatchRecordSequenceService.StreamOf),
+    ];
+
+    /// <summary>
+    /// Takes a client's reopening of a stage object's stream: its records count from
+    /// <c>0x00</c> again and its slot is owed the object's state again.
+    /// </summary>
+    /// <remarks>
+    /// Unlike a report stream, an object's stream is also written to the clients that did not
+    /// ask, so one of them can have read records before its own first request arrives. The
+    /// room restarts these streams where a set is entered
+    /// (<see cref="MatchRecordGenerationUtils.ReportStreams"/>), and the client's first opening
+    /// after that restart is the one it already counts for. Only a second one restarts it.
+    /// </remarks>
+    private void RestartReopenedObjectStream(PeerSession session, ushort identifier, byte ordinal, byte[] body)
+    {
+        if (ordinal != 0 || (identifier & PeerAcknowledgementUtils.AcknowledgementBit) != 0)
+        {
+            return;
+        }
+
+        var stream = MatchRecordSequenceService.StreamOf(identifier);
+        inboundGate.Reopen(session.RemoteAddress, identifier, ordinal);
+        if (body.Length >= 2)
+        {
+            serviceProvider.GetRequiredService<SyncedTableSnapshotService>().Release(identifier, body[1]);
+        }
+
+        if (session.OpensStreamAgain(stream, MatchSequences.EpochOf(identifier)))
+        {
+            session.RestartStreamOrdinal(stream);
+        }
     }
 }

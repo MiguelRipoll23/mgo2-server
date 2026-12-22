@@ -145,7 +145,7 @@ public sealed record MatchRecordGenerationUtils(
 
     /// <summary>The streams a report into this set is answered on, which a client opens
     /// at zero each time it enters the set (<see cref="MatchRecordSequenceService.ForgetReports"/>).</summary>
-    public IReadOnlyList<ushort> ReportStreams => [MatchStartPayload, ReadyState, RoomCount];
+    public IReadOnlyList<ushort> ReportStreams => [MatchStartPayload, ReadyState, RoomCount, .. StageObjects.StageObjectIdentifiersUtils.StreamsOf(Operations)];
 
     /// <summary>
     /// The first round's set, as the capture's own first run and beat frames

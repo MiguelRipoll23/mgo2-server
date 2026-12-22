@@ -123,5 +123,5 @@ public sealed partial class BotSimulationService
         && !body.IsDead && !body.Sleeping && !body.HitReacting
         && body.StunnedUntilMilliseconds <= now
         && body.TargetSlot == BotBodyState.NoTarget
-        && body.HeldHead == 0 && body.HeldBySlot == BotBodyState.NoTarget;
+        && body.HeldPose is null && body.HeldBySlot == BotBodyState.NoTarget;
 }

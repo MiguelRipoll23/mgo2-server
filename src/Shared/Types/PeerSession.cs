@@ -52,6 +52,7 @@ public sealed class PeerSession
     /// </summary>
     private readonly Dictionary<ushort, byte> streamOrdinals = [];
     private readonly Dictionary<ushort, int> streamEpochs = [];
+    private readonly Dictionary<ushort, int> openedEpochs = [];
 
     /// <summary>
     /// Takes the fourth byte a record of a numbered stream travels with, and advances
@@ -99,6 +100,20 @@ public sealed class PeerSession
     /// <returns>The byte the stream would have carried next, or <c>null</c> when it had carried none.</returns>
     public byte? RestartStreamOrdinal(ushort stream) =>
         streamOrdinals.Remove(stream, out var next) ? next : null;
+
+    /// <summary>
+    /// Notes that the peer opened a stream, and says whether it had already opened it since
+    /// the room last restarted it.
+    /// </summary>
+    /// <param name="stream">Identifier's low twelve bits.</param>
+    /// <param name="epoch">How many times the room has restarted the stream.</param>
+    /// <returns><c>true</c> when the peer's reader is newer than this session's numbering.</returns>
+    public bool OpensStreamAgain(ushort stream, int epoch)
+    {
+        var again = openedEpochs.TryGetValue(stream, out var opened) && opened == epoch;
+        openedEpochs[stream] = epoch;
+        return again;
+    }
 
     /// <summary>Session key: the peer's counter base exclusive-ORed with the host's counter base.</summary>
     public required uint SessionKey { get; set; }

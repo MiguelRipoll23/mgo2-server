@@ -4,33 +4,24 @@ namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
 /// A client's CQC grab as its own position record states it: the grabber's
-/// stance, animation and place, and the slot it holds.
+/// motion and place, and the slot it holds.
 /// </summary>
 /// <param name="HeldSlot">Slot the grab names in its trailing byte.</param>
-/// <param name="Head">The grabber's head byte, which carries its stance.</param>
-/// <param name="Animation">
-/// The grabber's pose byte without the armed bit: <c>1F</c>, <c>21</c>, <c>23</c>
-/// are odd, so the acting bit is part of the value and is not masked off.
-/// </param>
+/// <param name="Motion">The grabber's motion.</param>
 /// <param name="X">Grabber's stage <c>x</c> at a tenth of a unit.</param>
 /// <param name="Y">Grabber's height at a tenth of a unit: the floor it stands on.</param>
 /// <param name="Z">Grabber's stage <c>z</c> at a tenth of a unit.</param>
 /// <param name="Heading">Grabber's heading.</param>
 public sealed record CqcGrab(
     byte HeldSlot,
-    byte Head,
-    byte Animation,
+    ActorMotion Motion,
     short X,
     short Y,
     short Z,
-    ushort Heading)
-{
-    /// <summary>The grabber's stance, from the head byte.</summary>
-    public ActorStance Stance => (ActorStance)(Head >> ActorPoseUtils.StanceShift);
-}
+    ushort Heading);
 
 /// <summary>
-/// Reads a client's CQC grab out of its position record, and states the pose the
+/// Reads a client's CQC grab out of its position record, and states the motion the
 /// held actor answers it with.
 /// </summary>
 /// <remarks>
@@ -46,13 +37,12 @@ public sealed record CqcGrab(
 /// answers leaves the grabber's client with a grab that does not settle.
 /// </para>
 /// <para>
-/// The grabber's animation picks the answer, over the capture's seven grabs:
-/// <c>1F</c>/<c>20</c> grab and hold → <c>41 37</c>; <c>21</c> choke →
-/// <c>E1 35</c>/<c>01 35</c> while the victim's stamina falls <c>0x18</c> a beat
-/// to zero, then <c>81 1A</c>; <c>23</c>/<c>24</c> from a knocked-down head →
-/// <c>21 36</c>/<c>E1 36</c> with the same drain on <c>24</c>; <c>23</c> from a
-/// prone head → the thrown <c>21 33</c>, turned about; <c>2A</c>/<c>2B</c> a drag
-/// of a stunned body → <c>01 3A</c>/<c>41 3A</c>, turned about.
+/// The grabber's motion picks the answer, over the capture's seven grabs: a catch or a
+/// pull is answered <see cref="ActorMotion.Caught"/>, a choke
+/// <see cref="ActorMotion.Choked"/> while the victim's stamina falls <c>0x18</c> a beat to
+/// zero and then <see cref="ActorMotion.StunFallFromHold"/>, a throw
+/// <see cref="ActorMotion.Thrown"/> turned about, a carry the matching carried motion
+/// turned about, and the crouched forms of each the crouched answers.
 /// </para>
 /// </remarks>
 public static class CqcGrabUtils
@@ -113,29 +103,19 @@ public static class CqcGrabUtils
     /// <c>81 03</c>, <c>01 04</c>, <c>81 01</c>, <c>01 01</c>, <c>61 81</c> and
     /// <c>c1 81</c>, standing again 2.25 s after the release.
     /// </summary>
-    private static readonly (int From, byte Head, byte Pose)[] Landing =
+    private static readonly (int From, ActorPose Pose)[] Landing =
     [
-        (0, 0x21, 0x33),
-        (700, 0x81, 0x03),
-        (820, 0x01, 0x04),
-        (1300, 0x81, 0x01),
-        (1500, 0x01, 0x01),
-        (1950, 0x61, 0x81),
-        (2100, 0xc1, 0x81),
+        (0, new(ActorMotion.Thrown)),
+        (700, new(ActorMotion.ThrowLanding)),
+        (820, new(ActorMotion.BackToProne)),
+        (1300, new(ActorMotion.Crawl)),
+        (1500, new(ActorMotion.CrawlToCrouchWalk)),
+        (1950, new(ActorMotion.CrouchWalk, Running: true)),
+        (2100, new(ActorMotion.AimWalk, Running: true)),
     ];
 
     /// <summary>How long the landing lasts from the release, in milliseconds.</summary>
     public const int LandingMilliseconds = 2250;
-
-    private const byte GrabAnimation = 0x1f;
-    private const byte HoldAnimation = 0x20;
-    private const byte ChokeAnimation = 0x21;
-    private const byte FrontHoldAnimation = 0x23;
-    private const byte FrontChokeAnimation = 0x24;
-    private const byte StrikeAnimation = 0x25;
-    private const byte DragAnimation = 0x2a;
-    private const byte DragWalkAnimation = 0x2b;
-    private const byte ThrownAnimation = 0x33;
 
     /// <summary>
     /// Reads the grab a position body carries.
@@ -147,7 +127,7 @@ public static class CqcGrabUtils
     /// </returns>
     public static CqcGrab? Read(ReadOnlySpan<byte> body)
     {
-        if (body.Length != GrabBodyLength)
+        if (body.Length != GrabBodyLength || ActorPoseUtils.Decode(body) is not { } pose)
         {
             return null;
         }
@@ -160,129 +140,110 @@ public static class CqcGrabUtils
 
         return new CqcGrab(
             slot,
-            body[0],
-            (byte)(body[1] & ~ActorPoseUtils.RunningBit),
+            pose.Motion,
             ReadInt16(body, 6),
             ReadInt16(body, 8),
             ReadInt16(body, 10),
             (ushort)ReadInt16(body, 12));
     }
 
-    /// <summary>
-    /// Whether the grab is a throw to the ground: a grab or front hold from the
-    /// prone head <c>81</c> — <c>81 1f</c> and <c>81 23</c> in both captures.
-    /// </summary>
+    /// <summary>Whether the grab is a throw to the ground, standing or crouched.</summary>
     /// <param name="grab">The grab.</param>
     /// <returns><c>true</c> for a throw.</returns>
     public static bool Throws(CqcGrab grab) =>
-        grab.Stance is ActorStance.Prone
-            && grab.Animation is GrabAnimation or FrontHoldAnimation;
+        grab.Motion is ActorMotion.CqcThrow or ActorMotion.CqcCrouchedThrow;
 
     /// <summary>The landing's pose at a time after the release.</summary>
     /// <param name="elapsed">Milliseconds since the release.</param>
-    /// <returns>The two pose bytes, or <c>null</c> once the body is up.</returns>
-    public static (byte Head, byte Pose)? LandingPoseAt(long elapsed)
+    /// <returns>The pose, or <c>null</c> once the body is up.</returns>
+    public static ActorPose? LandingPoseAt(long elapsed)
     {
         if (elapsed < 0 || elapsed >= LandingMilliseconds)
         {
             return null;
         }
 
-        var step = Landing.Last(entry => entry.From <= elapsed);
-        return (step.Head, step.Pose);
+        return Landing.Last(entry => entry.From <= elapsed).Pose;
     }
 
     /// <summary>Whether the grab is a choke, which drains the held body's stamina.</summary>
     /// <param name="grab">The grab.</param>
-    /// <returns><c>true</c> for the choke and the front choke.</returns>
+    /// <returns><c>true</c> for the chokes and the two motions that end one.</returns>
     public static bool Chokes(CqcGrab grab) =>
-        grab.Animation is ChokeAnimation or FrontChokeAnimation;
+        grab.Motion is ActorMotion.CqcChoke or ActorMotion.CqcChokePause or ActorMotion.CqcFinish
+            or ActorMotion.CqcCrouchedChoke or ActorMotion.CqcCrouchedRelease;
 
     /// <summary>
-    /// The head and pose bytes the held body answers a grab with, and whether it
-    /// faces away from the grabber's heading.
+    /// The motion the held body answers a grab with, and whether it faces away from the
+    /// grabber's heading.
     /// </summary>
     /// <remarks>
-    /// Read off the working host's <c>cqc-hold-emulator.pcapng</c> and <c>cqc.pcapng</c>:
-    /// a front hold from <c>c1 23</c> is <c>21 36</c> and from <c>a1 23</c> it is
-    /// <c>01 36</c> turned about; the front choke <c>24</c> is <c>41 36</c> for a beat or
-    /// three, then <c>e1 36</c> while the grabber's head stays <c>e1</c> and <c>81 36</c>
-    /// once it is <c>01</c>; <c>25</c> is <c>01 37</c>; and <c>61 20</c> is <c>e1 35</c>
-    /// after its lag.
+    /// Read off the working host's <c>cqc-hold-emulator.pcapng</c> and <c>cqc.pcapng</c>.
+    /// A crouched choke is answered <see cref="ActorMotion.CrouchedHeld"/> for a beat or
+    /// three before the choked motion, and a standing hold keeps
+    /// <see cref="ActorMotion.Caught"/> for the same lag.
     /// </remarks>
     /// <param name="grab">The grab.</param>
     /// <param name="stunned">Whether the held body is knocked out.</param>
-    /// <param name="sinceStep">Milliseconds since the grabber last changed head or animation.</param>
-    /// <param name="previousHead">The pose the body was held in a beat ago, or <c>0</c>.</param>
-    /// <param name="previousPose">The pose byte that goes with it.</param>
-    /// <returns>The two pose bytes, and whether the heading is turned about.</returns>
-    public static (byte Head, byte Pose, bool TurnedAbout) VictimPoseOf(
+    /// <param name="sinceStep">Milliseconds since the grabber last changed its motion.</param>
+    /// <param name="previous">The motion the body was held in a beat ago, if any.</param>
+    /// <returns>The motion, and whether the heading is turned about.</returns>
+    public static (ActorMotion Motion, bool TurnedAbout) VictimMotionOf(
         CqcGrab grab,
         bool stunned,
         long sinceStep = long.MaxValue,
-        byte previousHead = 0,
-        byte previousPose = 0)
+        ActorMotion? previous = null)
     {
         ArgumentNullException.ThrowIfNull(grab);
 
-        if (grab.Animation is DragAnimation)
+        if (grab.Motion is ActorMotion.CarryLift)
         {
-            return (0x01, (byte)ActorAnimation.CqcThrow, true);
+            return (ActorMotion.CarriedLift, true);
         }
 
-        if (grab.Animation is DragWalkAnimation)
+        if (grab.Motion is ActorMotion.CarryHold or ActorMotion.CarryMove or ActorMotion.CarryPutDown)
         {
-            return (0x41, (byte)ActorAnimation.CqcThrow, true);
+            return (ActorMotion.CarriedMove, true);
         }
 
         if (Throws(grab))
         {
-            return stunned
-                ? ((byte)0xc1, (byte)ActorAnimation.Stun, true)
-                : ((byte)0x21, ThrownAnimation, true);
+            return (stunned ? ActorMotion.StunThrown : ActorMotion.Thrown, true);
         }
 
         if (stunned)
         {
-            return (0x81, (byte)ActorAnimation.Stun, false);
+            return (ActorMotion.StunFallFromHold, false);
         }
 
         var lagging = sinceStep < PoseLagMilliseconds;
-        const byte chokeHold = (byte)ActorAnimation.ChokeHold;
-        switch (grab.Animation)
+        return grab.Motion switch
         {
-            case ChokeAnimation:
-                return (0x01, (byte)ActorAnimation.Choke, false);
-            case FrontChokeAnimation:
-                if (lagging)
-                {
-                    return ((byte)0x41, chokeHold, false);
-                }
-
-                return (grab.Head == 0x01 ? (byte)0x81 : (byte)0xe1, chokeHold, false);
-            case FrontHoldAnimation:
-                if (grab.Head == 0xe1)
-                {
-                    // The grabber's head rises to `e1` as the choke starts: the held
-                    // body keeps the pose it had until the choke's own `41 36`.
-                    return previousPose == chokeHold && previousHead != 0
-                        ? (previousHead, chokeHold, previousHead == 0x01)
-                        : ((byte)0x41, chokeHold, false);
-                }
-
-                return grab.Head == 0xa1
-                    ? ((byte)0x01, chokeHold, true)
-                    : ((byte)0x21, chokeHold, false);
-            case StrikeAnimation:
-                return ((byte)0x01, (byte)ActorAnimation.CqcHold, false);
-            case HoldAnimation when grab.Head == 0x61:
-                return lagging
-                    ? ((byte)0x41, (byte)ActorAnimation.CqcHold, false)
-                    : ((byte)0xe1, (byte)ActorAnimation.Choke, false);
-            default:
-                return (0x41, (byte)ActorAnimation.CqcHold, false);
-        }
+            ActorMotion.CqcChoke or ActorMotion.CqcChokePause or ActorMotion.CqcFinish
+                => (ActorMotion.Choked, false),
+            ActorMotion.CqcCrouchedChoke or ActorMotion.CqcCrouchedRelease when lagging
+                => (ActorMotion.CrouchedHeld, false),
+            ActorMotion.CqcCrouchedRelease => (ActorMotion.CrouchedReleased, false),
+            ActorMotion.CqcCrouchedChoke => (ActorMotion.CrouchedChoked, false),
+            // The body keeps the motion it was caught in until the choke's own.
+            ActorMotion.CqcCrouchedHold when previous is { } kept && IsCrouchedHeld(kept)
+                => (kept, kept is ActorMotion.CrouchedCaughtFront),
+            ActorMotion.CqcCrouchedHold => (ActorMotion.CrouchedHeld, false),
+            ActorMotion.CqcCrouchedCatchFront => (ActorMotion.CrouchedCaughtFront, true),
+            ActorMotion.CqcCrouchedCatchBehind or ActorMotion.CqcCrouchedReach
+                => (ActorMotion.CrouchedCaughtBehind, false),
+            ActorMotion.CqcCrouchedChokePause => (ActorMotion.CrouchedChokedPause, false),
+            ActorMotion.CqcHold when !lagging => (ActorMotion.Held, false),
+            _ => (ActorMotion.Caught, false),
+        };
     }
+
+    /// <summary>Whether a held body's motion belongs to a crouched hold.</summary>
+    /// <param name="motion">The motion.</param>
+    /// <returns><c>true</c> when it does.</returns>
+    private static bool IsCrouchedHeld(ActorMotion motion) =>
+        motion is ActorMotion.CrouchedCaughtFront or ActorMotion.CrouchedCaughtBehind
+            or ActorMotion.CrouchedHeld or ActorMotion.CrouchedReleased or ActorMotion.CrouchedChoked;
 
     /// <summary>
     /// Places a held body where the grab holds it: in front of the grabber, on the
@@ -291,8 +252,8 @@ public static class CqcGrabUtils
     /// <param name="body">The held body.</param>
     /// <param name="grab">The grab.</param>
     /// <param name="turnedAbout">Whether the body faces away from the grabber's heading.</param>
-    /// <param name="pose">The pose byte the body is written in, which sets its distance and bearing.</param>
-    public static void Place(BotBodyState body, CqcGrab grab, bool turnedAbout, byte pose = 0)
+    /// <param name="motion">The motion the body answers with, which sets its distance and bearing.</param>
+    public static void Place(BotBodyState body, CqcGrab grab, bool turnedAbout, ActorMotion motion)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(grab);
@@ -300,17 +261,19 @@ public static class CqcGrabUtils
         // **The held body stands on the grabber's floor.** A bot keeps its spawn's
         // height wherever it walks, so a hold taken on higher ground put it nearly
         // three units under its grabber (a live run at 18:45: the grabber at 128,
-        // the bot at 100), and the console waited at the choke's `61 20` for a body
+        // the bot at 100), and the console waited in its hold for a body
         // that never came into place. Every capture's victim sits on its grabber's
         // floor, 11 to 20 tenths above the grabber's own height — the body's centre
         // the record writes (`BotPositionBodiesUtils`).
-        // **The distance and bearing follow the pose** (`cqc-hold-emulator`): a front
-        // hold `36` stands 61 tenths off until the choke pulls it to 43, and the choke's
-        // `35` beats stand 30 degrees round from the grabber's heading.
-        var distance = pose == (byte)ActorAnimation.ChokeHold && grab.Animation is FrontHoldAnimation
+        // **The distance and bearing follow the motion** (`cqc-hold-emulator`): a crouched
+        // hold stands 61 tenths off until the choke pulls it to 43, and a body held or
+        // choked standing is 30 degrees round from the grabber's heading.
+        var distance = IsCrouchedHeld(motion)
+            && grab.Motion is ActorMotion.CqcCrouchedReach or ActorMotion.CqcCrouchedCatchFront
+                or ActorMotion.CqcCrouchedCatchBehind or ActorMotion.CqcCrouchedHold
             ? FrontHoldDistance
             : HoldDistance;
-        var bearing = pose == (byte)ActorAnimation.Choke ? ChokeBearingDegrees : 0f;
+        var bearing = motion is ActorMotion.Held or ActorMotion.Choked ? ChokeBearingDegrees : 0f;
         var angle = (grab.Heading / 65536f * 2f * MathF.PI) + (bearing * MathF.PI / 180f);
         body.Y = grab.Y * 10f;
         body.X = (grab.X * 10f) + (MathF.Sin(angle) * distance);

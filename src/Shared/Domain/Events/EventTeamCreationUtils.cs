@@ -40,6 +40,18 @@ public static class EventTeamCreationUtils
     public static bool CanReadCreateRecord(int payloadLength) =>
         payloadLength >= CreateRequestRecordSize;
 
+    /// <summary>
+    /// The match type the client writes on a team formed in a lobby. The
+    /// registration lobby has none of its own: 1.36 (<c>0x99EE54</c>) rewrites its
+    /// subtype to the Tournament's before it sends the record, because the
+    /// Tournament is what the team will play.
+    /// </summary>
+    /// <param name="lobbySubtype">Subtype of the lobby the team forms in.</param>
+    public static int MatchTypeOf(int lobbySubtype) =>
+        lobbySubtype == LobbySubtypeConstants.TournamentRegistration
+            ? EventConstants.TournamentSelector
+            : lobbySubtype;
+
     /// <summary>Decides which event a team formed in a lobby belongs to.</summary>
     /// <param name="lobbySubtype">Subtype of the lobby the team forms in.</param>
     /// <param name="selectedEventIdentifier">Event whose screen the connection last opened, if any.</param>

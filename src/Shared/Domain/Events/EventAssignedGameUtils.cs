@@ -24,7 +24,7 @@ public static class EventAssignedGameUtils
     /// </summary>
     /// <param name="writer">Writer to append to.</param>
     /// <param name="eventIdentifier">Event the game belongs to; never zero.</param>
-    /// <param name="lobbyIdentifier">Lobby the room belongs to.</param>
+    /// <param name="lobbyIdentifier">Lobby the room belongs to, never the registration one.</param>
     /// <param name="matchType">Match type of the room.</param>
     /// <param name="activationTimeSeconds">Absolute time the event activates at.</param>
     /// <param name="gameName">Name of the room.</param>
@@ -125,6 +125,9 @@ public static class EventAssignedGameUtils
         }
 
         writer.WriteInt32(activationTimeSeconds);
+
+        // The key of the lobby's list row, which the client names when it cancels
+        // the entry; the lobby itself follows in the tail.
         writer.WriteInt32(lobbyIdentifier);
         writer.WriteUInt8(matchType);
         writer.WriteUInt8(0);
@@ -133,7 +136,9 @@ public static class EventAssignedGameUtils
         writer.WriteUInt8(0);
         writer.WriteUInt8(0);
         EventHostEnvironmentUtils.Write(writer, hostEnvironment);
-        writer.WritePadding(62);
+        writer.WritePadding(58);
+        writer.WriteUInt16(lobbyIdentifier);
+        writer.WriteUInt16(0);
 
         AssertSize(writer, start, EventConstants.AssignedGameDetailWireSize, "assigned game detail");
     }

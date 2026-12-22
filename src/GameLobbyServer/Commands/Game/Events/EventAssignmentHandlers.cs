@@ -150,9 +150,14 @@ public sealed class ConfirmEventAssignmentHandler(
 /// it holds. One command carries both because the client sends the same request
 /// for either, and the reservation is tried first so a pending place is released
 /// before a game entry is looked for.
+/// <para>
+/// The request names the entry by its key, which is the lobby it is played in,
+/// and the reply quotes that key so the client drops the row it cached.
+/// </para>
 /// </summary>
 public sealed class RemoveEventGameEntryHandler(
     EventAssignmentService assignmentService,
+    EventGameEntryService gameEntryService,
     TournamentRegistrationService registrationService,
     SessionHelper sessionHelper) : ICommandHandler
 {
@@ -176,46 +181,58 @@ public sealed class RemoveEventGameEntryHandler(
         }
 
         var requested = new PacketReader(packet.Payload).ReadInt32();
+        var entry = await gameEntryService.FindForCharacterAsync(
+            characterIdentifier,
+            session.EventTeamIdentifier ?? 0,
+            cancellationToken);
 
-        // The selector is either zero or the caller's own character; it is a
-        // selector rather than permission to release someone else's place.
-        if (requested is 0 || requested == characterIdentifier)
-        {
-            var reservation = await registrationService.FindLiveAsync(characterIdentifier, cancellationToken);
-            if (reservation is not null)
-            {
-                var released = await registrationService.CancelAsync(
-                    characterIdentifier,
-                    cancellationToken);
-                if (released != TournamentCancelOutcome.Released)
-                {
-                    // The place belongs to a field that has been drawn. Reporting
-                    // success would tell the client its entry is gone while the
-                    // bracket is still waiting for it.
-                    await RefuseAsync(session, cancellationToken);
-                    return;
-                }
-
-                // The reply names the lobby directory key the client matches its
-                // cached rows against, so the released place is cleared by the
-                // client rather than re-read.
-                var releaseWriter = new PacketWriter();
-                releaseWriter.WriteInt32(0);
-                releaseWriter.WriteInt32(
-                    session.LobbyIdentifier ?? EventConstants.TournamentRegistrationSelector);
-                await sessionHelper.SendPacketAsync(
-                    session,
-                    CommandConstants.RemoveEventGameEntryResult,
-                    releaseWriter.Build(),
-                    cancellationToken);
-                return;
-            }
-        }
-
-        if (requested != characterIdentifier)
+        // A player holds one entry, so the key only has to be one that entry could
+        // have been shown under: its own, or the lobby the player is in when the
+        // Tournament lobby was not running as the screen was opened.
+        if (entry is null
+            || (requested != 0
+                && requested != entry.LobbyIdentifier
+                && requested != session.LobbyIdentifier))
         {
             await RefuseAsync(session, cancellationToken);
             return;
+        }
+
+        if (!await RemoveAsync(session, characterIdentifier, requested, cancellationToken))
+        {
+            await RefuseAsync(session, cancellationToken);
+            return;
+        }
+
+        var writer = new PacketWriter();
+        writer.WriteInt32(0);
+        writer.WriteInt32(entry.LobbyIdentifier);
+        await sessionHelper.SendPacketAsync(
+            session,
+            CommandConstants.RemoveEventGameEntryResult,
+            writer.Build(),
+            cancellationToken);
+    }
+
+    private async Task<bool> RemoveAsync(
+        TcpSession session,
+        int characterIdentifier,
+        int requested,
+        CancellationToken cancellationToken)
+    {
+        if (await registrationService.FindLiveAsync(characterIdentifier, cancellationToken) is not null)
+        {
+            // A place in a field that has been drawn is not released, and saying it
+            // was would tell the client its entry is gone while the bracket is
+            // still waiting for it.
+            return await registrationService.CancelAsync(characterIdentifier, cancellationToken)
+                == TournamentCancelOutcome.Released;
+        }
+
+        // Leaving a game takes the pair apart for both teams, so it has to be named.
+        if (requested == 0)
+        {
+            return false;
         }
 
         var assignment = await EventAssignmentSupport.FindForSessionAsync(
@@ -225,22 +242,11 @@ public sealed class RemoveEventGameEntryHandler(
             cancellationToken);
         if (assignment is null)
         {
-            await RefuseAsync(session, cancellationToken);
-            return;
+            return false;
         }
 
         await assignmentService.CancelAsync(assignment.MatchIdentifier, cancellationToken);
-
-        // The removal is acknowledged with the character it removed, so the
-        // client can drop the cached entry without re-reading the list.
-        var writer = new PacketWriter();
-        writer.WriteInt32(0);
-        writer.WriteInt32(characterIdentifier);
-        await sessionHelper.SendPacketAsync(
-            session,
-            CommandConstants.RemoveEventGameEntryResult,
-            writer.Build(),
-            cancellationToken);
+        return true;
     }
 
     private Task RefuseAsync(TcpSession session, CancellationToken cancellationToken) =>

@@ -22,12 +22,10 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="scheduleService">Service that resolves a named event to its schedule.</param>
-/// <param name="informationService">Source of the advertised daily window.</param>
 /// <param name="options">Event configuration.</param>
 public sealed class TournamentRegistrationService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     EventScheduleService scheduleService,
-    EventInformationService informationService,
     IOptions<EventOptions> options)
     : DomainService(contextFactory)
 {
@@ -221,11 +219,9 @@ public sealed class TournamentRegistrationService(
 
     /// <summary>
     /// Returns the places that are still live: those in an event the schedule
-    /// still publishes, and those taken inside the current advertised window.
-    /// The two answer different questions — the schedule says whether the event
-    /// is one anybody may enter at all, the window whether a place taken in an
-    /// earlier run of the day's event is still a place in this one — so a place
-    /// failing either is not held.
+    /// still publishes. The advertised daily window has no say in it, because an
+    /// entry is good until the event is decided or withdrawn: dropping it at
+    /// midnight would leave its row in the way of the character's next entry.
     /// </summary>
     /// <param name="context">Context to read through.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -233,8 +229,7 @@ public sealed class TournamentRegistrationService(
         Mgo2DatabaseContext context,
         CancellationToken cancellationToken)
     {
-        var now = DateTimeOffset.UtcNow;
-        var nowSeconds = now.ToUnixTimeSeconds();
+        var nowSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var open = await context.EventSchedules
             .Where(schedule => schedule.LobbySubtype == EventConstants.TournamentRegistrationSelector)
             .ToListAsync(cancellationToken);
@@ -246,14 +241,9 @@ public sealed class TournamentRegistrationService(
         {
             return [];
         }
-        var (start, end) = informationService.ScheduleFor(now);
-        var windowStart = DateTimeOffset.FromUnixTimeSeconds(start);
-        var windowEnd = DateTimeOffset.FromUnixTimeSeconds(end);
 
         return await context.TournamentRegistrations
-            .Where(registration => openEvents.Contains(registration.EventIdentifier)
-                && registration.ReservedAt >= windowStart
-                && registration.ReservedAt < windowEnd)
+            .Where(registration => openEvents.Contains(registration.EventIdentifier))
             .OrderBy(registration => registration.Identifier)
             .ToListAsync(cancellationToken);
     }

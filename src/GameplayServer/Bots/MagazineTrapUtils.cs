@@ -66,11 +66,11 @@ public static class MagazineTrapUtils
     public const int TrapMilliseconds = 12_180;
 
     /// <summary>The catch's course: <c>41 30</c>, then <c>a1 30</c>, then <c>e1 30</c>.</summary>
-    private static readonly (int From, byte Head, byte Pose)[] Course =
+    private static readonly (int From, ActorPose Pose)[] Course =
     [
-        (0, 0x41, (byte)ActorAnimation.MagazineTrap),
-        (3_170, 0xa1, (byte)ActorAnimation.MagazineTrap),
-        (11_180, 0xe1, (byte)ActorAnimation.MagazineTrap),
+        (0, new(ActorMotion.MagazineNotice)),
+        (3_170, new(ActorMotion.MagazineRead)),
+        (11_180, new(ActorMotion.MagazineLeave)),
     ];
 
     /// <summary>
@@ -113,15 +113,14 @@ public static class MagazineTrapUtils
 
     /// <summary>The caught body's pose at a time into the catch.</summary>
     /// <param name="elapsed">Milliseconds since the catch.</param>
-    /// <returns>The two pose bytes, or <c>null</c> once the body is up.</returns>
-    public static (byte Head, byte Pose)? PoseAt(long elapsed)
+    /// <returns>The pose, or <c>null</c> once the body is up.</returns>
+    public static ActorPose? PoseAt(long elapsed)
     {
         if (elapsed < 0 || elapsed >= TrapMilliseconds)
         {
             return null;
         }
 
-        var step = Course.Last(entry => entry.From <= elapsed);
-        return (step.Head, step.Pose);
+        return Course.Last(entry => entry.From <= elapsed).Pose;
     }
 }

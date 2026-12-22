@@ -640,6 +640,12 @@ it, not the ordering itself.
 
 ## `0x4991` is tournament entry, and our zeros are correct (2026-07-29)
 
+**This section describes the disc build and is superseded for 1.36.** 1.36 parses 41-byte
+records (`0xF15E88`), 172 bytes in all, and the server fills them (`EventGameEntryUtils`):
+the zeros are wrong for a player who holds an entry, because the client then refuses the
+Tournament lobby by itself (`0937:FFFFFF80`). The current layout is in `mgo2-docs`,
+`docs/tcp/game/events/0x4990.md`.
+
 The lobby Main Menu asks the server for **pending tournament entries** with `0x4990` and parses the
 reply at `0xD48D40`: two header words then **four 57-byte records**, the loop bound hardcoded rather
 than taken from the count we send.

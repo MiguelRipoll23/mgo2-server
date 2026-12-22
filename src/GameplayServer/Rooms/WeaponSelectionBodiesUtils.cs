@@ -55,13 +55,9 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// **[I]**.
 /// </para>
 /// <para>
-/// <b><c>0x12e1</c> stays outside the block.</b> It shares the prefix and the
-/// two-byte report, but the host's own row on it is seven bytes —
-/// <c>00 11 05 00 00 00 00</c> for the client that reported <c>08 11</c> — and
-/// one observation cannot say whether its first byte is the side, its third a
-/// mode, or both something else. Nothing here writes it, and
-/// <see cref="GameplayServer.Commands.Peer.Room.WeaponSelectionHandler"/> is
-/// not bound to it.
+/// <b><c>0x12e1</c> stays outside the block.</b> It is the dog tags' stream:
+/// <c>08 11</c> asks for their state and <c>00 11 05 00 00 00 00</c> gives it
+/// (<see cref="GameplayServer.Rules.DogTagBodiesUtils"/>).
 /// </para>
 /// </remarks>
 public static class WeaponSelectionBodiesUtils
