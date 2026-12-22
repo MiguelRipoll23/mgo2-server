@@ -98,6 +98,7 @@ public sealed class GetEventListHandler(
 public sealed class GetEventDetailHandler(
     EventScheduleService scheduleService,
     EventInformationService informationService,
+    EventGameEntryService gameEntryService,
     IOptions<EventOptions> options,
     SessionHelper sessionHelper) : ICommandHandler
 {
@@ -137,13 +138,17 @@ public sealed class GetEventDetailHandler(
         session.SelectedEventIdentifier = eventIdentifier;
 
         var (start, _) = informationService.ScheduleFor(DateTimeOffset.UtcNow);
+        var playLobby = await gameEntryService.FindPlayLobbyAsync(
+            schedule?.LobbySubtype ?? EventConstants.SurvivalSelector,
+            session.LobbyIdentifier ?? 0,
+            cancellationToken);
         var writer = new PacketWriter();
         EventAssignedGameUtils.WriteEventDetail(
             writer,
             requested,
             schedule is null ? EventConstants.EventListStateAcceptingPlayers : EventScheduleListUtils.StateOf(schedule),
-            session.LobbyIdentifier ?? 0,
-            schedule?.LobbySubtype ?? EventConstants.SurvivalSelector,
+            playLobby.Identifier,
+            playLobby.Subtype,
             start,
             schedule?.Name ?? options.Value.Title,
             EventHostEnvironment.CreateDefault());
@@ -185,6 +190,7 @@ public sealed class GetAssignedGameDetailHandler(
     EventAssignmentService assignmentService,
     TournamentRegistrationService registrationService,
     EventInformationService informationService,
+    EventGameEntryService gameEntryService,
     IOptions<EventOptions> options,
     SessionHelper sessionHelper) : ICommandHandler
 {
@@ -217,12 +223,16 @@ public sealed class GetAssignedGameDetailHandler(
         if (reservation is not null && reservation.EventIdentifier == requested)
         {
             var (start, _) = informationService.ScheduleFor(DateTimeOffset.UtcNow);
+            var playLobby = await gameEntryService.FindPlayLobbyAsync(
+                EventConstants.TournamentRegistrationSelector,
+                session.LobbyIdentifier ?? 0,
+                cancellationToken);
             var reservationWriter = new PacketWriter();
             EventAssignedGameUtils.WriteAssignedGameDetail(
                 reservationWriter,
                 requested,
-                session.LobbyIdentifier ?? EventConstants.TournamentRegistrationSelector,
-                EventConstants.TournamentRegistrationSelector,
+                playLobby.Identifier,
+                playLobby.Subtype,
                 start,
                 options.Value.Title,
                 EventHostEnvironment.CreateDefault());

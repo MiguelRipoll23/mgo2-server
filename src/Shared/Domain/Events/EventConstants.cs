@@ -351,14 +351,14 @@ public static class EventConstants
     public const int GameEntrySlotCount = 4;
 
     /// <summary>
-    /// First slot an entry is placed in. Neither the assignment record nor the
-    /// reservation record of the reference server is written into slot zero, and
-    /// nothing establishes what occupies it, so entries start one slot later.
+    /// First slot an entry is placed in. The client keeps slot zero for the game a
+    /// disconnected player is asked to return to, and looks for entries in the
+    /// three behind it.
     /// </summary>
     public const int GameEntryFirstSlot = 1;
 
     /// <summary>Size of one game-entry record.</summary>
-    public const int GameEntryRecordWireSize = 57;
+    public const int GameEntryRecordWireSize = 41;
 
     /// <summary>
     /// Size of the game-entry information reply: the result, the advisory count,

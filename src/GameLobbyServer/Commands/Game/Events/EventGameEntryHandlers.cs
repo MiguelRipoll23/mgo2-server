@@ -48,16 +48,13 @@ public sealed class GetGameEntryInfoHandler(
             return;
         }
 
-        var lobbyIdentifier = session.LobbyIdentifier.Value;
-
-        var entries = await gameEntryService.ListForCharacterAsync(
+        var entry = await gameEntryService.FindForCharacterAsync(
             characterIdentifier,
             session.EventTeamIdentifier ?? 0,
-            lobbyIdentifier,
             cancellationToken);
 
         var writer = new PacketWriter();
-        EventGameEntryUtils.WriteGameEntryInfo(writer, entries);
+        EventGameEntryUtils.WriteGameEntryInfo(writer, entry is null ? [] : [entry]);
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetGameEntryInfoResult,
