@@ -94,30 +94,28 @@ public sealed partial class BotSimulationService
 
         // A grab takes a body out of a magazine's catch; the hold writes the pose.
         EndMagazineTrap(body);
-        var opening = body.HeldBySlot != holder || body.HeldHead == 0;
+        var opening = body.HeldBySlot != holder || body.HeldPose is null;
         if (opening)
         {
             LogGrabOpening(body, grab, holder);
         }
-        else if (grab.Head != body.LastGrabHead || grab.Animation != body.LastGrabPose)
+        else if (grab.Motion != body.LastGrabMotion)
         {
             // Each step the grabber takes through the hold — confirm `c1 1f`, shift
             // `61 20`, choke `a1 21` — so a run shows where the hold stops.
             logger.LogDebug(
-                "Grab on bot slot {BotSlot} by slot {Holder} moved to {GrabHead:x2} {GrabPose:x2}",
+                "Grab on bot slot {BotSlot} by slot {Holder} moved to {GrabMotion}",
                 body.SessionSlot,
                 holder,
-                grab.Head,
-                grab.Animation);
+                grab.Motion);
         }
 
-        if (opening || grab.Head != body.LastGrabHead || grab.Animation != body.LastGrabPose)
+        if (opening || grab.Motion != body.LastGrabMotion)
         {
             body.GrabStepStartedMilliseconds = now;
         }
 
-        body.LastGrabHead = grab.Head;
-        body.LastGrabPose = grab.Animation;
+        body.LastGrabMotion = grab.Motion;
 
         body.HeldUntilMilliseconds = now + HeldMilliseconds;
         body.HeldBySlot = holder;
@@ -162,27 +160,23 @@ public sealed partial class BotSimulationService
             }
         }
 
-        var (head, pose, turnedAbout) = CqcGrabUtils.VictimPoseOf(
+        var (motion, turnedAbout) = CqcGrabUtils.VictimMotionOf(
             grab,
             stunned,
             now - body.GrabStepStartedMilliseconds,
-            opening ? (byte)0 : body.HeldHead,
-            opening ? (byte)0 : body.HeldPose);
-        var changed = head != body.HeldHead || pose != body.HeldPose;
-        body.HeldHead = head;
-        body.HeldPose = pose;
-        CqcGrabUtils.Place(body, grab, turnedAbout, pose);
+            opening ? null : body.HeldPose?.Motion);
+        var changed = motion != body.HeldPose?.Motion;
+        body.HeldPose = new ActorPose(motion);
+        CqcGrabUtils.Place(body, grab, turnedAbout, motion);
 
         if (opening || changed)
         {
             logger.LogDebug(
-                "Bot in slot {BotSlot} is held by slot {Holder}: grab {GrabHead:x2} {GrabPose:x2}, answered {Head:x2} {Pose:x2}, stamina {Stamina}",
+                "Bot in slot {BotSlot} is held by slot {Holder}: grab {GrabMotion}, answered {Motion}, stamina {Stamina}",
                 body.SessionSlot,
                 holder,
-                grab.Head,
-                grab.Animation,
-                head,
-                pose,
+                grab.Motion,
+                motion,
                 body.Stamina);
         }
 
@@ -235,8 +229,7 @@ public sealed partial class BotSimulationService
         body.ThrowStartedMilliseconds = 0;
         body.HeldUntilMilliseconds = 0;
         body.HeldBySlot = BotBodyState.NoTarget;
-        body.HeldHead = 0;
-        body.HeldPose = 0;
+        body.HeldPose = null;
     }
 
     /// <summary>
@@ -256,12 +249,11 @@ public sealed partial class BotSimulationService
         if (CqcGrabUtils.LandingPoseAt(now - body.LandingStartedMilliseconds) is not { } pose)
         {
             body.LandingStartedMilliseconds = 0;
-            body.HeldHead = 0;
-            body.HeldPose = 0;
+            body.HeldPose = null;
             return false;
         }
 
-        (body.HeldHead, body.HeldPose) = pose;
+        body.HeldPose = pose;
         body.Moving = false;
         body.TargetSlot = BotBodyState.NoTarget;
         body.ShotThisBeat = false;
@@ -302,21 +294,18 @@ public sealed partial class BotSimulationService
     /// <param name="holder">Slot of the grabber.</param>
     private void LogGrabOpening(BotBodyState body, CqcGrab grab, byte holder)
     {
-        var shown = BotPositionBodiesUtils.Build(body);
         var deltaX = (grab.X * 10f) - body.X;
         var deltaZ = (grab.Z * 10f) - body.Z;
         var bearing = BotLocomotionService.YawTowards(deltaX, deltaZ);
         var relative = ((bearing - body.Yaw + 0x18000) % 0x10000) - 0x8000;
         logger.LogDebug(
-            "Grab opened on bot slot {BotSlot} by slot {Holder} as {GrabHead:x2} {GrabPose:x2}: the bot showed "
-            + "{Head:x2} {Pose:x2} (moving {Moving}, target {Target}), the grabber {Distance:F0} tenths away at "
+            "Grab opened on bot slot {BotSlot} by slot {Holder} as {GrabMotion}: the bot showed "
+            + "{Motion} (moving {Moving}, target {Target}), the grabber {Distance:F0} tenths away at "
             + "{Angle:F0} degrees from the bot's facing",
             body.SessionSlot,
             holder,
-            grab.Head,
-            grab.Animation,
-            shown[0],
-            shown[1],
+            grab.Motion,
+            BotPositionBodiesUtils.PoseOf(body).Motion,
             body.Moving,
             body.TargetSlot,
             MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ)) / 10f,

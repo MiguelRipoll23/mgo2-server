@@ -15,10 +15,10 @@ namespace Mgo2Server.GameplayServer.Bots;
 public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y, float Z, bool IsBot)
 {
     /// <summary>
-    /// The stance the actor's own position record reports, so a bot shoots a
+    /// The posture the actor's own position record reports, so a bot shoots a
     /// crouched, prone or lying player at the height that player actually holds.
     /// </summary>
-    public ActorStance Stance { get; init; } = ActorStance.Standing;
+    public ActorPosture Posture { get; init; } = ActorPosture.Standing;
 }
 
 /// <summary>

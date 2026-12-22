@@ -255,11 +255,7 @@ public sealed partial class BotActorPublishService
             var y = body.Y + BotPositionBodiesUtils.WireHeightOffset;
             views.Add(new BotActorView(bot.SessionSlot, bot.Team ?? 0, body.X, y, body.Z, IsBot: true)
             {
-                // A crouched bot writes `41 00` at standing height, but the client
-                // draws it crouched, so the shots aimed at it land low.
-                Stance = body.Tactics.Crouched && !body.Moving
-                    ? ActorStance.Crouching
-                    : BotPositionBodiesUtils.StanceOf(body),
+                Posture = ActorMotionUtils.PostureOf(BotPositionBodiesUtils.PoseOf(body).Motion),
             });
         }
 
@@ -288,7 +284,7 @@ public sealed partial class BotActorPublishService
                 reported.Z * 10f,
                 IsBot: false)
             {
-                Stance = reported.Stance,
+                Posture = ActorMotionUtils.PostureOf(reported.Motion),
             });
         }
 

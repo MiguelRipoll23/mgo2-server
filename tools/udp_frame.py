@@ -36,6 +36,10 @@ from udp_record_semantics import COMPRESSION_MARKER, HANDSHAKE, PAYLOAD_CLASS_BI
 # that only knows `0x1000` cannot derive that session's key at all.
 HANDSHAKE_IDENTIFIERS = (HANDSHAKE, HANDSHAKE | PAYLOAD_CLASS_BIT)
 
+# Class bits of a record identifier.
+SEQUENCED_BIT = 0x1000
+EXTENDED_LENGTH_BIT = 0x2000
+
 LZSS_RING_SIZE = 0x200
 LZSS_MAXIMUM_OUTPUT = 0x800
 
@@ -304,13 +308,13 @@ def lzss_decompress(source: bytes) -> bytes:
 def parse_messages(content: bytes) -> list[tuple[int, int, int, bytes]]:
     """Walk the records of a content region.
 
-    Two framings share the wire and are told apart by the record identifier:
+    The class bits in the identifier's high byte decide the framing, not its size:
 
-    - id >= 0x1000, a session record: `{id u16 LE, len u8, flags2 u8, body[len]}`
-      - the length byte is the body length.
-    - id < 0x1000, an in-game tick record: `{id u16 LE, len u8, class u8,
-      body[len-1]}` - the length byte counts the body plus the class byte, which
-      is the same shape the replay parser walks (tools/mgo2_replay_parser.js).
+    - with `0x1000` the record is sequenced: `{id u16 LE, len, ordinal u8, body[len]}`;
+    - without it the fourth byte is the body's first, the attribute class, and the
+      length counts it: `{id u16 LE, len, class u8, body[len-1]}`. A timed tick
+      record (`0x8000` and no `0x1000`) is one of these;
+    - with `0x2000` the length is a u16.
 
     Records start at offset 0 of the content region, which is everything between
     the two-byte frame header and the ten-byte tail.
@@ -320,11 +324,15 @@ def parse_messages(content: bytes) -> list[tuple[int, int, int, bytes]]:
     end = len(content)
     while offset + 4 <= end:
         message_type = struct.unpack_from("<H", content, offset)[0]
-        flags = content[offset + 3]
-        body_length = content[offset + 2] + (-1 if message_type < 0x1000 else 0)
-        if body_length < 0 or offset + 4 + body_length > end:
+        extended = bool(message_type & EXTENDED_LENGTH_BIT)
+        body_start = offset + (5 if extended else 4)
+        if body_start > end:
             break
-        body_start = offset + 4
+        length = struct.unpack_from("<H", content, offset + 2)[0] if extended else content[offset + 2]
+        body_length = length - (0 if message_type & SEQUENCED_BIT else 1)
+        if body_length < 0 or body_start + body_length > end:
+            break
+        flags = content[body_start - 1]
         messages.append((message_type, body_length, flags, content[body_start : body_start + body_length]))
         offset = body_start + body_length
     return messages

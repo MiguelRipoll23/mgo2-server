@@ -80,7 +80,7 @@ public sealed partial class BotSimulationService
             return false;
         }
 
-        (body.HeldHead, body.HeldPose) = pose;
+        body.HeldPose = pose;
         body.Moving = false;
         body.TargetSlot = BotBodyState.NoTarget;
         body.ShotThisBeat = false;
@@ -133,8 +133,7 @@ public sealed partial class BotSimulationService
         }
 
         body.MagazineTrapStartedMilliseconds = 0;
-        body.HeldHead = 0;
-        body.HeldPose = 0;
+        body.HeldPose = null;
     }
 
     /// <summary>Picks every magazine up, because a round is opening.</summary>

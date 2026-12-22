@@ -4,7 +4,7 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 
 /// <summary>
 /// One actor's position and pose as a client writes them: the three coordinates
-/// at a tenth of a stage unit, the heading and the stance, read from the
+/// at a tenth of a stage unit, the heading and the motion, read from the
 /// sixteen-byte position record.
 /// </summary>
 /// <param name="X">Stage <c>x</c> at a tenth of a unit, at body offset <c>+6</c>.</param>
@@ -14,13 +14,11 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 public sealed record PlayerPosition(short X, short Y, short Z, short Heading)
 {
     /// <summary>
-    /// The stance the client's position head names, which the bot writer reads so
-    /// a crouched, prone or sleeping player is aimed at where it actually is.
+    /// The motion the player plays, whose posture tells a bot how high the player's
+    /// body is (<see cref="ActorMotionUtils.PostureOf"/>).
     /// </summary>
-    public ActorStance Stance { get; init; } = ActorStance.Standing;
+    public ActorMotion Motion { get; init; } = ActorMotion.Stand;
 
-    /// <summary>Whether the client's pose byte says the player is armed.</summary>
-    public bool Moving { get; init; }
     /// <summary>Attribute class the position record carries, which is also its kind.</summary>
     public const byte AttributeClass = 2;
 
@@ -47,8 +45,7 @@ public sealed record PlayerPosition(short X, short Y, short Z, short Heading)
             ReadInt16(body, 10),
             ReadInt16(body, 12))
         {
-            Stance = pose?.Stance ?? ActorStance.Standing,
-            Moving = pose?.Moving ?? false,
+            Motion = pose?.Motion ?? ActorMotion.Stand,
         };
     }
 

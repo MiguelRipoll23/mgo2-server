@@ -35,9 +35,6 @@ public static class SopLinkBodiesUtils
     /// <summary>The byte that ends a group, and the list.</summary>
     public const byte ListEnd = 0xfe;
 
-    /// <summary>The pose byte of the held link pose, on the head whose stance bits are zero.</summary>
-    private const byte HeldPoseBits = 0x08;
-
     /// <summary>The list of a room where nobody is linked and nobody is down.</summary>
     public static byte[] Empty => [ListEnd];
 
@@ -53,20 +50,13 @@ public static class SopLinkBodiesUtils
     public static bool IsAction(ReadOnlySpan<byte> body) => body.SequenceEqual(ActionBody);
 
     /// <summary>
-    /// Whether a position body is in the held pose that links: the client's movement
-    /// action <c>0x40</c>, which <c>0x3F</c> leads into and <c>0x41</c> leaves.
+    /// Whether a position body plays the motion that links,
+    /// <see cref="ActorMotion.SopLinkHold"/>: the pair <c>01 08</c>.
     /// </summary>
-    /// <remarks>
-    /// The action's low three bits are the head's top three and the rest is the pose
-    /// byte's low four, under the three bits that say which of the client's action groups
-    /// it belongs to; zero is movement. So the pose is the pair <c>01 08</c>.
-    /// </remarks>
     /// <param name="body">The class-<c>0x02</c> body.</param>
     /// <returns><c>true</c> when it is.</returns>
     public static bool IsHeldPose(ReadOnlySpan<byte> body) =>
-        body.Length >= ActorPoseUtils.MinimumBodyLength
-        && body[0] >> ActorPoseUtils.StanceShift == 0
-        && (body[1] & ~ActorPoseUtils.RunningBit) == HeldPoseBits;
+        ActorPoseUtils.Decode(body)?.Motion is ActorMotion.SopLinkHold;
 
     /// <summary>Builds the list.</summary>
     /// <param name="links">Each slot's link, indexed by slot; a slot on its own holds its own number.</param>

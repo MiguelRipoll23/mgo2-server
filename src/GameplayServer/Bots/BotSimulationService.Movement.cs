@@ -117,7 +117,7 @@ public sealed partial class BotSimulationService
 
         if (now >= tactics.NextStrafeMilliseconds)
         {
-            var chest = new BotPosition(target.X, target.Y + BotShotUtils.ImpactHeightOf(target.Stance, false), target.Z);
+            var chest = new BotPosition(target.X, target.Y + BotShotUtils.ImpactHeightOf(target.Posture, false), target.Z);
             tactics.StrafeTarget = Random.Shared.NextDouble() < 0.3
                 ? destinations.ChooseStrafe(map, new BotPosition(body.X, body.Y, body.Z), chest, BotShotUtils.EyeHeightOf(body))
                 : null;

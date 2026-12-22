@@ -159,7 +159,7 @@ public sealed partial class BotSimulationService(
 
             // A position grab has already put the body on the grabber's heading in
             // front of it (`GrabSlot`); turning it on the holder would undo that.
-            if (body.HeldHead == 0)
+            if (body.HeldPose is null)
             {
                 CqcHoldUtils.TurnTowardsHolder(body, actors);
             }

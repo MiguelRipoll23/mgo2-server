@@ -123,23 +123,23 @@ public static class BotShotUtils
         body.Tactics.Crouched ? CrouchedEyeHeight : EyeHeight;
 
     /// <summary>
-    /// The height a hit lands at above the victim, from the stance its own
+    /// The height a hit lands at above the victim, from the posture its own
     /// position record reports.
     /// </summary>
     /// <remarks>
     /// <b>The reference aims at a standing body.</b> The measured heights above a
-    /// standing victim are kept for every stance the capture never put in front of
-    /// a shooter; a crouched or prone player is the one case a stance changes the
+    /// standing victim are kept for every posture the capture never put in front of
+    /// a shooter; a crouched or prone player is the one case a posture changes the
     /// point, and aiming over such a player is a hit the client draws in the air.
     /// </remarks>
-    /// <param name="stance">The victim's stance.</param>
+    /// <param name="posture">The victim's posture.</param>
     /// <param name="headshot">Whether the hit is a headshot.</param>
     /// <returns>The height above the victim's position, in stage units.</returns>
-    public static float ImpactHeightOf(ActorStance stance, bool headshot) => stance switch
+    public static float ImpactHeightOf(ActorPosture posture, bool headshot) => posture switch
     {
-        ActorStance.Crouching or ActorStance.Lowering => headshot ? 550f : CrouchedBodyHeight,
-        ActorStance.Prone => headshot ? 300f : LoweredBodyHeight,
-        ActorStance.Lying or ActorStance.KnockedDown => headshot ? 250f : LoweredBodyHeight,
+        ActorPosture.Crouched => headshot ? 550f : CrouchedBodyHeight,
+        ActorPosture.Prone => headshot ? 300f : LoweredBodyHeight,
+        ActorPosture.Lying => headshot ? 250f : LoweredBodyHeight,
         _ => headshot ? HeadHeight : BodyHeight,
     };
 
@@ -177,7 +177,7 @@ public static class BotShotUtils
         ArgumentNullException.ThrowIfNull(target);
 
         var (impactX, impactZ) = ImpactPoint(body.X, body.Z, target.X, target.Z);
-        var impactY = target.Y + ImpactHeightOf(target.Stance, headshot);
+        var impactY = target.Y + ImpactHeightOf(target.Posture, headshot);
         var deltaX = impactX - body.X;
         var deltaZ = impactZ - body.Z;
         var distance = MathF.Max(1f, MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ)));

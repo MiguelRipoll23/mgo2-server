@@ -94,13 +94,13 @@ public sealed partial class BotSimulationService
     /// <summary>Whether a bot's eye reaches an actor's chest or head.</summary>
     private bool Sees(int map, BotPosition eye, BotActorView actor)
     {
-        var chest = new BotPosition(actor.X, actor.Y + BotShotUtils.ImpactHeightOf(actor.Stance, false), actor.Z);
+        var chest = new BotPosition(actor.X, actor.Y + BotShotUtils.ImpactHeightOf(actor.Posture, false), actor.Z);
         if (destinations.CanSee(map, eye, chest))
         {
             return true;
         }
 
-        var head = chest with { Y = actor.Y + BotShotUtils.ImpactHeightOf(actor.Stance, true) };
+        var head = chest with { Y = actor.Y + BotShotUtils.ImpactHeightOf(actor.Posture, true) };
         return destinations.CanSee(map, eye, head);
     }
 
