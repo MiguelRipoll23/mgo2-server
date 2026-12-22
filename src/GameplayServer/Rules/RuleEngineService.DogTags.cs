@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Bots;
+using Mgo2Server.GameplayServer.Gameplay;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.Shared.Utils;
 
@@ -11,7 +12,7 @@ public sealed partial class RuleEngineService
     /// <summary>Milliseconds without a record after which a search is a new one.</summary>
     private const int SearchGapMilliseconds = 500;
 
-    private readonly Dictionary<byte, (byte Victim, long StartedAt, long SeenAt)> bodySearches = [];
+    private readonly Dictionary<byte, (byte Victim, ActorMotion Motion, long StartedAt, long SeenAt)> bodySearches = [];
 
     /// <summary>
     /// Reads a player's partner motion for a body search.
@@ -29,15 +30,16 @@ public sealed partial class RuleEngineService
             dogTags.NoteSearch(slot, partner.HeldSlot);
         }
 
-        if (isOpen && BodySearchUtils.IsSearching(partner))
+        if (isOpen && BodySearchUtils.TagMillisecondsOf(partner, slot == sneaking.Snake) is { } tagMilliseconds)
         {
             var startedAt = bodySearches.TryGetValue(slot, out var search)
                 && search.Victim == partner.HeldSlot
+                && search.Motion == partner.Motion
                 && now - search.SeenAt < SearchGapMilliseconds
                     ? search.StartedAt
                     : now;
-            bodySearches[slot] = (partner.HeldSlot, startedAt, now);
-            if (now - startedAt >= BodySearchUtils.KeyframeMilliseconds)
+            bodySearches[slot] = (partner.HeldSlot, partner.Motion, startedAt, now);
+            if (now - startedAt >= tagMilliseconds)
             {
                 dogTags.NoteSearch(slot, partner.HeldSlot);
             }

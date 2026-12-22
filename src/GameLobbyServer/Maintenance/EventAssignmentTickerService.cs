@@ -35,6 +35,7 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// <param name="matchmakingService">Service that gives up an abandoned match.</param>
 /// <param name="matchService">Service that lists the lobby's live matches.</param>
 /// <param name="scheduleService">Service that keeps a Tournament event open.</param>
+/// <param name="formationService">Service that forms teams from the players who entered a Tournament alone.</param>
 /// <param name="sweepSignal">Signal that wakes the sweep when a match is created.</param>
 /// <param name="options">Event configuration, which sets the tick interval.</param>
 /// <param name="logger">Logger of the worker.</param>
@@ -43,6 +44,7 @@ public sealed class EventAssignmentTickerService(
     EventMatchmakingService matchmakingService,
     EventMatchService matchService,
     EventScheduleService scheduleService,
+    TournamentFormationService formationService,
     EventSweepSignalService sweepSignal,
     IOptions<EventOptions> options,
     ILogger<EventAssignmentTickerService> logger)
@@ -119,6 +121,13 @@ public sealed class EventAssignmentTickerService(
                     match.Identifier,
                     match.GameIdentifier);
             }
+        }
+
+        // A team formed from players who entered alone has no session of its own yet, and the
+        // match is announced to the team's sessions.
+        if (lobbySubtype is EventConstants.TournamentSelector or EventConstants.TournamentRegistrationSelector)
+        {
+            await formationService.AttachSessionsAsync(lobbyIdentifier, cancellationToken);
         }
 
         var assignments = await assignmentService.TryAssignWaitingAsync(

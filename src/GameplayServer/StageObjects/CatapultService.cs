@@ -13,8 +13,8 @@ namespace Mgo2Server.GameplayServer.StageObjects;
 /// (<c>Catapult_HandleMessage</c>, MGO2.ELF 0x71FFD0).
 /// </para>
 /// <para>
-/// The game's host always corrects the angles too. Here they are only known once a rider has
-/// written them: a preset's angles are in the stage's data, which this host does not read.
+/// The aim is always known, as on the game's host: it rests, stands at a preset of the stage
+/// (<see cref="CatapultPresetUtils"/>), or is where the rider last put it.
 /// </para>
 /// </remarks>
 /// <param name="sequences">The streams' restart counts.</param>
@@ -35,6 +35,7 @@ public sealed class CatapultService(MatchRecordSequenceService sequences, Synced
     /// <param name="slot">Slot of the peer that wrote it.</param>
     /// <param name="peer">Endpoint of that peer.</param>
     /// <param name="body">The record's body.</param>
+    /// <param name="map">Map id of the round, whose stage the catapult stands in.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns>The records the room is owed.</returns>
     public IReadOnlyList<byte[]> Receive(
@@ -42,6 +43,7 @@ public sealed class CatapultService(MatchRecordSequenceService sequences, Synced
         byte slot,
         string peer,
         ReadOnlySpan<byte> body,
+        int map,
         long now)
     {
         // The writer's slot is the last byte of every one of its records.
@@ -79,7 +81,14 @@ public sealed class CatapultService(MatchRecordSequenceService sequences, Synced
                     return Corrections(catapult);
                 }
 
-                catapult.Enter((CatapultPhase)body[1], now);
+                var phase = (CatapultPhase)body[1];
+                if (phase == CatapultPhase.Launching && catapult.Preset != CatapultState.None)
+                {
+                    // The throw starts from the preset; the rider's own aim follows it.
+                    catapult.Aim = PresetAim(map, identifier, catapult.Preset);
+                }
+
+                catapult.Enter(phase, now);
                 return [[PhaseOpcode, body[1], slot]];
 
             case PresetOpcode when body.Length >= 3:
@@ -89,7 +98,11 @@ public sealed class CatapultService(MatchRecordSequenceService sequences, Synced
                 }
 
                 catapult.Preset = body[1];
-                catapult.Angles = null;
+                if (catapult.Preset <= sbyte.MaxValue)
+                {
+                    catapult.Aim = PresetAim(map, identifier, catapult.Preset);
+                }
+
                 return [[PresetOpcode, catapult.Preset, slot]];
 
             case AnglesOpcode when body.Length >= 4:
@@ -99,7 +112,7 @@ public sealed class CatapultService(MatchRecordSequenceService sequences, Synced
                 }
 
                 // The game's host answers the angles with the preset, not with the angles.
-                catapult.Angles = (body[1], body[2]);
+                catapult.Aim = CatapultAim.FromBytes(body[1], body[2]);
                 return [[PresetOpcode, catapult.Preset, slot]];
 
             default:
@@ -136,19 +149,18 @@ public sealed class CatapultService(MatchRecordSequenceService sequences, Synced
     /// <summary>Drops every catapult, because the room has emptied.</summary>
     public void Reset() => catapults.Reset();
 
-    private static List<byte[]> Corrections(CatapultState catapult)
-    {
-        var records = new List<byte[]>
-        {
-            new[] { RiderOpcode, catapult.Rider },
-            new[] { PhaseOpcode, (byte)catapult.Phase, catapult.Rider },
-            new[] { PresetOpcode, catapult.Preset, catapult.Rider },
-        };
-        if (catapult.Angles is { } angles)
-        {
-            records.Add([AnglesOpcode, angles.Yaw, angles.Pitch, catapult.Rider]);
-        }
+    private static CatapultAim PresetAim(int map, ushort identifier, byte preset) =>
+        CatapultPresetUtils.AimOf(map, StageObjectIdentifiersUtils.IndexOf(identifier), preset);
 
-        return records;
+    private static IReadOnlyList<byte[]> Corrections(CatapultState catapult)
+    {
+        var (yaw, pitch) = catapult.Aim.ToBytes();
+        return
+        [
+            [RiderOpcode, catapult.Rider],
+            [PhaseOpcode, (byte)catapult.Phase, catapult.Rider],
+            [PresetOpcode, catapult.Preset, catapult.Rider],
+            [AnglesOpcode, yaw, pitch, catapult.Rider],
+        ];
     }
 }

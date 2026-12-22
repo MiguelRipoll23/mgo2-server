@@ -274,6 +274,10 @@ public enum ActorMotion : ushort
     ButtStrike = 0x133,
     /// <summary>A blow with the weapon's butt that catches the target.</summary>
     ButtStrikeCatch = 0x135,
+    /// <summary>Snake shaking down an enemy who has surrendered, its last part first. Read from the client.</summary>
+    ShakeDownReverse = 0x13d,
+    /// <summary>Snake shaking down an enemy who has surrendered. Read from the client.</summary>
+    ShakeDown = 0x141,
 
     // The cardboard box, and carrying a body.
 
