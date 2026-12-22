@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.GameplayServer.StageObjects;
 using Mgo2Server.Shared.Interfaces;
@@ -17,10 +18,12 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// </remarks>
 /// <param name="roster">The room's members, which name the writer's slot.</param>
 /// <param name="objects">The stage's usable objects.</param>
+/// <param name="matchSettings">The room's settings, which name the round's map.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class StageObjectHandler(
     RoomRosterService roster,
     StageObjectService objects,
+    MatchSettingsService matchSettings,
     ILogger<StageObjectHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
@@ -34,7 +37,13 @@ public sealed class StageObjectHandler(
         }
 
         var identifier = StageObjectIdentifiersUtils.WireOf(context.Message.Type);
-        var answers = objects.Receive(identifier, member.SessionSlot, peer, body, GameClockUtils.NowMilliseconds);
+        var answers = objects.Receive(
+            identifier,
+            member.SessionSlot,
+            peer,
+            body,
+            matchSettings.Map,
+            GameClockUtils.NowMilliseconds);
         foreach (var answer in answers)
         {
             await context.Send(identifier, answer, 0);

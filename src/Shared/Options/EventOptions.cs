@@ -143,6 +143,12 @@ public sealed class EventOptions
     public int BotFallbackMilliseconds { get; set; } = 30_000;
 
     /// <summary>
+    /// How long a player who took a Tournament place alone waits for full teams, before the
+    /// players waiting are grouped into smaller ones.
+    /// </summary>
+    public int TournamentFormationMilliseconds { get; set; } = 120_000;
+
+    /// <summary>
     /// How long the players of an assigned match have to reach its room. A match
     /// with nobody from either team in the room after this is given up and the
     /// room goes back to the pool, so a failed join cannot hold the host forever.
@@ -265,6 +271,12 @@ public sealed class EventOptions
         {
             throw new InvalidOperationException(
                 $"EVENT_BOT_FALLBACK_MILLISECONDS must be {PhraseGapMilliseconds}..600000 (got {BotFallbackMilliseconds}).");
+        }
+
+        if (TournamentFormationMilliseconds < 0 || TournamentFormationMilliseconds > 3_600_000)
+        {
+            throw new InvalidOperationException(
+                $"TOURNAMENT_FORMATION_MILLISECONDS must be 0..3600000 (got {TournamentFormationMilliseconds}).");
         }
 
         if (RoomJoinWindowMilliseconds < 30_000 || RoomJoinWindowMilliseconds > 1_800_000)

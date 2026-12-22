@@ -25,12 +25,14 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// <param name="bracketService">Service that owns the seeds and the bracket.</param>
 /// <param name="matchService">Service that persists the pairings.</param>
 /// <param name="scheduleService">Service that states each event's field size.</param>
+/// <param name="formationService">Service that forms teams from the players who entered alone.</param>
 /// <param name="sweepSignal">Signal that wakes this process's sweeps when a fixture becomes a match.</param>
 public sealed class TournamentMatchService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     TournamentBracketService bracketService,
     EventMatchService matchService,
     EventScheduleService scheduleService,
+    TournamentFormationService formationService,
     EventSweepSignalService sweepSignal)
     : DomainService(contextFactory)
 {
@@ -154,6 +156,21 @@ public sealed class TournamentMatchService(
             return false;
         }
 
+        // The players who entered alone are grouped before the field closes, because a
+        // drawn field takes no more teams.
+        var teamCapacity = EventScheduleService.TeamCapacityOf(schedule);
+        var isClosed = await IsFieldClosedAsync(eventIdentifier, teamCapacity, cancellationToken);
+        var formed = await formationService.FormAsync(eventIdentifier, teamCapacity, isClosed, cancellationToken);
+        return formed > 0
+            ? await IsFieldClosedAsync(eventIdentifier, teamCapacity, cancellationToken)
+            : isClosed;
+    }
+
+    private async Task<bool> IsFieldClosedAsync(
+        int eventIdentifier,
+        int teamCapacity,
+        CancellationToken cancellationToken)
+    {
         await using var context = await CreateContextAsync(cancellationToken);
         var teamIdentifiers = await context.TournamentRegistrations
             .Where(registration => registration.EventIdentifier == eventIdentifier
@@ -173,7 +190,7 @@ public sealed class TournamentMatchService(
 
         return TournamentSeedingUtils.EntriesClosed(
             teams.Count,
-            EventScheduleService.TeamCapacityOf(schedule),
+            teamCapacity,
             readiness);
     }
 

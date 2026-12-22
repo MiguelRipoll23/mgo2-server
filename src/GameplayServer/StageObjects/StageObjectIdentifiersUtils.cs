@@ -74,6 +74,23 @@ public static class StageObjectIdentifiersUtils
         return null;
     }
 
+    /// <summary>The number of an object among the stage's objects of its kind.</summary>
+    /// <param name="identifier">Identifier of the object's stream, in any of its forms.</param>
+    /// <returns>The number, or -1 when it is no usable stage object's.</returns>
+    public static int IndexOf(ushort identifier)
+    {
+        var id = identifier & VirtualIdMask;
+        foreach (var range in Ranges)
+        {
+            if (id >= range.First && id < range.First + range.Count)
+            {
+                return id - range.First;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>The plain identifier this host writes a stream's records under.</summary>
     /// <param name="identifier">Identifier of the stream, in any of its forms.</param>
     /// <returns>The identifier with only its generation and virtual id left.</returns>

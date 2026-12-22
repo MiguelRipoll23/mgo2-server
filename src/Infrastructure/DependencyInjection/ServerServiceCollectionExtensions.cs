@@ -222,6 +222,9 @@ public static class ServerServiceCollectionExtensions
             options.BotFallbackMilliseconds = configuration.ReadNumber(
                 "EVENT_BOT_FALLBACK_MILLISECONDS",
                 options.BotFallbackMilliseconds);
+            options.TournamentFormationMilliseconds = configuration.ReadNumber(
+                "TOURNAMENT_FORMATION_MILLISECONDS",
+                options.TournamentFormationMilliseconds);
             options.RoomJoinWindowMilliseconds = configuration.ReadNumber(
                 "EVENT_ROOM_JOIN_WINDOW_MILLISECONDS",
                 options.RoomJoinWindowMilliseconds);
@@ -291,6 +294,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<TournamentRegistrationService>();
         services.AddSingleton<TournamentSubmissionService>();
         services.AddSingleton<TournamentRosterService>();
+        services.AddSingleton<TournamentFormationService>();
         services.AddSingleton<TournamentBracketService>();
         services.AddSingleton<TournamentMatchService>();
         services.AddSingleton<EventRewardService>();

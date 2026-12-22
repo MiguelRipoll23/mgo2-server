@@ -69,7 +69,11 @@ The host now writes the pair in every rule; TDM and CAP are the measured rows, a
 the other rules' live box sets remain **[U]** beyond this generic opener.
 
 COOP `8`, TRA `9`, OFFICER_TRA `10`, CLANROOM `11` and ANEST `14` are not rotation
-rules in this server. Rule 14 is not accepted by the rotation parser.
+rules in this server. Rule 14 is not accepted by the rotation parser. The client still has it
+whole: its name, its script options (`proc58`, `-bombkill 10`, `-dogtagtime 5`) and
+`Rule14_TickAndJudge` (`0x76D3F8`), a mix of Base's destabilizer, Race's goals and delivered dog
+tags. No capture and no known rotation plays it, so its dog tag delivery (`0x12E1` opcodes
+`0x0C` and `0x02`) is not hosted either.
 
 ## 2. The short answer: one channel, conditional records
 

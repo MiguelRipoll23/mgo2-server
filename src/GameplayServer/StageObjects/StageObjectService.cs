@@ -14,14 +14,15 @@ public sealed class StageObjectService(TurretService turrets, MortarService mort
     /// <param name="slot">Slot of the peer that wrote it.</param>
     /// <param name="peer">Endpoint of that peer.</param>
     /// <param name="body">The record's body.</param>
+    /// <param name="map">Map id of the round.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns>The records the whole room is owed on the same stream, the writer included.</returns>
-    public IReadOnlyList<byte[]> Receive(ushort identifier, byte slot, string peer, byte[] body, long now) =>
+    public IReadOnlyList<byte[]> Receive(ushort identifier, byte slot, string peer, byte[] body, int map, long now) =>
         StageObjectIdentifiersUtils.KindOf(identifier) switch
         {
             StageObjectKind.Turret => turrets.Receive(identifier, slot, body),
             StageObjectKind.Mortar => mortars.Receive(identifier, slot, body),
-            StageObjectKind.Catapult => catapults.Receive(identifier, slot, peer, body, now),
+            StageObjectKind.Catapult => catapults.Receive(identifier, slot, peer, body, map, now),
             _ => [],
         };
 

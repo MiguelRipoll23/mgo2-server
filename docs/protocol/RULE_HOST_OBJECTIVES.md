@@ -329,11 +329,12 @@ image names the first player it places — and never a bot.
 team's counter (`Sneaking_OnDogTagCollected`, `0x7A6310`), and the host keeps at most
 five tags on the field (`SneManager_sneDogTagAppend`, port `0x1031F5A0`), claimed
 through the object-request channel (`ObjReqManager_SendRequest`, port `0x1031BF50`).
-This server counts the Snake's tags from the CQC hold-up on a knocked-out enemy it
-already reads (`MatchScoreService.NoteDogTag`), and ends the round for raw side 2
-(result `4`) once the Snake holds the room's count — `SRSne_Judge` asks the manager
-first. **[U]** the tag object's own records, so a tag taken from a player rather than a
-bot is not seen; at time-up the score's verdict stands.
+This server runs the tags itself (`DogTagService`): one falls out of a body search, a
+carried body put down, or Snake's shake-down of a surrendered enemy, and Snake collects it
+by standing on it. The round ends for raw side 2 (result `4`) once Snake's side holds the
+room's count — `SRSne_Judge` asks the manager first; at time-up the score's verdict stands.
+**[I]** The shake-down's tag falls at the motion's mark: the client wants a button press there,
+which no record carries (`BodySearchUtils`).
 
 **The alert.** `SneManager_RaiseAlert` (`0x78E850`, host) names a spotted player at
 write offset `0x58` with a countdown at `0x57` and raises script event `0x160015` —
