@@ -22,7 +22,6 @@ public static class RoomSeatVacatedBodiesUtils
 {
     private const byte Opcode = 0x07;
     private const byte RosterKind = 0x00;
-    private const byte SpawnKind = 0x04;
     private const byte VacateBranch = 0x01;
     private const byte CloseBranch = 0x03;
 
@@ -30,7 +29,17 @@ public static class RoomSeatVacatedBodiesUtils
     /// <param name="seat">The seat that was given up.</param>
     /// <returns>The nine-byte record body.</returns>
     public static byte[] SpawnEntry(VacatedSeat seat) =>
-        [Opcode, 0x00, 0x00, SpawnKind, seat.SpawnIndex, seat.SessionSlot, VacateBranch, 0x00, 0x01];
+    [
+        Opcode,
+        0x00,
+        0x00,
+        seat.IsMarkTwo ? RoomPlayerEntryBodiesUtils.MarkTwoKind : RoomPlayerEntryBodiesUtils.SoldierKind,
+        seat.SpawnIndex,
+        seat.SessionSlot,
+        VacateBranch,
+        0x00,
+        0x01,
+    ];
 
     /// <summary>Builds the record that takes a bot's roster entry out of a client's room.</summary>
     /// <param name="seat">The seat that was given up.</param>

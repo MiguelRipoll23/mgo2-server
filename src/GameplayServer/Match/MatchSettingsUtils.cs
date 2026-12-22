@@ -154,6 +154,10 @@ public static class MatchSettingsUtils
             MaxPlayers = (short)options.GameplayServerMaxPlayers,
             CaptureExtraTime = options.GameplayServerCaptureExtraTime,
             TeamKillKick = (short)options.GameplayServerTeamKillKick,
+            IdleKick = (short)options.GameplayServerIdleKickMinutes,
+
+            // Every body this server sends states voice chat on.
+            VoiceChat = true,
             BriefingTime = options.GameplayServerBriefingMinutes,
             LevelLimitBase = options.GameplayServerLevelLimitBase,
             LevelLimitEnabled = options.GameplayServerLevelLimitEnabled,
@@ -162,6 +166,7 @@ public static class MatchSettingsUtils
             // row carries what the wire can hold.
             LevelLimitTolerance = (short)Math.Clamp(options.GameplayServerLevelLimitTolerance, 0, byte.MaxValue),
             AutoAssign = options.GameplayServerAutoAssignTeams,
+            TeamsSwitch = options.GameplayServerTeamsSwitchPositions,
             FriendlyFire = options.GameplayServerFriendlyFire,
             AutoAim = options.GameplayServerAutoAim,
             Ghosts = options.GameplayServerGhosts,

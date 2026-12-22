@@ -40,7 +40,8 @@ internal static class RoomStateFieldUtils
     /// </param>
     /// <param name="uniqueCharacters">
     /// Whether the room assigns unique characters, which sets the
-    /// <see cref="RoomCommonSettingsFlag.UniqueCharactersExtended"/> switch.
+    /// <see cref="RoomCommonSettingsFlag.UniqueCharactersExtended"/> and
+    /// <see cref="RoomCommonSettingsFlag.UniqueCharacterModels"/> switches.
     /// </param>
     internal static void WriteRoomSettings(
         List<byte> body,
@@ -84,16 +85,13 @@ internal static class RoomStateFieldUtils
             switches |= RoomCommonSettingsFlag.FriendlyFire;
         }
 
-        // The pinned word states Lock On; a room that does not allow it clears the bit.
-        if (!settings.AutoAim)
-        {
-            switches &= ~RoomCommonSettingsFlag.LockOnAutoAim;
-        }
-
-        if (!settings.RecordStats)
-        {
-            switches |= RoomCommonSettingsFlag.StatsDisabled;
-        }
+        switches |= SwitchWhen(settings.AutoAim, RoomCommonSettingsFlag.LockOnAutoAim)
+            | SwitchWhen(settings.TeamsSwitchPositions, RoomCommonSettingsFlag.TeamsSwitchPositions)
+            | SwitchWhen(settings.Ghosts, RoomCommonSettingsFlag.Ghosts)
+            | SwitchWhen(settings.EnemyNametags, RoomCommonSettingsFlag.EnemyNametags)
+            | SwitchWhen(settings.SilentMode, RoomCommonSettingsFlag.SilentMode)
+            | SwitchWhen(settings.IdleKickMinutes > 0, RoomCommonSettingsFlag.IdleKick)
+            | SwitchWhen(!settings.RecordStats, RoomCommonSettingsFlag.StatsDisabled);
 
         if (levelLimit.Enabled)
         {
@@ -101,10 +99,12 @@ internal static class RoomStateFieldUtils
         }
 
         // The client draws the unique pair only while one of its two switches is on;
-        // the six-entry one is the switch the only captured room with a pair carried.
+        // the six-entry one is the switch the only captured room with a pair carried. The
+        // models switch goes with it: without it the client loads none of their models.
         if (uniqueCharacters)
         {
-            switches |= RoomCommonSettingsFlag.UniqueCharactersExtended;
+            switches |= RoomCommonSettingsFlag.UniqueCharactersExtended
+                | RoomCommonSettingsFlag.UniqueCharacterModels;
         }
 
         StateBodyWriterUtils.WriteUInt32LittleEndian(body, (uint)switches);
@@ -114,6 +114,12 @@ internal static class RoomStateFieldUtils
             body,
             checked((ushort)(settings.IdleKickMinutes * 60)));
     }
+
+    /// <summary>A switch of the settings word, or none of it.</summary>
+    /// <param name="condition">Whether the room sets the switch.</param>
+    /// <param name="flag">The switch.</param>
+    private static RoomCommonSettingsFlag SwitchWhen(bool condition, RoomCommonSettingsFlag flag) =>
+        condition ? flag : 0;
 
     /// <summary>Body <c>0x57</c>: the room's unique-character setting.</summary>
     /// <remarks>

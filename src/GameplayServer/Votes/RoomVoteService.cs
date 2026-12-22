@@ -188,7 +188,7 @@ public sealed class RoomVoteService(
         {
             // The clients have moved the asking slot already; the host's own tables follow.
             lobbySlots.NoteVotedTeam(asker.CharacterId, vote.Value);
-            await PublishTeamChangeAsync(vote);
+            await PublishTeamChangeAsync(vote, asker);
         }
     }
 
@@ -203,8 +203,12 @@ public sealed class RoomVoteService(
     /// is the room's other statement of sides; without a rebuild the round keeps
     /// repeating the pair written before the vote, and each repeat puts the old side
     /// back on the player whose spawn already moved.
+    /// <para>
+    /// A player voted to the spectators also loses its body: <c>Vote_End</c> destroys the
+    /// slot's actor on the host only, so the room is sent the spawn entry's removal.
+    /// </para>
     /// </remarks>
-    private async Task PublishTeamChangeAsync(ActiveVote vote)
+    private async Task PublishTeamChangeAsync(ActiveVote vote, RosterMember asker)
     {
         teamArrays.RefreshSides();
 
@@ -212,6 +216,19 @@ public sealed class RoomVoteService(
         var ordinal = sequences.Take(UdpCommandConstants.RoomRecord);
         await vote.Context.Send(UdpCommandConstants.RoomRecord, body, ordinal);
         await vote.Context.Broadcast(UdpCommandConstants.RoomRecord, body, ordinal);
+        if (vote.Value == LobbySlotService.SpectatorTeam && asker.SpawnIndex is { } spawnIndex && roundState.IsOpen)
+        {
+            var removal = RoomSeatVacatedBodiesUtils.SpawnEntry(
+                new VacatedSeat(asker.SessionSlot, spawnIndex, asker.SpawnedAsMarkTwo));
+            var removalOrdinal = sequences.Take(UdpCommandConstants.RoomRecord);
+            await vote.Context.Send(UdpCommandConstants.RoomRecord, removal, removalOrdinal);
+            await vote.Context.Broadcast(UdpCommandConstants.RoomRecord, removal, removalOrdinal);
+
+            // The entry stays marked as written: a spectator's own positions must not
+            // announce a second body for it this round.
+            asker.SpawnIndex = null;
+        }
+
         logger.LogInformation(
             "Slot {Slot} moved to side 0x{Team:x2}: its state and the side pair were republished",
             vote.Slot,

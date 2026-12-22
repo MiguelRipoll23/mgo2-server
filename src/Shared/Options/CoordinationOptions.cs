@@ -17,8 +17,8 @@ public sealed class CoordinationOptions
     public string ServerUrl { get; set; } = $"http://localhost:{PortConstants.InternalGrpcPort}";
 
     /// <summary>
-    /// Time to wait before the connection is attempted again after it could not
-    /// be established or was lost.
+    /// Longest wait between two attempts to connect. The wait starts at a second and
+    /// doubles with each attempt that fails, up to this.
     /// </summary>
-    public TimeSpan ReconnectInterval { get; set; } = TimeSpan.FromMinutes(1);
+    public TimeSpan ReconnectCeiling { get; set; } = TimeSpan.FromMinutes(1);
 }

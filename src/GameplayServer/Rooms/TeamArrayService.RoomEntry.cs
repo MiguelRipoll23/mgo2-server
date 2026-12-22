@@ -172,6 +172,25 @@ public sealed partial class TeamArrayService
             {
                 var side = slots.Find(slot => slot.Slot == player.SessionSlot);
                 player.SpawnEntryWritten = true;
+                if (side is { IsSpectator: true })
+                {
+                    // The host spawns no body for a spectator (0x7A3728).
+                    player.SpawnIndex = null;
+                    continue;
+                }
+
+                // Mk. II has an entry of its own kind, and takes no index of the soldiers'.
+                player.SpawnedAsMarkTwo = Rules.SneakingRuleService.IsMarkTwo(side);
+                if (player.SpawnedAsMarkTwo)
+                {
+                    player.SpawnIndex = RoomPlayerEntryBodiesUtils.MarkTwoIndex;
+                    run.Add(
+                        new(UdpCommandConstants.RoomRecord,
+                            RoomPlayerEntryBodiesUtils.BuildMarkTwo(player.SessionSlot, map),
+                            roster.TakeRunOrdinal()));
+                    continue;
+                }
+
                 player.SpawnIndex = index;
                 run.Add(
                     new(UdpCommandConstants.RoomRecord,
@@ -214,7 +233,9 @@ public sealed partial class TeamArrayService
                 // on no side, and not a zero.
                 run.Add(
                     new(UdpCommandConstants.RoomRecord,
-                        SettingsHeaderBodiesUtils.BuildJoin((byte)(member.SessionSlot + 1)),
+                        SettingsHeaderBodiesUtils.BuildJoin(
+                            (byte)(member.SessionSlot + 1),
+                            slots.Find(slot => slot.Slot == member.SessionSlot)?.Team),
                         roster.TakeRunOrdinal()));
             }
         }

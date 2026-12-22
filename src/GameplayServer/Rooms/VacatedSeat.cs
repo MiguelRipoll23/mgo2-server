@@ -8,4 +8,5 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// The index the bot's spawn entry holds in the round's run: its place among the
 /// room's members when the round's entries were written.
 /// </param>
-public sealed record VacatedSeat(byte SessionSlot, byte SpawnIndex);
+/// <param name="IsMarkTwo">Whether the spawn entry is Metal Gear Mk. II's, which has a record kind of its own.</param>
+public sealed record VacatedSeat(byte SessionSlot, byte SpawnIndex, bool IsMarkTwo = false);

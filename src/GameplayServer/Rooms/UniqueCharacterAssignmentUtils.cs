@@ -49,6 +49,12 @@ public readonly record struct UniqueCharacterSlots(byte Red, byte Blue)
 /// the sequence is the server's own.
 /// </para>
 /// <para>
+/// <b>The clients are told each draw.</b> A client loads the models of the pair it holds
+/// when the stage reloads, so the pair goes out in the round open's hold
+/// (<see cref="RoundStateBodiesUtils.RoundOpenTransfers"/>) before any role names it, and
+/// in the settings body a joiner is sent.
+/// </para>
+/// <para>
 /// <b>Once per round, on every rule.</b> The client draws once per round, but this
 /// server builds a settings body for every join, so the pair is kept for the round it
 /// was drawn for and a player joining mid-round sees the same pair as everyone else.
@@ -80,7 +86,7 @@ public static class UniqueCharacterAssignmentUtils
 
     private static readonly Lock Gate = new();
     private static uint lcgState = LcgSeed;
-    private static (int RotationIndex, byte Generation, UniqueCharacterSlots Pair)? lastDraw;
+    private static (byte Generation, UniqueCharacterSlots Pair)? lastDraw;
 
     /// <summary>
     /// The pair a round writes: two distinct candidates when the room enables the
@@ -105,9 +111,10 @@ public static class UniqueCharacterAssignmentUtils
         var slot = ((currentRotationIndex % rotation.Count) + rotation.Count) % rotation.Count;
         lock (Gate)
         {
-            if (lastDraw is { } last
-                && last.RotationIndex == currentRotationIndex
-                && last.Generation == settingsGeneration)
+            // Only a round's open draws again. The rotation index is no part of the key: a
+            // passed vote or a stage end moves it while clients still hold the models of the
+            // pair they were last told, and a role outside that pair has no model to spawn.
+            if (lastDraw is { } last && last.Generation == settingsGeneration)
             {
                 return last.Pair;
             }
@@ -125,7 +132,7 @@ public static class UniqueCharacterAssignmentUtils
             while (second == first);
 
             var pair = new UniqueCharacterSlots(first, second);
-            lastDraw = (currentRotationIndex, settingsGeneration, pair);
+            lastDraw = (settingsGeneration, pair);
             return pair;
         }
     }

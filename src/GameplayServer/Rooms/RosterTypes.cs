@@ -50,6 +50,14 @@ public sealed record LobbyTeamSlot(byte Slot, short? Team)
     /// and role <c>0</c>, and Mk. II side <c>2</c> and role <c>1</c>.
     /// </remarks>
     public byte? Role { get; init; }
+
+    /// <summary>Whether a passed team-change vote made the player a spectator.</summary>
+    /// <remarks>
+    /// A spectator is not a player still waiting for a side: the client balances a slot
+    /// marked <c>0xE0</c> onto a team (ELF <c>0x7A3198</c>) and only a slot marked
+    /// <c>0xFE</c> watches the round (<c>0x75BE48</c>, state 8).
+    /// </remarks>
+    public bool IsSpectator { get; init; }
 }
 
 /// <summary>
@@ -90,7 +98,15 @@ public sealed record LobbyLoadout(
     short? Side,
     byte[] Appearance,
     int? Experience,
-    IReadOnlyList<LobbySkill> Skills);
+    IReadOnlyList<LobbySkill> Skills)
+{
+    /// <summary>
+    /// Side the player's settings header states, or <c>null</c> for none. It is
+    /// <see cref="Side"/>, and in Sneaking, whose loadouts carry no team, the side the
+    /// team array gives the slot: a header without one shows the player as a spectator.
+    /// </summary>
+    public short? SeatSide { get; init; } = Side;
+}
 
 /// <summary>One joining player on the room roster.</summary>
 /// <param name="RemoteAddress">Endpoint the player is reached at ("address:port").</param>
@@ -212,6 +228,12 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     /// with <c>07 00 00 04 0f 0b 01 00 01</c> when that player leaves.
     /// </summary>
     public byte? SpawnIndex { get; set; }
+
+    /// <summary>
+    /// Whether the member's spawn entry was written as Metal Gear Mk. II's, whose record
+    /// kind a removal must name (<see cref="RoomPlayerEntryBodiesUtils.BuildMarkTwo"/>).
+    /// </summary>
+    public bool SpawnedAsMarkTwo { get; set; }
 
     /// <summary>Builds the player-profile record that puts this player on a peer's roster.</summary>
     /// <remarks>

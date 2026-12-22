@@ -11,6 +11,7 @@ using Mgo2Server.Http.Tls;
 using Mgo2Server.Infrastructure.DependencyInjection;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Telemetry;
+using Mgo2Server.Shared.Utils;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.FileProviders;
@@ -53,6 +54,11 @@ var tlsCertificate = CertificateUtils.LoadFromPem(
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.ListenAnyIP(httpPort);
+
+    // Drops a coordination stream whose server vanished without closing it, so the
+    // registry does not keep offering a dead connection.
+    options.Limits.Http2.KeepAlivePingDelay = CoordinationReconnectUtils.KeepAliveDelay;
+    options.Limits.Http2.KeepAlivePingTimeout = CoordinationReconnectUtils.KeepAliveTimeout;
 
     if (tlsCertificate is not null)
     {

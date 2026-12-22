@@ -28,15 +28,6 @@ public sealed class GetGameListHandler(
     /// <summary>Bit marking a password-locked room.</summary>
     private const int HostPasswordBit = 0b1;
 
-    /// <summary>Always-set bit of the first common byte.</summary>
-    private const int CommonAlwaysBit = 0b100;
-
-    /// <summary>Auto-assign bit of the second common byte.</summary>
-    private const int CommonAutoAssignBit = 0b10;
-
-    /// <summary>Voice-chat bit of the second common byte.</summary>
-    private const int CommonVoiceChatBit = 0b1000000;
-
     /// <summary>Trailing byte of a room-list entry, written verbatim.</summary>
     private const int TrailingByte = 0x63;
 
@@ -52,11 +43,14 @@ public sealed class GetGameListHandler(
         var ratings = await gameService.GetHostRatingSummariesAsync(hostIdentifiers, cancellationToken);
         var dedicatedHosts = await characterService.FindDedicatedHostIdentifiersAsync(hostIdentifiers, cancellationToken);
 
+        var hostSettings = await characterService.FindHostSettingsAsync(hostIdentifiers, cancellationToken);
+
         await sessionHelper.SendStartEndPacketAsync(session, CommandConstants.GetGameListStart, cancellationToken);
 
         foreach (var game in games)
         {
             var writer = new PacketWriter();
+            var settings = hostSettings.GetValueOrDefault(game.HostIdentifier);
             var hostOptions = game.Password.Length > 0 ? HostPasswordBit : 0;
 
             // A dedicated host's own room hosts without playing, so its roster
@@ -79,13 +73,16 @@ public sealed class GetGameListHandler(
             writer.WriteUInt8(0);
             writer.WriteUInt8(Math.Min(game.MaximumPlayers, MaximumPlayers));
             writer.WriteUInt8(game.Stance);
-            writer.WriteUInt8(CommonAlwaysBit);
-            writer.WriteUInt8(CommonAutoAssignBit | CommonVoiceChatBit);
+            writer.WriteUInt8(RoomCommonSettingsUtils.CommonA(settings));
+            writer.WriteUInt8(RoomCommonSettingsUtils.CommonB(settings));
             writer.WriteUInt8(playerCount);
             writer.WriteUInt32((uint)game.Ping);
             writer.WriteUInt8(0);
-            writer.WriteUInt8(0);
-            writer.WriteUInt32(0);
+
+            // The level band the browser holds a join to while the level-limit switch
+            // above is on (client check 0x8BA1A0).
+            writer.WriteUInt8((byte)(settings?.LevelLimitTolerance ?? 0));
+            writer.WriteUInt32((uint)GameDetailsSettingsUtils.LevelLimitBase(settings));
             writer.WriteUInt32(0);
             writer.WriteUInt32((uint)rating.RatingSum);
             writer.WriteUInt32((uint)rating.Votes);

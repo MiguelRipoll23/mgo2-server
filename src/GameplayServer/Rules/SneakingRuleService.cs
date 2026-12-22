@@ -33,6 +33,18 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// seated — which is how every team array of the round, the opening run's
 /// included, carries the same Snake. Mk. II is the lowest seated player after him.
 /// </para>
+/// <para>
+/// <b>A bot is never Mk. II.</b> The robot is an actor of its own and not a soldier with
+/// another model: record kind <c>05</c> builds it (<c>0x81F4F8</c>), and it takes its
+/// position, damage and state on its own channels, <c>0x240</c> to <c>0x249</c>
+/// (<c>0x8DB4D8</c>). A bot here is a simulated soldier and writes a soldier's records, so
+/// a room whose only players besides the Snake are bots has no Mk. II.
+/// </para>
+/// <para>
+/// <b>Mk. II is named before a round's bodies are written.</b> The game's host names the
+/// player it is placing, who has no body yet. A player named later in the round would
+/// already be standing in the map as a soldier.
+/// </para>
 /// </remarks>
 public sealed class SneakingRuleService
 {
@@ -64,6 +76,7 @@ public sealed class SneakingRuleService
     private byte? published = 0xff;
     private byte? markTwo;
     private byte? publishedMarkTwo = 0xff;
+    private int? namedForRound;
 
     /// <summary>The Snake's slot while a Sneaking round plays, or <c>null</c>.</summary>
     public byte? Snake
@@ -76,21 +89,33 @@ public sealed class SneakingRuleService
 
     /// <summary>
     /// Places the room's slots for the round's rule: in a Sneaking round, keeps the
-    /// Snake still seated or names the lowest seated player once two are seated, and
+    /// Snake still seated or names the lowest seated player once two seats are held, and
     /// puts the Snake on side 2 with role 0, then does the same for Mk. II at twelve
     /// players with role 1; in any other round, names nobody.
     /// </summary>
+    /// <remarks>
+    /// The check counts every member its sides hold, and a bot is one of them, so a
+    /// lone player with bots is Snake. The Snake and Mk. II are always players, never
+    /// bots. Spectators neither count nor hold a role.
+    /// </remarks>
     /// <param name="slots">The slots as the room's rows place them.</param>
     /// <param name="sneakingRound">Whether the room plays Sneaking now.</param>
     /// <param name="playerSlots">The slots held by players rather than bots.</param>
+    /// <param name="openRound">
+    /// The number of the round being played, or <c>null</c> between rounds. An open round
+    /// names a Mk. II on its first read only, which comes before its bodies are written.
+    /// </param>
     /// <returns>The slots as the rule places them.</returns>
     public List<Rooms.LobbyTeamSlot> Apply(
         IReadOnlyList<Rooms.LobbyTeamSlot> slots,
         bool sneakingRound,
-        IReadOnlyCollection<byte> playerSlots)
+        IReadOnlyCollection<byte> playerSlots,
+        int? openRound)
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(playerSlots);
+        var canName = openRound is null || openRound != namedForRound;
+        namedForRound = openRound;
         if (!sneakingRound)
         {
             snake = null;
@@ -98,17 +123,28 @@ public sealed class SneakingRuleService
             return [.. slots];
         }
 
-        if (snake is not { } current || !playerSlots.Contains(current))
+        var seated = slots.Where(slot => !slot.IsSpectator).Select(slot => slot.Slot).ToHashSet();
+        var players = playerSlots.Where(seated.Contains).ToList();
+        if (snake is not { } current || !players.Contains(current))
         {
-            snake = playerSlots.Count >= PlayersForSnake ? playerSlots.Min() : null;
+            snake = players.Count > 0 && seated.Count >= PlayersForSnake
+                ? players.OrderBy(slot => slot == markTwo).ThenBy(slot => slot).First()
+                : null;
         }
 
-        // The check counts the players its sides hold, side 2 included.
-        var seated = slots.Count(slot => slot.Team is >= 0 and <= SnakeTeam);
-        if (markTwo is not { } second || second == snake || !playerSlots.Contains(second))
+        if (snake is null)
         {
-            var others = playerSlots.Where(slot => slot != snake).ToList();
-            markTwo = snake is not null && seated >= PlayersForMarkTwo && others.Count > 0 ? others.Min() : null;
+            markTwo = null;
+        }
+        else if (markTwo is not { } second || second == snake || !players.Contains(second))
+        {
+            markTwo = canName && seated.Count >= PlayersForMarkTwo
+                ? players
+                    .Where(slot => slot != snake)
+                    .Order()
+                    .Select(slot => (byte?)slot)
+                    .FirstOrDefault()
+                : null;
         }
 
         return
@@ -119,6 +155,25 @@ public sealed class SneakingRuleService
                 : slot),
         ];
     }
+
+    /// <summary>
+    /// Forgets the Snake and Mk. II, because the room has emptied: their slots go to
+    /// other players and bots, who would otherwise inherit the roles.
+    /// </summary>
+    public void Reset()
+    {
+        snake = null;
+        markTwo = null;
+        published = 0xff;
+        publishedMarkTwo = 0xff;
+        namedForRound = null;
+    }
+
+    /// <summary>Whether a slot is Metal Gear Mk. II's, whose body is a robot.</summary>
+    /// <param name="slot">The slot as the rule placed it, or <c>null</c>.</param>
+    /// <returns><c>true</c> for the third side's role <c>1</c>.</returns>
+    public static bool IsMarkTwo(Rooms.LobbyTeamSlot? slot) =>
+        slot is { Team: SnakeTeam, Role: MarkTwoRole };
 
     /// <summary>The Snake's and Mk. II's bytes that changed since the last call, for the room.</summary>
     /// <returns>The state writes, empty when nothing changed.</returns>

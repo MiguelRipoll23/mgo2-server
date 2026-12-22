@@ -112,7 +112,7 @@ public sealed class BotRosterPublishService(
             // to and the row a kill feed resolves are both this record's.
             records.Add(new RosterRecord(
                 UdpCommandConstants.RoomRecord,
-                SettingsHeaderBodiesUtils.BuildJoin((byte)(loadout.Slot + 1)),
+                SettingsHeaderBodiesUtils.BuildJoin((byte)(loadout.Slot + 1), loadout.SeatSide),
                 takeOrdinal()));
         }
 

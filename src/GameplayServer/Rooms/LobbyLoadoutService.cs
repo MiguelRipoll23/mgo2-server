@@ -101,14 +101,14 @@ public sealed class LobbyLoadoutService(
         // client has no team-select screen to correct a burst that put it on a side
         // the arrays then contradict, so it never picks a weapon and never spawns.
         // A player the room holds on no side is written with no team.
-        var sides = hasTeams ? await ReadSidesAsync(cancellationToken) : [];
+        var sides = hasTeams || rule == MatchRuleUtils.Sneaking ? await ReadSidesAsync(cancellationToken) : [];
         logger.LogDebug(
             "Match {GameIdentifier}: rule {Rule} {Sides}, so {SidedCount} loadout(s) carry the room's own team "
             + "and the rest no team",
             matchIdentifier,
             MatchRuleUtils.Name(rule) ?? rule.ToString(),
             hasTeams ? "has sides" : "has no sides",
-            sides.Count);
+            hasTeams ? sides.Count : 0);
         var members = roster.Snapshot();
 
         // **Each player's profile comes from memory, kept in the room's order.** It was
@@ -133,14 +133,18 @@ public sealed class LobbyLoadoutService(
             reads.Add(ReadLoadoutAsync(
                 member.SessionSlot,
                 member.CharacterId,
-                sides.TryGetValue(member.SessionSlot, out var side) ? side : null,
+                hasTeams && sides.TryGetValue(member.SessionSlot, out var side) ? side : null,
                 member.AnnouncedAppearance,
                 member.AnnouncedExperience,
                 member.IsBot,
                 cancellationToken));
         }
 
-        var loadouts = new List<LobbyLoadout>(await Task.WhenAll(reads));
+        List<LobbyLoadout> loadouts =
+        [
+            .. (await Task.WhenAll(reads)).Select(loadout =>
+                sides.TryGetValue(loadout.Slot, out var seatSide) ? loadout with { SeatSide = seatSide } : loadout),
+        ];
 
         logger.LogDebug(
             "Match {GameIdentifier}: {LoadoutCount} of {PlayerCount} player(s) of the room have their own "

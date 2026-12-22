@@ -20,7 +20,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </para>
 /// <para>
 /// Each peer is told once per change, against what it was last told: its table is noted when its
-/// bot writer starts and again at each round it is served, and a slot whose occupant is no longer
+/// roster is answered and again at each round it is served, and a slot whose occupant is no longer
 /// the one noted is vacated with the records the working host writes for a bot that gives a seat
 /// up (<see cref="RoomSeatVacatedBodiesUtils"/>) and, when a bot holds it now, named with the
 /// entry, close, count and loadout a fill appends (<see cref="BotRosterPublishService"/>).
@@ -38,7 +38,10 @@ public sealed class BotSeatAnnouncementService(
 {
     private readonly Dictionary<PeerSession, Dictionary<byte, Occupant>> told = [];
 
-    /// <summary>Notes the table a peer holds now, without writing anything.</summary>
+    /// <summary>
+    /// Notes the table a peer holds now, without writing anything: called as the peer is
+    /// answered with the roster that names it.
+    /// </summary>
     /// <param name="session">Session of the peer.</param>
     public void Note(PeerSession session)
     {
@@ -64,6 +67,13 @@ public sealed class BotSeatAnnouncementService(
             told[session] = new Dictionary<byte, Occupant>(table);
         }
     }
+
+    /// <summary>
+    /// Notes a peer's table only when nothing is noted for it. A bot seated since its
+    /// roster answer is still owed to it, and noting the table again would hide that.
+    /// </summary>
+    /// <param name="session">Session of the peer.</param>
+    public void NoteIfUntracked(PeerSession session) => told.TryAdd(session, Table());
 
     /// <summary>Forgets a peer that has gone.</summary>
     /// <param name="session">Session of the peer.</param>

@@ -88,22 +88,16 @@ internal static class RoomStateBodyConstants
     /// <para>
     /// <b>Drebin Points is not this word.</b> The Drebin capture leaves the field on the
     /// baseline and writes <c>0x02</c> into the rotation triple's third byte, which is
-    /// <see cref="Mgo2Server.Shared.Types.RoundOption.DrebinPoints"/>. Team switching is
-    /// not carried by this body at all.
+    /// <see cref="Mgo2Server.Shared.Types.RoundOption.DrebinPoints"/>.
     /// </para>
     /// <para>
-    /// <b>The pinned value is the room's other switches.</b> <c>0x0006622a</c> sets Teams
-    /// Switch Positions and Lock On; the remaining <c>0x0000622a</c> are settings this
-    /// build does not name. Its level-limit enable is clear while the band keeps its
-    /// <c>2 ± 10</c> values, which is the room's limit switched off with the chosen
-    /// numbers retained. Auto Assign Teams is not pinned here: it is
-    /// <see cref="ServerOptions.GameplayServerAutoAssignTeams"/> and the writer adds it.
+    /// <b>The pinned value is what no option of this server states.</b> Voice chat, and
+    /// two bits (<c>0x2002</c>) this build does not name; the writer adds every other
+    /// switch from the room's own settings.
     /// </para>
     /// </remarks>
     internal const RoomCommonSettingsFlag RoomSettingsSwitches =
-        RoomCommonSettingsFlag.TeamsSwitchPositions
-        | RoomCommonSettingsFlag.LockOnAutoAim
-        | (RoomCommonSettingsFlag)0x0000_622a;
+        RoomCommonSettingsFlag.VoiceChat | (RoomCommonSettingsFlag)0x0000_2002;
 
     /// <summary>
     /// Body <c>0x53</c>–<c>0x54</c>: the default idle-kick time, in minutes.

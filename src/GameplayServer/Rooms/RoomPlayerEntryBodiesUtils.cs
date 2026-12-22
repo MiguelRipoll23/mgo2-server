@@ -131,6 +131,25 @@ public static class RoomPlayerEntryBodiesUtils
     /// <summary>Offset of the record's last byte, zero in every measured body.</summary>
     public const int ClosingByteOffset = 0x18;
 
+    /// <summary>Record kind of a soldier's entry.</summary>
+    public const byte SoldierKind = 0x04;
+
+    /// <summary>Record kind of Metal Gear Mk. II's entry.</summary>
+    public const byte MarkTwoKind = 0x05;
+
+    /// <summary>
+    /// Index of Mk. II's entry: the host counts each record kind on its own, and a room
+    /// has one Mk. II.
+    /// </summary>
+    public const byte MarkTwoIndex = 0;
+
+    /// <summary>Length of Mk. II's entry, in bytes.</summary>
+    public const int MarkTwoBodyLength = 24;
+
+    private const int HeaderLength = 7;
+    private const int LengthByteOffset = 0x01;
+    private const int KindByteOffset = 0x03;
+
 
     /// <summary>
     /// Builds the room's entry for one player: the map's spawn and facing pair
@@ -169,6 +188,28 @@ public static class RoomPlayerEntryBodiesUtils
         WriteInt32(body, YOffset, facing.First);
         WriteInt32(body, ZOffset, facing.Along);
         body[ClosingByteOffset] = 0;
+        return body;
+    }
+
+    /// <summary>
+    /// Builds the entry that puts Metal Gear Mk. II in the map: record kind <c>05</c>.
+    /// </summary>
+    /// <remarks>
+    /// The client builds a soldier from every kind <c>04</c> entry, whatever role the slot
+    /// carries (<c>0x80E760</c>, <c>0x803DD0</c>), so a Mk. II written that way stands in
+    /// the map as a person with no textures. Only kind <c>05</c> builds the robot
+    /// (<c>0x81FC58</c>, <c>0x81F4F8</c>). Its fields are kind <c>04</c>'s without the last
+    /// byte, and the game's own writer puts a zero in place of the side (<c>0x81FE20</c>).
+    /// </remarks>
+    /// <param name="slot">The player's key in the room's 24-entry player table.</param>
+    /// <param name="map">Map id the room plays; the third side's spawn comes from it.</param>
+    /// <returns>The record body.</returns>
+    public static byte[] BuildMarkTwo(byte slot, int map)
+    {
+        var body = Build(MarkTwoIndex, slot, (byte)Rules.SneakingRuleService.SnakeTeam, map)[..MarkTwoBodyLength];
+        body[LengthByteOffset] = MarkTwoBodyLength - HeaderLength;
+        body[KindByteOffset] = MarkTwoKind;
+        body[TeamByteOffset] = 0;
         return body;
     }
 

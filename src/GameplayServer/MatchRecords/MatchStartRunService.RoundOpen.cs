@@ -1,5 +1,7 @@
 using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Types;
+using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
@@ -105,5 +107,68 @@ public sealed partial class MatchStartRunService
         // And the round places the peer in the map behind its run, whether
         // or not the client asks to be placed (Placement.cs).
         await PlacePeerInRoundAsync(context, round);
+    }
+
+    /// <summary>
+    /// Writes one peer the two state-0 transfers the reference puts in front of a
+    /// round's state record.
+    /// </summary>
+    /// <remarks>
+    /// <b>They are the open's, and they are what a round's state record follows.</b>
+    /// `rounded-ended-by-reaching-tickets-limit` writes them at t+96.112 and
+    /// t+96.482, the pair the client answers at t+96.497 and the room's own state
+    /// record in the same frame as the second; before this host wrote them the
+    /// frame carried the room state alone
+    /// (<see cref="Rooms.RoundStateBodiesUtils.RoundOpenTransfers"/>).
+    /// </remarks>
+    /// <param name="context">Context the records are written through.</param>
+    /// <param name="stageRound">The round's place in its stage, which picks the first-round form.</param>
+    /// <param name="nextSequence">The sequence the open's confirmation named, which field 51 carries.</param>
+    private async Task WriteRoundOpenTransfersAsync(PeerContext context, int stageRound, int nextSequence)
+    {
+        // Both sides start the round on its own limit, the one the room body states
+        // (RoomRotationPayloadUtils.TeamTickets), whatever the last round left them on.
+        var tickets = roundState.RoundSettings?.Tickets ?? Rooms.RoomStateBodyConstants.TicketLimit;
+        Rooms.UniqueCharacterSlots? uniqueCharacters = matchSettings.UniqueCharacters
+            ? Rooms.UniqueCharacterAssignmentUtils.Assign(
+                matchSettings.FindPublished()?.Rotation,
+                matchSettings.CurrentRotationIndex,
+                enabled: true,
+                matchSettings.SettingsGeneration)
+            : null;
+        var transfers = Rooms.RoundStateBodiesUtils.RoundOpenTransfers(
+            stageRound,
+            nextSequence,
+            tickets,
+            uniqueCharacters);
+        for (var index = 0; index < transfers.Count; index++)
+        {
+            var body = transfers[index];
+
+            // The hold and the release are 0.37 s apart in the reference (t+96.112 and
+            // t+96.482 of `rounded-ended-by-reaching-tickets-limit`), the release riding
+            // in the frame with the room's state.
+            if (index > 0)
+            {
+                await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds);
+            }
+
+            try
+            {
+                await context.Send(
+                    UdpCommandConstants.RoomRecord,
+                    body,
+                    roster.TakeRunOrdinal());
+            }
+            catch (Exception exception)
+            {
+                logger.LogDebug(
+                    exception,
+                    "UDP {LocalPort}: a round-open state transfer to {RemoteAddress} was not sent",
+                    context.LocalPort,
+                    context.Remote);
+                return;
+            }
+        }
     }
 }

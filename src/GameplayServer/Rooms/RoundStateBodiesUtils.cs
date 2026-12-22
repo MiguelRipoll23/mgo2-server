@@ -83,77 +83,6 @@ public static class RoundStateBodiesUtils
     public const int RoundEndStateValue = 6;
 
     /// <summary>
-    /// The state-<c>0x00</c> fields this host writes, by the index the presence map
-    /// counts in.
-    /// </summary>
-    /// <remarks>
-    /// Each member names its entry in the client's field table: the object offset,
-    /// the width the client moves, and the publication flags at <c>+6</c>
-    /// (<c>0x0025</c> = publish on change; <c>0x0064</c> = publish always). The
-    /// table's other fifty entries are the room's settings, which this host writes
-    /// as the 161-byte room body rather than as transfers.
-    /// </remarks>
-    public enum RoundStateField : byte
-    {
-        /// <summary>Object <c>+0x00</c>, <c>u8</c>, flags <c>0x0025</c>: the room's phase.</summary>
-        RoomState = 0,
-
-        /// <summary>
-        /// Object <c>+0x52</c>, <c>u8</c>, flags <c>0x0064</c>: unnamed by the schema.
-        /// The client consumes it with fields 51 and 13 as one group
-        /// (<c>P2P_TickRoundsPlayedGroupStateMachine</c>, <c>P2P_TickJoinStateMachine</c>),
-        /// and the reference clears it to <c>0</c> at a stage end.
-        /// </summary>
-        RoundsPlayedCompanion = 9,
-
-        /// <summary>Object <c>+0x53</c>, <c>u8</c>, flags <c>0x0025</c>: the room's population.</summary>
-        Population = 10,
-
-        /// <summary>
-        /// Object <c>+0x58</c>, <c>u8</c>, flags <c>0x0064</c>: written <c>1</c> by
-        /// a round that follows another of its own stage and left out of the map by
-        /// a stage's first round.
-        /// </summary>
-        FollowsAnotherRound = 13,
-
-        /// <summary>
-        /// Object <c>+0x5a</c>, <c>u8</c>, flags <c>0x0025</c>: raw team 0's rounds
-        /// won, the first byte of its four-byte entry in field 16 (two entries at
-        /// <c>+0x5a</c>, one per team), whose tickets are field 19.
-        /// </summary>
-        FirstTeamRoundsWon = 17,
-
-        /// <summary>
-        /// Object <c>+0x5c</c>, <c>u16</c>, flags <c>0x0025</c>: raw team 0's
-        /// tickets, the field the ticket record's <c>0x08</c> map bit names.
-        /// </summary>
-        FirstTeamTickets = 19,
-
-        /// <summary>
-        /// Object <c>+0x5e</c>, <c>u8</c>, flags <c>0x0025</c>: raw team 1's rounds
-        /// won, the first byte of its field-16 entry, whose tickets are field 22.
-        /// Written beside field 0 at a result (<c>06 01</c> behind round 1,
-        /// <c>06 02</c> behind round 2, t+74.571 and t+163.597, where team 1 took
-        /// both), and not the round's number: the result screen draws it as blue's
-        /// count whichever side won.
-        /// </summary>
-        SecondTeamRoundsWon = 20,
-
-        /// <summary>
-        /// Object <c>+0x60</c>, <c>u16</c>, flags <c>0x0025</c>: raw team 1's
-        /// tickets, the field the ticket record's <c>0x40</c> map bit names.
-        /// </summary>
-        SecondTeamTickets = 22,
-
-        /// <summary>
-        /// Object <c>+0xa1</c>, <c>u8</c>, flags <c>0x0025</c>: the rounds played
-        /// since the process started — <c>1</c> at round 1's open, <c>2</c> at round
-        /// 2's, <c>3</c> at the next stage's briefing.
-        /// </summary>
-        RoundsPlayed = 51,
-    }
-
-    /// <summary>
     /// Builds one state-<c>0x00</c> transfer from the fields it carries.
     /// </summary>
     /// <remarks>
@@ -237,6 +166,7 @@ public static class RoundStateBodiesUtils
         RoundStateField.SecondTeamTickets => 2,
         RoundStateField.FirstTeamRoundsWon => 1,
         RoundStateField.SecondTeamRoundsWon => 1,
+        RoundStateField.UniqueCharacterPair => 2,
         RoundStateField.RoundsPlayed => 1,
         _ => throw new ArgumentOutOfRangeException(
             nameof(field),
@@ -277,9 +207,18 @@ public static class RoundStateBodiesUtils
     /// <param name="stageRound">The round's place in its stage, the stage's first being 1.</param>
     /// <param name="nextSequence">Field 51's value: the sequence the round's confirmation names next.</param>
     /// <param name="tickets">The round's ticket limit, which both sides start on.</param>
+    /// <param name="uniqueCharacters">
+    /// The pair the round draws, or <c>null</c> in a room that assigns none. It rides the
+    /// hold so the client has it before it reloads the stage and its models.
+    /// </param>
     /// <returns>The two record bodies, in the order the capture writes them.</returns>
-    public static IReadOnlyList<byte[]> RoundOpenTransfers(int stageRound, int nextSequence, int tickets)
+    public static IReadOnlyList<byte[]> RoundOpenTransfers(
+        int stageRound,
+        int nextSequence,
+        int tickets,
+        UniqueCharacterSlots? uniqueCharacters = null)
     {
+        int? pair = uniqueCharacters is { } unique ? (unique.Red << 8) | unique.Blue : null;
         var sequence = Math.Clamp(nextSequence, 0, byte.MaxValue);
         var release = TransferBody(
             (RoundStateField.RoomState, (int)RoomState.NotReady),
@@ -291,6 +230,7 @@ public static class RoundStateBodiesUtils
             [
                 TransferBody(
                     (RoundStateField.RoomState, PlacementHoldValue),
+                    (RoundStateField.UniqueCharacterPair, pair),
                     (RoundStateField.RoundsPlayed, sequence)),
                 release,
             ];
@@ -301,6 +241,7 @@ public static class RoundStateBodiesUtils
             TransferBody(
                 (RoundStateField.RoomState, PlacementHoldValue),
                 (RoundStateField.FollowsAnotherRound, 1),
+                (RoundStateField.UniqueCharacterPair, pair),
                 (RoundStateField.RoundsPlayed, sequence)),
             release,
         ];

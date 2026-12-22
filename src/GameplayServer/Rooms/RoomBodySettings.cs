@@ -51,6 +51,10 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// The room's sixteen-byte weapon-restriction field, body <c>0x0a</c>–<c>0x19</c>, or
 /// <c>null</c> for a room that locks nothing.
 /// </param>
+/// <param name="TeamsSwitchPositions">Whether the sides swap between rounds (<see cref="RoomCommonSettingsFlag.TeamsSwitchPositions"/>).</param>
+/// <param name="Ghosts">Whether Ghost Pranks are on (<see cref="RoomCommonSettingsFlag.Ghosts"/>).</param>
+/// <param name="EnemyNametags">Whether enemy nametags show (<see cref="RoomCommonSettingsFlag.EnemyNametags"/>).</param>
+/// <param name="SilentMode">Whether the room is silent (<see cref="RoomCommonSettingsFlag.SilentMode"/>).</param>
 public sealed record RoomBodySettings(
     int MaximumCharacters,
     int BriefingMinutes,
@@ -70,7 +74,11 @@ public sealed record RoomBodySettings(
     bool FriendlyFire = false,
     bool RecordStats = true,
     bool AutoAim = true,
-    byte[]? WeaponRestrictions = null)
+    byte[]? WeaponRestrictions = null,
+    bool TeamsSwitchPositions = true,
+    bool Ghosts = true,
+    bool EnemyNametags = true,
+    bool SilentMode = false)
 {
     /// <summary>
     /// The defaults: every field the working capture states, before a room

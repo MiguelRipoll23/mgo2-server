@@ -22,7 +22,8 @@ public sealed partial class RuleEngineService
         roundOpenedAt = roundState.OpenedAt;
         endedRound = 0;
         rule = roundRule;
-        roundInGame = matchSettings.RoundsInGame(round);
+        var roundInGame = matchSettings.RoundsInGame(round);
+        sidesSwapped = matchSettings.SidesSwapped(round);
         points = RuleStagePointTableUtils.TryFor(map, out var stage) ? stage : null;
         openedAt = now;
         nextSecondAt = now + 1_000;
@@ -56,7 +57,7 @@ public sealed partial class RuleEngineService
             0,
             MatchRecordBodiesUtils.StateWrite(
                 RuleObjectiveUtils.SideSwapOffset,
-                (byte)(RuleObjectiveUtils.SidesSwapped(roundInGame) ? 1 : 0))));
+                (byte)(sidesSwapped ? 1 : 0))));
 
         logger.LogInformation(
             "Round {RoundNumber} opens rule {Rule} on map {Map} as round {RoundInGame} of its game: "
@@ -66,7 +67,7 @@ public sealed partial class RuleEngineService
             map,
             roundInGame,
             RuleObjectiveUtils.TargetCount(rule),
-            RuleObjectiveUtils.AttackerOf(roundInGame),
+            RuleObjectiveUtils.AttackerOf(sidesSwapped),
             points is null ? "unknown" : "read");
 
         if (IsCapture)
@@ -221,7 +222,7 @@ public sealed partial class RuleEngineService
                 0,
                 MatchRecordBodiesUtils.StateWrite(
                     RuleObjectiveUtils.SideSwapOffset,
-                    (byte)(RuleObjectiveUtils.SidesSwapped(roundInGame) ? 1 : 0))),
+                    (byte)(sidesSwapped ? 1 : 0))),
         };
         if (IsCapture)
         {
@@ -244,7 +245,7 @@ public sealed partial class RuleEngineService
         var owned = bases.Owned();
         var input = new RuleJudgeInput(
             rule,
-            RuleObjectiveUtils.AttackerOf(roundInGame),
+            RuleObjectiveUtils.AttackerOf(sidesSwapped),
             targets.Snapshot(),
             players,
             captureClocks,

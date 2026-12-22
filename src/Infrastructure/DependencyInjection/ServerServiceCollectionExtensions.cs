@@ -99,6 +99,9 @@ public static class ServerServiceCollectionExtensions
             {
                 options.GameplayServerAutoAssignTeams = parsedAutoAssignTeams;
             }
+            options.GameplayServerTeamsSwitchPositions = configuration.ReadFlag(
+                "GAMEPLAY_SERVER_TEAMS_SWITCH_POSITIONS",
+                options.GameplayServerTeamsSwitchPositions);
             var friendlyFire = configuration.ReadText("GAMEPLAY_SERVER_FRIENDLY_FIRE");
             if (bool.TryParse(friendlyFire, out var parsedFriendlyFire))
             {
@@ -147,9 +150,9 @@ public static class ServerServiceCollectionExtensions
         services.Configure<CoordinationOptions>(options =>
         {
             options.ServerUrl = configuration.ReadText("INTERNAL_GRPC_URL") ?? options.ServerUrl;
-            options.ReconnectInterval = TimeSpan.FromSeconds(configuration.ReadNumber(
+            options.ReconnectCeiling = TimeSpan.FromSeconds(configuration.ReadNumber(
                 "INTERNAL_GRPC_RECONNECT_SECONDS",
-                (int)options.ReconnectInterval.TotalSeconds));
+                (int)options.ReconnectCeiling.TotalSeconds));
         });
 
         services.Configure<AutomatchOptions>(options =>

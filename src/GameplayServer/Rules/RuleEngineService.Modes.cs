@@ -29,7 +29,7 @@ public sealed partial class RuleEngineService
             MatchRuleUtils.Race => race.Begin(
                 map,
                 matchSettings.Checkpoints,
-                RuleObjectiveUtils.AttackerOf(roundInGame) == 0),
+                RuleObjectiveUtils.AttackerOf(sidesSwapped) == 0),
             _ => [],
         };
     }
@@ -275,7 +275,7 @@ public sealed partial class RuleEngineService
         await tickGate.WaitAsync();
         try
         {
-            var defender = RuleObjectiveUtils.OpponentOf(RuleObjectiveUtils.AttackerOf(roundInGame));
+            var defender = RuleObjectiveUtils.OpponentOf(RuleObjectiveUtils.AttackerOf(sidesSwapped));
             defusedNow = TeamOf(slot) == defender && bomb.NoteCooling(slot, GameClockUtils.NowMilliseconds);
         }
         finally
@@ -304,7 +304,7 @@ public sealed partial class RuleEngineService
         await tickGate.WaitAsync();
         try
         {
-            var team = TeamOf(defuser) ?? RuleObjectiveUtils.OpponentOf(RuleObjectiveUtils.AttackerOf(roundInGame));
+            var team = TeamOf(defuser) ?? RuleObjectiveUtils.OpponentOf(RuleObjectiveUtils.AttackerOf(sidesSwapped));
             if (bomb.NoteDefused(team) is { } record)
             {
                 pendingModeRecords.Add(record);

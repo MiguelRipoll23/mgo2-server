@@ -310,7 +310,7 @@ public sealed class MatchService(
                     room.MaximumPlayers = maximumPlayers;
                     room.Games = rotation;
                     room.Ping = ReportedPingMilliseconds;
-                    room.Stance = 0;
+                    room.Stance = options.GameplayServerHostStance;
                     room.Status = 0;
 
                     // The row's current round is the round this instance is on, and
@@ -364,6 +364,7 @@ public sealed class MatchService(
             // host ineligible for every match bigger than seven players, so a
             // team that found an opponent was never assigned one.
             room.MaximumPlayers = maximumPlayers;
+            room.Stance = options.GameplayServerHostStance;
             room.Games = rotation;
 
             // A gameplay server hosts rather than plays, so its room is a

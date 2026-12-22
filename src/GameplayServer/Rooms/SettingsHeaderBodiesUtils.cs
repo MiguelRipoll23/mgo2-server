@@ -33,16 +33,11 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// else.
 /// </para>
 /// <para>
-/// <b>The value is the player's own, and written zero here.</b> Field 1 reads
-/// <c>0x00</c> and <c>0x01</c> for the same slot in the same briefing
-/// (`started-on-briefing`'s slot <c>04</c> at t+156.885 and slot <c>05</c> at
-/// t+198.371) and <c>0xe0</c> three times in <c>mgo2-game1</c> from t+449.043 and
-/// three in <c>mgo2-joined-game-in-progress-last-round</c>, which is the byte the
-/// team array writes for a player whose side is not known — but the two do not agree
-/// slot by slot in the same capture (slot <c>05</c> reads <c>01</c> here and <c>0</c>
-/// in the array), so the side is not the field and this host has no source for it.
-/// It is written zero. **[V]** the type, the length, the slot byte and the carried
-/// field; **[U]** the value's meaning.
+/// <b>The value is the slot's team byte.</b> The client stores it with
+/// <c>PlayerEntry_SetTeamByte</c> (<c>0x275050</c>): <c>0</c>, <c>1</c> or <c>2</c> is a
+/// side, <c>0xE0</c> a player still waiting for one and <c>0xFE</c> a spectator, the
+/// values the team array carries too. The briefing header writes it zero, and
+/// <see cref="BuildTeam"/> and <see cref="BuildJoin"/> state the side.
 /// </para>
 /// <para>
 /// <b>There is a second family, and it carries a different field.</b> The copies whose
@@ -163,15 +158,20 @@ public static class SettingsHeaderBodiesUtils
     /// (<c>docs/analysis/join-stall-after-mode2.md</c> §33).
     /// </remarks>
     /// <param name="slot">The player's key plus one, as <see cref="Build"/> takes it.</param>
+    /// <param name="side">
+    /// The player's side, or <c>null</c> for none. Field 1 is the slot's team byte
+    /// (<c>PlayerEntry_SetTeamByte</c>, <c>0x275050</c>) and <c>0xFE</c> is a
+    /// spectator's, so a seat with a side states it: <c>2</c> is a sneaker, orange.
+    /// </param>
     /// <returns>The record body.</returns>
-    public static byte[] BuildJoin(byte slot)
+    public static byte[] BuildJoin(byte slot, short? side = null)
     {
         var body = new byte[JoinPayloadLength];
         body[0] = SettingsPayloadType;
         body[SlotIndex] = slot;
         body[MapOffset + (CarriedFieldIndex / 8)] = (byte)(1 << (CarriedFieldIndex % 8));
         body[MapOffset + (JoinSecondFieldIndex / 8)] = (byte)(1 << (JoinSecondFieldIndex % 8));
-        body[ValueOffset] = JoinCarriedValue;
+        body[ValueOffset] = RoomSideUtils.IsSide(side) ? (byte)side!.Value : JoinCarriedValue;
         body[ValueOffset + 1] = JoinSecondValue;
         return body;
     }

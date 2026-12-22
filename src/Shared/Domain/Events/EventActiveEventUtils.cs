@@ -4,7 +4,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 
 /// <summary>
 /// Codec of the active-event screen records: the start record the client
-/// restores its live-event state from, the detail and its row updates, and the
+/// restores its live-event state from, the detail's row updates, and the
 /// streamed list the event screens open with. The short push records — the
 /// result, the states, the counter pair and the roster shapes — live in
 /// <see cref="EventRecordUtils"/>.
@@ -65,84 +65,6 @@ public static class EventActiveEventUtils
         writer.WriteUInt8(detailByte);
 
         AssertSize(writer, start, EventConstants.ActiveEventStateWireSize, "active event state");
-    }
-
-    /// <summary>Writes the event detail, whose length follows from its item states.</summary>
-    /// <param name="writer">Writer to append to.</param>
-    /// <param name="activeStateIdentifier">Active state the detail belongs to; never zero.</param>
-    /// <param name="sequence">Sequence of that active state.</param>
-    /// <param name="eventIdentifier">Event being described.</param>
-    /// <param name="globalState">Global phase byte.</param>
-    /// <param name="uiContext">Screen context the detail is for.</param>
-    /// <param name="detailFields">Nine u16 fields; the third must be the item-state count.</param>
-    /// <param name="detailValue">Signed value carried before the item states.</param>
-    /// <param name="itemStates">One state byte per list item.</param>
-    /// <param name="flagBits">Flag bits carried after the item states.</param>
-    /// <param name="detailByte">Detail byte whose meaning is not established.</param>
-    /// <param name="trailingValue">Signed value carried after the detail byte.</param>
-    /// <param name="signedValues">Eleven signed values.</param>
-    /// <param name="metadataBytes">Ten metadata bytes.</param>
-    /// <param name="trailingU16">Trailing u16.</param>
-    public static void WriteEventDetail(
-        PacketWriter writer,
-        int activeStateIdentifier,
-        int sequence,
-        int eventIdentifier,
-        int globalState,
-        int uiContext,
-        ushort[] detailFields,
-        int detailValue,
-        byte[] itemStates,
-        int flagBits,
-        int detailByte,
-        int trailingValue,
-        int[] signedValues,
-        byte[] metadataBytes,
-        ushort trailingU16)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        RequireLength(detailFields, EventConstants.EventDetailU16Count, "detail u16 fields");
-        RequireLength(signedValues, EventConstants.EventDetailValueCount, "detail signed values");
-        RequireLength(metadataBytes, EventConstants.EventDetailMetadataCount, "detail metadata");
-        ArgumentNullException.ThrowIfNull(itemStates);
-
-        // The client reads the count from the wire and then reads exactly that
-        // many bytes, so a mismatch here would shift every later field.
-        if (detailFields[2] != itemStates.Length)
-        {
-            throw new ArgumentException(
-                "The third detail u16 field is the item-state count and must equal it.",
-                nameof(detailFields));
-        }
-
-        var start = writer.Size;
-        WritePrefix(writer, activeStateIdentifier, sequence);
-        writer.WriteInt32(eventIdentifier);
-        writer.WriteUInt8(globalState);
-        writer.WriteUInt8(uiContext);
-        foreach (var field in detailFields)
-        {
-            writer.WriteUInt16(field);
-        }
-
-        writer.WriteInt32(detailValue);
-        writer.WriteBytes(itemStates);
-        writer.WriteUInt8(flagBits);
-        writer.WriteUInt8(detailByte);
-        writer.WriteInt32(trailingValue);
-        foreach (var value in signedValues)
-        {
-            writer.WriteInt32(value);
-        }
-
-        writer.WriteBytes(metadataBytes);
-        writer.WriteUInt16(trailingU16);
-
-        AssertSize(
-            writer,
-            start,
-            EventConstants.EventDetailBaseWireSize + itemStates.Length,
-            "event detail");
     }
 
     /// <summary>
