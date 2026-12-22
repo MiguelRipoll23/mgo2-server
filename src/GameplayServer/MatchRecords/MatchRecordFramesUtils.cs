@@ -268,7 +268,7 @@ public static partial class MatchRecordFramesUtils
     /// <param name="insertions">Records to place at the head of the frame, or null.</param>
     /// <param name="includeVitals">Whether the vitals record rides in this frame.</param>
     /// <param name="itemBoxes">Item-box group to place behind the rules pair, or null.</param>
-    /// <param name="members">The players the round holds and their sides, or null for the empty pair.</param>
+    /// <param name="sopLinks">The round's SOP link list, or null for the empty one.</param>
     /// <param name="vitals">
     /// Body of this peer's vitals record, or null for the captured constant.
     /// </param>
@@ -278,7 +278,7 @@ public static partial class MatchRecordFramesUtils
         IReadOnlyList<RecordMessage>? insertions = null,
         bool includeVitals = true,
         IReadOnlyList<RecordMessage>? itemBoxes = null,
-        IReadOnlyList<Rooms.LobbyTeamSlot>? members = null,
+        byte[]? sopLinks = null,
         byte[]? vitals = null)
     {
         var frame = new List<RecordMessage>(
@@ -293,7 +293,7 @@ public static partial class MatchRecordFramesUtils
             frame.Add(new(generation.Vitals, vitals ?? MatchRecordBodiesUtils.Vitals(), VitalsAttributeClass));
         }
 
-        frame.AddRange(RulesPairFramesUtils.RulesPair(generation, members ?? []));
+        frame.AddRange(RulesPairFramesUtils.RulesPair(generation, sopLinks ?? MatchRecordBodiesUtils.RulesRoster()));
 
         if (itemBoxes is not null)
         {

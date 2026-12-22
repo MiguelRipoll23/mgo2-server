@@ -19,7 +19,13 @@ public sealed class GameplayServerSettingsTarget(ServerOptions server, BotOption
     public const string NoBots = "NONE";
 
     /// <summary>The sides bots hold when a deployment that states none turns them on.</summary>
-    public const string DefaultBotTeam = "ENEMY";
+    public const string DefaultBotTeam = EnemyTeam;
+
+    /// <summary>The bot team that fills only the side the players are not on.</summary>
+    public const string EnemyTeam = "ENEMY";
+
+    /// <summary>The bot team that fills both sides.</summary>
+    public const string BothTeams = "BOTH";
 
     /// <summary>The room's options.</summary>
     public ServerOptions Server { get; } = server ?? throw new ArgumentNullException(nameof(server));

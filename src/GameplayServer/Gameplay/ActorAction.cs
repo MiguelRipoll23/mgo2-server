@@ -99,9 +99,9 @@ public enum ActorAction : byte
     CqcThrow = 0x1a,
 
     /// <summary>
-    /// The round-opening form: <c>25 FF 00</c>, which the capture writes for a
-    /// few beats at the start of every round and again when a body comes back
-    /// to its feet.
+    /// The SOP link salute: <c>25 FF 00</c>, always three bytes. The host links the
+    /// actor with the team mates ahead of it (<see cref="Rules.SopLinkService"/>),
+    /// which is why the captures hold it at a round's open and after a respawn.
     /// </summary>
-    Spawn = 0x25,
+    SopLink = 0x25,
 }

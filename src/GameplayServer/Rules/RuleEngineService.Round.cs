@@ -32,6 +32,7 @@ public sealed partial class RuleEngineService
         lastBombCarrier = null;
         targets.Begin(roundRule, points);
         carriedItems.Begin();
+        sopLinks.Begin(roundRule);
         bases.Begin(now);
         clockVerdicts.Note(round, null);
         var opening = BeginModes(map, now);
@@ -70,6 +71,7 @@ public sealed partial class RuleEngineService
             RuleObjectiveUtils.AttackerOf(sidesSwapped),
             points is null ? "unknown" : "read");
 
+        opening.AddRange(friendlyFire.Restate());
         if (IsCapture)
         {
             opening.Add(ClockRecord(RuleObjectiveUtils.CaptureClockWriteLength));
@@ -224,6 +226,7 @@ public sealed partial class RuleEngineService
                     RuleObjectiveUtils.SideSwapOffset,
                     (byte)(sidesSwapped ? 1 : 0))),
         };
+        records.AddRange(friendlyFire.Restate());
         if (IsCapture)
         {
             records.Add(ClockRecord(captureClocks.Length));

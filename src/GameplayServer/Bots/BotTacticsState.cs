@@ -61,6 +61,12 @@ public sealed class BotTacticsState
     /// <summary>The target's measured speed over the ground, in stage units a second.</summary>
     public float TargetSpeed { get; set; }
 
+    /// <summary>When the SOP link action the bot is in ends, or zero outside one.</summary>
+    public long LinkUntilMilliseconds { get; set; }
+
+    /// <summary>When the bot next looks for a team mate to link with; zero until it has spawned.</summary>
+    public long NextLinkMilliseconds { get; set; }
+
     /// <summary>Forgets the fight and the walk, because the body has respawned.</summary>
     public void Reset()
     {
@@ -80,5 +86,7 @@ public sealed class BotTacticsState
         NextStrafeMilliseconds = 0;
         TargetTrack = null;
         TargetSpeed = 0f;
+        LinkUntilMilliseconds = 0;
+        NextLinkMilliseconds = 0;
     }
 }

@@ -56,6 +56,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
     private readonly Bots.BotPopulationService bots;
     private readonly Bots.BotSimulationService botSimulation;
     private readonly Bots.BotActorPublishService botActors;
+    private readonly Rules.RuleEngineService rules;
     private readonly Rooms.RosterAnswerService rosterAnswers;
     private readonly Rooms.RoomSideCacheService roomSides;
     private readonly HostIdentityService hostIdentity;
@@ -122,6 +123,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         bots = serviceProvider.GetRequiredService<Bots.BotPopulationService>();
         botSimulation = serviceProvider.GetRequiredService<Bots.BotSimulationService>();
         botActors = serviceProvider.GetRequiredService<Bots.BotActorPublishService>();
+        rules = serviceProvider.GetRequiredService<Rules.RuleEngineService>();
         rosterAnswers = serviceProvider.GetRequiredService<Rooms.RosterAnswerService>();
         roomSides = serviceProvider.GetRequiredService<Rooms.RoomSideCacheService>();
         hostIdentity = serviceProvider.GetRequiredService<HostIdentityService>();

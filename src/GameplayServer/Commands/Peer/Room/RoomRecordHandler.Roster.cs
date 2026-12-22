@@ -41,7 +41,7 @@ public sealed partial class RoomRecordHandler
         // front of this answer outlasts that, so the fill is asked again here.
         var remoteAddress = context.Remote.ToString();
         if (roster.Find(remoteAddress) is not null
-            && await bots.MakeRoomForPlayerAsync(remoteAddress, CancellationToken.None))
+            && await bots.MakeRoomForPlayerAsync(remoteAddress, member.CharacterId, CancellationToken.None))
         {
             logger.LogDebug(
                 "UDP {LocalPort}: the room's bots were seated as {RemoteAddress} is answered",

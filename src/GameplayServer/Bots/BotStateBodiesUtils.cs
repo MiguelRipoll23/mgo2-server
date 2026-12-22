@@ -59,6 +59,11 @@ public static class BotStateBodiesUtils
             ];
         }
 
+        if (BotSimulationService.IsLinking(body, now))
+        {
+            return Rules.SopLinkBodiesUtils.ActionBody;
+        }
+
         // A body a client's position grab holds stands on `00 ff 00`, which is what
         // the working host drops its victim's state to on the grab's first beat
         // (`cqc.pcapng` t+61.60, `CqcGrabUtils`).

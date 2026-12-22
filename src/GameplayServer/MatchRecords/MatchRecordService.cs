@@ -56,7 +56,7 @@ public sealed partial class MatchRecordService(
     MatchRecordSequenceService sequences,
     RoomRosterService roster,
     PlayerVitalsService playerVitals,
-    Bots.BotSideService botSides,
+    Rules.SopLinkService sopLinks,
     GameTickService ticks,
     ILogger<MatchRecordService> logger)
 {

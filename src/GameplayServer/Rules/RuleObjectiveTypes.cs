@@ -45,7 +45,14 @@ public readonly record struct RuleStagePoints(
 /// <param name="Alive">Whether the player's health is above zero.</param>
 /// <param name="Position">Where the player stands, in stage units, or <c>null</c> when unreported.</param>
 /// <param name="IsBot">Whether the slot is one of this host's bots.</param>
-public sealed record RuleParticipant(byte Slot, short? Team, bool Alive, RuleStagePoint? Position, bool IsBot);
+public sealed record RuleParticipant(byte Slot, short? Team, bool Alive, RuleStagePoint? Position, bool IsBot)
+{
+    /// <summary>The way the player faces, in 65536ths of a turn.</summary>
+    public ushort Heading { get; init; }
+
+    /// <summary>The unique character the player is (<see cref="Rooms.LobbyTeamSlot.Role"/>), or <c>null</c>.</summary>
+    public byte? Role { get; init; }
+}
 
 /// <summary>
 /// How a rule wants its round to end: the result code written into the state

@@ -46,6 +46,7 @@ public sealed class RuleParticipantService(
 
     private readonly SemaphoreSlim sideGate = new(1, 1);
     private IReadOnlyDictionary<byte, short?> sides = new Dictionary<byte, short?>();
+    private IReadOnlyDictionary<byte, byte?> roles = new Dictionary<byte, byte?>();
     private long? sidesReadAt;
 
     /// <summary>The round's players as the rules read them.</summary>
@@ -70,7 +71,11 @@ public sealed class RuleParticipantService(
                 teams.GetValueOrDefault(member.SessionSlot),
                 alive,
                 position,
-                IsBot: false));
+                IsBot: false)
+            {
+                Heading = unchecked((ushort)(reported?.Heading ?? 0)),
+                Role = roles.GetValueOrDefault(member.SessionSlot),
+            });
         }
 
         foreach (var bot in bots.Bots)
@@ -81,7 +86,10 @@ public sealed class RuleParticipantService(
                 bot.Team ?? teams.GetValueOrDefault(bot.SessionSlot),
                 !body.IsDead,
                 new RuleStagePoint((int)body.X, (int)body.Y, (int)body.Z),
-                IsBot: true));
+                IsBot: true)
+            {
+                Heading = body.Yaw,
+            });
         }
 
         return participants;
@@ -91,6 +99,7 @@ public sealed class RuleParticipantService(
     public void Reset()
     {
         sides = new Dictionary<byte, short?>();
+        roles = new Dictionary<byte, byte?>();
         sidesReadAt = null;
     }
 
@@ -123,6 +132,9 @@ public sealed class RuleParticipantService(
                         .Where(slot => RoomSideUtils.IsSide(slot.Team))
                         .GroupBy(slot => slot.Slot)
                         .ToDictionary(group => group.Key, group => group.First().Team);
+                    roles = slots
+                        .GroupBy(slot => slot.Slot)
+                        .ToDictionary(group => group.Key, group => group.First().Role);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {

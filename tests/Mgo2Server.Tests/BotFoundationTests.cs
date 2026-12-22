@@ -37,16 +37,14 @@ public sealed class BotFoundationTests
         var options = new BotOptions
         {
             Team = "ENEMYS",
-            PopulationMode = "SOMETIMES",
             Count = -1,
             PopulationIntervalSeconds = 0,
         };
 
         var faults = BotOptionsUtils.Validate(options);
 
-        Assert.Equal(4, faults.Count);
+        Assert.Equal(3, faults.Count);
         Assert.Contains(faults, fault => fault.Contains("BOT_TEAM", StringComparison.Ordinal));
-        Assert.Contains(faults, fault => fault.Contains("BOT_POPULATION_MODE", StringComparison.Ordinal));
         Assert.Contains(faults, fault => fault.Contains("BOT_COUNT", StringComparison.Ordinal));
         Assert.Contains(
             faults,
@@ -58,7 +56,6 @@ public sealed class BotFoundationTests
     {
         Assert.Empty(BotOptionsUtils.Validate(new BotOptions()));
         Assert.Equal(BotTeamPolicy.Enemy, BotOptionsUtils.Team(new BotOptions()));
-        Assert.Equal(BotPopulationMode.Fill, BotOptionsUtils.PopulationMode(new BotOptions()));
     }
 
     [Theory]
@@ -153,27 +150,28 @@ public sealed class BotFoundationTests
     [Fact]
     public void AFillTakesTheConfiguredCountButNeverMoreThanIsFree()
     {
-        // FILL answers a room a player is in: with no human on the roster the room
+        // A fill answers a room a player is in: with no human on the roster the room
         // holds no bots, and the first human to arrive brings them back. BOT_COUNT is
         // the number of bots, and a room that states none fills every seat its humans
         // are not in; the free seats bound both, so a bot never stands where a player
         // does or where the room has ended.
-        Assert.Equal(0, BotPopulationUtils.TargetCount(BotPopulationMode.Fill, 4, 0, 16));
-        Assert.Equal(4, BotPopulationUtils.TargetCount(BotPopulationMode.Fill, 4, 1, 16));
+        Assert.Equal(0, BotPopulationUtils.TargetCount(BotTeamPolicy.Both, 4, 0, 16));
+        Assert.Equal(4, BotPopulationUtils.TargetCount(BotTeamPolicy.Both, 4, 1, 16));
         // Six slots and two humans leave four free, which is all the count allows.
-        Assert.Equal(4, BotPopulationUtils.TargetCount(BotPopulationMode.Fill, 4, 2, 6));
-        Assert.Equal(3, BotPopulationUtils.TargetCount(BotPopulationMode.Fill, 3, 2, 6));
-        Assert.Equal(0, BotPopulationUtils.TargetCount(BotPopulationMode.Fill, 4, 6, 6));
+        Assert.Equal(4, BotPopulationUtils.TargetCount(BotTeamPolicy.Both, 4, 2, 6));
+        Assert.Equal(3, BotPopulationUtils.TargetCount(BotTeamPolicy.Both, 3, 2, 6));
+        Assert.Equal(0, BotPopulationUtils.TargetCount(BotTeamPolicy.Both, 4, 6, 6));
         // No count configured: every seat a player is not in.
-        Assert.Equal(4, BotPopulationUtils.TargetCount(BotPopulationMode.Fill, 0, 2, 6));
+        Assert.Equal(4, BotPopulationUtils.TargetCount(BotTeamPolicy.Both, 0, 2, 6));
     }
 
     [Fact]
-    public void PermanentBotsHoldTheirSlotsWhateverTheHumansTake()
+    public void EnemyBotsFillOneTeamAndObeyTheirCount()
     {
-        Assert.Equal(4, BotPopulationUtils.TargetCount(BotPopulationMode.Permanent, 4, 0, 16));
-        Assert.Equal(4, BotPopulationUtils.TargetCount(BotPopulationMode.Permanent, 4, 12, 16));
-        Assert.Equal(0, BotPopulationUtils.TargetCount(BotPopulationMode.Permanent, 9, 12, 6));
+        Assert.Equal(0, BotPopulationUtils.TargetCount(BotTeamPolicy.Enemy, 0, 0, 16));
+        Assert.Equal(8, BotPopulationUtils.TargetCount(BotTeamPolicy.Enemy, 0, 1, 16));
+        Assert.Equal(5, BotPopulationUtils.TargetCount(BotTeamPolicy.Enemy, 5, 1, 16));
+        Assert.Equal(4, BotPopulationUtils.TargetCount(BotTeamPolicy.Enemy, 5, 12, 16));
     }
 
     private static BotParticipant Participant(int number, byte slot, BotRole role) => new(

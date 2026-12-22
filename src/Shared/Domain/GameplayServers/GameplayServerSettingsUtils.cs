@@ -64,7 +64,7 @@ public static class GameplayServerSettingsUtils
         Number("checkpoints", 1, 10, options => options.GameplayServerCheckpoints, (options, value) => options.GameplayServerCheckpoints = value),
         Number("idleKickMinutes", 0, 30, options => options.GameplayServerIdleKickMinutes, (options, value) => options.GameplayServerIdleKickMinutes = value),
         BotsEnabled(),
-        BotFlag("botsPermanent", bots => bots.PopulationMode.Trim().Equals("PERMANENT", StringComparison.OrdinalIgnoreCase), (bots, permanent) => bots.PopulationMode = permanent ? "PERMANENT" : "FILL"),
+        BotsEnemyTeamOnly(),
         BotNumber("botCount", 0, 16, bots => bots.Count, (bots, value) => bots.Count = value),
         Flag("friendlyFire", options => options.GameplayServerFriendlyFire, (options, value) => options.GameplayServerFriendlyFire = value),
         Flag("autoAim", options => options.GameplayServerAutoAim, (options, value) => options.GameplayServerAutoAim = value),
@@ -248,15 +248,35 @@ public static class GameplayServerSettingsUtils
     private static Setting Flag(string name, Func<ServerOptions, bool> read, Action<ServerOptions, bool> write) =>
         FlagOn(name, target => read(target.Server), (target, value) => write(target.Server, value));
 
-    private static Setting BotFlag(string name, Func<BotOptions, bool> read, Action<BotOptions, bool> write) =>
-        FlagOn(name, target => read(target.Bots), (target, value) => write(target.Bots, value));
-
     /// <summary>Whether bots play: off writes the team <c>NONE</c>, on restores the sides the server started with.</summary>
     private static Setting BotsEnabled() =>
         FlagOn(
             "botsEnabled",
             target => !GameplayServerSettingsTarget.IsNoBots(target.Bots.Team),
             (target, enabled) => target.Bots.Team = enabled ? target.StartedBotTeam : GameplayServerSettingsTarget.NoBots);
+
+    /// <summary>
+    /// Whether bots fill the team the players are not on rather than both. It follows
+    /// <c>botsEnabled</c> in the settings, so bots switched off stay off.
+    /// </summary>
+    private static Setting BotsEnemyTeamOnly() =>
+        FlagOn(
+            "botsEnemyTeamOnly",
+            target => IsEnemyTeam(GameplayServerSettingsTarget.IsNoBots(target.Bots.Team)
+                ? target.StartedBotTeam
+                : target.Bots.Team),
+            (target, enemyOnly) =>
+            {
+                if (!GameplayServerSettingsTarget.IsNoBots(target.Bots.Team))
+                {
+                    target.Bots.Team = enemyOnly
+                        ? GameplayServerSettingsTarget.EnemyTeam
+                        : GameplayServerSettingsTarget.BothTeams;
+                }
+            });
+
+    private static bool IsEnemyTeam(string team) =>
+        string.Equals(team.Trim(), GameplayServerSettingsTarget.EnemyTeam, StringComparison.OrdinalIgnoreCase);
 
     private static Setting FlagOn(
         string name,

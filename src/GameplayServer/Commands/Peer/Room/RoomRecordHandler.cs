@@ -206,7 +206,10 @@ public sealed partial class RoomRecordHandler(
         // so this normally waits for nothing; when it does, it holds only this peer's
         // lane (RoomSideCacheService.ReadIncludingAsync).
         await roomSides.ReadIncludingAsync((int)context.Session.PeerIdentifier);
-        if (await bots.MakeRoomForPlayerAsync(context.Remote.ToString(), CancellationToken.None))
+        if (await bots.MakeRoomForPlayerAsync(
+                context.Remote.ToString(),
+                (int)context.Session.PeerIdentifier,
+                CancellationToken.None))
         {
             logger.LogDebug(
                 "UDP {LocalPort}: the room's bots were seated ahead of {RemoteAddress}, so the answer "

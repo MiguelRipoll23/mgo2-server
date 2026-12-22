@@ -39,40 +39,6 @@ public sealed partial class MatchRecordService
     /// </remarks>
     /// <param name="context">Context the records are written through.</param>
     /// <summary>
-    /// Slots of the players the round holds, in ascending order: the list the
-    /// beat's rules pair carries.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>The class-<c>0x00</c> member byte is a player's slot and not a map of
-    /// the room's rotation.</b> The recorded host's class-<c>0x00</c> body at a
-    /// spawn is <c>ff 0a fe fe</c> (<c>briefing-then-solo-game</c> t+148.490): one
-    /// member, and that member is the slot the same frame's 25-byte spawn entry
-    /// names. A room of one that wrote its nine rotation maps there — <c>ff 0c 04
-    /// 05 02 07 03 0e 01 06 fe fe</c> — puts eight players on the field that it
-    /// does not hold.
-    /// </para>
-    /// <para>
-    /// Read per frame rather than per round, because a player joins and leaves on
-    /// a tick and the list is the round's membership; a room that holds none
-    /// leaves the pair's empty form.
-    /// </para>
-    /// </remarks>
-    /// <returns>The room's players and the sides they hold, or an empty list.</returns>
-    private IReadOnlyList<Rooms.LobbyTeamSlot> LiveMembers()
-    {
-        var sides = botSides.TeamSlots.ToDictionary(slot => slot.Slot);
-        return
-        [
-            .. roster.Snapshot()
-                .Select(member => new Rooms.LobbyTeamSlot(
-                    member.SessionSlot,
-                    sides.TryGetValue(member.SessionSlot, out var botSlot) ? botSlot.Team : null))
-                .OrderBy(slot => slot.Slot),
-        ];
-    }
-
-    /// <summary>
     /// Where the playing round's item boxes stand: one of its stage's candidates per
     /// box, the same for every peer of the room (<see cref="Match.ItemBoxPlacementUtils"/>).
     /// </summary>
@@ -206,10 +172,19 @@ public sealed partial class MatchRecordService
                 || roundState.IsRoundEnding
                 || roundState.IsStageEnding;
 
-            var members = LiveMembers();
-            var membersKey = string.Join(',', members.Select(member => $"{member.Slot}:{member.Team}"));
-            var membersChanged = membersKey != beat.LastMembers;
-            beat.LastMembers = membersKey;
+            var links = sopLinks.Body();
+            var linksHex = Convert.ToHexString(links);
+            if (linksHex != beat.LastSopLinks)
+            {
+                beat.LastSopLinks = linksHex;
+                beat.SopLinkRepeats = SopLinkFramesAfterChange;
+            }
+
+            var linksDue = beat.SopLinkRepeats > 0;
+            if (linksDue)
+            {
+                beat.SopLinkRepeats--;
+            }
 
             var plan = new BeatFramePlan(
                 beat.FrameIndex,
@@ -219,11 +194,11 @@ public sealed partial class MatchRecordService
                 beat.BlobsWritten,
                 beat.ItemBoxSequence,
                 beat.ItemBoxStateSequence,
-                members,
+                links,
                 carriesItemBoxes,
                 beat.VitalsRepeats > 0 || beat.FrameIndex % VitalsPeriodFrames == 0 ? vitals : null,
                 RoundItemBoxes(),
-                membersChanged);
+                linksDue);
 
             // The insertions' fourth bytes are taken inside the plan, from the
             // stream of the identifier each record travels under; what advances
@@ -248,6 +223,9 @@ public sealed partial class MatchRecordService
             context.LocalPort,
             session.RemoteAddress);
     }
+
+    /// <summary>Frames a changed SOP link list is written on, as measured.</summary>
+    private const int SopLinkFramesAfterChange = 4;
 
     /// <summary>
     /// Beats a changed vitals body is written on, counting the one it changed on:

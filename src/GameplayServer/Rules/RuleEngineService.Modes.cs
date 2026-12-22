@@ -248,7 +248,9 @@ public sealed partial class RuleEngineService
 
     /// <summary>
     /// A kill the room counted. Sneaking Capture lowers the timer of a victim who did
-    /// not hold the frog (<see cref="SneakingCaptureRuleService.NoteDefeat"/>).
+    /// not hold the frog (<see cref="SneakingCaptureRuleService.NoteDefeat"/>), and a
+    /// team mate's death counts towards the killer's kick
+    /// (<see cref="FriendlyFireService.NoteKill"/>).
     /// </summary>
     /// <param name="killer">The killer's slot.</param>
     /// <param name="victim">The victim's slot.</param>
@@ -258,7 +260,44 @@ public sealed partial class RuleEngineService
         {
             sneakingCapture.NoteDefeat(killer, victim);
         }
+
+        if (AreTeamMates(killer, victim))
+        {
+            friendlyFire.NoteKill(killer);
+        }
     }
+
+    /// <summary>
+    /// A hit the room applied: one on a team mate shows its attacker "FRIENDLY FIRE!!"
+    /// (<see cref="FriendlyFireService.NoteHit"/>).
+    /// </summary>
+    /// <param name="attacker">The attacker's slot.</param>
+    /// <param name="victim">The victim's slot.</param>
+    /// <param name="source">The weapon or damage source of the hit.</param>
+    public void NoteHit(byte attacker, byte victim, byte source)
+    {
+        if (FriendlyFireService.RaisesAlert(source) && AreTeamMates(attacker, victim))
+        {
+            friendlyFire.NoteHit(attacker);
+        }
+    }
+
+    /// <summary>A player saluted to link with the team mates ahead of it.</summary>
+    /// <param name="slot">The player's slot.</param>
+    public void NoteSopLinkAction(byte slot) => sopLinks.NoteAction(slot, GameClockUtils.NowMilliseconds);
+
+    /// <summary>A client's actor is holding the pose that links team mates close by.</summary>
+    /// <param name="slot">The client's slot.</param>
+    public void NoteSopLinkPose(byte slot) => sopLinks.NotePose(slot, GameClockUtils.NowMilliseconds);
+
+    /// <summary>
+    /// Whether one slot of an open team round's side struck another of it. The host's
+    /// own seat, slot zero, is nobody's team mate.
+    /// </summary>
+    private bool AreTeamMates(byte attacker, byte victim) =>
+        roundState.IsOpen && matchSettings.RoomBody.FriendlyFire && MatchRuleUtils.HasTeams(rule)
+            && attacker != 0 && attacker != victim
+            && TeamOf(attacker) is { } team && team == TeamOf(victim);
 
     /// <summary>
     /// A peer wrote the bomb device's update: a defender cooling the planted bomb.

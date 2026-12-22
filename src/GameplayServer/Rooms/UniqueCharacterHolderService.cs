@@ -83,7 +83,7 @@ public sealed class UniqueCharacterHolderService
 
         return
         [
-            .. slots.Select(slot => RoleOf(slot, current, pair) is { } role ? slot with { Role = role } : slot),
+            .. slots.Select(slot => RoleOf(slot, playerSlots, current, pair) is { } role ? slot with { Role = role } : slot),
         ];
     }
 
@@ -107,8 +107,19 @@ public sealed class UniqueCharacterHolderService
         }
     }
 
-    private static byte? RoleOf(LobbyTeamSlot slot, byte[] current, UniqueCharacterSlots pair)
+    private static byte? RoleOf(
+        LobbyTeamSlot slot,
+        IReadOnlyCollection<byte> playerSlots,
+        byte[] current,
+        UniqueCharacterSlots pair)
     {
+        // The holder is a slot for the whole round, and a bot takes the slot of a player
+        // who leaves during it: the character does not pass to the bot.
+        if (!playerSlots.Contains(slot.Slot))
+        {
+            return null;
+        }
+
         if (slot.Team is not (0 or 1) || current[slot.Team.Value] != slot.Slot)
         {
             return null;

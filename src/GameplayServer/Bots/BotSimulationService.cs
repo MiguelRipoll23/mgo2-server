@@ -21,11 +21,13 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="locomotion">Walks and places the bots.</param>
 /// <param name="destinations">Chooses the point a bot without an enemy patrols to.</param>
 /// <param name="pause">The room's trigger and movement gate.</param>
+/// <param name="sopLinks">The room's SOP links, which a bot joins its team mates on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class BotSimulationService(
     BotLocomotionService locomotion,
     BotMovementDestinationService destinations,
     BotPauseService pause,
+    Rules.SopLinkService sopLinks,
     ILogger<BotSimulationService> logger)
 {
     /// <summary>
@@ -217,6 +219,15 @@ public sealed partial class BotSimulationService(
         // The enemy is one the bot can see (`BotSimulationService.Targeting`), and the
         // rounds it fires land on a chance (`BotSimulationService.Firing`).
         var target = ChooseTarget(bot, body, map, actors, now);
+        var isFree = target is null && canShoot && !body.HitReacting && !body.Tactics.Crouched
+            && now >= body.Tactics.ThreatUntilMilliseconds;
+        if (AdvanceLink(bot, body, actors, isFree, now))
+        {
+            body.TargetSlot = BotBodyState.NoTarget;
+            body.WasFiring = false;
+            return new BotAdvance(body, false, null);
+        }
+
         BotShot? shot = null;
         var firing = false;
         if (target is null)

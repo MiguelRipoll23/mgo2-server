@@ -1,7 +1,7 @@
 namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
-/// Parses and validates the two bot settings a deployment states, so that an
+/// Parses and validates the bot settings a deployment states, so that an
 /// unreadable value is a named startup fault rather than a silent fallback.
 /// </summary>
 /// <remarks>
@@ -15,13 +15,13 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <para>
 /// The parse functions are separate from the readers so a caller can ask whether
 /// a value is readable without throwing: startup validation asks, and the code
-/// that runs a room reads through <see cref="Team"/> and
-/// <see cref="PopulationMode"/> only after it has been validated.
+/// that runs a room reads through <see cref="Team"/> only after it has been
+/// validated.
 /// </para>
 /// </remarks>
 public static class BotOptionsUtils
 {
-    /// <summary>Whether a population mode counts bots on both sides.</summary>
+    /// <summary>Whether a text names one of the bot team policies.</summary>
     /// <param name="value">Text a deployment stated.</param>
     /// <param name="policy">The policy the text names.</param>
     /// <returns><c>true</c> when the text names a policy.</returns>
@@ -44,26 +44,6 @@ public static class BotOptionsUtils
         }
     }
 
-    /// <summary>Whether a population mode is <c>FILL</c> or <c>PERMANENT</c>.</summary>
-    /// <param name="value">Text a deployment stated.</param>
-    /// <param name="mode">The mode the text names.</param>
-    /// <returns><c>true</c> when the text names a mode.</returns>
-    public static bool TryParsePopulationMode(string? value, out BotPopulationMode mode)
-    {
-        switch (value?.Trim().ToUpperInvariant())
-        {
-            case "FILL":
-                mode = BotPopulationMode.Fill;
-                return true;
-            case "PERMANENT":
-                mode = BotPopulationMode.Permanent;
-                return true;
-            default:
-                mode = BotPopulationMode.Fill;
-                return false;
-        }
-    }
-
     /// <summary>
     /// The policy a deployment stated, or a refusal naming the value.
     /// </summary>
@@ -82,23 +62,6 @@ public static class BotOptionsUtils
     }
 
     /// <summary>
-    /// The population mode a deployment stated, or a refusal naming the value.
-    /// </summary>
-    /// <param name="options">Options read from the environment.</param>
-    /// <returns>The mode.</returns>
-    /// <exception cref="InvalidOperationException">The value names no mode.</exception>
-    public static BotPopulationMode PopulationMode(Shared.Options.BotOptions options)
-    {
-        if (TryParsePopulationMode(options.PopulationMode, out var mode))
-        {
-            return mode;
-        }
-
-        throw new InvalidOperationException(
-            $"BOT_POPULATION_MODE is '{options.PopulationMode}'; it must be FILL or PERMANENT.");
-    }
-
-    /// <summary>
     /// Every fault in the bot settings, as sentences a startup can print before
     /// it refuses to run.
     /// </summary>
@@ -112,12 +75,6 @@ public static class BotOptionsUtils
         if (!TryParseTeam(options.Team, out _))
         {
             faults.Add($"BOT_TEAM is '{options.Team}'; it must be NONE, BOTH or ENEMY.");
-        }
-
-        if (!TryParsePopulationMode(options.PopulationMode, out _))
-        {
-            faults.Add(
-                $"BOT_POPULATION_MODE is '{options.PopulationMode}'; it must be FILL or PERMANENT.");
         }
 
         if (options.Count < 0)

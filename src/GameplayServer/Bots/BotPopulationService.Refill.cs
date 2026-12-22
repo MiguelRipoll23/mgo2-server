@@ -52,8 +52,7 @@ public sealed partial class BotPopulationService
                 return [];
             }
 
-            var mode = BotOptionsUtils.PopulationMode(botOptions);
-            var target = TargetFor(mode, members, IncomingPlayerCount(members));
+            var target = TargetFor(policy, members, IncomingPlayerCount(members));
             var before = Bots.Select(bot => bot.RosterKey).ToHashSet();
             if (Bots.Count >= target)
             {
@@ -98,17 +97,14 @@ public sealed partial class BotPopulationService
     /// <param name="cancellationToken">Token that stops the work.</param>
     public Task WarmCharactersAsync(CancellationToken cancellationToken)
     {
-        if (BotOptionsUtils.Team(botOptions) == BotTeamPolicy.None)
+        var policy = BotOptionsUtils.Team(botOptions);
+        if (policy == BotTeamPolicy.None)
         {
             return Task.CompletedTask;
         }
 
-        // The most bots the room ever holds: a filled room seats them beside its
-        // first player, and a permanent one with nobody in it.
-        var mode = BotOptionsUtils.PopulationMode(botOptions);
-        var most = Math.Max(
-            BotPopulationUtils.TargetCount(mode, botOptions.Count, 0, Capacity),
-            BotPopulationUtils.TargetCount(mode, botOptions.Count, 1, Capacity));
+        // The most bots the room ever holds are the ones beside its first player.
+        var most = BotPopulationUtils.TargetCount(policy, botOptions.Count, 1, Capacity);
         return characters.WarmAsync(most, cancellationToken);
     }
 }

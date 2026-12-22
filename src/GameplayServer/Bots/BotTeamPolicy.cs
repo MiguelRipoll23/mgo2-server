@@ -12,18 +12,17 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </para>
 /// <para>
 /// <c>NONE</c> is not a degenerate <c>BOTH</c>: it is the switch that keeps every
-/// bot out of the room whatever the population mode says, so a deployment that
-/// turns bots off does not have to reason about which mode it left behind.
+/// bot out of the room whatever the count says.
 /// </para>
 /// </remarks>
 public enum BotTeamPolicy
 {
-    /// <summary>Bots are disabled: no bot is spawned, whatever the population mode.</summary>
+    /// <summary>Bots are disabled: no bot is spawned, whatever the count.</summary>
     None,
 
-    /// <summary>Bots may hold a side on both sides of the match.</summary>
+    /// <summary>Bots fill both teams, beside the players as well as against them.</summary>
     Both,
 
-    /// <summary>Bots may hold only the side the human players are not on.</summary>
+    /// <summary>Bots fill only the team the human players are not on: players versus bots.</summary>
     Enemy,
 }

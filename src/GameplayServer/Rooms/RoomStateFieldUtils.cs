@@ -80,12 +80,9 @@ internal static class RoomStateFieldUtils
             ? RoomStateBodyConstants.RoomSettingsSwitches | RoomCommonSettingsFlag.AutoAssignTeams
             : RoomStateBodyConstants.RoomSettingsSwitches;
 
-        if (settings.FriendlyFire)
-        {
-            switches |= RoomCommonSettingsFlag.FriendlyFire;
-        }
-
-        switches |= SwitchWhen(settings.AutoAim, RoomCommonSettingsFlag.LockOnAutoAim)
+        switches |= SwitchWhen(settings.FriendlyFire, RoomCommonSettingsFlag.FriendlyFire)
+            | SwitchWhen(settings.FriendlyFire && settings.TeamKillKick > 0, RoomCommonSettingsFlag.TeamKillKick)
+            | SwitchWhen(settings.AutoAim, RoomCommonSettingsFlag.LockOnAutoAim)
             | SwitchWhen(settings.TeamsSwitchPositions, RoomCommonSettingsFlag.TeamsSwitchPositions)
             | SwitchWhen(settings.Ghosts, RoomCommonSettingsFlag.Ghosts)
             | SwitchWhen(settings.EnemyNametags, RoomCommonSettingsFlag.EnemyNametags)

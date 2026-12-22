@@ -68,6 +68,8 @@ public sealed partial class GameService
     /// tiebreak: its picker advances the shared LCG and takes the new state's low
     /// bit, so neither side wins a tie by position. The joining row is left out of
     /// both counts, since it was inserted on the first side before this runs.
+    /// Bots are left out too, except that a room whose bots hold one team against
+    /// the players keeps its players together.
     /// </remarks>
     /// <param name="gameIdentifier">Identifier of the room.</param>
     /// <param name="characterIdentifier">Character to place.</param>
@@ -81,14 +83,14 @@ public sealed partial class GameService
         var others = await context.GamePlayers
             .AsNoTracking()
             .Where(player => player.GameIdentifier == gameIdentifier &&
-                !player.IsBot &&
                 player.CharacterIdentifier != characterIdentifier)
-            .Select(player => player.Team)
+            .Select(player => new { player.Team, player.IsBot })
             .ToListAsync(cancellationToken);
 
-        var firstSide = others.Count(team => team == 0);
-        var secondSide = others.Count(team => team == 1);
-        var side = TeamBalanceUtils.ChooseSide(firstSide, secondSide);
+        var humans = others.Where(player => !player.IsBot).Select(player => player.Team).ToList();
+        var botSides = others.Where(player => player.IsBot).Select(player => player.Team).Distinct().ToList();
+        var side = TeamBalanceUtils.PlayersVersusBotsSide(humans, botSides)
+            ?? TeamBalanceUtils.ChooseSide(humans.Count(team => team == 0), humans.Count(team => team == 1));
 
         await context.GamePlayers
             .Where(player => player.GameIdentifier == gameIdentifier &&

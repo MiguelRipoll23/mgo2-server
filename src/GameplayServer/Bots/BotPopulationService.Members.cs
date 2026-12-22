@@ -19,13 +19,11 @@ public sealed partial class BotPopulationService
 {
     /// <summary>Removes bots until the room holds the target number.</summary>
     /// <param name="target">Bots the room should hold.</param>
-    /// <param name="mode">How a bot holds its slot.</param>
     /// <param name="humanCount">Humans on the roster, the host not counted.</param>
     /// <param name="waitingForPlayer">Whether a fill is still waiting for its player's synced-table request.</param>
     /// <param name="reason">Why they are going, when the caller has a reason of its own.</param>
     private void Trim(
         int target,
-        BotPopulationMode mode,
         int humanCount,
         bool waitingForPlayer,
         string? reason = null)
@@ -35,15 +33,11 @@ public sealed partial class BotPopulationService
             var victim = Bots.OrderByDescending(bot => bot.Identity.Number).First();
             Remove(
                 victim,
-                reason ?? (mode switch
-                {
-                    BotPopulationMode.Fill when waitingForPlayer =>
-                        "no player has reported its join to fill",
-                    BotPopulationMode.Fill when humanCount == 0 =>
-                        "the room holds no player for it to fill",
-                    BotPopulationMode.Fill => "a human took its slot",
-                    _ => "the room holds fewer bots than it did",
-                }));
+                reason ?? (waitingForPlayer
+                    ? "no player has reported its join to fill"
+                    : humanCount == 0
+                        ? "the room holds no player for it to fill"
+                        : "a human took its slot"));
         }
     }
 
@@ -70,16 +64,23 @@ public sealed partial class BotPopulationService
     /// </para>
     /// </remarks>
     /// <param name="remoteAddress">The player being answered, still on its way in.</param>
+    /// <param name="characterIdentifier">
+    /// The character that player plays as: its side counts among the humans' although
+    /// it is not on the roster yet, so a room of enemies has a side to oppose already.
+    /// </param>
     /// <param name="cancellationToken">Token that cancels the read of the roster.</param>
     /// <returns><c>true</c> when the room's bots changed.</returns>
-    public async Task<bool> MakeRoomForPlayerAsync(string remoteAddress, CancellationToken cancellationToken)
+    public async Task<bool> MakeRoomForPlayerAsync(
+        string remoteAddress,
+        int characterIdentifier,
+        CancellationToken cancellationToken)
     {
         await reconcileGate.WaitAsync(cancellationToken);
         try
         {
-            var mode = BotOptionsUtils.PopulationMode(botOptions);
+            var policy = BotOptionsUtils.Team(botOptions);
 
-            // **A joining player always gets a seat, in every mode and whether or not
+            // **A joining player always gets a seat, under every policy and whether or not
             // a round is playing.** The bot between that player and its seat goes here,
             // before the answer names the room's list and count, because a room the
             // client reads as full is one it cancels its join from. A bot taken out
@@ -102,21 +103,23 @@ public sealed partial class BotPopulationService
             var incoming = members.Any(
                 member => !member.IsBot && member.RemoteAddress == remoteAddress) ? 0 : 1;
             var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
-            var target = TargetFor(mode, members, incoming);
-            Trim(target, mode, humans, waitingForPlayer: false);
+            var target = TargetFor(policy, members, incoming);
+            Trim(target, humans, waitingForPlayer: false);
             if (incoming > 0)
             {
                 NoteIncomingPlayer(remoteAddress);
             }
 
-            var policy = BotOptionsUtils.Team(botOptions);
             var matchIdentifier = match.MatchIdentifier;
             if (policy != BotTeamPolicy.None && matchIdentifier != 0 && Bots.Count < target)
             {
                 var teams = (await roomSides.ReadAsync(cancellationToken)).Teams;
                 var humanSides = members
                     .Where(member => !member.IsBot)
-                    .Select(member => teams.TryGetValue(member.CharacterId, out var side) ? side : (short?)null)
+                    .Select(member => member.CharacterId)
+                    .Append(characterIdentifier)
+                    .Distinct()
+                    .Select(character => teams.TryGetValue(character, out var side) ? side : (short?)null)
                     .Where(RoomSideUtils.IsSide)
                     .Select(side => side!.Value)
                     .ToList();
