@@ -33,6 +33,9 @@ public sealed partial class GameplayServerService
         byte ordinal,
         bool ofThisHost = true)
     {
+        var message = FrameBuilderUtility.MessageOf(messageType, body, ordinal);
+        ShowSpectators(message);
+
         // Every relayed tick record passes here once per recipient, so the room is
         // walked directly rather than filtered into a second list first.
         var recipientCount = 0;
@@ -43,7 +46,7 @@ public sealed partial class GameplayServerService
                 continue;
             }
 
-            SendMessage(session, messageType, body, ordinal, ofThisHost);
+            WriteMessage(session, message, ofThisHost);
             recipientCount++;
         }
 
@@ -74,6 +77,8 @@ public sealed partial class GameplayServerService
         byte[] body,
         byte ordinal)
     {
+        var message = FrameBuilderUtility.MessageOf(messageType, body, ordinal);
+        ShowSpectators(message);
         if (recipients.Count == 0)
         {
             return;
@@ -90,7 +95,7 @@ public sealed partial class GameplayServerService
                 continue;
             }
 
-            SendMessage(session, messageType, body, ordinal);
+            WriteMessage(session, message);
             targetCount++;
         }
 
@@ -149,16 +154,27 @@ public sealed partial class GameplayServerService
     /// <param name="messageType">Type of the message.</param>
     /// <param name="body">Body of the message.</param>
     /// <param name="ordinal">Fourth byte of the record.</param>
-    /// <param name="ofThisHost">Whether the record is this host's own rather than one relayed from a peer.</param>
-    private void SendMessage(
-        PeerSession session,
-        ushort messageType,
-        byte[] body,
-        byte ordinal = 0,
-        bool ofThisHost = true)
+    private void SendMessage(PeerSession session, ushort messageType, byte[] body, byte ordinal = 0) =>
+        SendMessages(session, [FrameBuilderUtility.MessageOf(messageType, body, ordinal)]);
+
+    /// <summary>
+    /// Writes a peer its own records and shows them to the spectators, which follow one
+    /// player's view of the room (<c>GameplayServerService.Spectators.cs</c>).
+    /// </summary>
+    /// <param name="session">Session to write through.</param>
+    /// <param name="messages">Messages to write, in order.</param>
+    private void SendMessages(PeerSession session, IReadOnlyList<UdpMessage> messages)
     {
-        SendMessages(session, [FrameBuilderUtility.MessageOf(messageType, body, ordinal)], ofThisHost: ofThisHost);
+        ShowSpectators(session, messages);
+        WriteMessages(session, messages);
     }
+
+    /// <summary>Writes one message to a peer, as <see cref="WriteMessages"/> writes several.</summary>
+    /// <param name="session">Session to write through.</param>
+    /// <param name="message">Message to write, which may be shared between recipients.</param>
+    /// <param name="ofThisHost">Whether this host built the record.</param>
+    private void WriteMessage(PeerSession session, UdpMessage message, bool ofThisHost = true) =>
+        WriteMessages(session, [message], ofThisHost);
 
     /// <summary>
     /// Writes several messages to a peer: stamped and windowed now, and packed with the
@@ -189,7 +205,7 @@ public sealed partial class GameplayServerService
     /// the relay, which is a peer's record passed on — a distinction a caller
     /// keeps when it wants the log to say which of the two it wrote.
     /// </param>
-    private void SendMessages(
+    private void WriteMessages(
         PeerSession session,
         IReadOnlyList<UdpMessage> messages,
         bool ofThisHost = true)

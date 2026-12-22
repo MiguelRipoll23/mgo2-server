@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Udp;
 using Microsoft.Extensions.Logging;
@@ -84,6 +85,9 @@ public sealed partial class StreamRetransmitService
                 at < 0 ? Pending.Count : at,
                 new Pending(message.Type, message.Flags, message.Body, now, sequence));
         }
+
+        /// <summary>Records written since the oldest one that is still unanswered.</summary>
+        public long Reach => Pending.Count == 0 ? 0 : newestSequence - Pending[0].Sequence;
 
         /// <summary>
         /// Frees the one record the peer's answer names, and nothing before it.
@@ -189,6 +193,27 @@ public sealed partial class StreamRetransmitService
     /// oldest entries subtracting each one's size from it until nothing of that budget is left.
     /// </remarks>
     private const int DrainTargetBytes = WindowCapacityBytes >> 2;
+
+    /// <summary>How far past an unanswered record a paced stream may run.</summary>
+    private const int PacedReach = 64;
+
+    /// <summary>
+    /// Whether a stream can take more records without losing the one its peer still waits for.
+    /// </summary>
+    /// <remarks>
+    /// For a writer that can wait, which is the one that writes a late spectator the whole
+    /// room. A byte cannot tell a record half its range ahead from an old copy, so a peer
+    /// that is written that far past a hole answers those records and discards them, and
+    /// nothing writes them again. Staying under a quarter of the queue also keeps the drain
+    /// (<see cref="DrainIfFull"/>) from forgetting the hole itself.
+    /// </remarks>
+    /// <param name="session">Peer the records would be written to.</param>
+    /// <param name="recordType">Identifier the next record travels under.</param>
+    /// <returns><c>true</c> when the next record can be written now.</returns>
+    public bool HasRoom(PeerSession session, ushort recordType) =>
+        !windows.TryGetValue(session, out var byStream)
+        || !byStream.TryGetValue(MatchRecordSequenceService.StreamOf(recordType), out var window)
+        || (window.Reach < PacedReach && UsedBytes(window.Pending) < DrainTargetBytes);
 
     /// <summary>
     /// The bytes a stream's window is using, by the queue's own accounting: every entry's

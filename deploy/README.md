@@ -98,7 +98,8 @@ because they carry environment-specific values that do not belong in git:
   pointed at the external instance before this folder had a database in it.
   Its `WEB_SERVICE_KEY` is the key the web (altmgo) sends to the HTTP API's
   `/web/...` routes, which let players change the dedicated servers' game
-  settings; without it those routes answer 503;
+  settings; without it those routes answer 503. The gameplay servers read the same
+  key to recognise the web's live view connection, and refuse it without the key;
 - the `mgo2-postgres` Secret, which the database container alone reads:
   `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`. On the node it is
   written to `~/.mgo2-postgres.env`, which `postgres/compose.yaml` reads;

@@ -128,7 +128,10 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         registry = serviceProvider.GetRequiredService<PeerCommandRegistry>();
 
         // Every tick ends by writing what it queued for each peer (Outbox).
-        serviceProvider.GetRequiredService<GameTickService>().OnTickEnd(FlushOutboxes);
+        // The spectators are queued first, so the same flush carries their records.
+        var tickEnd = serviceProvider.GetRequiredService<GameTickService>();
+        tickEnd.OnTickEnd(FlushSpectators);
+        tickEnd.OnTickEnd(FlushOutboxes);
     }
 
     private string LogPrefix => $"udp:{port}";

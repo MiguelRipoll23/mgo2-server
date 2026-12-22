@@ -123,6 +123,10 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BombRuleService>()
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rooms.UniqueCharacterHolderService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleEngineService>();
+// The web's live view: connections that are written the room and are never in it.
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Spectators.SpectatorObjectCacheService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Spectators.SpectatorRoomCacheService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Spectators.ExternalSpectatorService>();
 builder.Services.AddSingleton<PeerCommandRegistry>();
 // The peer command handlers are registered beside the types their messages are
 // bound to, so a handler cannot be mapped without being resolvable.

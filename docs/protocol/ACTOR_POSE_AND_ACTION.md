@@ -126,6 +126,10 @@ The forward roll is `81 81` for nine records into `21 01` and then `41 81`
 (`forward-roll-and-also-forward-roll-to-crouching` t+26.41 to 27.12). A roll
 that finishes crouched writes `A1 02` then `61 00` (t+26.08).
 
+An evasion also writes a thirty-eight byte body, with the coordinates at `+28`, and
+that body names it: pose `02` is the forward roll, and pose `03` is told apart by the
+byte at `+2` (`1` forward dive, `2` left side flip, `3` back-step, `4` right side flip).
+
 ### Death and knock-out down body
 
 A body on the floor is thirty-two bytes (`BotActorRecordUtils.CorpsePositionBodyLength`).
