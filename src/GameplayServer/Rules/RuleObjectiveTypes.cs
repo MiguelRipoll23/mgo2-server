@@ -81,6 +81,9 @@ public enum RuleRecordStream
     /// event's head travels.
     /// </summary>
     WorldObject,
+
+    /// <summary>The dog tags' stream (<see cref="DogTagService"/>).</summary>
+    DogTags,
 }
 
 /// <summary>A record a rule owes the room, before the round's identifiers are applied.</summary>

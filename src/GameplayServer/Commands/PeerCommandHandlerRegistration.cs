@@ -60,8 +60,7 @@ public static class PeerCommandHandlerRegistration
         // three weapon families, and those are the three a client reports on. The
         // records are otherwise only answered by the answer pass; registering them
         // is what lets the choice be filed and the slot's block be published.
-        // 0x12e1 is deliberately absent: its published row is seven bytes and is
-        // not the block's rule. Both rounds' sets and both class-bit forms are
+        // 0x12e1 is not of this block: it is the dog tags' stream (DogTagHandler). Both rounds' sets and both class-bit forms are
         // registered: a Survival client reports on 0x1ae2 through its briefing and
         // as 0x92e4 in its round, and bound to the round's plain set alone those
         // reports were only acknowledged and never answered with their rows.
@@ -127,6 +126,24 @@ public static class PeerCommandHandlerRegistration
         {
             registry.Register<BombDeviceHandler>(identifier);
         }
+
+        // The turrets, mortars and catapults, whose user the host decides.
+        foreach (var identifier in StageObjects.StageObjectIdentifiersUtils.Identifiers)
+        {
+            registry.Register<StageObjectHandler>(identifier);
+        }
+
+        // The dog tags, whose state and holders are the host's.
+        foreach (var identifier in StageObjects.StageObjectIdentifiersUtils.DogTagIdentifiers)
+        {
+            registry.Register<DogTagHandler>(identifier);
+        }
+
+        // The partial values of the synced table: a decoy box dented, not yet gone.
+        foreach (var identifier in Rooms.SyncedValueService.PartialIdentifiers)
+        {
+            registry.Register<SyncedValueHandler>(identifier);
+        }
     }
 
     /// <summary>
@@ -158,6 +175,9 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<TargetObjectHandler>();
         services.AddSingleton<BombDeviceHandler>();
         services.AddSingleton<BaseGaugeHandler>();
+        services.AddSingleton<StageObjectHandler>();
+        services.AddSingleton<DogTagHandler>();
+        services.AddSingleton<SyncedValueHandler>();
         return services;
     }
 }

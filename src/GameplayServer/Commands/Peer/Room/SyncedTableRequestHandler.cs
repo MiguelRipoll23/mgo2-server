@@ -71,9 +71,8 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// The identifier alternates with the round's own set (<c>0x1ade</c>, then
 /// <c>0x12de</c> a <c>0x800</c> bit along), so it is recognised from the body
 /// rather than bound to one value: the join opcode in the first byte, at
-/// the length every capture sends. The identifier also carries the round's other
-/// payloads, which belong on the relay and not to a round; a record on it that
-/// is not a report is still broadcast to the room's other peers.
+/// the length every capture sends. The identifier also carries the table's values,
+/// which this host keeps and writes to the room itself (<see cref="SyncedValueService"/>).
 /// </para>
 /// </remarks>
 /// <param name="briefingStates">The room's briefing states, which this report is recorded in.</param>
@@ -83,6 +82,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// round leaves queued.
 /// </param>
 /// <param name="snapshots">Slots already sent the table's snapshot, one per opening.</param>
+/// <param name="values">The table's values.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed partial class SyncedTableRequestHandler(
     BriefingStateService briefingStates,
@@ -95,6 +95,7 @@ public sealed partial class SyncedTableRequestHandler(
     BotActorPublishService botActors,
     RoomRosterService roster,
     SyncedTableSnapshotService snapshots,
+    SyncedValueService values,
     ILogger<SyncedTableRequestHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
@@ -103,22 +104,8 @@ public sealed partial class SyncedTableRequestHandler(
         var body = context.Message.Body;
         if (!MatchStartBodiesUtils.IsSyncedTableRequest(body))
         {
-            // The same identifier carries the round's other payloads, which the
-            // dispatcher relays to the room's other peers. A report is not one of
-            // them: it is the reporting client's own and goes no further.
-            logger.LogDebug(
-                "UDP {LocalPort}: 0x{MessageType:x4} of {BodyLength} bytes from {RemoteAddress} is not a "
-                + "synced-table request; left to the relay",
-                context.LocalPort,
-                context.Message.Type,
-                body.Length,
-                context.Remote);
-
-            // Relayed rather than broadcast: the record is the peer's own and this
-            // host only passes it on, which is what keeps the replay console from
-            // reading it as a record this server builds.
-            var relay = context.Relay ?? context.Broadcast;
-            await relay(context.Message.Type, body, context.Message.Flags);
+            // The same identifier carries the table's values.
+            await ReceiveValueAsync(context);
             return;
         }
 

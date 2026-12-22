@@ -73,6 +73,7 @@ builder.Services.AddSingleton<PlayerVitalsService>();
 builder.Services.AddSingleton<PlayerPositionService>();
 builder.Services.AddSingleton<WeaponSelectionService>();
 builder.Services.AddSingleton<SyncedTableSnapshotService>();
+builder.Services.AddSingleton<SyncedValueService>();
 builder.Services.AddSingleton<TeamArrayService>();
 // The bots are assembled from their parts: the identity service names them, the
 // population service holds them, and the decision stack is what a bot's tick
@@ -124,6 +125,12 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rooms.UniqueCharacterHol
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.FriendlyFireService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SopLinkService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.DogTagService>();
+// The stage's usable objects, whose user the host decides.
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.StageObjects.TurretService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.StageObjects.MortarService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.StageObjects.CatapultService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.StageObjects.StageObjectService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleEngineService>();
 // The web's live view: connections that are written the room and are never in it.
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Spectators.SpectatorObjectCacheService>();

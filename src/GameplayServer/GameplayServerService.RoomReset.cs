@@ -63,6 +63,9 @@ public sealed partial class GameplayServerService
         teamArrays.Reset();
         serviceProvider.GetRequiredService<Rules.SneakingRuleService>().Reset();
         serviceProvider.GetRequiredService<Rooms.SyncedTableSnapshotService>().Reset();
+        serviceProvider.GetRequiredService<Rooms.SyncedValueService>().Reset();
+        serviceProvider.GetRequiredService<Rules.DogTagService>().Begin();
+        serviceProvider.GetRequiredService<StageObjects.StageObjectService>().Reset();
         ExternalSpectators.ResetRoom();
 
         // The record streams start over only when no session is left to read them:

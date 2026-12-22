@@ -10,9 +10,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <b>The counters are the client's table's, and each one is an event this host
 /// saw.</b> A knock-out is an applied stun-family damage record
 /// (<c>DamageRecordUtils.KindOf</c>); a hold-up is a CQC hold
-/// (<c>CqcHoldUtils.HeldSlotOf</c>); a dog tag is the hold-up on a
-/// knocked-out enemy in Sneaking, because a body search itself writes no record
-/// this channel carries. The coefficients and the clamping live in
+/// (<c>CqcHoldUtils.HeldSlotOf</c>); a body search and a dog tag are what the
+/// round's tags say of them (<c>DogTagService</c>). The coefficients and the clamping live in
 /// <see cref="MatchScoreCounterUtils"/>.
 /// </para>
 /// <para>
@@ -43,7 +42,10 @@ public sealed partial class MatchScoreService
         /// <summary>A CQC hold-up.</summary>
         HoldUp,
 
-        /// <summary>A dog tag collected from a held enemy.</summary>
+        /// <summary>A body search that made an enemy drop a tag.</summary>
+        BodySearch,
+
+        /// <summary>A dog tag collected.</summary>
         DogTag,
 
         /// <summary>A checkpoint passed by a target carrier.</summary>
@@ -116,17 +118,19 @@ public sealed partial class MatchScoreService
     public bool NoteHoldUp(byte holderSlot, byte heldSlot) =>
         NoteObjective(holderSlot, heldSlot, ObjectiveKind.HoldUp);
 
+    /// <summary>Records a body search that made an enemy drop a tag.</summary>
+    /// <param name="searcherSlot">Slot that searched.</param>
+    /// <param name="victimSlot">Slot that was searched.</param>
+    /// <returns><c>true</c> when the search is new.</returns>
+    public bool NoteBodySearch(byte searcherSlot, byte victimSlot) =>
+        NoteObjective(searcherSlot, victimSlot, ObjectiveKind.BodySearch);
+
     /// <summary>
-    /// Records a dog tag collected from a held enemy.
+    /// Records a dog tag collected.
     /// </summary>
     /// <remarks>
-    /// <b>A body search is the counter's event and it writes no record this host
-    /// reads.</b> The mode's own rule is to hold up or take down a character and
-    /// collect a tag, so the hold-up on a knocked-out enemy is the moment the host
-    /// can see; a tag from a body that was searched without a hold is not counted
-    /// rather than guessed at. The client's table pays body searches and tags at
-    /// different rates, so both counters move: the search found the body, and the
-    /// tag is what it yielded.
+    /// The client's table pays body searches and tags apart: the search is counted when the
+    /// tag falls (<see cref="NoteBodySearch"/>) and the tag when Snake collects it.
     /// </remarks>
     /// <param name="collectorSlot">Slot of the player collecting.</param>
     /// <param name="victimSlot">Slot of the enemy the tag came from.</param>
@@ -199,8 +203,10 @@ public sealed partial class MatchScoreService
                 row.HoldUps++;
                 break;
             case ObjectiveKind.DogTag:
-                row.BodySearches++;
                 row.DogTags++;
+                break;
+            case ObjectiveKind.BodySearch:
+                row.BodySearches++;
                 break;
             case ObjectiveKind.Checkpoint:
                 row.Checkpoints++;

@@ -93,6 +93,7 @@ public sealed partial class RuleEngineService
                 // The Snake and Mk. II are placed where the room's sides are read; a
                 // change (one who left) is written to the round here.
                 records.AddRange(sneaking.DrainChanges());
+                records.AddRange(AdvanceDogTags(players, now, ref scoreChanged));
 
                 break;
 
@@ -129,7 +130,7 @@ public sealed partial class RuleEngineService
             race.Remaining(),
             rule == MatchRuleUtils.SneakingCapture ? sneakingCapture.Winner : null,
             rule == MatchRuleUtils.Sneaking && sneaking.Snake is { } snake
-                && score.DogTags(snake) >= (matchSettings.SneakingDogTags > 0 ? matchSettings.SneakingDogTags : SneakingRuleService.DefaultDogTags)
+                && HasSnakeEveryDogTag()
                 ? snake
                 : null);
 
