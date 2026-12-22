@@ -9,14 +9,14 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// Measured from the single-variable captures in <c>.pcapngs/settings</c>, each diffed
 /// against a room that changed no switch (the word <c>0x00204022</c> at body
 /// <c>0x4f</c>–<c>0x52</c>): flipping one Create Game option moves exactly one bit.
-/// The exception is Friendly Fire, whose capture moves <c>0x01</c> and <c>0x10</c>
-/// together; no capture separates the pair.
+/// The Friendly Fire capture moves <c>0x01</c> and <c>0x10</c> together because the
+/// room's team-kill kick, on by default, counts only while friendly fire does.
 /// </para>
 /// <para>
 /// <b>It is a bitmask.</b> The single-variable captures isolate each bit, and the
 /// rooms outside that set show several at once: <c>0x00274022</c> carries Auto
 /// Assign Teams, Teams Switch Positions and Lock On together, and
-/// <c>0x00274033</c> adds the Friendly Fire pair. So each member is an independent
+/// <c>0x00274033</c> adds Friendly Fire and the team-kill kick. So each member is an independent
 /// enable, not one value of a one-of-N field.
 /// </para>
 /// <para>
@@ -39,12 +39,15 @@ namespace Mgo2Server.GameplayServer.Rooms;
 [Flags]
 internal enum RoomCommonSettingsFlag : uint
 {
+    /// <summary>Bit <c>0x01</c>: friendly fire is on (common A bit 3).</summary>
+    FriendlyFire = 0x0000_0001,
+
     /// <summary>
-    /// Bits <c>0x01</c> and <c>0x10</c> together. The Friendly Fire capture moved both
-    /// and no capture moves one alone, so the pair is the confirmed unit; a later
-    /// capture that separates them splits this member rather than this guess.
+    /// Bit <c>0x10</c>: the team-kill kick is on (common B bit 7). The client reads body
+    /// <c>0x4e</c> as its limit only while this is set, and a limit of zero as one
+    /// (<c>Supervisor_CheckTeamKillKick</c>, ELF <c>0x7A7B20</c>).
     /// </summary>
-    FriendlyFire = 0x0000_0011,
+    TeamKillKick = 0x0000_0010,
 
     /// <summary>Bit <c>0x08</c>: the idle kick is on (common A bit 0).</summary>
     IdleKick = 0x0000_0008,

@@ -217,6 +217,18 @@ public static partial class CommandConstants
     public const ushort GetEventDetailResult = 0x4A31;
 
     /// <summary>
+    /// Opens the entrant table behind <see cref="GetEventDetailResult"/>. The
+    /// client takes the closing record only once this one opened the table.
+    /// </summary>
+    public const ushort GetEventDetailEntrantListStart = 0x4A32;
+
+    /// <summary>
+    /// Closes that entrant table, and is what completes the client's wait for the
+    /// detail: the detail record alone only ends the wait when it is a refusal.
+    /// </summary>
+    public const ushort GetEventDetailEntrantListEnd = 0x4A34;
+
+    /// <summary>
     /// Syncs the event view state the client is showing. Its success body is
     /// unrecovered, so it is answered as a known-but-unimplemented screen rather
     /// than left for the generic no-handler reply.

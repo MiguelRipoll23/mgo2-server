@@ -54,17 +54,15 @@ spec:
         # (`MatchRotationUtils.MinimumRoundCount`).
         - name: GAMEPLAY_SERVER_ROTATION
           value: 'TDM@Midtown Maelstrom:DREBIN, TDM@Gronznyj Grad:DREBIN, TDM@Coppertown Conflict:DREBIN, TDM@Ambush Alley:DREBIN, TDM@Blood Bath:DREBIN, TDM@Urban Ultimatum:DREBIN, TDM@Virtuous Vista:DREBIN, TDM@Forest Firefight:DREBIN, TDM@Hazard House:DREBIN'
-        # The Free Battle room plays itself when nobody is in it. FILL hands a
+        # The Free Battle room plays itself when nobody is in it. A full room hands a
         # bot's seat to a joining player, so the room is never advertised full;
         # BOTH is what puts the bots on either side, so a player who joins has a
-        # team and an enemy rather than a room of enemies. No BOT_COUNT: under
-        # FILL a count of zero is every seat the players are not in, which is the
+        # team and an enemy rather than a room of enemies. No BOT_COUNT:
+        # a count of zero is every seat the players are not in, which is the
         # room's own size (`BotOptions`, `scripts/run-gameplay-local.sh`).
         # Teammates can hurt one another (the room's Friendly Fire switch).
         - name: GAMEPLAY_SERVER_FRIENDLY_FIRE
           value: 'true'
-        - name: BOT_POPULATION_MODE
-          value: FILL
         - name: BOT_TEAM
           value: BOTH
         image: ghcr.io/miguelripoll23/mgo2-server/mgo2-gameplay-server:latest

@@ -46,6 +46,8 @@ public sealed partial class RuleEngineService(
     BombRuleService bomb,
     SneakingRuleService sneaking,
     RuleClockVerdictService clockVerdicts,
+    FriendlyFireService friendlyFire,
+    SopLinkService sopLinks,
     MatchRecordSequenceService sequences,
     ILogger<RuleEngineService> logger)
 {
@@ -112,6 +114,7 @@ public sealed partial class RuleEngineService(
             sides = players
                 .GroupBy(player => player.Slot)
                 .ToDictionary(group => group.Key, group => group.First().Team);
+            sopLinks.Advance(players, now);
             targets.Advance(players, GoalOf, now);
             LogCaptureCarriers(players, now);
             owed.AddRange(DropCarriedItems(players));
@@ -121,6 +124,7 @@ public sealed partial class RuleEngineService(
 
             owed.AddRange(AdvanceClocks(now));
             owed.AddRange(AdvanceModes(players, now, ref scoreChanged));
+            owed.AddRange(friendlyFire.Drain(players.Select(player => player.Slot).ToHashSet()));
 
             if (now >= nextRestateAt)
             {
@@ -197,6 +201,8 @@ public sealed partial class RuleEngineService(
         roundOpenedAt = null;
         participants.Reset();
         clockVerdicts.Reset();
+        friendlyFire.Reset();
+        sopLinks.Reset();
     }
 
     /// <summary>

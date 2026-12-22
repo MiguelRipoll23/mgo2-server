@@ -33,6 +33,30 @@ internal static class TeamBalanceUtils
     private static uint linearCongruentialState = LinearCongruentialSeed;
 
     /// <summary>
+    /// The players' own side in a room whose bots hold one team against them, or
+    /// <c>null</c> in any other room, whose players are balanced instead.
+    /// </summary>
+    /// <remarks>
+    /// Players versus bots is only that while the players share a side: balancing the
+    /// second player against the first would put it among the bots.
+    /// </remarks>
+    /// <param name="humanSides">Side of every other player.</param>
+    /// <param name="botSides">Distinct sides the room's bots hold.</param>
+    /// <returns>The side to assign, or <c>null</c> to balance.</returns>
+    internal static short? PlayersVersusBotsSide(
+        IReadOnlyCollection<short> humanSides,
+        IReadOnlyList<short> botSides)
+    {
+        if (botSides.Count != 1 || botSides[0] is not (0 or 1))
+        {
+            return null;
+        }
+
+        var playersSide = (short)(1 - botSides[0]);
+        return humanSides.Contains(playersSide) ? playersSide : null;
+    }
+
+    /// <summary>
     /// The side holding fewer players, or the side the client's tiebreak picks when
     /// both hold the same number.
     /// </summary>

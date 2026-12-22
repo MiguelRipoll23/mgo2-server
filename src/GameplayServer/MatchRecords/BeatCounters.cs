@@ -59,9 +59,12 @@ internal sealed class BeatCounters
     /// </summary>
     public int VitalsRepeats { get; set; }
 
+    /// <summary>The SOP link list last written, as hex, so a change is written at once.</summary>
+    public string? LastSopLinks { get; set; }
+
     /// <summary>
-    /// The room's members and sides as the last frame read them, so a change writes
-    /// the rules pair's member list ahead of its second.
+    /// Frames left to repeat a changed link list for: the reference host writes a new
+    /// list on four frames, then once a second.
     /// </summary>
-    public string? LastMembers { get; set; }
+    public int SopLinkRepeats { get; set; }
 }

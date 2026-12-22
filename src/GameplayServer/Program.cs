@@ -122,6 +122,8 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingCaptureRul
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BombRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rooms.UniqueCharacterHolderService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.FriendlyFireService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SopLinkService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleEngineService>();
 // The web's live view: connections that are written the room and are never in it.
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Spectators.SpectatorObjectCacheService>();
@@ -163,9 +165,8 @@ if (botFaults.Count > 0)
 }
 
 logger.LogInformation(
-    "Bots: {TeamPolicy} sides, {PopulationMode} population, {BotCount} configured",
+    "Bots: {TeamPolicy} sides, {BotCount} configured (0 fills)",
     BotOptionsUtils.Team(botSettings),
-    BotOptionsUtils.PopulationMode(botSettings),
     botSettings.Count);
 
 var rotation = MatchSettingsUtils.Rotation(options);

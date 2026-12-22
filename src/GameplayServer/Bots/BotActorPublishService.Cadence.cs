@@ -51,7 +51,10 @@ public sealed partial class BotActorPublishService
             && (body.TargetSlot != BotBodyState.NoTarget
                 || body.HeldBySlot != BotBodyState.NoTarget
                 || body.ReloadUntilMilliseconds > now
-                || body.RecoverUntilMilliseconds > now);
+                || body.RecoverUntilMilliseconds > now
+                || (BotSimulationService.IsLinking(body, now)
+                    && body.Tactics.LinkUntilMilliseconds - now
+                        > BotSimulationService.LinkMilliseconds - BotSimulationService.LinkPublishMilliseconds));
         if (!acting && now < body.NextStateMilliseconds)
         {
             return false;

@@ -18,7 +18,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <b>It reconciles rather than reacts.</b> Every pass it reads the room — the
 /// humans on the roster, the sides their own rows hold, the round the room is on —
 /// and brings the bots in line with the settings. A reconcile is what makes
-/// <c>FILL</c> work without a hook in the join path: a human who takes a slot simply
+/// a fill work without a hook in the join path: a human who takes a slot simply
 /// moves the room's human count, and the next pass gives the bot's slot up. It also
 /// means a bot that was removed by hand, or a room that emptied and filled again, is
 /// corrected the same way.
@@ -217,7 +217,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     }
 
     /// <summary>
-    /// The bots the room may hold right now: the mode's count, less a seat for every
+    /// The bots the room may hold right now: the policy's count, less a seat for every
     /// player of the room and for each player still on its way in.
     /// </summary>
     /// <remarks>
@@ -229,12 +229,12 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// the players' out of the count, and nothing else is held back: a room filled to
     /// its whole table is a room the client calls full.
     /// </remarks>
-    /// <param name="mode">How a bot holds its slot.</param>
+    /// <param name="policy">Which teams bots fill.</param>
     /// <param name="members">The room's members.</param>
     /// <param name="incomingPlayers">Players about to be filed, not yet on the roster.</param>
     /// <returns>The bots the room may hold.</returns>
     private int TargetFor(
-        BotPopulationMode mode,
+        BotTeamPolicy policy,
         IReadOnlyList<RosterMember> members,
         int incomingPlayers)
     {
@@ -249,7 +249,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         var seats = Capacity;
         return Math.Max(
             0,
-            BotPopulationUtils.TargetCount(mode, botOptions.Count, humans, seats));
+            BotPopulationUtils.TargetCount(policy, botOptions.Count, humans, seats));
     }
 
     private async Task ReconcileCoreAsync(CancellationToken cancellationToken)
@@ -270,9 +270,8 @@ public sealed partial class BotPopulationService : PeriodicWorker
 
         var members = roster.Snapshot();
         var humans = members.Where(member => !member.IsBot).ToList();
-        var mode = BotOptionsUtils.PopulationMode(botOptions);
         var incoming = IncomingPlayerCount(members);
-        var waitingForPlayer = mode == BotPopulationMode.Fill && humans.Count == 0 && incoming == 0;
+        var waitingForPlayer = humans.Count == 0 && incoming == 0;
 
         // An empty fill room with no bot seated and none stored has nothing for
         // this pass to read or write, so the pass ends before the database.
@@ -303,7 +302,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         // to name and seated them again seconds later, after the client had been told
         // a room of one (live Survival join, 2026-12-03 16:12:56).
         var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
-        var target = waitingForPlayer ? 0 : TargetFor(mode, members, incoming);
+        var target = waitingForPlayer ? 0 : TargetFor(policy, members, incoming);
 
         var roundNumber = roundState.RoundNumber;
         var entry = MatchRoundPlanUtils.At(rotations.Plan, rotations.PlanRoundOf(Math.Max(0, roundNumber) + 1)).Entry;
@@ -319,7 +318,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         // the ones it opened with.
         if (!roundState.IsOpen)
         {
-            Trim(target, mode, humans.Count, waitingForPlayer);
+            Trim(target, humans.Count, waitingForPlayer);
             await SpawnAsync(target, policy, humanSides, lineup, cancellationToken);
         }
 

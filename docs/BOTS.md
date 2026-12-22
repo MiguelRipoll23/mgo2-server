@@ -58,29 +58,26 @@ opponent — a bot perceives, decides and changes state, and sends nothing.
 
 | variable | default | values |
 | --- | --- | --- |
-| `BOT_TEAM` | `ENEMY` | `NONE`, `BOTH`, `ENEMY` |
-| `BOT_POPULATION_MODE` | `FILL` | `FILL`, `PERMANENT` |
-| `BOT_COUNT` | `0` | bots the room keeps, capacity permitting; under `FILL` the size of the fill in players, so a joining player takes a bot's seat |
+| `BOT_TEAM` | `ENEMY` | `NONE`; `BOTH` fills both teams; `ENEMY` fills only the team the players are not on (players versus bots) |
+| `BOT_COUNT` | `0` | bots the room holds beside its players under either policy, free seats permitting; `0` fills — every free seat under `BOTH`, half the room (one team) under `ENEMY` |
 | `BOT_POPULATION_INTERVAL_SECONDS` | `5` | interval between population passes |
 
 The bot navigation data is built, not configured: `tools/stage-navigation`
 writes one `src/GameplayServer/Bots/Data/<stage>.botnav` per stage, which the
 server embeds (`botnav/<stage>`). `scripts/run-gameplay-local.sh` turns the
-room into a bot room — `BOT_TEAM=BOTH`, `BOT_POPULATION_MODE=FILL`, and no
-`BOT_COUNT`, so the fill is the room's own size — and needs no stage directory at
+room into a bot room — `BOT_TEAM=BOTH` and no `BOT_COUNT`, so the fill is the room's own size — and needs no stage directory at
 all.
 
-`BOT_COUNT` is the count the two documented settings do not state: a room with a
-policy and a mode but no number fills every seat its players are not in — a
-`FILL` of `0` is the room's own size, which is the default, so a number is stated
-only when the operator wants a smaller fill than the room.
-A `FILL` of a number is that many players: one bot leaves for each human who
-joins, before the roster and the room's count are written to that human, so an
-`BOT_COUNT=8` room is eight players and not eight bots beside a player. Invalid
-values stop the process at startup with a sentence naming the variable
-(`BotOptionsUtils.Validate`).
+A joining player is never refused for a bot: in a full room one bot leaves before
+the roster and the count are written to that player. An empty room holds no bots.
+There is no permanent mode; `BOT_POPULATION_MODE` was removed and is ignored if a
+deployment still states it. Under `ENEMY` a joiner is put on the players' side
+rather than balanced against them (`TeamBalanceUtils.PlayersVersusBotsSide`).
+Invalid values stop the process at startup with a sentence naming the variable
+(`BotOptionsUtils.Validate`). The web's switches are `botsEnabled`,
+`botsEnemyTeamOnly` and `botCount`.
 
-`NONE` wins over the mode. `ENEMY` is resolved per pass from the sides the room's
+`NONE` wins over the count. `ENEMY` is resolved per pass from the sides the room's
 human rows hold — no side number is written anywhere in the bot system, and the
 two sides themselves come from `RoomSideUtils`, which reads the range
 `LobbySlotService` already enforces. A room whose humans hold no side has no side
@@ -110,6 +107,11 @@ BotController               one tick for one bot
   BotGridNavigationService  A* over the stage's walk grid (BotPathfindingService)
   BotNavigationCatalogService  the embedded .botnav of each stage, loaded on first use
 ```
+
+A bot with no enemy in sight salutes a team mate it is not linked with (SOP link):
+state `25 FF 00`, players before bots, from 8 000 units, with a wait between tries
+(`BotSimulationService.SopLink`). `Rules/SopLinkService` decides whom a salute links,
+the same for a bot's and a player's, and writes the list as `0x0a61` class `0x00`.
 
 Roles are weights over the same actions (`BotRoleCatalogUtils`), so a role changes
 what a bot leans towards and never becomes a second implementation.

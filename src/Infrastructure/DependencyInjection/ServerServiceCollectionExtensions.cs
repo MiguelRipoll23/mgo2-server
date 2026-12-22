@@ -128,8 +128,6 @@ public static class ServerServiceCollectionExtensions
         services.Configure<BotOptions>(options =>
         {
             options.Team = configuration.ReadText("BOT_TEAM") ?? options.Team;
-            options.PopulationMode =
-                configuration.ReadText("BOT_POPULATION_MODE") ?? options.PopulationMode;
             options.Count = configuration.ReadNumber("BOT_COUNT", options.Count);
             options.PopulationIntervalSeconds = configuration.ReadNumber(
                 "BOT_POPULATION_INTERVAL_SECONDS",

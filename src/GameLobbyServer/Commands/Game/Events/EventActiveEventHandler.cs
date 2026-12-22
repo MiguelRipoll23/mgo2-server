@@ -153,6 +153,18 @@ public sealed class GetEventDetailHandler(
             CommandConstants.GetEventDetailResult,
             writer.Build(),
             cancellationToken);
+
+        // The detail alone does not end the client's wait: its slot is completed
+        // by the end of the entrant table (0xF230C4), and without it the screen
+        // times out with "Unable to acquire Tournament information". The table
+        // quotes the identifier the detail did, zero included.
+        await EventEntrantListSupport.SendEmptyAsync(
+            sessionHelper,
+            session,
+            CommandConstants.GetEventDetailEntrantListStart,
+            CommandConstants.GetEventDetailEntrantListEnd,
+            requested,
+            cancellationToken);
     }
 
     private Task RefuseAsync(TcpSession session, uint result, CancellationToken cancellationToken) =>
@@ -221,21 +233,7 @@ public sealed class GetAssignedGameDetailHandler(
                 reservationWriter.Build(),
                 cancellationToken);
 
-            // The entrant table around the detail is opened and closed with the
-            // event identifier, which is what tells the client the detail is
-            // complete. This is the per-event list, not the browse list.
-            var boundaryWriter = new PacketWriter();
-            EventActiveEventUtils.WriteEventListBoundary(boundaryWriter, requested);
-            await sessionHelper.SendPacketAsync(
-                session,
-                CommandConstants.EventEntrantListStart,
-                boundaryWriter.Build(),
-                cancellationToken);
-            await sessionHelper.SendPacketAsync(
-                session,
-                CommandConstants.EventEntrantListEnd,
-                boundaryWriter.Build(),
-                cancellationToken);
+            await SendEntrantListAsync(session, requested, cancellationToken);
             return;
         }
 
@@ -266,7 +264,24 @@ public sealed class GetAssignedGameDetailHandler(
             CommandConstants.GetAssignedGameDetailResult,
             writer.Build(),
             cancellationToken);
+        await SendEntrantListAsync(session, team.EventIdentifier, cancellationToken);
     }
+
+    /// <summary>
+    /// Sends the entrant table that completes the client's wait for the detail
+    /// (<c>0xF229BC</c>). This is the per-event list, not the browse list.
+    /// </summary>
+    private Task SendEntrantListAsync(
+        TcpSession session,
+        int eventIdentifier,
+        CancellationToken cancellationToken) =>
+        EventEntrantListSupport.SendEmptyAsync(
+            sessionHelper,
+            session,
+            CommandConstants.EventEntrantListStart,
+            CommandConstants.EventEntrantListEnd,
+            eventIdentifier,
+            cancellationToken);
 
     private Task RefuseAsync(TcpSession session, CancellationToken cancellationToken) =>
         sessionHelper.SendResultAsync(

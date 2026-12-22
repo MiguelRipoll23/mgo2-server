@@ -45,10 +45,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// Fourth byte the frame's first item-box state record carries, when the frame
 /// carries the group.
 /// </param>
-/// <param name="Members">
-/// The players the round holds and the sides they are on, written in the
-/// frame's rules pair as one group per side. It is empty on a room that holds
-/// none, which is the empty pair the captures' briefing writes.
+/// <param name="SopLinks">
+/// The round's SOP link list, encoded (<see cref="Rules.SopLinkBodiesUtils"/>).
 /// </param>
 /// <param name="WritesItemBoxes">
 /// Whether the beat serves a playing round and so writes the item-box group
@@ -59,9 +57,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// Where the round's boxes stand, which the round's opening item-box events state;
 /// <c>null</c> on a stage that sets out none, whose groups carry the filler alone.
 /// </param>
-/// <param name="MembersChanged">
-/// Whether the room's members differ from the last frame's, which writes the
-/// member-list class of the rules pair ahead of its second.
+/// <param name="SopLinksDue">
+/// Whether the links changed within the last few frames, which writes their class of
+/// the pair ahead of its second.
 /// </param>
 public sealed record BeatFramePlan(
     int FrameIndex,
@@ -71,11 +69,11 @@ public sealed record BeatFramePlan(
     int BlobsWritten,
     byte ItemBoxSequence,
     byte ItemBoxStateSequence,
-    IReadOnlyList<Rooms.LobbyTeamSlot> Members,
+    byte[] SopLinks,
     bool WritesItemBoxes,
     byte[]? VitalsBody = null,
     Match.ItemBoxPlacement? ItemBoxPlacement = null,
-    bool MembersChanged = false)
+    bool SopLinksDue = false)
 {
     /// <summary>
     /// Which insertion this frame carries, decided from its index alone.
@@ -328,7 +326,7 @@ public sealed record BeatFramePlan(
             : null;
 
         var frame = MatchRecordFramesUtils.BeatFrame(
-            Generation, insertions, IncludeVitals, itemBoxes, Members, VitalsBody);
+            Generation, insertions, IncludeVitals, itemBoxes, SopLinks, VitalsBody);
         frame.RemoveAll(record => record.Type == Generation.RulesRoster && !RulesPairClassDue(record.FourthByte));
         return frame;
     }
@@ -359,6 +357,6 @@ public sealed record BeatFramePlan(
     /// <returns><c>true</c> when the record rides this frame.</returns>
     private bool RulesPairClassDue(byte recordClass) =>
         recordClass == MatchRecordFramesUtils.RulesRosterMemberListClass
-            ? MembersChanged || FrameIndex % RulesPairPeriodFrames == 0
+            ? SopLinksDue || FrameIndex % RulesPairPeriodFrames == 0
             : FrameIndex % RulesPairPeriodFrames == RulesPairEmptyListPhaseFrames;
 }

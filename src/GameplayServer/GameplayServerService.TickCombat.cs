@@ -71,6 +71,11 @@ public sealed partial class GameplayServerService
                 applied = botActors.NoteClientHit(hit, shooter);
             }
 
+            if (applied && shooter is { } attacker)
+            {
+                rules.NoteHit(attacker, hit.VictimSlot, hit.Weapon);
+            }
+
             // A knock-out is a score event: the client's ComputeScore counts the
             // ones a player lands and charges the ones it takes, and the stun
             // family of a damage record is the only place the host sees either.
@@ -119,6 +124,23 @@ public sealed partial class GameplayServerService
                 eye,
                 aim,
                 GameClockUtils.NowMilliseconds);
+        }
+
+        // The SOP link's salute is the client's own state record and says nothing of
+        // whom it reaches: the host works that out (`Rules.SopLinkService`).
+        if (message.Flags == Bots.BotActorRecordUtils.StateAttributeClass
+            && Rules.SopLinkBodiesUtils.IsAction(message.Body)
+            && roster.Find(remoteAddress)?.SessionSlot is { } linker and > 0)
+        {
+            rules.NoteSopLinkAction(linker);
+        }
+
+        // The held pose that links as well is a movement, so it rides the position record.
+        if (message.Flags == Bots.BotActorRecordUtils.PositionAttributeClass
+            && Rules.SopLinkBodiesUtils.IsHeldPose(message.Body)
+            && roster.Find(remoteAddress)?.SessionSlot is { } poser and > 0)
+        {
+            rules.NoteSopLinkPose(poser);
         }
 
         // A client's CQC hold is its own state record and not a hit: the only thing
