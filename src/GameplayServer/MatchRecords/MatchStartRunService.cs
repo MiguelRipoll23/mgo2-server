@@ -288,9 +288,9 @@ public sealed partial class MatchStartRunService(
         vitals.BeginRound();
         spawnProtection.BeginRound();
 
-        // The round's score starts empty: the previous round's kills and deaths
-        // are not this one's, and the scoreboard is a per-round board.
-        score.Reset();
+        // A round inside a game goes on from the score the last one ended on, and a
+        // game's first round starts from nothing (MatchScoreService.BeginRound).
+        score.BeginRound();
 
         // **The bots come back to their spawns with the round.** Their bodies are
         // kept from the round that ended, so without this a bot starts the next one

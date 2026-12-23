@@ -118,15 +118,12 @@ public static class RuleObjectiveUtils
     /// round advance (<c>0x7A8AD0</c>) toggles that byte on every round of a game when
     /// the room's "Teams Switch Positions" switch (<c>0x20000</c>) is set and clears it
     /// on a new game; this host decides the same
-    /// (<see cref="Match.MatchSettingsService.SidesSwapped"/>) and the rule engine writes
-    /// the byte (<see cref="SideSwapOffset"/>).
+    /// (<see cref="Match.MatchSettingsService.SidesSwapped"/>) and the round's open writes
+    /// the byte (<see cref="Rooms.RoundStateField.SidesSwapped"/>).
     /// </remarks>
     /// <param name="sidesSwapped">Whether the round's sides are swapped.</param>
     /// <returns>The attacking side.</returns>
     public static short AttackerOf(bool sidesSwapped) => (short)(sidesSwapped ? 1 : 0);
-
-    /// <summary>Write offset of the state block's side-swap byte.</summary>
-    public const int SideSwapOffset = 0xa4;
 
     /// <summary>The other of the two sides.</summary>
     /// <param name="team">A side.</param>

@@ -211,53 +211,6 @@ public sealed partial class MatchScoreService(
     }
 
     /// <summary>
-    /// Starts a round: every player's count is cleared, and the scoreboard's
-    /// queued changes with them.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// A round's score is the round's, which is why the reset is here and not
-    /// with the room: the captures' scoreboard steps back to one kill per round
-    /// as each round opens.
-    /// </para>
-    /// <para>
-    /// <b>The client's last-result code and streak are reset explicitly.</b> The
-    /// reference writes `{152: 0, 153: 0}` for every seated slot as the next round
-    /// opens — `pcapng2` at t+376.224, fourteen records in one burst — and a host
-    /// that only cleared its own rows left the client's last result and streak on
-    /// the last round's value. The zero-valued delta is the measured reset, and
-    /// `ScoreboardPublishService` lets this one through its zero filter. (The
-    /// `KILL COUNT +3` a first kill draws is the score bit's award, not this value;
-    /// see `docs/protocol/RULE_WIRE_DATA.md` §8.)
-    /// </para>
-    /// </remarks>
-    public void Reset()
-    {
-        var resetSlots = rows.Keys.ToList();
-        if (resetSlots.Count > 0)
-        {
-            logger.LogInformation(
-                "Clearing the score of {PlayerCount} player(s) for the round that is opening",
-                resetSlots.Count);
-        }
-
-        rows.Clear();
-        pending.Clear();
-        reportedBaselines.Clear();
-        lastRule = roundState.RoundSettings?.Rule ?? lastRule;
-        recentKills.Clear();
-        recentDeaths.Clear();
-        recentKnockouts.Clear();
-        recentObjectives.Clear();
-
-        foreach (var slot in resetSlots)
-        {
-            Queue(slot, MatchScoreboardFramesUtils.LastResultBit, 0);
-            Queue(slot, MatchScoreboardFramesUtils.StreakBit, 0);
-        }
-    }
-
-    /// <summary>
     /// The scoreboard deltas queued since the last call, and clears them. Each
     /// delta names only the bits that changed.
     /// </summary>

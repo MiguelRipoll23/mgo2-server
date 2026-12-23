@@ -283,11 +283,11 @@ public sealed partial class SyncedTableRequestHandler(
             return;
         }
 
-        // The round's score starts empty, and the reset is published here rather
+        // The round's streaks start over, and the reset is published here rather
         // than left until the first kill: the reference writes `{152: 0, 153: 0}`
         // for every slot as the next round opens (`pcapng2` t+376.224), which is
         // what keeps a client's kill streak from carrying the last round's value
-        // into this one. The reset is queued by `MatchScoreService.Reset` and this
+        // into this one. The reset is queued by `MatchScoreService.BeginRound` and this
         // is the first moment after the round has been opened on this peer.
         await scoreboard.PublishAsync(context);
     }

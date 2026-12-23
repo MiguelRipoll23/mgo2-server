@@ -384,13 +384,19 @@ Whichever ends it, the round now carries a **result**: `state[2]` of the
 operations state block is written behind it as the `0x02` state write
 `[0x02, offset, count, values]` the capture shows at every round end, from the
 side that won — and, at the round that is a game's last, the game's own result at
-`state[3]` in the same write, when one side took every round of it (§5).
+`state[3]` in the same write (§5).
 
 Ending a round clears the ready set (`BriefingStateService.BeginNextBriefing`), so
 the next round waits for reports of its own rather than opening on the states of
 the round before — under a fresh briefing deadline of its own — and the round walk
-steps to the next entry of the room's rotation. It also clears the round's score
-(`MatchScoreService.Reset`), which is what makes the scoreboard a per-round board.
+steps to the next entry of the room's rotation.
+
+**The score is the game's.** Kills, deaths and score go on from one round of a game to
+the next, as the client's host carries them (`P2P_HostAdvanceRoundState`, `0x7A8AD0`),
+and start over with the next game (`MatchScoreService.BeginRound`). A round's tickets, its
+clock result and its stat report count only what moved since that round opened. A round
+restarted by a vote goes back to the score it opened on
+(`P2P_HostRestoreRoundStartCounters`, `0x7A7DA0`).
 
 At a stage's last round the room does not go straight back to its briefing. The
 capture's client spends the next 44.8 s on its own round result, score graph and
@@ -695,14 +701,15 @@ record should be sent.
    `02 02 02 02 02` is "state[2] = 2, state[3] = 2" — at the round that is its
    game's last (`MatchSettings.IsLastRoundOfGame`, `MATCH_FLOW.md` §6), and a round
    inside a game writes `state[2]` alone. So the match's length is no longer open;
-   its *value* is the side that took it: the sweeping side for a game one side won
-   every round — read off the rounds-won counter, the same number the result screens
-   state their score with — and the side with the higher total score for one whose
-   rounds were split. Of the replays that decide a match, three were swept and each
-   states the sweeping side; the fourth, `replay_360824_6`, splits its rounds one
-   each and gives the match to the side that lost the last of them on that total
-   (`MatchResultService.DecideMatchResultAsync`). A split game whose totals are level
-   names no side and writes `state[2]` alone. What is still open is the rest of the
+   its *value* is the side that took it, decided in the client host's own order
+   (`Match_HostTickDecideMatchResult`, `0x783400`; `MatchResultService.DecideMatchResult`):
+   the side with more rounds won, then the side with the higher total score over the
+   game, then the side of the highest-scoring player, then the draw (`1`). The score is
+   read before the last round's win is paid into it, because that host credits the win
+   only after deciding (`Match_HostCommitRoundResult`, `0x7A8248`). Of the replays that
+   decide a match, three were swept and each states the sweeping side; the fourth,
+   `replay_360824_6`, splits its rounds one each and gives the match to the side that
+   lost the last of them on the higher total. What is still open is the rest of the
    block: `state[0..1]` and
    `state[4..6]` move at a match's end as well, and one decided match is the whole
    of the evidence for them (`STATE_VECTOR.md` §3). No round report is stored

@@ -164,10 +164,11 @@ public static class RoomPlayerEntryBodiesUtils
     /// </param>
     /// <param name="team">The raw team byte, <c>0</c> or <c>1</c>, or <see cref="NoTeamByte"/>.</param>
     /// <param name="map">Map id the room plays; the side's spawn comes from it.</param>
+    /// <param name="sidesSwapped">Whether the round plays with its sides swapped.</param>
     /// <returns>The record body.</returns>
-    public static byte[] Build(byte index, byte slot, byte team, int map)
+    public static byte[] Build(byte index, byte slot, byte team, int map, bool sidesSwapped)
     {
-        var spawns = MapSpawnUtils.For(map);
+        var spawns = MapSpawnUtils.For(map, sidesSwapped);
         var spawn = spawns.SpawnOf(team);
         var facing = spawns.FacingOf(team);
 
@@ -203,10 +204,11 @@ public static class RoomPlayerEntryBodiesUtils
     /// </remarks>
     /// <param name="slot">The player's key in the room's 24-entry player table.</param>
     /// <param name="map">Map id the room plays; the third side's spawn comes from it.</param>
+    /// <param name="sidesSwapped">Whether the round plays with its sides swapped.</param>
     /// <returns>The record body.</returns>
-    public static byte[] BuildMarkTwo(byte slot, int map)
+    public static byte[] BuildMarkTwo(byte slot, int map, bool sidesSwapped)
     {
-        var body = Build(MarkTwoIndex, slot, (byte)Rules.SneakingRuleService.SnakeTeam, map)[..MarkTwoBodyLength];
+        var body = Build(MarkTwoIndex, slot, (byte)Rules.SneakingRuleService.SnakeTeam, map, sidesSwapped)[..MarkTwoBodyLength];
         body[LengthByteOffset] = MarkTwoBodyLength - HeaderLength;
         body[KindByteOffset] = MarkTwoKind;
         body[TeamByteOffset] = 0;

@@ -8,15 +8,15 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </summary>
 /// <remarks>
 /// It is split from <c>MatchScoreService.cs</c> for the size rule, and because it
-/// outlives what the rest of that file counts: the round's kills, deaths and score
-/// are cleared when the next round opens, and a game's rounds won are not.
+/// counts a side's rounds rather than a player's own actions. Both are the game's:
+/// see <c>MatchScoreService.Rounds.cs</c> for what starts them over.
 /// </remarks>
 public sealed partial class MatchScoreService
 {
     /// <summary>
     /// Rounds each slot's side has won in the game now playing. It is apart from
-    /// <see cref="rows"/> because a round's counters are cleared at every open and
-    /// this one is the game's.
+    /// <see cref="rows"/> because it starts over as soon as the game's last round is
+    /// awarded, and the score stands until the next game opens.
     /// </summary>
     private readonly Dictionary<byte, int> roundWins = [];
 

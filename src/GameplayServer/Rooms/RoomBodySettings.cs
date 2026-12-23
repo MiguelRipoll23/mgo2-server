@@ -55,6 +55,8 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="Ghosts">Whether Ghost Pranks are on (<see cref="RoomCommonSettingsFlag.Ghosts"/>).</param>
 /// <param name="EnemyNametags">Whether enemy nametags show (<see cref="RoomCommonSettingsFlag.EnemyNametags"/>).</param>
 /// <param name="SilentMode">Whether the room is silent (<see cref="RoomCommonSettingsFlag.SilentMode"/>).</param>
+/// <param name="StageRoundIndex">The current round's place in its stage, from zero, body <c>0x57</c>.</param>
+/// <param name="SidesSwapped">Whether the current round plays with its sides swapped, body <c>0xa0</c>.</param>
 public sealed record RoomBodySettings(
     int MaximumCharacters,
     int BriefingMinutes,
@@ -78,7 +80,9 @@ public sealed record RoomBodySettings(
     bool TeamsSwitchPositions = true,
     bool Ghosts = true,
     bool EnemyNametags = true,
-    bool SilentMode = false)
+    bool SilentMode = false,
+    int StageRoundIndex = 0,
+    bool SidesSwapped = false)
 {
     /// <summary>
     /// The defaults: every field the working capture states, before a room

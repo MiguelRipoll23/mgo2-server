@@ -160,7 +160,7 @@ public sealed partial class MatchScoreService
     public bool NoteCheckpoint(byte carrierSlot, byte checkpointSlot = 0) =>
         NoteObjective(carrierSlot, checkpointSlot, ObjectiveKind.Checkpoint);
 
-    /// <summary>The dog tags a player has collected this round.</summary>
+    /// <summary>The dog tags a player has collected this game.</summary>
     /// <param name="slot">Key in the room's 24-entry player table.</param>
     /// <returns>The count, or zero when the slot has none.</returns>
     public int DogTags(byte slot)
@@ -168,7 +168,7 @@ public sealed partial class MatchScoreService
         return rows.TryGetValue(slot, out var row) ? row.DogTags : 0;
     }
 
-    /// <summary>The checkpoints a player has passed this round.</summary>
+    /// <summary>The checkpoints a player has passed this game.</summary>
     /// <param name="slot">Key in the room's 24-entry player table.</param>
     /// <returns>The count, or zero when the slot has none.</returns>
     public int Checkpoints(byte slot)

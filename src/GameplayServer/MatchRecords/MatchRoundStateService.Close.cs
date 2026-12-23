@@ -22,7 +22,7 @@ public sealed partial class MatchRoundStateService
     /// <param name="closesGame">
     /// Whether this round was its game's last. The game's own result is decided by
     /// the writer that publishes the round's, from the rounds-won counters
-    /// (<see cref="MatchResultService.DecideMatchResultAsync"/>), because that decision
+    /// (<see cref="MatchResultService.DecideMatchResult"/>), because that decision
     /// needs the side each player holds and the counters this service does not keep.
     /// </param>
     /// <param name="roundOverVerdict">

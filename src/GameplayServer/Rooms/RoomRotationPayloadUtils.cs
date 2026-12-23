@@ -251,7 +251,7 @@ internal static class RoomRotationPayloadUtils
         RoomStateRegionUtils.WriteRotationTriples(body, rotation);
         RoomStateFieldUtils.WriteRoomSettings(body, playerCount, settings, autoAssignTeams, levelBand, uniqueCharacters);
         RoomStateRegionUtils.WriteCurrentSlotAndPopulation(body, currentRotationIndex, playerCount);
-        RoomStateFieldUtils.WriteUniqueCharacterSetting(body, uniqueCharacters);
+        RoomStateFieldUtils.WriteStageRoundIndex(body, settings);
         RoomStateFieldUtils.WriteTeamTicketBlock(body, teamTickets);
         RoomStateFieldUtils.WriteHostStance(body, settings);
         RoomStateFieldUtils.WriteBriefingTime(body, settings.BriefingMinutes);
@@ -266,7 +266,7 @@ internal static class RoomRotationPayloadUtils
             checkpoints);
         RoomStateFieldUtils.WriteSneakingStateFields(body, settings);
         RoomStateFieldUtils.WriteUniqueCharacterSlots(body, uniqueRed, uniqueBlue);
-        RoomStateFieldUtils.WriteTailFields(body, settingsGeneration, uniqueCharacters, settings);
+        RoomStateFieldUtils.WriteTailFields(body, settingsGeneration, settings);
 
         if (body.Count != PayloadLength)
         {

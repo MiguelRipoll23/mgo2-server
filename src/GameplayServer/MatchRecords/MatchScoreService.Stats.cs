@@ -49,7 +49,7 @@ public sealed partial class MatchScoreService
     private readonly Dictionary<byte, PlayerRoundStats> reportedBaselines = [];
 
     /// <summary>
-    /// Takes the round's counters before the next open clears them.
+    /// Takes what each player counted this round, before the next one opens.
     /// </summary>
     /// <remarks>
     /// A snapshot is taken rather than the live rows read later because the
@@ -140,7 +140,7 @@ public sealed partial class MatchScoreService
         Set(RoundDetailCounter.Rolls, row.Rolls);
         Set(RoundDetailCounter.BoxUses, row.BoxUses);
         Set(RoundDetailCounter.ComboPoints, row.Combo);
-        switch (roundState.RoundSettings?.Rule ?? lastRule)
+        switch (PlayedRule)
         {
             case MatchRuleUtils.Capture:
                 Set(RoundDetailCounter.CapturePuts, row.Checkpoints);

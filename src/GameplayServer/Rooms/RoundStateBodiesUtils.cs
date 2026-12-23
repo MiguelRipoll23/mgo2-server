@@ -161,13 +161,14 @@ public static class RoundStateBodiesUtils
         RoundStateField.RoomState => 1,
         RoundStateField.RoundsPlayedCompanion => 1,
         RoundStateField.Population => 1,
-        RoundStateField.FollowsAnotherRound => 1,
+        RoundStateField.StageRoundIndex => 1,
         RoundStateField.FirstTeamTickets => 2,
         RoundStateField.SecondTeamTickets => 2,
         RoundStateField.FirstTeamRoundsWon => 1,
         RoundStateField.SecondTeamRoundsWon => 1,
         RoundStateField.UniqueCharacterPair => 2,
         RoundStateField.RoundsPlayed => 1,
+        RoundStateField.SidesSwapped => 1,
         _ => throw new ArgumentOutOfRangeException(
             nameof(field),
             field,
@@ -185,7 +186,10 @@ public static class RoundStateBodiesUtils
     /// t+95.763, transfers t+96.112 and t+96.482, <c>85 02</c> t+96.497). The hold is
     /// field 0 at <see cref="PlacementHoldValue"/>, field 13 when the round follows
     /// another of its stage, and field 51 at the sequence the confirmation names
-    /// next (<c>07 01 02</c>). The release is field 0 back at <c>0</c>, with field 19
+    /// next (<c>07 01 02</c>). A room whose teams switch positions states field 53 behind
+    /// it (<c>swap-spawnpoint-side-between-rounds-enabled</c>:
+    /// <c>0b 00 01 20 00 00 00 00 28 07 01 02 01</c>); this host states it in every hold,
+    /// so a restarted round cannot keep the sides of the one before it. The release is field 0 back at <c>0</c>, with field 19
     /// at <c>02 00</c>: team 0's tickets back at that room's two-ticket limit.
     /// </para>
     /// <para>
@@ -207,6 +211,7 @@ public static class RoundStateBodiesUtils
     /// <param name="stageRound">The round's place in its stage, the stage's first being 1.</param>
     /// <param name="nextSequence">Field 51's value: the sequence the round's confirmation names next.</param>
     /// <param name="tickets">The round's ticket limit, which both sides start on.</param>
+    /// <param name="sidesSwapped">Whether the round plays with its sides swapped, field 53.</param>
     /// <param name="uniqueCharacters">
     /// The pair the round draws, or <c>null</c> in a room that assigns none. It rides the
     /// hold so the client has it before it reloads the stage and its models.
@@ -216,9 +221,11 @@ public static class RoundStateBodiesUtils
         int stageRound,
         int nextSequence,
         int tickets,
+        bool sidesSwapped,
         UniqueCharacterSlots? uniqueCharacters = null)
     {
         int? pair = uniqueCharacters is { } unique ? (unique.Red << 8) | unique.Blue : null;
+        var swapped = sidesSwapped ? 1 : 0;
         var sequence = Math.Clamp(nextSequence, 0, byte.MaxValue);
         var release = TransferBody(
             (RoundStateField.RoomState, (int)RoomState.NotReady),
@@ -231,7 +238,8 @@ public static class RoundStateBodiesUtils
                 TransferBody(
                     (RoundStateField.RoomState, PlacementHoldValue),
                     (RoundStateField.UniqueCharacterPair, pair),
-                    (RoundStateField.RoundsPlayed, sequence)),
+                    (RoundStateField.RoundsPlayed, sequence),
+                    (RoundStateField.SidesSwapped, swapped)),
                 release,
             ];
         }
@@ -240,9 +248,10 @@ public static class RoundStateBodiesUtils
         [
             TransferBody(
                 (RoundStateField.RoomState, PlacementHoldValue),
-                (RoundStateField.FollowsAnotherRound, 1),
+                (RoundStateField.StageRoundIndex, Math.Min(stageRound - 1, byte.MaxValue)),
                 (RoundStateField.UniqueCharacterPair, pair),
-                (RoundStateField.RoundsPlayed, sequence)),
+                (RoundStateField.RoundsPlayed, sequence),
+                (RoundStateField.SidesSwapped, swapped)),
             release,
         ];
     }

@@ -230,12 +230,13 @@ public sealed class RoomMemberAnnouncementService(
             new(
                 UdpCommandConstants.RoomRecord,
                 member.SpawnedAsMarkTwo
-                    ? RoomPlayerEntryBodiesUtils.BuildMarkTwo(member.SessionSlot, map)
+                    ? RoomPlayerEntryBodiesUtils.BuildMarkTwo(member.SessionSlot, map, matchSettings.ActiveSidesSwapped)
                     : RoomPlayerEntryBodiesUtils.Build(
                         member.SpawnIndex.Value,
                         member.SessionSlot,
                         RoomPlayerEntryBodiesUtils.TeamByteOf(side),
-                        map),
+                        map,
+                        matchSettings.ActiveSidesSwapped),
                 roster.TakeRunOrdinal()),
             new(
                 UdpCommandConstants.RoomRecord,

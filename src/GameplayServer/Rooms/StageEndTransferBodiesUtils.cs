@@ -73,7 +73,8 @@ public static class StageEndTransferBodiesUtils
                     new MatchRecords.MatchScoreboardFramesUtils.ScoreboardValue(field, 0))]));
 
     /// <summary>
-    /// The stage end's hold and release, in send order.
+    /// The stage end's hold and release, in send order. The hold also puts the sides
+    /// back in place, as the host does for a new game (<c>0x7A8AD0</c>).
     /// </summary>
     /// <param name="roundsPlayed">
     /// Field 51's value, the sequence the confirmation names: <c>3</c> after the
@@ -85,10 +86,11 @@ public static class StageEndTransferBodiesUtils
         RoundStateBodiesUtils.TransferBody(
             (RoundStateField.RoomState, RoundStateBodiesUtils.PlacementHoldValue),
             (RoundStateField.RoundsPlayedCompanion, 0),
-            (RoundStateField.FollowsAnotherRound, 0),
+            (RoundStateField.StageRoundIndex, 0),
             (RoundStateField.FirstTeamRoundsWon, 0),
             (RoundStateField.SecondTeamRoundsWon, 0),
-            (RoundStateField.RoundsPlayed, roundsPlayed)),
+            (RoundStateField.RoundsPlayed, roundsPlayed),
+            (RoundStateField.SidesSwapped, 0)),
         RoundStateBodiesUtils.RoomStateBody(RoomState.NotReady),
     ];
 }

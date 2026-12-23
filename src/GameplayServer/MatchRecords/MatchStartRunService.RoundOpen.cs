@@ -43,7 +43,7 @@ public sealed partial class MatchStartRunService
 
         // The room's round number runs on across a stage end, but the round that
         // follows one is its stage's first. Opened as a round that follows another
-        // (field 13 at 1), the client took the stage-end briefing's round as a
+        // (field 13 above 0), the client took the stage-end briefing's round as a
         // continuation and showed no weapon selection and no spawn
         // (`spawnpoints-maps` t+127.090 opens it without field 13).
         var stageRound = roundState.StageRoundsClosed + 1;
@@ -140,6 +140,7 @@ public sealed partial class MatchStartRunService
             stageRound,
             nextSequence,
             tickets,
+            matchSettings.SidesSwapped(roundState.RoundNumber),
             uniqueCharacters);
         for (var index = 0; index < transfers.Count; index++)
         {

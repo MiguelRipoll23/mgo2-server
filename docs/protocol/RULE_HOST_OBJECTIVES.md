@@ -104,8 +104,19 @@ first round team 0 scores at goal A and team 1 at goal B; they swap every round
 swapped (`P2P_IsOperationStateSideSwapped`, state block byte `0xa4`). The host's round
 advance (`P2P_HostAdvanceRoundState`, `0x7A8AD0`) toggles that byte on every round of
 a game when the room's "Teams Switch Positions" switch (`0x20000`) is set, and clears
-it for a new game; this server's rooms always set the switch, and the rule engine now
-writes `02 a4 01 <0|1>` at each round's open and restates it. **[V]**
+it for a new game. The byte is in the **room's** state-0 block, field 53, and travels on
+`0x1001`: `swap-spawnpoint-side-between-rounds-enabled` opens round 2 with
+`0b 00 01 20 00 00 00 00 28 07 01 02 01` (fields 0, 13, 51, 53). It must arrive before the
+stage reloads, because `Gcl_CaptureSetParameters` places both goals once, through
+`P2P_GetSideOfTeam` (`0x7502D8`). An operations write `02 a4 01 01` on `0x1254` does not
+reach it: that handler (`Operations_OnStateWriteRecord`, `0x753A18`) writes the rule
+object's own block, so the client kept round 1's goals while the host judged them
+swapped. **[V]**
+
+The teams stay as they are on a swapped round; what moves is each team's spawn. The host
+writes it itself in the `0x1001` kind `04` entries: the same capture has team 0 at
+(-23750, 20750) in round 1 and at (20750, -23750) in round 2 (t+72.422), beside the team
+areas that swap owners. **[V]**
 
 Base's gauges ride operations `+0x13`…`+0x17` as `03 <signed progress>`, negative
 toward team 0 and positive toward team 1, from `0` at the open. **The clients step them,

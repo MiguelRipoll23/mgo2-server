@@ -46,6 +46,12 @@ public readonly record struct MapSpawns(
     MapSpawnPoint? BlueFacing = null)
 {
     /// <summary>
+    /// The same stage with its sides swapped: each team on the other one's spawn, as
+    /// <c>swap-spawnpoint-side-between-rounds-enabled</c> writes its second round (t+72.422).
+    /// </summary>
+    public MapSpawns Swapped => new(Blue, Red, BlueFacing, RedFacing);
+
+    /// <summary>
     /// The spawn of the side a raw team byte states.
     /// </summary>
     /// <param name="team">Raw team byte, where <c>1</c> is blue and anything else is red.</param>
@@ -144,9 +150,13 @@ public static class MapSpawnUtils
     /// measured entry.
     /// </summary>
     /// <param name="map">Map id from a rotation triple, or zero when no map is known.</param>
-    /// <returns>The map's spawn pair.</returns>
-    public static MapSpawns For(int map) =>
-        Spawns.TryGetValue(map, out var spawns) ? spawns : Spawns[DefaultMap];
+    /// <param name="sidesSwapped">Whether the round plays with its sides swapped.</param>
+    /// <returns>The map's spawn pair, by the team that uses each.</returns>
+    public static MapSpawns For(int map, bool sidesSwapped)
+    {
+        var spawns = Spawns.TryGetValue(map, out var measured) ? measured : Spawns[DefaultMap];
+        return sidesSwapped ? spawns.Swapped : spawns;
+    }
 
     /// <summary>
     /// Whether a map states its own pair rather than falling back to the default.

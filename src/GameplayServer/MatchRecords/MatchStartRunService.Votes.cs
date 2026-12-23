@@ -48,6 +48,7 @@ public sealed partial class MatchStartRunService
         }
 
         roundState.DiscardStageRounds(1);
+        score.ReplayRound();
         logger.LogInformation("A restart-round vote passed: the round is played again");
         return true;
     }
@@ -70,7 +71,7 @@ public sealed partial class MatchStartRunService
         }
 
         roundState.DiscardStageRounds(roundsIntoStage);
-        score.ResetRoundWins();
+        score.ReplayGame();
         logger.LogInformation(
             "A restart-stage vote passed: the stage is played again from its first round, "
             + "{RoundCount} round(s) back",
