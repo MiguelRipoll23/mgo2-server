@@ -295,6 +295,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<TournamentTeamEntryService>();
         services.AddSingleton<TournamentTeamDisbandService>();
         services.AddSingleton<TournamentWithdrawalService>();
+        services.AddSingleton<TournamentTeamReturnService>();
         services.AddSingleton<TournamentArrivalService>();
         services.AddSingleton<TournamentSoloPlayerService>();
         services.AddSingleton<TournamentLoneTeamService>();
