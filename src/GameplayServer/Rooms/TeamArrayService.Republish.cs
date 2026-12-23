@@ -77,8 +77,16 @@ public sealed partial class TeamArrayService
     /// </para>
     /// <para>
     /// It is per peer and not fanned out: the sequence is what a client answers, and
-    /// every peer holds its own. The room's rows are read only when a pair is built,
-    /// not on every repeat, so a repeat costs the room's rows nothing.
+    /// every peer holds its own.
+    /// </para>
+    /// <para>
+    /// <b>A held pair is repeated only while it still states the room.</b> The client
+    /// stores both tables on every read (<c>TeamArray_OnReceive</c>, <c>RoleArray_OnReceive</c>
+    /// <c>0x7A3E38</c>), and it picks a player's weapon row from the role byte at the moment
+    /// the row is shown and again when it is accepted. A pair held from before a player
+    /// became Snake, or got a unique character, would give that player the ordinary role
+    /// back behind the newer pair an echo or an entry was answered with, so a pair whose
+    /// tables have changed is built and numbered again.
     /// </para>
     /// </remarks>
     /// <param name="context">Context of the peer the pair is written to.</param>
@@ -95,39 +103,29 @@ public sealed partial class TeamArrayService
 
         nextRepublish[key] = now + RepublishIntervalMilliseconds;
 
-        List<RosterRecord>? heldPair = null;
-        byte heldSequence = 0;
-        if (republished.TryGetValue(key, out var held))
+        var hasHeld = republished.TryGetValue(key, out var held);
+        if (hasHeld && clientSequence != held!.Sequence)
         {
-            if (clientSequence == held.Sequence)
-            {
-                heldPair = [.. held.Pair];
-                heldSequence = held.Sequence;
-            }
-            else
-            {
-                // The client has moved past this pair — the open confirmed it — so
-                // the next tick builds the pair at the sequence it now holds rather
-                // than repeating a sequence it has already answered.
-                republished.Remove(key);
-                return;
-            }
+            // The client has moved past this pair — the open confirmed it — so
+            // the next tick builds the pair at the sequence it now holds rather
+            // than repeating a sequence it has already answered.
+            republished.Remove(key);
+            return;
         }
 
-        if (heldPair is not null)
+        var sequence = clientSequence;
+        var (newTeams, newOccupancy) = TeamArrayFramesUtils.BuildPair(sequence, await lobbySlots.ReadAsync());
+        if (hasHeld && held!.Carries(newTeams, newOccupancy))
         {
             logger.LogDebug(
                 "UDP {LocalPort}: repeating the lobby-slot arrays at sequence {Sequence:x2} to {RemoteAddress}",
                 context.LocalPort,
-                heldSequence,
+                sequence,
                 context.Remote);
-            await RosterRunSendUtils.SendAsync(context, heldPair);
+            await RosterRunSendUtils.SendAsync(context, held.Pair);
             return;
         }
 
-        var slots = await lobbySlots.ReadAsync();
-        var sequence = clientSequence;
-        var (newTeams, newOccupancy) = TeamArrayFramesUtils.BuildPair(sequence, slots);
         var ordinals = roster.TakeRunOrdinals(2);
         List<RosterRecord> pair =
         [
@@ -181,5 +179,13 @@ public sealed partial class TeamArrayService
     /// <summary>A pair written to a peer, held until the peer answers it.</summary>
     /// <param name="Sequence">Sequence the pair carries.</param>
     /// <param name="Pair">The two records, as they went out.</param>
-    private sealed record HeldPair(byte Sequence, IReadOnlyList<RosterRecord> Pair);
+    private sealed record HeldPair(byte Sequence, IReadOnlyList<RosterRecord> Pair)
+    {
+        /// <summary>Whether the pair already states these two tables.</summary>
+        /// <param name="teams">The team table as the room has it now.</param>
+        /// <param name="roles">The role table as the room has it now.</param>
+        /// <returns><c>true</c> while a copy of the pair is still the room's state.</returns>
+        public bool Carries(byte[] teams, byte[] roles) =>
+            Pair[0].Body.AsSpan().SequenceEqual(teams) && Pair[1].Body.AsSpan().SequenceEqual(roles);
+    }
 }
