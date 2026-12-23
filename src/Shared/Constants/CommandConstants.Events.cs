@@ -360,11 +360,14 @@ public static partial class CommandConstants
     /// <summary>Carries the result of <see cref="GetEventAdjacentState"/>.</summary>
     public const ushort GetEventAdjacentStateResult = 0x4924;
 
-    /// <summary>A directly reachable Survival screen whose body is unrecovered.</summary>
-    public const ushort GetEventAdjacentEntry = 0x4F02;
+    /// <summary>
+    /// Withdraws the player from the Tournament, sent once "Now withdrawing from the
+    /// Tournament" is confirmed (<c>0xF1F2E4</c>). Body: the event, <c>u32</c>.
+    /// </summary>
+    public const ushort WithdrawFromTournament = 0x4F02;
 
-    /// <summary>Carries the result of <see cref="GetEventAdjacentEntry"/>.</summary>
-    public const ushort GetEventAdjacentEntryResult = 0x4F03;
+    /// <summary>Carries the result of <see cref="WithdrawFromTournament"/>.</summary>
+    public const ushort WithdrawFromTournamentResult = 0x4F03;
 
     /// <summary>A directly reachable Survival screen whose body is unrecovered.</summary>
     public const ushort GetEventAdjacentTeam = 0x49A0;

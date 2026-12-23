@@ -26,7 +26,7 @@ public static class TournamentBracketStatus
 public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
     : DomainService(contextFactory)
 {
-    /// <summary>Freezes the field into a bracket.</summary>
+    /// <summary>Freezes the field into a bracket, with the roster each team is drawn with.</summary>
     /// <param name="eventIdentifier">Event being frozen.</param>
     /// <param name="teamIdentifiers">Entrants in the order they are seeded.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -71,6 +71,8 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
             });
         }
 
+        await TournamentRosterService.AddRostersAsync(context, eventIdentifier, teamIdentifiers, cancellationToken);
+
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -85,39 +87,9 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
     }
 
     /// <summary>
-    /// Returns the event's bracket, freezing it from the submitted teams if it has
-    /// not been frozen yet. Freezing is lazy because the caller decides when
-    /// entries close: the first thing that needs the bracket is the moment it is
-    /// known no further team will be submitted, and a second caller finds it
-    /// already frozen rather than reseeding it.
-    /// </summary>
-    /// <param name="eventIdentifier">Event to read.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The bracket, or null when the event has no seedable field.</returns>
-    public async Task<TournamentBracket?> EnsureFrozenAsync(
-        int eventIdentifier,
-        CancellationToken cancellationToken = default)
-    {
-        var existing = await FindAsync(eventIdentifier, cancellationToken);
-        if (existing is not null)
-        {
-            return existing;
-        }
-
-        var seeds = await LoadSeedOrderAsync(eventIdentifier, cancellationToken);
-        if (!TournamentSeedingUtils.IsSeedable(seeds))
-        {
-            return null;
-        }
-
-        await FreezeAsync(eventIdentifier, seeds, cancellationToken);
-        return await FindAsync(eventIdentifier, cancellationToken);
-    }
-
-    /// <summary>
     /// Advances the tournament the finished match belonged to. A match that is
-    /// not a Tournament match, or belongs to an event with no field to seed,
-    /// reports no result rather than creating a bracket nothing will play.
+    /// not a Tournament match, or whose teams were queued rather than drawn,
+    /// reports no result.
     /// </summary>
     /// <param name="matchIdentifier">Match that finished.</param>
     /// <param name="winnerTeamIdentifier">Team that won.</param>
@@ -153,8 +125,16 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
             return null;
         }
 
-        var bracket = await EnsureFrozenAsync(eventId, cancellationToken);
-        if (bracket is null)
+        // A fixture is only paired once its field is drawn, so a match whose teams
+        // are not both seeds was queued. Drawing the field for it would close the
+        // event on the teams still entering.
+        var seededTeams = await context.TournamentSeeds
+            .CountAsync(
+                seed => seed.EventIdentifier == eventId
+                    && (seed.TeamIdentifier == match.FirstTeamIdentifier
+                        || seed.TeamIdentifier == match.SecondTeamIdentifier),
+                cancellationToken);
+        if (seededTeams != 2)
         {
             return null;
         }

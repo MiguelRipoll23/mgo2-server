@@ -27,11 +27,13 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// </para>
 /// </summary>
 /// <param name="matchmakingService">Service that owns the queue and the pairing.</param>
+/// <param name="loneEntryService">Service that queues a player nobody joined in a Tournament.</param>
 /// <param name="sweepSignal">Signal that wakes the sweep when a team enters.</param>
 /// <param name="options">Event configuration, which sets the tick interval.</param>
 /// <param name="logger">Logger of the worker.</param>
 public sealed class EventPairingTickerService(
     EventMatchmakingService matchmakingService,
+    TournamentLoneEntryService loneEntryService,
     EventSweepSignalService sweepSignal,
     IOptions<EventOptions> options,
     ILogger<EventPairingTickerService> logger)
@@ -48,6 +50,7 @@ public sealed class EventPairingTickerService(
     private static readonly TimeSpan FailureBackoffCeiling = TimeSpan.FromMinutes(1);
 
     private int lobbyIdentifier;
+    private int lobbySubtype;
 
     /// <summary>Starts the sweep for the lobby this instance registered.</summary>
     /// <param name="lobbyIdentifier">Identifier of the registered lobby.</param>
@@ -65,6 +68,7 @@ public sealed class EventPairingTickerService(
         }
 
         this.lobbyIdentifier = lobbyIdentifier;
+        this.lobbySubtype = lobbySubtype;
         sweepSignal.Subscribe(Wake);
         Start();
     }
@@ -81,6 +85,11 @@ public sealed class EventPairingTickerService(
             TimeSpan.FromMilliseconds(options.Value.PhraseGapMilliseconds),
             TimeSpan.FromMilliseconds(options.Value.BotFallbackMilliseconds));
 
+        // A player who holds a Tournament place without a team is not in the queue
+        // yet; one nobody joined is put in it before the queue is paired.
+        var isAnyoneWaitingAlone = lobbySubtype == EventConstants.TournamentSelector
+            && await loneEntryService.QueueWaitedAsync(lobbyIdentifier, timing.BotFallback, cancellationToken);
+
         foreach (EventMatch match in await matchmakingService.TryPairWaitingAsync(
             lobbyIdentifier,
             timing,
@@ -95,7 +104,7 @@ public sealed class EventPairingTickerService(
 
         // A team still waiting — for its phrase gap, an opponent or the bot
         // fallback — is a deadline this sweep has to meet on its fast cadence.
-        if (matchmakingService.HasWaitingTeams(lobbyIdentifier))
+        if (isAnyoneWaitingAlone || matchmakingService.HasWaitingTeams(lobbyIdentifier))
         {
             StayAwake();
         }

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Mgo2Server.Shared.Domain.Events;
 
 /// <summary>
-/// A team's roster as it stood when the team entered the field: who was in it,
+/// A team's roster as it stood when the field was drawn: who was in it,
 /// in what order, and under what name.
 /// <para>
 /// It is a record rather than a view because a draw is not live. Once a field is
@@ -31,79 +31,64 @@ public sealed class TournamentRosterService(IDbContextFactory<Mgo2DatabaseContex
     : DomainService(contextFactory)
 {
     /// <summary>
-    /// Copies a team's current roster into the frozen record. It is written once
-    /// per team and event: a team that re-enters an event it already entered is
-    /// the same submission, and rewriting the roster would answer with a
-    /// different team than the one the field holds.
+    /// Adds the current roster of every drawn team to a bracket that is being
+    /// frozen. The caller saves them with the bracket: a roster row references its
+    /// bracket, so it cannot be written before the draw, and saving both together
+    /// means no drawn team is ever left without one.
     /// </summary>
-    /// <param name="eventIdentifier">Event the roster was submitted to.</param>
-    /// <param name="teamIdentifier">Team the roster belongs to.</param>
+    /// <param name="context">Context the bracket is being written with.</param>
+    /// <param name="eventIdentifier">Event being drawn.</param>
+    /// <param name="teamIdentifiers">Teams in the draw.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    public async Task FreezeAsync(
+    public static async Task AddRostersAsync(
+        Mgo2DatabaseContext context,
         int eventIdentifier,
-        int teamIdentifier,
+        IReadOnlyList<int> teamIdentifiers,
         CancellationToken cancellationToken = default)
     {
-        if (eventIdentifier <= 0 || teamIdentifier <= 0)
-        {
-            return;
-        }
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(teamIdentifiers);
 
-        await using var context = await CreateContextAsync(cancellationToken);
-
-        var alreadyFrozen = await context.TournamentRosterMembers
-            .AnyAsync(
-                member => member.EventIdentifier == eventIdentifier
-                    && member.TeamIdentifier == teamIdentifier,
-                cancellationToken);
-        if (alreadyFrozen)
-        {
-            return;
-        }
-
-        var team = await context.EventTeams
-            .Include(candidate => candidate.Members)
-            .FirstOrDefaultAsync(
-                candidate => candidate.Identifier == teamIdentifier,
-                cancellationToken);
-        if (team is null)
-        {
-            return;
-        }
-
+        var members = await context.EventTeamMembers
+            .AsNoTracking()
+            .Where(member => teamIdentifiers.Contains(member.TeamIdentifier) && member.CharacterIdentifier != 0)
+            .OrderBy(member => member.Slot)
+            .ToListAsync(cancellationToken);
+        List<int> characters = [.. members.Select(member => member.CharacterIdentifier).Distinct()];
         var names = await context.Characters
-            .Where(character => team.Members
-                .Select(member => member.CharacterIdentifier)
-                .Contains(character.Identifier))
+            .Where(character => characters.Contains(character.Identifier))
             .ToDictionaryAsync(character => character.Identifier, character => character.Name, cancellationToken);
 
-        var index = 0;
-        foreach (var member in team.Members
-            .Where(member => member.CharacterIdentifier != 0)
-            .OrderBy(member => member.Slot))
+        // A character holds one place in a draw. Naming one twice would break that
+        // rule and refuse the whole bracket, so only their first place is kept.
+        var placed = new HashSet<int>();
+        foreach (var team in members.GroupBy(member => member.TeamIdentifier))
         {
-            if (!names.TryGetValue(member.CharacterIdentifier, out var name))
+            var index = 0;
+            foreach (var member in team)
             {
-                // A member the characters table does not carry cannot be shown on
-                // a card, so it is left out rather than written as a blank.
-                continue;
+                if (!names.TryGetValue(member.CharacterIdentifier, out var name)
+                    || !placed.Add(member.CharacterIdentifier))
+                {
+                    // A member the characters table does not carry cannot be shown on
+                    // a card, so it is left out rather than written as a blank.
+                    continue;
+                }
+
+                context.TournamentRosterMembers.Add(new TournamentRosterMember
+                {
+                    EventIdentifier = eventIdentifier,
+                    TeamIdentifier = team.Key,
+                    MemberIndex = index++,
+                    CharacterIdentifier = member.CharacterIdentifier,
+                    Name = name,
+                });
             }
-
-            context.TournamentRosterMembers.Add(new TournamentRosterMember
-            {
-                EventIdentifier = eventIdentifier,
-                TeamIdentifier = teamIdentifier,
-                MemberIndex = index++,
-                CharacterIdentifier = member.CharacterIdentifier,
-                Name = name,
-            });
         }
-
-        await context.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Reads the frozen roster of one team, or null when it has none.</summary>
-    /// <param name="eventIdentifier">Event the roster was submitted to.</param>
+    /// <param name="eventIdentifier">Event the roster was drawn in.</param>
     /// <param name="teamIdentifier">Team to read.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task<EventRoster?> LoadAsync(
@@ -128,7 +113,7 @@ public sealed class TournamentRosterService(IDbContextFactory<Mgo2DatabaseContex
         }
 
         // The name the card renders is the leader's, and the leader is the first
-        // member of the roster the submission copied in slot order.
+        // member of the roster the draw copied in slot order.
         return new EventRoster(
             teamIdentifier,
             members[0].Name,

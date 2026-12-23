@@ -22,14 +22,12 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="presenceService">Service that says which players are connected, and where.</param>
-/// <param name="rosterService">Service that freezes the roster the draw is made with.</param>
 /// <param name="sessionDirectory">Lookup of the sessions this process is serving.</param>
 /// <param name="options">Event configuration, which sets how long a player waits.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class TournamentFormationService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     CharacterPresenceService presenceService,
-    TournamentRosterService rosterService,
     EventSessionDirectoryService sessionDirectory,
     IOptions<EventOptions> options,
     ILogger<TournamentFormationService> logger)
@@ -126,7 +124,6 @@ public sealed class TournamentFormationService(
             }
 
             takenSlots.Add(slot);
-            await rosterService.FreezeAsync(eventIdentifier, team, cancellationToken);
             logger.LogInformation(
                 "Tournament {EventIdentifier} formed team {TeamIdentifier} from {PlayerCount} players who entered alone",
                 eventIdentifier,
@@ -194,32 +191,10 @@ public sealed class TournamentFormationService(
             return null;
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var team = new EventTeam
-        {
-            OwnerCharacterIdentifier = identifiers[0],
-            LobbyIdentifier = lobbyIdentifier,
-            EventIdentifier = eventIdentifier,
-            MatchType = EventConstants.TournamentSelector,
-            Name = characters[identifiers[0]].Name,
-            State = EventTeamRegistrationUtils.EnteredState,
-            Password = string.Empty,
-            Sequence = 1,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
-        for (var member = 0; member < identifiers.Count; member++)
-        {
-            var character = characters[identifiers[member]];
-            team.Members.Add(new EventTeamMember
-            {
-                Slot = member,
-                CharacterIdentifier = character.Identifier,
-                Name = character.Name,
-                State = EventConstants.ParticipantReadyState,
-                Experience = Math.Max(0, character.Experience),
-            });
-        }
+        var team = BuildTeam(
+            eventIdentifier,
+            lobbyIdentifier,
+            [.. identifiers.Select(identifier => characters[identifier])]);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         context.EventTeams.Add(team);
@@ -242,5 +217,86 @@ public sealed class TournamentFormationService(
 
         await transaction.CommitAsync(cancellationToken);
         return team.Identifier;
+    }
+
+    /// <summary>
+    /// Gives one player who found nobody to play with a team of their own, taking their place
+    /// in the event for it.
+    /// </summary>
+    /// <remarks>
+    /// The place is removed rather than given to the team: a team with a place is one the
+    /// bracket waits for, and this one is played through the waiting queue instead.
+    /// </remarks>
+    /// <param name="place">Place the player holds.</param>
+    /// <param name="lobbyIdentifier">Lobby the player is connected to.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The team, or <c>null</c> when the place was given up or grouped meanwhile.</returns>
+    public async Task<int?> FormLoneTeamAsync(
+        TournamentRegistration place,
+        int lobbyIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+
+        await using var context = await CreateContextAsync(cancellationToken);
+        var character = await context.Characters
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                candidate => candidate.Identifier == place.CharacterIdentifier,
+                cancellationToken);
+        if (character is null)
+        {
+            return null;
+        }
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var taken = await context.TournamentRegistrations
+            .Where(registration => registration.Identifier == place.Identifier && registration.TeamIdentifier == null)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (taken != 1)
+        {
+            return null;
+        }
+
+        var team = BuildTeam(place.EventIdentifier, lobbyIdentifier, [character]);
+        context.EventTeams.Add(team);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return team.Identifier;
+    }
+
+    /// <summary>Builds an entered, ready team led by and named after its first player.</summary>
+    private static EventTeam BuildTeam(
+        int eventIdentifier,
+        int lobbyIdentifier,
+        IReadOnlyList<Character> players)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var team = new EventTeam
+        {
+            OwnerCharacterIdentifier = players[0].Identifier,
+            LobbyIdentifier = lobbyIdentifier,
+            EventIdentifier = eventIdentifier,
+            MatchType = EventConstants.TournamentSelector,
+            Name = players[0].Name,
+            State = EventTeamRegistrationUtils.EnteredState,
+            Password = string.Empty,
+            Sequence = 1,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        for (var slot = 0; slot < players.Count; slot++)
+        {
+            team.Members.Add(new EventTeamMember
+            {
+                Slot = slot,
+                CharacterIdentifier = players[slot].Identifier,
+                Name = players[slot].Name,
+                State = EventConstants.ParticipantReadyState,
+                Experience = Math.Max(0, players[slot].Experience),
+            });
+        }
+
+        return team;
     }
 }

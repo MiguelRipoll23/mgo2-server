@@ -355,9 +355,9 @@ public sealed partial class EventAssignmentPushService(
                 cancellationToken);
 
             // The match-found notification is what raises the opponent-found
-            // modal, and a Survival pair already had it from the sweep that
-            // paired it — so it is written only for a Tournament pair, which has
-            // no pairing sweep and no other record naming the pair.
+            // modal, and a queued pair already had it from the sweep that paired
+            // it — so it is written only for a pair a bracket drew, which had no
+            // pairing sweep.
             if (!assignment.IsQueued)
             {
                 var matchWriter = new PacketWriter();
@@ -375,17 +375,17 @@ public sealed partial class EventAssignmentPushService(
                     cancellationToken);
             }
 
-            // The room is the last thing a Survival pair is told, because it is
+            // The room is the last thing every pair is told, because it is
             // the fact the client acts on: the opponent and the caches are in
             // place, and what is left is where the two teams play. It is a
             // record of its own rather than a field of the assigned state above
             // — the state opens the event, this one names the room in the team
             // record the client reads to enter — so a pair told only the state
-            // has nothing to enter.
-            if (assignment.IsQueued)
-            {
-                await PushGameAssignedAsync(session, assignment, team, cancellationToken);
-            }
+            // has nothing to enter. A drawn pair needs it as much as a queued one:
+            // the event team screen ignores the match-found event outside Survival
+            // (0x9F0354), so this record is all that takes a Tournament client off
+            // "Searching for a team to join".
+            await PushGameAssignedAsync(session, assignment, team, cancellationToken);
 
             delivered++;
         }

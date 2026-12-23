@@ -12,7 +12,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// where a room it has not been told about is only something it may be offered;
 /// this record is the room itself, written into the team record the client keeps
 /// its deployed room in, and cached with that room's details beside it. That is
-/// the difference the Survival sweep needs: the pair enters the room the match
+/// the difference every pair needs, queued or drawn: it enters the room the match
 /// was given, rather than being left to press a Join Game row for it.
 /// </para>
 /// <para>

@@ -21,7 +21,7 @@ public readonly record struct EventAdjacentRequest(ushort ResponseCommand, int E
 }
 
 /// <summary>
-/// The seven event screens whose success body has not been recovered. Each one
+/// The six event screens whose success body has not been recovered. Each one
 /// still has to be answered: leaving the request slot pending is what the client
 /// renders as a stall, whereas an explicit four-byte result moves it on. The
 /// expected size is part of the mapping rather than re-derived per handler,
@@ -52,8 +52,6 @@ public static class EventAdjacentRequestUtils
                 new EventAdjacentRequest(CommandConstants.GetEventAdjacentDetailResult, 5),
             CommandConstants.GetEventAdjacentState =>
                 new EventAdjacentRequest(CommandConstants.GetEventAdjacentStateResult, 1),
-            CommandConstants.GetEventAdjacentEntry =>
-                new EventAdjacentRequest(CommandConstants.GetEventAdjacentEntryResult, 4),
             CommandConstants.GetEventAdjacentTeam =>
                 new EventAdjacentRequest(CommandConstants.GetEventAdjacentTeamResult, 1),
             CommandConstants.SyncEventViewState =>
