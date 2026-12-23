@@ -1,12 +1,13 @@
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Udp;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Mgo2Server.GameplayServer;
 
 /// <summary>
-/// The stream numbering of the gameplay server: the fourth byte each of this host's
-/// numbered records carries, stamped on the send path.
+/// The stream numbering of the gameplay server: the fourth byte each numbered record it
+/// writes carries, stamped on the send path.
 /// </summary>
 public sealed partial class GameplayServerService
 {
@@ -16,15 +17,18 @@ public sealed partial class GameplayServerService
         matchSequences ??= serviceProvider.GetRequiredService<MatchRecords.MatchRecordSequenceService>();
 
     /// <summary>
-    /// Stamps this host's numbered records with the fourth byte their stream will carry,
+    /// Stamps the numbered records of a write with the fourth byte their stream will carry,
     /// in the order they are about to be written.
     /// </summary>
     /// <remarks>
     /// <p>
-    /// <b>Only this host's own records are numbered.</b> An answer already carries the byte
-    /// of the record it answers and must echo it, and a relayed record is the peer's, not
-    /// this host's — its stream is the peer's own and renumbering it would hand the room a
-    /// byte the peer never sent.
+    /// <b>A relayed record is numbered like this host's own.</b> The image's relay reads the
+    /// record off the sender's queue and sends it to each other player with
+    /// <c>P2P_SendRecord</c> (<c>P2P_DrainRecordQueues</c>, <c>0x277E78</c>), which stamps it
+    /// from that player's own handle. The recipient keeps one expectation per stream for
+    /// everything its host writes, so a relayed record carrying its sender's byte is a hole
+    /// the reader stops at (<c>read_queued_p2p_message</c>, <c>0x26b5c8</c>). An answer is
+    /// left alone: it echoes the byte of the record it answers.
     /// </p>
     /// <p>
     /// <b>Every numbered stream is stamped here, per session.</b> A stream's byte is the
@@ -53,21 +57,18 @@ public sealed partial class GameplayServerService
     /// <param name="messages">Records of the write, in order.</param>
     /// <param name="ofThisHost">Whether this host built the records.</param>
     /// <returns>The records with their fourth bytes stamped, or the same list when none needed one.</returns>
-    private IReadOnlyList<UdpMessage> NumberOwnRecords(
+    private IReadOnlyList<UdpMessage> NumberRecords(
         PeerSession session,
         IReadOnlyList<UdpMessage> messages,
         bool ofThisHost)
     {
-        if (!ofThisHost)
-        {
-            return messages;
-        }
-
         List<UdpMessage>? numbered = null;
         for (var index = 0; index < messages.Count; index++)
         {
             var message = messages[index];
-            if (message.FixedOrdinal || !PeerAcknowledgementUtils.WaitsForAcknowledgement(message))
+            if (message.FixedOrdinal
+                || !RecordEntryFramingUtils.DeclaresSequenced(message.Type)
+                || !PeerAcknowledgementUtils.WaitsForAcknowledgement(message))
             {
                 continue;
             }
@@ -75,13 +76,19 @@ public sealed partial class GameplayServerService
             var stream = MatchRecords.MatchRecordSequenceService.StreamOf(message.Type);
             var isExchange = stream == MatchRecords.MatchRecordSequenceService.StreamOf(
                 UdpCommandConstants.RoomRecord);
+            var epoch = ofThisHost
+                ? MatchSequences.EpochOf(message.Type)
+                : MatchSequences.RelayEpochOf(message.Type);
             numbered ??= [.. messages];
-            numbered[index] = message with
+            var ordinal = session.TakeStreamOrdinal(stream, isExchange ? 0 : epoch, out var opens);
+            if (opens)
             {
-                Flags = session.TakeStreamOrdinal(
-                    stream,
-                    isExchange ? 0 : MatchSequences.EpochOf(message.Type)),
-            };
+                // The window still holds the count the stream was restarted from, and would
+                // read this record as one the peer has already answered.
+                retransmit.Reopen(session, stream);
+            }
+
+            numbered[index] = message with { Flags = ordinal };
         }
 
         return numbered ?? messages;

@@ -5,8 +5,8 @@ namespace Mgo2Server.Shared.Udp;
 
 /// <summary>
 /// The receive-side gate: a sequenced record is taken when it carries the byte its stream
-/// is waiting for, or a copy of one already taken, and a byte ahead of the expectation is
-/// dropped without advancing.
+/// is waiting for, or a copy of one already taken. A byte ahead of the expectation is not
+/// taken and does not advance it; the caller holds the record until its turn.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -15,9 +15,8 @@ namespace Mgo2Server.Shared.Udp;
 /// bit 2 set (<c>(state &amp; 5) == 5</c>, which is what "sequenced" means on the entry), it
 /// compares the entry's ordinal — offset <c>10</c> — with the byte the stream holds at
 /// <c>descriptor + 0xe</c>. Equal: the byte is advanced by one and the record's body is handed
-/// out. Not equal: the record is dropped, the expected byte is <b>not</b> touched, and the walk
-/// moves on. There is no buffer for the early record and no negative answer, so a value that
-/// arrives out of order is simply gone.
+/// out. Not equal: the expected byte is <b>not</b> touched and the record stays queued, unread,
+/// until the missing one arrives. It was answered on arrival, so it is not sent again.
 /// </para>
 /// <para>
 /// <b>An unsequenced record carries no ordinal and is never compared.</b> The entry's state
@@ -148,6 +147,13 @@ public sealed class InboundRecordGateService
         ordinal == 0
         && RecordEntryFramingUtils.DeclaresSequenced(identifier)
         && expected.TryRemove((channel, (ushort)(identifier & 0x0fff)), out _);
+
+    /// <summary>The byte a peer's stream is waiting for.</summary>
+    /// <param name="channel">Peer the stream belongs to.</param>
+    /// <param name="identifier">Identifier its records travel under.</param>
+    /// <returns>The byte, or <c>null</c> for a stream the peer has not opened.</returns>
+    public byte? ExpectedOf(string channel, ushort identifier) =>
+        expected.TryGetValue((channel, (ushort)(identifier & 0x0fff)), out var waiting) ? waiting : null;
 
     /// <summary>Drops a peer's expectations, which is what a departure leaves behind.</summary>
     /// <param name="channel">Peer to forget.</param>
