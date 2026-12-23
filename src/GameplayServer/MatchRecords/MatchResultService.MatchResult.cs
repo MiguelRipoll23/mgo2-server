@@ -14,9 +14,6 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </remarks>
 public sealed partial class MatchResultService
 {
-    /// <summary>Raw team Sneaking puts its Snake on.</summary>
-    private const short SnakeTeam = 2;
-
     /// <summary>
     /// The game's result when the round that just ended was its last, or <c>null</c>
     /// when the game goes on.
@@ -31,17 +28,20 @@ public sealed partial class MatchResultService
     /// goes to the side that lost the last of them, on the higher total score.
     /// </para>
     /// <para>
-    /// <b>The score is read before the last round's win is paid.</b> That host decides
-    /// the game and only then credits the round to its winners
-    /// (<c>Match_HostCommitRoundResult</c>, <c>0x7A8248</c>), so the points that win is
-    /// worth do not count towards the total.
+    /// <b>The last round's win counts.</b> That host first credits the round to its
+    /// winners (<c>Rule_HostAwardTeamRoundWin</c>, <c>0x774268</c>) and scores every
+    /// player again (<c>Match_RecomputePlayerScores</c>, <c>0x7619F0</c>), and only then
+    /// decides the game.
     /// </para>
     /// <para>
-    /// A rule without two sides has no side to name and is drawn. Sneaking's Snake is
-    /// on neither side, so a game only Snake took rounds in is named for Snake here.
+    /// <b>Snake never takes the game.</b> His rounds are credited to nobody and he is on
+    /// neither side, so a game he won every round of is decided between the other two
+    /// on score, and drawn when they are level and he holds the top score. A stage he
+    /// won all four rounds of was seen to end in a draw (<c>docs/OBSERVED.md</c>,
+    /// 2026-07-29). A rule without two sides has no side to name and is drawn.
     /// </para>
     /// </remarks>
-    /// <param name="standing">The game's score before the last round's win was paid.</param>
+    /// <param name="standing">The game's score, the last round's win included.</param>
     /// <returns>The match's result code, or <c>null</c>.</returns>
     private byte? DecideMatchResult(MatchScoreService.GameStanding standing)
     {
@@ -61,12 +61,6 @@ public sealed partial class MatchResultService
                 first,
                 second);
             return MatchRecordBodiesUtils.ResultCode(winner);
-        }
-
-        if (first == 0 && TeamRoundsWon(SnakeTeam) > 0)
-        {
-            logger.LogInformation("Only Snake took rounds of the game, so the game is Snake's");
-            return MatchRecordBodiesUtils.ResultCode(SnakeTeam);
         }
 
         if (score.PlayedRule is not { } rule

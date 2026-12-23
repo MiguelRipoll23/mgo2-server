@@ -279,11 +279,10 @@ public sealed partial class MatchResultService(
             settledResult = null;
             stageResult = null;
 
-            // The game is decided on the score before this round's win is paid into it
-            // (DecideMatchResult).
+            // A round Snake takes is credited to nobody: Sneaking's round end awards the
+            // two sides alone (Sneaking_OnRoundEndAwardWin, 0x7A65D0).
             var slots = await lobbySlots.ReadAsync(CancellationToken.None);
-            var standing = score.Standing(slots);
-            if (MatchRecordBodiesUtils.TeamOfResult(roundResult) is { } winningTeam)
+            if (MatchRecordBodiesUtils.TeamOfResult(roundResult) is { } winningTeam and (0 or 1))
             {
                 var winners = slots
                     .Where(slot => slot.Team == winningTeam)
@@ -302,7 +301,7 @@ public sealed partial class MatchResultService(
             }
 
             NoteTeamRoundsWon();
-            settledResult = DecideMatchResult(standing);
+            settledResult = DecideMatchResult(score.Standing(slots));
 
             // The stage's score is read from the rounds-won counters before the
             // reset below clears them. A game level on rounds still names a side, and

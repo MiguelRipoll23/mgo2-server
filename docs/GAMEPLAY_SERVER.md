@@ -707,9 +707,10 @@ record should be sent.
    its *value* is the side that took it, decided in the client host's own order
    (`Match_HostTickDecideMatchResult`, `0x783400`; `MatchResultService.DecideMatchResult`):
    the side with more rounds won, then the side with the higher total score over the
-   game, then the side of the highest-scoring player, then the draw (`1`). The score is
-   read before the last round's win is paid into it, because that host credits the win
-   only after deciding (`Match_HostCommitRoundResult`, `0x7A8248`). Of the replays that
+   game, then the side of the highest-scoring player, then the draw (`1`). The last
+   round's win is paid into the score first (`Rule_HostAwardTeamRoundWin`, `0x774268`). A
+   round Snake wins is credited to nobody (`Sneaking_OnRoundEndAwardWin`, `0x7A65D0`), so
+   Snake never takes the match. Of the replays that
    decide a match, three were swept and each states the sweeping side; the fourth,
    `replay_360824_6`, splits its rounds one each and gives the match to the side that
    lost the last of them on the higher total. What is still open is the rest of the
