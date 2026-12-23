@@ -98,6 +98,12 @@ public static class MatchScoreboardFramesUtils
     /// <summary>Bit carrying the player's combo total, which the score pays one point for.</summary>
     public const int ComboBit = 47;
 
+    /// <summary>
+    /// Bit carrying the player's destabilizers gone off in Base, the live counter
+    /// <c>HomeBase_PostAttackedNotice</c> (ELF <c>0x743638</c>) steps.
+    /// </summary>
+    public const int DestabilizerUsesBit = 57;
+
     /// <summary>Bit carrying the player's last-result code, one byte wide.</summary>
     public const int LastResultBit = 152;
 

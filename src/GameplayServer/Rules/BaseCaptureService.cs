@@ -134,6 +134,33 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
         return records;
     }
 
+    /// <summary>
+    /// The living players standing in a base that holds one side only, which is what
+    /// earns that side its destabilizer (<c>RepressBase_Tick</c>, ELF <c>0x741710</c>).
+    /// </summary>
+    /// <param name="participants">The round's players.</param>
+    /// <param name="bases">The stage's bases in play.</param>
+    /// <returns>Each player with the base it stands in.</returns>
+    public static List<(int Base, RuleParticipant Player)> UncontestedOccupants(
+        IReadOnlyList<RuleParticipant> participants,
+        IReadOnlyList<RuleStagePoint> bases)
+    {
+        var occupants = new List<(int Base, RuleParticipant Player)>();
+        for (var index = 0; index < bases.Count; index++)
+        {
+            var inside = participants
+                .Where(player => player is { Alive: true, Team: 0 or 1, Position: { } position }
+                    && RuleObjectiveUtils.IsAt(position, bases[index], BaseRadius))
+                .ToList();
+            if (inside.Select(player => player.Team).Distinct().Count() == 1)
+            {
+                occupants.AddRange(inside.Select(player => (index, player)));
+            }
+        }
+
+        return occupants;
+    }
+
     /// <summary>Every gauge as it stands, for a peer that came into the round late.</summary>
     /// <returns>The gauge records.</returns>
     public IReadOnlyList<RuleRecord> Restate()

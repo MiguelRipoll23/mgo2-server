@@ -132,7 +132,7 @@ public sealed record MatchRecordGenerationUtils(
     /// </para>
     /// <para>
     /// <b>The rules' objects are the round's too:</b> the two carried targets at
-    /// <c>+2</c>/<c>+3</c> and Base's five gauges at <c>+0x13</c>…<c>+0x17</c> of the
+    /// <c>+2</c>/<c>+3</c>, Base's main bases and gauges at <c>+0x11</c>…<c>+0x17</c> of the
     /// operations identifier (<c>Rules.RuleRecordBodiesUtils</c>) open and close with it.
     /// </para>
     /// </remarks>
@@ -140,7 +140,7 @@ public sealed record MatchRecordGenerationUtils(
     [
         Operations, ItemBox, ItemBoxState,
         .. Enumerable.Range(0x02, 2).Select(step => (ushort)(Operations + step)),
-        .. Enumerable.Range(0x13, 5).Select(step => (ushort)(Operations + step)),
+        .. Enumerable.Range(0x11, 7).Select(step => (ushort)(Operations + step)),
     ];
 
     /// <summary>The streams a report into this set is answered on, which a client opens

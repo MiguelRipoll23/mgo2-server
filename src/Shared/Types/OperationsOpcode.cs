@@ -64,6 +64,12 @@ public enum OperationsOpcode : byte
     SlotRecord = 0x05,
 
     /// <summary>
+    /// The host's answer to a Base player's request for its side's destabilizer, <c>1e</c>:
+    /// <c>0a &lt;slot | granted &lt;&lt; 7&gt;</c>.
+    /// </summary>
+    ItemRequestAnswer = 0x0a,
+
+    /// <summary>
     /// The host starts a room vote: <c>07 &lt;kind&gt; &lt;slot&gt; &lt;value&gt;</c>, read by
     /// <c>Vote_Begin</c> (<c>0x778688</c>) on every peer. The slot asked for the vote and the
     /// value is the kind's: the slot to kick, or the team asked for (<c>0xfe</c> spectator).

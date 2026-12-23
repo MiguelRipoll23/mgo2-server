@@ -75,6 +75,12 @@ public enum RuleRecordStream
     /// <summary>One of Base's ownership gauges (<see cref="RuleRecord.Index"/> names which).</summary>
     BaseGauge,
 
+    /// <summary>A side's main base in Base (<see cref="RuleRecord.Index"/> names the side).</summary>
+    HomeBase,
+
+    /// <summary>The HUD's own stream, where Base's item announcements travel.</summary>
+    HudAnnouncement,
+
     /// <summary>
     /// The object stream, where a carried item is dropped (<see cref="CarriedItemService"/>);
     /// <see cref="RuleRecord.Index"/> <c>1</c> sends it under the payload class bit, as an

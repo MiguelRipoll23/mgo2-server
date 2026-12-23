@@ -333,6 +333,8 @@ public sealed partial class RuleEngineService(
             {
                 RuleRecordStream.Target => RuleRecordBodiesUtils.TargetIdentifier(generation, record.Index),
                 RuleRecordStream.BaseGauge => RuleRecordBodiesUtils.BaseGaugeIdentifier(generation, record.Index),
+                RuleRecordStream.HomeBase => RuleRecordBodiesUtils.HomeBaseIdentifier(generation, record.Index),
+                RuleRecordStream.HudAnnouncement => generation.RoomCount,
                 RuleRecordStream.WorldObject => (ushort)(generation.ItemBox | (record.Index == 1 ? RuleRecordBodiesUtils.PayloadClassBit : 0)),
                 RuleRecordStream.DogTags => StageObjects.StageObjectIdentifiersUtils.DogTagsOf(generation.Operations),
                 _ => generation.Operations,

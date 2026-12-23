@@ -40,34 +40,27 @@ public static class MatchStateBodiesUtils
     public const byte StateSessionSlotCount = 0x18;
 
     /// <summary>
-    /// The 0xfe the four bytes at <c>state[53..56]</c> carry, and which the
-    /// destabilizer coding also reads as "lost". Nothing on this channel moves
-    /// them, so nothing on this channel names them either.
+    /// The 0xfe the four bytes at <c>state[53..56]</c> carry: each team's SOP
+    /// destabilizer byte, "not earned yet". Only Base's rounds move them
+    /// (<c>Rules.BaseDestabilizerService</c>), which no capture of a live server holds.
     /// </summary>
-    public const byte StateSentinel = 0xfe;
+    public const byte StateItemNotEarned = 0xfe;
 
     /// <summary>
-    /// The briefing's seconds limit at <c>state[57..60]</c>.
+    /// The count at <c>state[57..60]</c> each team has to run down by holding bases before
+    /// it may buy its destabilizer.
     /// </summary>
     /// <remarks>
-    /// <b>The limit, not the run's length.</b> A working server writes 0x3c (60)
-    /// here in five of six captures and 0x28 (40) in the sixth, and in the one
-    /// that runs a thirty-minute round it writes it across <c>state[57..84]</c>
-    /// rather than four bytes — so the length is a property of the room and the
-    /// limit is not. Whether the byte is exactly a seconds count is <b>[U]</b>.
+    /// A working server writes 0x3c (60) here in five of six captures and 0x28 (40), the
+    /// client's own default, in the sixth
+    /// (<c>Supervisor_ResetTeamItemState</c>, ELF <c>0x774F00</c>).
     /// </remarks>
-    public const byte BriefingSecondsLimit = 0x3c;
-
-    /// <summary>First offset of the briefing seconds limit this host writes with <see cref="BriefingSecondsLimit"/>.</summary>
-    public const int BriefingSecondsLimitFirstIndex = 57;
-
-    /// <summary>Last offset of the four-byte briefing seconds limit, matching a capture of a seven-minute room.</summary>
-    public const int BriefingSecondsLimitLastIndex = 60;
+    public const byte StateItemCount = 0x3c;
 
     /// <summary>
     /// The twenty-four at <c>state[44]</c>, the offset just before the
-    /// twenty-four run. A capture moves it to 1 and sets the briefing seconds
-    /// limit to forty in the same room, so the two are read together and neither is
+    /// twenty-four run. A capture moves it to 1 and sets the destabilizer counts
+    /// to forty in the same room, so the two are read together and neither is
     /// written as a constant of the layout.
     /// </summary>
     public const int StateSecondCountdownIndex = 44;
@@ -123,10 +116,9 @@ public static class MatchStateBodiesUtils
     /// reading is <c>docs/protocol/STATE_VECTOR.md</c>.
     /// </para>
     /// <para>
-    /// What the runs do <b>not</b> claim is what any of them means. The sevens
-    /// twenty-fours and the four sixties are the values every capture carries,
-    /// not a length or a duration read out of them; nothing on this channel names
-    /// them, and this host has no better source for them than the captures do.
+    /// What the runs do <b>not</b> claim is what any of them means. The seven
+    /// twenty-fours are the value every capture carries, not a length or a duration
+    /// read out of them; nothing on this channel names them, and this host has no better source for them than the captures do.
     /// </para>
     /// </remarks>
     private static (int Offset, int Length, byte Value)[] ConstantRuns =>
@@ -142,10 +134,10 @@ public static class MatchStateBodiesUtils
         (45, 4, StateSessionSlotCount),
         // state[49..52], zero again, between the twenty-fours and the sentinels.
         (49, 4, 0x00),
-        // state[53..56], the sentinel run — the same byte the destabilizer coding
-        // reads as "lost", and never moved by any capture of a working server.
-        (53, 4, StateSentinel),
-        // state[61..85], the twenty-five zero bytes behind the sixty briefing seconds limit.
+        // state[53..56] and state[57..60], the four teams' destabilizer bytes and counts.
+        (53, 4, StateItemNotEarned),
+        (57, 4, StateItemCount),
+        // state[61..85], the twenty-five zero bytes behind the destabilizer counts.
         (61, 25, 0x00),
         // state[86], the last unnamed byte before the clock.
         (86, 1, StateUnwritten),
@@ -154,8 +146,8 @@ public static class MatchStateBodiesUtils
     /// <summary>
     /// The operations state block the match-start run carries: the state opcode,
     /// then the state vector with the fields this host knows written into it — the
-    /// two results, the two objective holders, the two capture clocks, the
-    /// briefing seconds limit and the round clock.
+    /// two results, the two objective holders, the two capture clocks and the round
+    /// clock.
     /// </summary>
     /// <remarks>
     /// The reference run's body opens `00 00 00 ff 00`: the opcode, then
@@ -187,11 +179,6 @@ public static class MatchStateBodiesUtils
         vector[StateCaptureClockFirstIndex] = StateUnclaimed;
         vector[StateCaptureClockSecondIndex] = StateUnclaimed;
         vector[StateSecondCountdownIndex] = StateSessionSlotCount;
-        for (var index = BriefingSecondsLimitFirstIndex; index <= BriefingSecondsLimitLastIndex; index++)
-        {
-            vector[index] = BriefingSecondsLimit;
-        }
-
         vector[StateClockLowIndex] = (byte)(roundClockUnits & 0xff);
         vector[StateClockHighIndex] = (byte)((roundClockUnits >> 8) & 0xff);
         return [stateOpcode, .. vector];

@@ -61,6 +61,12 @@ spec:
         # puts bots beside the players as well as against them.
         - name: BOT_TEAM
           value: BOTH
+        # A Tournament team is sent to this host by the same 0x4961 push as a
+        # Survival one, so its client also expects peer id 0 in the handshake
+        # reply. With any other id it drops the reply and ends on "Unable to
+        # connect to host (0B09)". See ServerOptions.
+        - name: GAMEPLAY_SERVER_HANDSHAKE_PEER_ID
+          value: '0'
         # DEDICATED_ADVERTISED_ADDRESS overrides the address this host announces
         # as the rendezvous point, independently of ADVERTISED_ADDRESS. It exists
         # for a node whose clients bind their socket somewhere ADVERTISED_ADDRESS

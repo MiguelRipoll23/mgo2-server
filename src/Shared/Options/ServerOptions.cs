@@ -138,12 +138,12 @@ public sealed partial class ServerOptions
     /// <para>
     /// The joining client accepts a reply only when its <c>peer_id</c> equals the
     /// host identifier it dialled with, and it dials with the first word of the
-    /// current room record's player slot 0. A Survival join is dialled straight
+    /// current room record's player slot 0. A Survival or Tournament join is dialled straight
     /// after the team-game-assigned push (<c>0x4961</c>), whose handler wipes that
     /// record and sets only its game id, and the client then skips the game-details
     /// request because the ids match — so the slot is still zero and the client
-    /// expects <c>0</c>. Setting this to <c>0</c> on the Survival host answers what
-    /// that client asks for; every other host keeps the default.
+    /// expects <c>0</c>. Setting this to <c>0</c> on the Survival and Tournament hosts
+    /// answers what that client asks for; every other host keeps the default.
     /// </para>
     /// </summary>
     public int GameplayServerHandshakePeerIdentifier { get; set; } = -1;

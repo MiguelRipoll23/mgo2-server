@@ -176,8 +176,7 @@ on. `RuleClockVerdictService.Holds` carries that to the round's time limit
 itself. Race and Capture only get extra time on a stage whose placements are read. The
 objective notices the server feeds are listed in `docs/IN_GAME_MESSAGES.md` §3.
 
-**Still open.** Sneaking's tag objects and alert (§7.5) and what a destabilizer does
-to a base (§7.4).
+**Still open.** Sneaking's tag objects and alert (§7.5).
 
 ## 6. Regenerating the stage tables
 
@@ -289,33 +288,56 @@ runs. **[V]** the third option is `-reset`: `Race_ConfigureFromStage` reads `tic
 
 ### 7.4 Base's destabilizer
 
-`1e <slot> <side>` when the side's byte (`0x37 + side`) is `0xff`; the host writes the
-slot there. The supervisor's own reset (`Supervisor_ResetTeamItemState`, `0x774F00`)
-gives each side a value at `0x3b + side` — 40 by default (`0x123E2B4`'s static
-`0x28`), 0 when bit 2 of the round's rule flags is set (`0x7501A8`: the state block's
-`+0x17 + 3 × block[0x52]`) — and sets the byte to `0xfe` while that value is non-zero,
-`0xff` when it is zero (`neg`/`srwi 31`/`nor`, **[V]**), and **`0xfd` while a per-side
-timer runs**: `253`
-is the side's wait after its destabilizer went off, not the blast itself. The replays
-read `254` lost (5 of 6 at the carrier's death). This host loses it at the carrier's
-death and frees it a second later **[I]**. **[V]** Only `0xff` lets a side buy
-(`0x7758D0`), and `Supervisor_TickTeamItemState` (`0x7752A8`) keeps a living
-carrier's slot in the byte. **[V]** The device is aimed at the enemy's home base
-wherever it is set down (`Destabilizer_Construct` `0x7DEC70`, fuse `0x5DC`, 5 s **[I]**);
-when it goes off the host raises kind 4 with the planter's slot ("Your main base is
-under attack!" to the enemy) and starts the side's wait, the Base config's
-`[316b66]` × 3000 (default 25 s; `BaseConfig_ReadOptions` `0x75B150`). A carrier
-lost while the wait runs leaves `0xfd` until it ends. This host reads the set-down as
-the time bomb's (head `00 65`, item `01 44`) **[I]**, and does the same: the placed-device
-table (`PlacedDevice_SerializeAndSend`, `0x7315A8`) keeps `0x2e`, `0x44`, `0x71` and `0x8c`
-alike, never evicting them. **[U]** The count is constant in a round: its only writers are
-the reset, `Supervisor_SetTeamItemCount` (`0x7759C8`, Sneaking Capture's code) and the
-script command `[9e650f]` (`Gcl_SetTeamItemCount`, `0x775B78`), which no stage calls. So
-the replays' `255` at the open says the flag cleared it, and their `254` at a carrier's
-death does not fit the tick (`0xff` with a count of zero); this host keeps `254` for a
-second, as the replays show. A Base stage places
-three bases below ten stage players and five otherwise (`proc56`); one player fills a
-base's 38-step threshold in 19 s at one step per 0.5 s (see the gauge table above).
+**Each side has a byte and a count.** The byte is at write offset `0x37 + team`, the
+count at `0x3b + team`, four teams each. **[V]**
+
+| Byte | Meaning |
+|---|---|
+| a slot | who carries it |
+| `0xff` | the side may buy |
+| `0xfe` | not earned: the count is above zero |
+| `0xfd` | the side's wait runs |
+
+`Supervisor_ResetTeamItemState` (`0x774F00`) opens the count at the stage's default (the
+image's static is 40; real hosts write 60), or at 0 when bit 2 of the round's rule flags is
+set, a Drebin Points round (`Rule_GetRoundRuleFlags`, `0x7501A8`). Three of the four Survival
+replays under `.gametools/replays/survival/BASE` open on `fe fe` / `3c 3c`, match 73788 on
+`ff ff` / `00 00`.
+
+**Holding bases earns it.** While every living player in a base is on one side, the host
+takes one off that side's count per player per second (`RepressBase_Tick`, `0x741710`,
+through `Supervisor_StepTeamItemCount`, `0x7755D0`). At 0 the byte turns to `0xff`
+(`Supervisor_TickTeamItemState`, `0x7752A8`). **[V]** with the replays' `02 3b 01 <n>` runs.
+
+**The purchase.** The peer sends `1e <slot> <side>` when it reads `0xff`. The host
+(`Supervisor_GrantTeamItem`, `0x775780`) writes the slot, starts the count over and answers
+`0a <slot | 0x80>`; a refusal is `0a <slot>`. `13 <slot>` on the HUD stream (`0x1a58`)
+announces it. Match 73771: `0a 8f`, `02 38 01 0f`, `02 3c 01 3c` at 247.38 s, `13 0f` at
+247.69 s.
+
+**The carrier falls.** The byte goes to `0xfe`, because the purchase put the count back to
+60, or to `0xfd` while a wait runs; `16 <slot>` on the HUD stream names the carrier. The next
+one has to be earned again.
+
+**The set-down.** `Supervisor_SpendTeamItem` (`0x775630`) turns the byte to `0xfd` for at
+least 5 s, and `15 <slot>` announces it. The device aims at the enemy's main base wherever it
+lies (`Destabilizer_Construct`, `0x7DEC70`), and nothing stops its 5 s fuse
+(`Destabilizer_TickFuse`, `0x7DD5D8`). This host reads the set-down as the time bomb's
+(head `00 65`, item `01 44`) **[I]**.
+
+**It goes off.** `HomeBase_PostAttackedNotice` (`0x743638`, host only) writes
+`00 <planter>` on the **attacked side's main base**, object `0x265 + team` (`0x1a65`,
+`0x1a66`). That record is the whole effect. Each client (`HomeBase_OnAttackedRecord_C`,
+`0x7438E0`) shows "Your main base is under attack!", takes SOP down for the attacked side
+(`Sop_StartOutage`, `0x75B5A8`, `[316b66]` × 3000, 25 s by default), starts the planter's
+side's wait of the same length, and the planter's own client awards its points. The outage is
+the client's: the host leaves the links in `0x0a61` alone, and a death ends it. The host also
+steps the planter's counter at `0x84` (scoreboard bit 57), which BASE's score row pays at 10
+**[I]**. No replay in the repository holds a detonation.
+
+A Base stage places three bases below ten stage players and five otherwise (`proc56`); one
+player fills a base's 38-step threshold in 19 s at one step per 0.5 s (see the gauge table
+above).
 
 ### 7.5 Sneaking
 

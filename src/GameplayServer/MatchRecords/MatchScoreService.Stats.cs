@@ -142,6 +142,9 @@ public sealed partial class MatchScoreService
         Set(RoundDetailCounter.ComboPoints, row.Combo);
         switch (PlayedRule)
         {
+            case MatchRuleUtils.Base:
+                Set(RoundDetailCounter.DestabilizerUses, row.DestabilizerUses);
+                break;
             case MatchRuleUtils.Capture:
                 Set(RoundDetailCounter.CapturePuts, row.Checkpoints);
                 break;

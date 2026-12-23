@@ -121,6 +121,9 @@ public sealed class MatchSettingsService(
     /// </summary>
     public int CurrentRule => rotation[ActiveRotationIndex].Rule;
 
+    /// <summary>The options of the round the room is on, read as <see cref="CurrentRule"/> is.</summary>
+    public Shared.Types.RoundOption CurrentRoundOptions => rotation[ActiveRotationIndex].RoundOptions;
+
     /// <summary>The active rotation slot carried by the room's state transfer.</summary>
     public int CurrentRotationIndex => ActiveRotationIndex;
 
@@ -138,11 +141,8 @@ public sealed class MatchSettingsService(
     /// the room's spawn records on different maps.
     /// </remarks>
     private int ActiveRotationIndex =>
-        rotation.Count == 0
-            ? 0
-            : MatchRoundPlanUtils.At(
-                rotations.Plan,
-                rotations.PlanRoundOf(ActiveRoundNumber)).RotationIndex;
+        rotation.Count == 0 ? 0
+            : MatchRoundPlanUtils.At(rotations.Plan, rotations.PlanRoundOf(ActiveRoundNumber)).RotationIndex;
 
     /// <summary>The number of the round the room is on now, the upcoming one's while none is open.</summary>
     private int ActiveRoundNumber =>
