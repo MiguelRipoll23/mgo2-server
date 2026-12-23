@@ -140,10 +140,13 @@ public sealed partial class MatchScoreService
         Set(RoundDetailCounter.Rolls, row.Rolls);
         Set(RoundDetailCounter.BoxUses, row.BoxUses);
         Set(RoundDetailCounter.ComboPoints, row.Combo);
+        Set(RoundDetailCounter.Scans, row.Scans);
         switch (PlayedRule)
         {
             case MatchRuleUtils.Base:
                 Set(RoundDetailCounter.DestabilizerUses, row.DestabilizerUses);
+                Set(RoundDetailCounter.BasesConquered, row.BasesConquered);
+                Set(RoundDetailCounter.BaseCaptureTime, row.BaseCaptureTime);
                 break;
             case MatchRuleUtils.Capture:
                 Set(RoundDetailCounter.CapturePuts, row.Checkpoints);

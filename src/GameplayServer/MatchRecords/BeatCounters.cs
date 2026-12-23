@@ -59,12 +59,9 @@ internal sealed class BeatCounters
     /// </summary>
     public int VitalsRepeats { get; set; }
 
-    /// <summary>The SOP link list last written, as hex, so a change is written at once.</summary>
-    public string? LastSopLinks { get; set; }
+    /// <summary>The SOP link list's writes.</summary>
+    public ChangedBodyRepeats SopLinks { get; } = new(null);
 
-    /// <summary>
-    /// Frames left to repeat a changed link list for: the reference host writes a new
-    /// list on four frames, then once a second.
-    /// </summary>
-    public int SopLinkRepeats { get; set; }
+    /// <summary>The hacked links' writes, which open on the empty list.</summary>
+    public ChangedBodyRepeats SopHacks { get; } = new(Rules.SopLinkBodiesUtils.Empty);
 }

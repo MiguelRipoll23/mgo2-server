@@ -168,6 +168,9 @@ public sealed partial class MatchScoreService
         Restate(MatchScoreboardFramesUtils.HeadshotsBit, shown.Headshots, restored.Headshots);
         Restate(MatchScoreboardFramesUtils.ComboBit, shown.Combo, restored.Combo);
         Restate(MatchScoreboardFramesUtils.DestabilizerUsesBit, shown.DestabilizerUses, restored.DestabilizerUses);
+        Restate(MatchScoreboardFramesUtils.BasesConqueredBit, shown.BasesConquered, restored.BasesConquered);
+        Restate(MatchScoreboardFramesUtils.BaseCaptureTimeBit, shown.BaseCaptureTime, restored.BaseCaptureTime);
+        Restate(MatchScoreboardFramesUtils.ScansBit, shown.Scans, restored.Scans);
 
         void Restate(int bit, int before, int after)
         {

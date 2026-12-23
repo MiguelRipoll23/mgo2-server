@@ -730,9 +730,9 @@ record should be sent.
    each player's score from the kills and deaths it counts, through the rule's row
    of the game's own coefficient table — that table is settled and read off the
    disc (`PROTOCOL.md`, "SETTLED 2026-07-27") and the client's `[0, 65535]` clamp
-   is applied (`MatchScoreRulesUtils`). What is still not counted is everything
-   this channel does not carry: headshots, stuns dealt and received, wakes, combo,
-   assists, hacks, the objective counters, the team-win bonus, and the off-wire
+   is applied (`MatchScoreRulesUtils`, `MatchScoreCounterUtils`). SOP hacks and
+   Base's captures and capture time are counted too. What is still not counted:
+   wakes, assists, some of the rules' own objective counters and the off-wire
    `OTHER` counter at column 36. The value is therefore exact for a round in which
    nothing else scored, and a floor in Rescue, Capture and Team Sneaking, where
    `OTHER` pays and cannot be seen.

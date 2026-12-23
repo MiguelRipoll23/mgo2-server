@@ -35,7 +35,19 @@ public sealed partial class RuleEngineService
         }
 
         var inPlay = stage.Bases.Take(baseCount).ToList();
-        List<RuleRecord> records = [.. bases.Advance(players, inPlay, now)];
+        var (gauges, conquerors, capturers) = bases.Advance(players, inPlay, now);
+        List<RuleRecord> records = [.. gauges];
+        foreach (var slot in conquerors)
+        {
+            score.NoteBaseConquered(slot);
+        }
+
+        foreach (var slot in capturers)
+        {
+            score.NoteBaseCaptureTime(slot);
+        }
+
+        scoreChanged |= conquerors.Count + capturers.Count > 0;
         foreach (var detonation in destabilizers.Detonate(now))
         {
             // The attacked main base's own record is the whole effect: each client
@@ -49,7 +61,7 @@ public sealed partial class RuleEngineService
             scoreChanged |= score.NoteDestabilizer(detonation.Planter);
         }
 
-        var (state, defeated) = destabilizers.Advance(players, BaseCaptureService.UncontestedOccupants(players, inPlay), now);
+        var (state, defeated) = destabilizers.Advance(players, bases.UncontestedOccupants(players, inPlay, now), now);
         if (state is not null)
         {
             records.Add(state);
@@ -119,7 +131,7 @@ public sealed partial class RuleEngineService
         await tickGate.WaitAsync();
         try
         {
-            return bases.NoteStepRequest(index, body);
+            return bases.NoteStepRequest(index, body, GameClockUtils.NowMilliseconds);
         }
         finally
         {

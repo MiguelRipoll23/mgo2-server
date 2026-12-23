@@ -272,6 +272,7 @@ public static partial class MatchRecordFramesUtils
     /// <param name="vitals">
     /// Body of this peer's vitals record, or null for the captured constant.
     /// </param>
+    /// <param name="sopHacks">The round's hacked SOP links, or null for none.</param>
     /// <returns>The records of one beat frame.</returns>
     public static List<RecordMessage> BeatFrame(
         MatchRecordGenerationUtils generation,
@@ -279,7 +280,8 @@ public static partial class MatchRecordFramesUtils
         bool includeVitals = true,
         IReadOnlyList<RecordMessage>? itemBoxes = null,
         byte[]? sopLinks = null,
-        byte[]? vitals = null)
+        byte[]? vitals = null,
+        byte[]? sopHacks = null)
     {
         var frame = new List<RecordMessage>(
             (insertions?.Count ?? 0) + (itemBoxes?.Count ?? 0) + (includeVitals ? 3 : 2));
@@ -293,7 +295,10 @@ public static partial class MatchRecordFramesUtils
             frame.Add(new(generation.Vitals, vitals ?? MatchRecordBodiesUtils.Vitals(), VitalsAttributeClass));
         }
 
-        frame.AddRange(RulesPairFramesUtils.RulesPair(generation, sopLinks ?? MatchRecordBodiesUtils.RulesRoster()));
+        frame.AddRange(RulesPairFramesUtils.RulesPair(
+            generation,
+            sopLinks ?? MatchRecordBodiesUtils.RulesRoster(),
+            sopHacks ?? MatchRecordBodiesUtils.RulesRoster()));
 
         if (itemBoxes is not null)
         {

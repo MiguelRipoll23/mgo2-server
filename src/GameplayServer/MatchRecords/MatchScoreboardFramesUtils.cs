@@ -98,6 +98,18 @@ public static class MatchScoreboardFramesUtils
     /// <summary>Bit carrying the player's combo total, which the score pays one point for.</summary>
     public const int ComboBit = 47;
 
+    /// <summary>Bit carrying the enemies whose SOP the player hacked, the live counter <c>+0x4a</c>.</summary>
+    public const int ScansBit = 41;
+
+    /// <summary>
+    /// Bit carrying the player's time on bases its side does not own, the live counter
+    /// <c>+0x66</c> <c>RepressBase_Tick</c> (ELF <c>0x741710</c>) steps every four seconds.
+    /// </summary>
+    public const int BaseCaptureTimeBit = 55;
+
+    /// <summary>Bit carrying the bases the player stood on as its side took them, <c>+0x68</c>.</summary>
+    public const int BasesConqueredBit = 56;
+
     /// <summary>
     /// Bit carrying the player's destabilizers gone off in Base, the live counter
     /// <c>HomeBase_PostAttackedNotice</c> (ELF <c>0x743638</c>) steps.

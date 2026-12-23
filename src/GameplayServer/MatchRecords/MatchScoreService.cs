@@ -282,7 +282,10 @@ public sealed partial class MatchScoreService(
             DogTags: row.DogTags,
             HoldUps: row.HoldUps,
             Checkpoints: row.Checkpoints,
-            DestabilizerUses: row.DestabilizerUses);
+            DestabilizerUses: row.DestabilizerUses,
+            BasesConquered: row.BasesConquered,
+            BaseCaptureTime: row.BaseCaptureTime,
+            Scans: row.Scans);
         var score = MatchScoreRulesUtils.Score(rule, counters);
         if (!force && (row.ScoreKnown ? row.Score == score : score == 0))
         {

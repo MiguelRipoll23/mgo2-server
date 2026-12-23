@@ -30,6 +30,9 @@ public sealed partial class MatchScoreService
         public int HoldUps;
         public int Checkpoints;
         public int DestabilizerUses;
+        public int BasesConquered;
+        public int BaseCaptureTime;
+        public int Scans;
         public int KillStreak;
         public int BestKillStreak;
         public int ConsecutiveDeaths;

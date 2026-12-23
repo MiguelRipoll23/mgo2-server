@@ -31,6 +31,11 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// and a link with one member left is no link. Sleep and stuns do not break it
 /// (<c>sleep-by-sgmines</c> and <c>stun-by-knife</c> keep theirs through both).
 /// </para>
+/// <para>
+/// <b>A link can be hacked</b> (<see cref="TryHack"/>), which shows its members to the
+/// hacker's link. The hacks follow the links as their numbers change
+/// (<see cref="SopHackTable"/>).
+/// </para>
 /// </remarks>
 /// <param name="logger">Logger of this service.</param>
 public sealed class SopLinkService(ILogger<SopLinkService> logger)
@@ -72,6 +77,7 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
 
     private readonly Lock gate = new();
     private readonly byte[] links = AllAlone();
+    private readonly SopHackTable hacks = new();
     private readonly long[] downSince = new long[SopLinkBodiesUtils.SlotCount];
     private readonly Dictionary<byte, long> actions = [];
     private readonly Dictionary<byte, long> poses = [];
@@ -85,6 +91,38 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
         lock (gate)
         {
             return SopLinkBodiesUtils.Build(links);
+        }
+    }
+
+    /// <summary>The hacked links as the room's records carry them.</summary>
+    /// <returns>The record body.</returns>
+    public byte[] HacksBody()
+    {
+        lock (gate)
+        {
+            return SopLinkBodiesUtils.BuildHacks(hacks.Entries());
+        }
+    }
+
+    /// <summary>
+    /// Hacks a player's link for another's (<c>SopLink_HackLinkOf</c>, ELF <c>0x819D90</c>).
+    /// </summary>
+    /// <param name="hacker">The hacker's slot.</param>
+    /// <param name="victim">The victim's slot.</param>
+    /// <param name="duration">Milliseconds the hack lasts.</param>
+    /// <param name="now">Monotonic milliseconds.</param>
+    /// <returns><c>true</c> when the link was not hacked yet and now is.</returns>
+    public bool TryHack(byte hacker, byte victim, int duration, long now)
+    {
+        lock (gate)
+        {
+            // Neither the game's hold nor its scan hacks a victim of role 3 or 6.
+            return field.ContainsKey(hacker)
+                && field.TryGetValue(victim, out var player)
+                && player.Role is not (0x03 or 0x06)
+                && links[hacker] != SopLinkBodiesUtils.NoLink
+                && links[victim] != SopLinkBodiesUtils.NoLink
+                && hacks.TryAdd(links[victim], links[hacker], hacker, now + duration);
         }
     }
 
@@ -157,6 +195,7 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
         lock (gate)
         {
             AllAlone().CopyTo(links, 0);
+            hacks.Clear();
             Array.Clear(downSince);
             actions.Clear();
             poses.Clear();
@@ -213,6 +252,7 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
             }
 
             DissolveSingles();
+            hacks.Expire(links, now);
         }
     }
 
@@ -228,6 +268,7 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
         {
             links[slot] = slot;
             downSince[slot] = 0;
+            hacks.RemoveBy(slot);
             return;
         }
 
@@ -236,7 +277,9 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
             downSince[slot] = 0;
             if (links[slot] == SopLinkBodiesUtils.NoLink)
             {
+                // A spawn ends the player's own hacks (SopLink_ResetSlot, ELF 0x819BD0).
                 links[slot] = slot;
+                hacks.RemoveBy(slot);
             }
 
             return;
@@ -304,24 +347,27 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
         var other = links[mate];
         if (own < SopLinkBodiesUtils.FirstSharedLink && other < SopLinkBodiesUtils.FirstSharedLink)
         {
-            links[slot] = links[mate] = FirstFreeLink();
+            var shared = FirstFreeLink();
+            Renumber(own, shared);
+            Renumber(other, shared);
         }
-        else if (own < SopLinkBodiesUtils.FirstSharedLink)
+        else if (other < SopLinkBodiesUtils.FirstSharedLink)
         {
-            links[slot] = other;
+            Renumber(other, own);
         }
         else
         {
-            for (var index = 0; index < links.Length; index++)
-            {
-                if (index == mate || (other >= SopLinkBodiesUtils.FirstSharedLink && links[index] == other))
-                {
-                    links[index] = own;
-                }
-            }
+            Renumber(own, other);
         }
 
         logger.LogDebug("Slot {Slot} linked with slot {Mate} on SOP link 0x{Link:x2}", slot, mate, links[slot]);
+    }
+
+    /// <summary>Gives a link's members, and the hacks by and on it, another number.</summary>
+    private void Renumber(byte from, byte to)
+    {
+        links.AsSpan().Replace(from, to);
+        hacks.Move(from, to);
     }
 
     /// <summary>The lowest shared number nobody holds; 24 slots never fill the forty of them.</summary>
@@ -344,7 +390,7 @@ public sealed class SopLinkService(ILogger<SopLinkService> logger)
             if (link is >= SopLinkBodiesUtils.FirstSharedLink and <= SopLinkBodiesUtils.LastSharedLink
                 && links.Count(held => held == link) == 1)
             {
-                links[slot] = slot;
+                Renumber(link, slot);
             }
         }
     }

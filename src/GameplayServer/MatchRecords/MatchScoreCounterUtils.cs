@@ -31,6 +31,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// scripts state — so the counter is kept and contributes nothing yet.
 /// </param>
 /// <param name="DestabilizerUses">Destabilizers gone off at the enemy's main base: column 15.</param>
+/// <param name="BasesConquered">Bases the player stood on as its side took them: column 14.</param>
+/// <param name="BaseCaptureTime">Four-second spells on a base its side does not own: column 13.</param>
+/// <param name="Scans">Enemies whose SOP the player hacked: column 7.</param>
 public readonly record struct MatchScoreCounters(
     int Kills = 0,
     int Deaths = 0,
@@ -43,7 +46,10 @@ public readonly record struct MatchScoreCounters(
     int DogTags = 0,
     int HoldUps = 0,
     int Checkpoints = 0,
-    int DestabilizerUses = 0);
+    int DestabilizerUses = 0,
+    int BasesConquered = 0,
+    int BaseCaptureTime = 0,
+    int Scans = 0);
 
 /// <summary>
 /// The client's 37-column coefficient table, for the rules the stage scripts
@@ -68,9 +74,10 @@ public readonly record struct MatchScoreCounters(
 /// is kept in full so the module is the table rather than a second reading of
 /// it, but a column with no counter contributes nothing. The mapped counters
 /// are kills, deaths, team wins, knock-outs dealt and received, headshots,
-/// combo, checkpoints, body searches, dog tags and hold-ups. Team kills, wakes,
-/// assists, the other per-mode objective counters and the off-wire <c>OTHER</c>
-/// column are not counted by this host yet.
+/// combo, checkpoints, body searches, dog tags, hold-ups, hacks and Base's captures,
+/// capture time and destabilizers. Team kills, wakes, assists, the other per-mode
+/// objective counters and the off-wire <c>OTHER</c> column are not counted by this host
+/// yet.
 /// </para>
 /// </remarks>
 public static class MatchScoreCounterUtils
@@ -103,11 +110,20 @@ public static class MatchScoreCounterUtils
     private const int CheckpointsColumn = 27;
 
     /// <summary>
-    /// Column of the destabilizers gone off, which BASE pays at 10. **[I]** from the live
-    /// counters <c>+0x66</c>, <c>+0x68</c> and <c>+0x6a</c> (a base held, taken, destabilized)
-    /// lying in the order of the row's three Base columns 13, 14 and 15.
+    /// Column of the destabilizers gone off, which BASE pays at 10. The three Base columns
+    /// read the live counters <c>+0x66</c>, <c>+0x68</c> and <c>+0x6a</c>
+    /// (<c>Match_RecomputePlayerScores</c>, ELF <c>0x7619F0</c>).
     /// </summary>
     private const int DestabilizerUsesColumn = 15;
+
+    /// <summary>Column of the bases conquered, which BASE pays at 5.</summary>
+    private const int BasesConqueredColumn = 14;
+
+    /// <summary>Column of the capture time, which BASE pays at 1 for four seconds.</summary>
+    private const int BaseCaptureTimeColumn = 13;
+
+    /// <summary>Column of the hacks, which TDM and SNE pay at 5 and CAP at 3.</summary>
+    private const int ScansColumn = 7;
 
     /// <summary>Column of the dog tags collected.</summary>
     private const int DogTagsColumn = 29;
@@ -189,7 +205,10 @@ public static class MatchScoreCounterUtils
             + (long)row[BodySearchesColumn] * counters.BodySearches
             + (long)row[DogTagsColumn] * counters.DogTags
             + (long)row[HoldUpsColumn] * counters.HoldUps
-            + (long)row[DestabilizerUsesColumn] * counters.DestabilizerUses;
+            + (long)row[DestabilizerUsesColumn] * counters.DestabilizerUses
+            + (long)row[BasesConqueredColumn] * counters.BasesConquered
+            + (long)row[BaseCaptureTimeColumn] * counters.BaseCaptureTime
+            + (long)row[ScansColumn] * counters.Scans;
 
         return (int)Math.Clamp(total, 0, MatchScoreRulesUtils.ScoreCeiling);
     }
