@@ -194,6 +194,23 @@ public sealed partial class StreamRetransmitService
     /// </remarks>
     private const int DrainTargetBytes = WindowCapacityBytes >> 2;
 
+    /// <summary>
+    /// Forgets a stream's window, because its next record opens the stream at zero again.
+    /// </summary>
+    /// <remarks>
+    /// The peer has closed the channel the held records were for, and an ordinal it answered
+    /// there says nothing about the same ordinal here.
+    /// </remarks>
+    /// <param name="session">Peer the stream is written to.</param>
+    /// <param name="stream">Identifier's low twelve bits.</param>
+    public void Reopen(PeerSession session, ushort stream)
+    {
+        if (windows.TryGetValue(session, out var byStream))
+        {
+            byStream.Remove(stream);
+        }
+    }
+
     /// <summary>How far past an unanswered record a paced stream may run.</summary>
     private const int PacedReach = 64;
 

@@ -64,6 +64,15 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
 
     private readonly Dictionary<ushort, byte> nextOrdinals = [];
     private readonly Dictionary<ushort, int> epochs = [];
+    private readonly Dictionary<ushort, int> generationEpochs = [];
+
+    /// <summary>The streams this host restarts one by one, in both sets.</summary>
+    private static readonly HashSet<ushort> RestartedStreams =
+    [
+        .. new[] { MatchRecordGenerationUtils.First, MatchRecordGenerationUtils.First.Sibling }
+            .SelectMany(generation => generation.OpenedStreams.Concat(generation.ReportStreams))
+            .Select(StreamOf),
+    ];
 
     /// <summary>
     /// How many times a stream has been forgotten, so a session numbering the stream
@@ -75,6 +84,25 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     {
         return epochs.GetValueOrDefault(StreamOf(identifier));
     }
+
+    /// <summary>
+    /// How many times the stream of a relayed record has been restarted.
+    /// </summary>
+    /// <remarks>
+    /// A stream this host also writes keeps the count of <see cref="EpochOf"/>, so the two
+    /// kinds of record share one sequence. Any other is one only the clients know: they
+    /// create its channel again with every round of its set
+    /// (<c>P2P_SetChannelGeneration</c>, <c>0x262960</c>), so it restarts when the set does.
+    /// </remarks>
+    /// <param name="identifier">Identifier the relayed record travels under.</param>
+    /// <returns>The stream's restart count.</returns>
+    public int RelayEpochOf(ushort identifier) =>
+        RestartedStreams.Contains(StreamOf(identifier))
+            ? EpochOf(identifier)
+            : generationEpochs.GetValueOrDefault(GenerationOf(identifier));
+
+    private static ushort GenerationOf(ushort identifier) =>
+        (ushort)(identifier & MatchRecordGenerationUtils.SiblingBit);
 
     /// <summary>
     /// The stream an identifier's records are numbered on: its low twelve bits.
@@ -217,6 +245,8 @@ public sealed class MatchRecordSequenceService(ILogger<MatchRecordSequenceServic
     public void Forget(MatchRecordGenerationUtils generation)
     {
         ArgumentNullException.ThrowIfNull(generation);
+        var set = GenerationOf(generation.Operations);
+        generationEpochs[set] = generationEpochs.GetValueOrDefault(set) + 1;
         foreach (var identifier in generation.OpenedStreams)
         {
             Forget(identifier);

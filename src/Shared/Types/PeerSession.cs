@@ -75,7 +75,8 @@ public sealed class PeerSession
     /// zero for every session at once, so a session that last numbered it under an
     /// earlier restart starts again from zero.
     /// </param>
-    public byte TakeStreamOrdinal(ushort stream, int epoch = 0)
+    /// <param name="opens">Whether this is the stream's first record since it was opened or restarted.</param>
+    public byte TakeStreamOrdinal(ushort stream, int epoch, out bool opens)
     {
         if (streamEpochs.GetValueOrDefault(stream) != epoch)
         {
@@ -83,7 +84,7 @@ public sealed class PeerSession
             streamOrdinals.Remove(stream);
         }
 
-        streamOrdinals.TryGetValue(stream, out var ordinal);
+        opens = !streamOrdinals.TryGetValue(stream, out var ordinal);
         streamOrdinals[stream] = (byte)(ordinal + 1);
         return ordinal;
     }

@@ -83,7 +83,7 @@ from the same counter it increments (`lbz r9,0xb(r31)` / `stb r9,0x7a(r1)` befor
 `stb r11,0xb(r31)`; `docs/GHIDRA.md`, "The sender"), so numbering and appending are one
 step.
 
-The host now does the same. `GameplayServerService.NumberOwnRecords` runs inside
+The host now does the same. `GameplayServerService.NumberRecords` runs inside
 `lock (session.OutboundGate)` and stamps every own record of stream `0x001` from
 `PeerSession.TakeStreamOrdinal` in send order, immediately before the retransmit window
 sees it; the window's re-sends carry `UdpMessage.FixedOrdinal` and keep the byte the peer

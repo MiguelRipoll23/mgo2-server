@@ -292,7 +292,7 @@ public sealed partial class MatchStartRunService
         // t+57.626 and t+59.993), but that copy keeps the fourth bytes the run gave
         // it, so the client reads it as a duplicate and drops it: it is a loss
         // repair and nothing else. This host stamps a record's byte on the send
-        // path (`GameplayServerService.NumberOwnRecords`), so a copy written later
+        // path (`GameplayServerService.NumberRecords`), so a copy written later
         // goes out on fresh bytes and the client takes it as a second run — a
         // second state block, which plays the briefing's transition twice. The
         // stream window already re-sends any record the client did not answer, on

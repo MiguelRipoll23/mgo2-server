@@ -214,7 +214,7 @@ public sealed class ExternalSpectatorService(
             due.Add(isSequenced
                 ? message with
                 {
-                    Flags = spectator.Session.TakeStreamOrdinal(MatchRecordSequenceService.StreamOf(message.Type)),
+                    Flags = spectator.Session.TakeStreamOrdinal(MatchRecordSequenceService.StreamOf(message.Type), epoch: 0, out _),
                     FixedOrdinal = true,
                 }
                 : message);

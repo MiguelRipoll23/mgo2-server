@@ -202,8 +202,9 @@ public sealed partial class GameplayServerService
     /// <param name="messages">Messages to write, in order.</param>
     /// <param name="ofThisHost">
     /// Whether this host built the records. Everything it writes is its own but
-    /// the relay, which is a peer's record passed on — a distinction a caller
-    /// keeps when it wants the log to say which of the two it wrote.
+    /// the relay, which is a peer's record passed on. Both are numbered on this
+    /// session's streams; they differ in how a stream this host does not write
+    /// itself restarts (<see cref="MatchRecords.MatchRecordSequenceService.RelayEpochOf"/>).
     /// </param>
     private void WriteMessages(
         PeerSession session,
@@ -227,7 +228,7 @@ public sealed partial class GameplayServerService
         // is built instead lets two publishers number one stream in the order they
         // happened to build and write it in another, which is the hole the client
         // refuses everything behind (`docs/GHIDRA.md`, `stream-sequencing.md` D3).
-        messages = NumberOwnRecords(session, messages, ofThisHost);
+        messages = NumberRecords(session, messages, ofThisHost);
 
         // A record the peer has not answered is a hole in its stream, and the peer takes
         // a stream's records only in order: the window's re-sends are put in front of

@@ -65,6 +65,10 @@ public sealed partial class GameplayServerService
         }
 
         var remoteAddress = $"{remote.Address}:{remote.Port}";
+
+        // Every relay takes a number of its own from each recipient's stream, so a copy the
+        // peer sent again would be applied twice. Its handler still sees it.
+        var isCopy = receivedRecords.Note(session, message, MatchSequences.RelayEpochOf(message.Type));
         var handlerType = registry.ResolveHandlerType(message.Type);
         if (handlerType is null)
         {
@@ -75,6 +79,17 @@ public sealed partial class GameplayServerService
             // handler of its own for to the room's other players. Relaying here as
             // well as in the tick loop is what keeps a record on either side of the
             // threshold from being dropped on a room of two.
+            if (isCopy)
+            {
+                logger.LogDebug(
+                    "[{LogPrefix}] IN {RemoteAddress} sent 0x{MessageType:x4} ordinal {Ordinal} again; not relayed twice",
+                    LogPrefix,
+                    remoteAddress,
+                    message.Type,
+                    message.Flags);
+                return;
+            }
+
             if (session.Established)
             {
                 logger.LogDebug(
@@ -130,7 +145,13 @@ public sealed partial class GameplayServerService
             },
             (type, body, ordinal) =>
             {
-                SendToOthers(session, type, body, ordinal, ofThisHost: false);
+                // A handler can also relay an earlier record it had held back, which is
+                // not the copy being handled.
+                if (!isCopy || !ReferenceEquals(body, message.Body))
+                {
+                    SendToOthers(session, type, body, ordinal, ofThisHost: false);
+                }
+
                 return Task.CompletedTask;
             },
             (recipients, type, body, ordinal) =>
