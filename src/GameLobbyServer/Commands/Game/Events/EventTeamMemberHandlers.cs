@@ -152,6 +152,7 @@ public sealed class SetEventEntryDecisionHandler(
     EventTeamMemberService memberService,
     EventTeamPushService pushService,
     EventMatchmakingService matchmakingService,
+    TournamentTeamEntryService tournamentEntryService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -202,6 +203,20 @@ public sealed class SetEventEntryDecisionHandler(
             return;
         }
 
+        // The last ready decision enters a Tournament team, so a refused entry is this
+        // request's own answer: the client waits for nothing else that could carry it.
+        var entry = await tournamentEntryService.SubmitReadyAsync(teamIdentifier, cancellationToken);
+        if (entry == TournamentTeamEntryOutcome.Refused)
+        {
+            await memberService.SetDecisionAsync(teamIdentifier, characterIdentifier, 0, cancellationToken);
+            await sessionHelper.SendResultAsync(
+                session,
+                CommandConstants.SetEventEntryDecisionResult,
+                EventConstants.ResultEventNotFound,
+                cancellationToken);
+            return;
+        }
+
         await sessionHelper.SendResultAsync(
             session,
             CommandConstants.SetEventEntryDecisionResult,
@@ -215,6 +230,11 @@ public sealed class SetEventEntryDecisionHandler(
                 EventTeamService.BuildSnapshot(team),
                 slot,
                 cancellationToken);
+        }
+
+        if (entry == TournamentTeamEntryOutcome.Entered)
+        {
+            await tournamentEntryService.AnnounceAsync(teamIdentifier, cancellationToken);
         }
 
         // The decision is what makes a team eligible, so it is also the moment
