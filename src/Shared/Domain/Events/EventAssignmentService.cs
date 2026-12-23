@@ -315,6 +315,11 @@ public sealed partial class EventAssignmentService(
         firstSnapshot.GameIdentifier = gameIdentifier;
         secondSnapshot.GameIdentifier = gameIdentifier;
 
+        // The match is played with that room's settings, so both teams state them.
+        var environment = await roomPool.FindMatchEnvironmentAsync(gameIdentifier, cancellationToken);
+        firstSnapshot.HostEnvironment = environment;
+        secondSnapshot.HostEnvironment = environment;
+
         return new EventAssignment
         {
             MatchIdentifier = match.Identifier,

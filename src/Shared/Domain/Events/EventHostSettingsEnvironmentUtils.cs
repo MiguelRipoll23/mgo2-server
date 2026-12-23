@@ -1,10 +1,10 @@
 using Mgo2Server.Shared.Persistence.Entities;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.Shared.Domain.Events;
 
 /// <summary>
-/// The host-environment block read out of a character's stored host settings,
-/// and the comparison two of them are the same preset by.
+/// The host-environment block read out of a character's stored host settings.
 /// <para>
 /// The settings live in one place — the character's own host-settings row, with
 /// a typed column per field — so there is no copy of them on the room and none
@@ -12,11 +12,6 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// has saved, which means a host who edits the settings after opening a room
 /// changes what that room is taken to be running. That is the shape the
 /// reference has: its settings are columns, and a room is described by them.
-/// </para>
-/// <para>
-/// The mapping is deliberately the only one: an environment is built here and
-/// compared here, so a field added to the settings has to be added once rather
-/// than once per reader that wants to know whether a room runs a preset.
 /// </para>
 /// </summary>
 public static class EventHostSettingsEnvironmentUtils
@@ -41,8 +36,8 @@ public static class EventHostSettingsEnvironmentUtils
             StandardRateOrLevelLimitBase = settings.LevelLimitBase,
             UniqueRed = settings.UniqueRed,
             UniqueBlue = settings.UniqueBlue,
-            CommonA = settings.CommonA,
-            CommonB = settings.CommonB,
+            CommonA = RoomCommonSettingsUtils.CommonA(settings),
+            CommonB = RoomCommonSettingsUtils.CommonB(settings),
             IdleKick = settings.IdleKick,
             TeamKillKick = settings.TeamKillKick,
             CaptureExtraTime = settings.CaptureExtraTime ? 1 : 0,
@@ -87,75 +82,21 @@ public static class EventHostSettingsEnvironmentUtils
         environment.BombRounds = Timer(timers, 14);
         environment.TeamSneakingTime = Timer(timers, 15);
         environment.TeamSneakingRounds = Timer(timers, 16);
+
+        // The expansion rules' single-byte times and rounds, then the host options.
+        var tail = RoomCommonSettingsUtils.Tail(settings);
+        environment.StealthDeathmatchTime = tail[0];
+        environment.StealthDeathmatchRounds = tail[1];
+        environment.IntervalTime = tail[2];
+        environment.DeathmatchRounds = tail[3];
+        environment.SoloCaptureTime = tail[4];
+        environment.SoloCaptureRounds = tail[5];
+        environment.RaceTime = tail[6];
+        environment.RaceRounds = tail[7];
+        environment.Field0C6 = tail[8];
+        environment.HostOptionsExtraTimeFlags = tail[9];
         return environment;
     }
-
-    /// <summary>
-    /// Whether two environments are the same preset. The live fields are left out
-    /// because they change while a match runs, and so are the fields a settings row
-    /// cannot state: the team skins, the network status, the team-balance byte, the
-    /// unread hole and the trailing host-options byte. Those are the environment
-    /// block's own layout rather than settings the client pushes, so comparing them
-    /// would compare two values this code put there itself — and a preset edited
-    /// through them could never be matched by any host.
-    /// </summary>
-    /// <param name="first">Environment to compare.</param>
-    /// <param name="second">Environment to compare it with.</param>
-    public static bool HasSameStaticSettings(EventHostEnvironment first, EventHostEnvironment second)
-    {
-        ArgumentNullException.ThrowIfNull(first);
-        ArgumentNullException.ThrowIfNull(second);
-
-        if (first.MaximumPlayers != second.MaximumPlayers
-            || first.BriefingTime != second.BriefingTime
-            || first.Stance != second.Stance
-            || first.LevelLimitTolerance != second.LevelLimitTolerance
-            || first.StandardRateOrLevelLimitBase != second.StandardRateOrLevelLimitBase
-            || first.UniqueRed != second.UniqueRed
-            || first.UniqueBlue != second.UniqueBlue
-            || first.CommonA != second.CommonA
-            || first.CommonB != second.CommonB
-            || first.IdleKick != second.IdleKick
-            || first.TeamKillKick != second.TeamKillKick
-            || first.CaptureExtraTime != second.CaptureExtraTime
-            || first.SneakingSnakeKills != second.SneakingSnakeKills)
-        {
-            return false;
-        }
-
-        for (var slot = 0; slot < EventHostEnvironment.RotationSlots; slot++)
-        {
-            if (!first.Rotations[slot].AsSpan().SequenceEqual(second.Rotations[slot]))
-            {
-                return false;
-            }
-        }
-
-        return first.WeaponRestrictions.AsSpan().SequenceEqual(second.WeaponRestrictions)
-            && Timers(first).AsSpan().SequenceEqual(Timers(second));
-    }
-
-    /// <summary>The seventeen rule words, in the block's order, so they can be compared as one run.</summary>
-    private static int[] Timers(EventHostEnvironment environment) =>
-    [
-        environment.SneakingTime,
-        environment.SneakingRounds,
-        environment.CaptureTime,
-        environment.CaptureRounds,
-        environment.RescueTime,
-        environment.RescueRounds,
-        environment.TeamDeathmatchTime,
-        environment.TeamDeathmatchRounds,
-        environment.TeamDeathmatchTickets,
-        environment.DeathmatchTime,
-        environment.DeathmatchTickets,
-        environment.BaseTime,
-        environment.BaseRounds,
-        environment.BombTime,
-        environment.BombRounds,
-        environment.TeamSneakingTime,
-        environment.TeamSneakingRounds,
-    ];
 
     /// <summary>One byte of a rotation component, or zero when the row carries none.</summary>
     private static int Byte(short[]? component, int index) =>

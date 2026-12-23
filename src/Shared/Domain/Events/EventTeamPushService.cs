@@ -16,9 +16,11 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </para>
 /// </summary>
 /// <param name="sessionDirectory">Lookup of the sessions this lobby is serving.</param>
+/// <param name="roomPool">Service that owns the settings the hosts play with.</param>
 /// <param name="sessionHelper">Helper used to write the pushes.</param>
 public sealed class EventTeamPushService(
     EventSessionDirectoryService sessionDirectory,
+    EventHostRoomPoolService roomPool,
     SessionHelper sessionHelper)
 {
     /// <summary>Pushes an added participant to every other member.</summary>
@@ -141,6 +143,7 @@ public sealed class EventTeamPushService(
             return;
         }
 
+        var environment = await roomPool.FindEnvironmentAsync(team.MatchType, cancellationToken);
         var writer = new PacketWriter();
         EventActiveEventUtils.WriteActiveEventState(
             writer,
@@ -149,7 +152,7 @@ public sealed class EventTeamPushService(
             team.EventIdentifier,
             teamState,
             EventActiveEventService.BuildParticipantStates(team),
-            team.HostEnvironment,
+            environment,
             baseTimeSeconds: 0,
             flagByte: 0,
             detailByte: 0);

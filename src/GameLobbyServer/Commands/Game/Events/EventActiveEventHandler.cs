@@ -99,6 +99,7 @@ public sealed class GetEventDetailHandler(
     EventScheduleService scheduleService,
     EventInformationService informationService,
     EventGameEntryService gameEntryService,
+    EventHostRoomPoolService roomPool,
     IOptions<EventOptions> options,
     SessionHelper sessionHelper) : ICommandHandler
 {
@@ -152,7 +153,7 @@ public sealed class GetEventDetailHandler(
             playLobby.Subtype,
             start,
             schedule?.Name ?? options.Value.Title,
-            EventHostEnvironment.CreateDefault());
+            await roomPool.FindEnvironmentAsync(playLobby.Subtype, cancellationToken));
 
         await sessionHelper.SendPacketAsync(
             session,
@@ -192,6 +193,7 @@ public sealed class GetAssignedGameDetailHandler(
     TournamentRegistrationService registrationService,
     EventInformationService informationService,
     EventGameEntryService gameEntryService,
+    EventHostRoomPoolService roomPool,
     IOptions<EventOptions> options,
     SessionHelper sessionHelper) : ICommandHandler
 {
@@ -236,7 +238,7 @@ public sealed class GetAssignedGameDetailHandler(
                 playLobby.Subtype,
                 start,
                 options.Value.Title,
-                EventHostEnvironment.CreateDefault());
+                await roomPool.FindEnvironmentAsync(playLobby.Subtype, cancellationToken));
 
             await sessionHelper.SendPacketAsync(
                 session,
@@ -268,7 +270,7 @@ public sealed class GetAssignedGameDetailHandler(
             assignment.LobbySubtype,
             assignment.ActivationTimeSeconds,
             gameName: team.Name,
-            team.HostEnvironment);
+            await roomPool.FindRoomEnvironmentAsync(assignment.GameIdentifier, cancellationToken));
 
         await sessionHelper.SendPacketAsync(
             session,

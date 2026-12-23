@@ -228,9 +228,6 @@ public static class ServerServiceCollectionExtensions
             options.RoomJoinWindowMilliseconds = configuration.ReadNumber(
                 "EVENT_ROOM_JOIN_WINDOW_MILLISECONDS",
                 options.RoomJoinWindowMilliseconds);
-            options.RequireHostSettingsMatch = configuration.ReadFlag(
-                "EVENT_REQUIRE_HOST_SETTINGS_MATCH",
-                options.RequireHostSettingsMatch);
         });
 
         services.AddDbContextFactory<Mgo2DatabaseContext>(options =>

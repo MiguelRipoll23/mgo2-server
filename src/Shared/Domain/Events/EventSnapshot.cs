@@ -57,8 +57,11 @@ public sealed class EventSnapshot
     /// <summary>Join password; validated on join and never serialized.</summary>
     public string JoinPassword { get; set; } = string.Empty;
 
-    /// <summary>Host environment the full form carries.</summary>
-    public EventHostEnvironment HostEnvironment { get; set; } = EventHostEnvironment.CreateDefault();
+    /// <summary>
+    /// Host environment the full form carries. A snapshot is built without one, and
+    /// what sends it fills it in from a dedicated host's settings.
+    /// </summary>
+    public EventHostEnvironment HostEnvironment { get; set; } = new();
 
     /// <summary>Roster slots, leader first.</summary>
     public EventSnapshotParticipant[] Participants { get; } = CreateParticipants();

@@ -1,5 +1,3 @@
-using Mgo2Server.GameplayServer.Identity;
-using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Domain.Events;
 using Mgo2Server.Shared.Domain.Games;
 using Mgo2Server.Shared.Options;
@@ -29,7 +27,8 @@ namespace Mgo2Server.GameplayServer.Match;
 /// (<see cref="EventMatchRoundCount"/>), and keeps the configured list to itself.
 /// The map moves to the configured list's next entry only once the match's players
 /// have left the room (<see cref="AdvanceAsync"/>), so the next pair is told the
-/// next map and nothing about the ones after it.
+/// next map and nothing about the ones after it. The host's settings row keeps the
+/// configured list, which is what the event screens' View Rules shows.
 /// </para>
 /// <para>
 /// Any other host (Free Battle) tells the client the configured rotation as it is,
@@ -37,14 +36,10 @@ namespace Mgo2Server.GameplayServer.Match;
 /// </para>
 /// </remarks>
 /// <param name="gameService">Service that owns the room row, whose rotation is rewritten.</param>
-/// <param name="characterService">Service that owns the host's settings row.</param>
-/// <param name="hostIdentity">Identity of the character this host plays as.</param>
 /// <param name="options">Options of this instance, which state the configured rotation.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class MatchRotationService(
     GameService gameService,
-    CharacterService characterService,
-    HostIdentityService hostIdentity,
     IOptions<ServerOptions> options,
     ILogger<MatchRotationService> logger)
 {
@@ -153,27 +148,8 @@ public sealed class MatchRotationService(
     }
 
     /// <summary>
-    /// Writes the exposed rotation into the host's settings row, which the lobby
-    /// answers a client's game details (<c>0x4313</c>) from.
-    /// </summary>
-    /// <param name="cancellationToken">Token that cancels the write.</param>
-    public async Task PublishHostSettingsAsync(CancellationToken cancellationToken = default)
-    {
-        var characterIdentifier = (int)hostIdentity.PeerIdentifier;
-        if (characterIdentifier <= 0)
-        {
-            return;
-        }
-
-        await characterService.EnsureDedicatedHostSettingsAsync(
-            characterIdentifier,
-            MatchSettingsUtils.HostSettings(options, Exposed),
-            cancellationToken);
-    }
-
-    /// <summary>
     /// Moves a one-map-per-match host to the configured rotation's next map and
-    /// restates both rows a client reads the rotation from.
+    /// restates the room row a client in the room reads the rotation from.
     /// </summary>
     /// <param name="gameIdentifier">The room row to restate.</param>
     /// <param name="cancellationToken">Token that cancels the writes.</param>
@@ -202,7 +178,6 @@ public sealed class MatchRotationService(
                 cancellationToken);
         }
 
-        await PublishHostSettingsAsync(cancellationToken);
         logger.LogInformation(
             "Room {GameIdentifier} moved to the next map of its rotation: the next match is {RoundCount} rounds of {Map}",
             gameIdentifier,

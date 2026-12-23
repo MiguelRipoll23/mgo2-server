@@ -173,32 +173,6 @@ public sealed class EventHostEnvironment
         Rotations[index][2] = CheckedByte(nameof(flags), flags);
     }
 
-    /// <summary>
-    /// The shipping Survival preset: four team-deathmatch rotations with the
-    /// rule timers and common byte the screen expects when no operator override
-    /// is configured.
-    /// </summary>
-    /// <returns>A fresh environment with the default preset.</returns>
-    public static EventHostEnvironment CreateDefault()
-    {
-        var environment = new EventHostEnvironment
-        {
-            MaximumPlayers = 17,
-            BriefingTime = 1,
-            TeamDeathmatchTime = 5,
-            TeamDeathmatchRounds = 2,
-            TeamDeathmatchTickets = 50,
-            CommonA = 0x04,
-            StandardRateOrLevelLimitBase = 0x16,
-        };
-
-        environment.SetRotation(0, 4, 1, 0);
-        environment.SetRotation(1, 4, 2, 0);
-        environment.SetRotation(2, 4, 3, 0);
-        environment.SetRotation(3, 4, 4, 0);
-        return environment;
-    }
-
     private static byte[][] CreateRotations()
     {
         var rotations = new byte[RotationSlots][];

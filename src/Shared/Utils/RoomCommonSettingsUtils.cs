@@ -1,10 +1,11 @@
 using Mgo2Server.Shared.Persistence.Entities;
 
-namespace Mgo2Server.GameLobbyServer.Commands.Game.Rooms;
+namespace Mgo2Server.Shared.Utils;
 
 /// <summary>
 /// The two common-settings bytes of a room, which the room list (<c>0x4302</c>) and the
-/// game details (<c>0x4313</c>) both state: one bit per Create Game switch.
+/// game details (<c>0x4313</c>) both state, and the event records with them: one bit per
+/// Create Game switch.
 /// </summary>
 /// <remarks>
 /// A player's host pushed the two bytes themselves (<c>0x4310</c>, <c>0x142</c> and
