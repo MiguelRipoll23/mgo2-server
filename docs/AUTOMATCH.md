@@ -537,8 +537,8 @@ and the three capture-proven `0x4310` anchors land where they should.
 | 188 / 189 | 1 / 1 | capture extra time / **sneaking SNAKE count** | `0x149` / `0x14A` |
 | 190–203 | 14 | byte timers, unnamed host flag | `0x14B` |
 
-**One off-by-one to re-check, not resolved here:** `PROTOCOL.md` puts non-stat at `0x4310` wire
-`0x155` bit 1; this arithmetic puts block 199 at wire `0x154`. One of the two is wrong.
+**Resolved:** non-stat is at `0x4310` wire `0x154` bit 1, as this arithmetic gives. The 1.36 sender
+(`0xF128D0`) writes block 199 there.
 
 ### `0x43f2` — 4 bytes
 

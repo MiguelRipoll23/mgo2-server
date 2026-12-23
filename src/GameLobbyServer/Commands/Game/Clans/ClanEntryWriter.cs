@@ -3,7 +3,7 @@ using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameLobbyServer.Commands.Game.Clans;
 
-/// <summary>Builds the clan list entries shared by several handlers.</summary>
+/// <summary>Builds the clan records several handlers write.</summary>
 internal static class ClanEntryWriter
 {
     /// <summary>Maximum number of entries per packet, bounded by the payload limit.</summary>
@@ -18,6 +18,28 @@ internal static class ClanEntryWriter
 
     /// <summary>Length of a clan or character name field.</summary>
     private const int NameLength = 16;
+
+    /// <summary>Highest counter the client shows; it clamps anything above to this itself.</summary>
+    private const long MaximumCounter = 99_999_999;
+
+    /// <summary>Bounds a combined counter to what the clan card can show.</summary>
+    /// <param name="value">Counter to bound.</param>
+    public static uint ToCounter(long value) => (uint)Math.Clamp(value, 0, MaximumCounter);
+
+    /// <summary>
+    /// Writes one search result, 44 bytes. It is not the list record: it carries the
+    /// leader's character id where that one has the member count, and has no flags.
+    /// </summary>
+    /// <param name="writer">Writer to append to.</param>
+    /// <param name="clan">Clan to write.</param>
+    public static void WriteClanSearchEntry(PacketWriter writer, ClanListEntry clan)
+    {
+        writer.WriteUInt32((uint)clan.ClanIdentifier);
+        writer.WriteFixedString(clan.ClanName, NameLength);
+        writer.WriteUInt32((uint)clan.LeaderCharacterIdentifier);
+        writer.WriteFixedString(clan.LeaderCharacterName, NameLength);
+        writer.WriteUInt32((uint)clan.CreationTime);
+    }
 
     /// <summary>Writes one clan list record.</summary>
     /// <param name="writer">Writer to append to.</param>

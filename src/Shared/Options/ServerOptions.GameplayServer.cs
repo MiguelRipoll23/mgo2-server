@@ -9,8 +9,8 @@ namespace Mgo2Server.Shared.Options;
 public sealed partial class ServerOptions
 {
     /// <summary>
-    /// SNE dog-tag count of the room: the number Snake must collect, written at body
-    /// <c>0x8e</c>. The working capture carries <c>2</c>; a room that plays SNE states
+    /// Dog-tag count the room states at body <c>0x8e</c>, which the client reads as rule
+    /// 14's round count. Snake wins with the stage's own number of tags, not this one. The working capture carries <c>2</c>; a room that plays SNE states
     /// its own.
     /// </summary>
     public int GameplayServerSneakingDogTags { get; set; } = 2;
@@ -267,7 +267,10 @@ public sealed partial class ServerOptions
     /// </summary>
     public string GameplayServerPassword { get; set; } = string.Empty;
 
-    /// <summary>Display name of the account the gameplay server logs in with.</summary>
+    /// <summary>
+    /// Display name of the server account, which owns the gameplay servers' own
+    /// characters and every bot's.
+    /// </summary>
     public string GameplayServerAccountName { get; set; } = "server";
 
     /// <summary>

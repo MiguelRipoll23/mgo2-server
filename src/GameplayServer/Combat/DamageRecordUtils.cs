@@ -141,6 +141,12 @@ public static class DamageRecordUtils
     private const int ShooterSlotMask = 0x1F;
 
     /// <summary>
+    /// Bit of the second flag byte that lets a blow through a player's protection:
+    /// <c>0x0400</c> of the record's flags.
+    /// </summary>
+    private const int IgnoresProtectionBit = 0x04;
+
+    /// <summary>
     /// Decodes a class-<c>0x00</c> record as a hit.
     /// </summary>
     /// <param name="identifier">Identifier the record arrived under, which names the victim's slot.</param>
@@ -173,6 +179,7 @@ public static class DamageRecordUtils
             Impact = body.Length >= BodyLength
                 ? (Tenths(body, 5), Tenths(body, 7), Tenths(body, 9))
                 : null,
+            IgnoresProtection = (body[1] & IgnoresProtectionBit) != 0,
         };
     }
 

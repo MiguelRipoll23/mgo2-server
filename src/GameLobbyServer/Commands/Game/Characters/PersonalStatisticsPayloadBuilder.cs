@@ -48,9 +48,8 @@ public static class PersonalStatisticsPayloadBuilder
     private const int HostRatingDenominatorEntry = 6;
 
     /// <summary>
-    /// Number of slots in one tail record: 73 on the disc build, 82 here. The nine
-    /// the 1.36 client added are written as zeros, and every named slot below sits
-    /// before them, so its position is the same under either build.
+    /// Number of slots in one tail record: 73 on the disc build, 82 here. The slots both
+    /// builds hold keep their position.
     /// </summary>
     private const int TailRecordSlots = 82;
 
@@ -134,7 +133,7 @@ public static class PersonalStatisticsPayloadBuilder
         header.WriteUInt8(0);
         header.WriteUInt32((uint)(clan?.ClanIdentifier ?? 0));
         header.WriteFixedString(clan?.ClanName ?? string.Empty, 16);
-        header.WriteUInt8(clan is not null ? 1 : 0);
+        header.WriteUInt8(clan?.MembershipState ?? 0);
 
         for (var index = 0; index < 12; index++)
         {
@@ -242,10 +241,14 @@ public static class PersonalStatisticsPayloadBuilder
     /// figure clears thresholds in its table and hands out an unearned medal.
     /// </para>
     /// </summary>
+    /// <param name="cumulative">Lifetime statistics, when the character has any.</param>
+    /// <param name="monthly">This calendar month's statistics, when it has any.</param>
     /// <param name="studentsTrained">Distinct students the character has ever graduated.</param>
     /// <param name="studentsTrainedThisMonth">Distinct students graduated this calendar month.</param>
     /// <param name="trainingSeconds">Presence-accumulated training totals.</param>
     public static byte[] BuildTail(
+        CharacterStatistics? cumulative,
+        CharacterStatistics? monthly,
         int studentsTrained,
         int studentsTrainedThisMonth,
         TrainingSeconds trainingSeconds)
@@ -259,10 +262,12 @@ public static class PersonalStatisticsPayloadBuilder
             TrainingSecondsSlot => trainingSeconds.TrainingMode,
             InstructorSecondsSlot => trainingSeconds.Instructor,
             StudentSecondsSlot => trainingSeconds.Student,
-            _ => 0,
+            _ => PersonalStatisticsTailUtils.ValueOf(cumulative, slot),
         });
 
-        WriteTailRecord(tail, slot => slot == StudentsTrainedSlot ? studentsTrainedThisMonth : 0);
+        WriteTailRecord(tail, slot => slot == StudentsTrainedSlot
+            ? studentsTrainedThisMonth
+            : PersonalStatisticsTailUtils.ValueOf(monthly, slot));
 
         Debug.Assert(
             tail.Size <= TailSize,

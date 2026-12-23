@@ -104,7 +104,9 @@ internal enum RoomCommonSettingsFlag : uint
     /// <summary>
     /// Bit <c>0x400000</c>: the level band at body <c>0x63</c>/<c>0x64</c> is in force.
     /// The band's own values are written whether or not this bit is set, which is why a
-    /// disabled limit still carries a base and a tolerance.
+    /// disabled limit still carries a base and a tolerance. The meaning is the reference
+    /// server's: in the 1.36 client only the prize-match code reads this bit
+    /// (<c>0x747F20</c>), and its own room builder states a level limit in bit <c>0x2000</c>.
     /// </summary>
     LevelLimitEnabled = 0x0040_0000,
 

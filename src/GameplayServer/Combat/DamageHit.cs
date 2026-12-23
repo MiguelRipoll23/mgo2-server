@@ -142,6 +142,12 @@ public sealed record DamageHit(
     /// </summary>
     public (float X, float Y, float Z)? Impact { get; init; }
 
+    /// <summary>
+    /// Whether the blow hurts a player who is still protected: the record's flag
+    /// <c>0x0400</c>.
+    /// </summary>
+    public bool IgnoresProtection { get; init; }
+
     /// <summary>Where the blow landed.</summary>
     public HitZone Zone => Kind switch
     {

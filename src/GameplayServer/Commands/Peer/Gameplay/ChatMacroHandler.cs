@@ -42,9 +42,11 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// </para>
 /// </remarks>
 /// <param name="audience">Chooser of the peers a confirmed macro is for.</param>
+/// <param name="score">The round's counters, which count the message.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class ChatMacroHandler(
     ChatMacroAudienceService audience,
+    MatchScoreService score,
     ILogger<ChatMacroHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
@@ -64,6 +66,11 @@ public sealed class ChatMacroHandler(
             ChatMacroBodiesUtils.HostKind,
             body[1],
             body[2]);
+        if (body[0] == ChatMacroBodiesUtils.ClientKind && body[2] != ChatMacroBodiesUtils.IdleMacro)
+        {
+            score.NotePresetRadioMessage(body[1]);
+        }
+
         logger.LogDebug(
             "UDP {LocalPort}: {RemoteAddress} sends chat macro {Macro} for slot {Slot}; "
             + "confirmed as host kind for its audience",

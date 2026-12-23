@@ -88,6 +88,7 @@ public sealed partial class MatchScoreService
 
         if (killerSlot == victimSlot)
         {
+            victim.Suicides++;
             logger.LogDebug(
                 "Player in slot {Slot} killed itself; the death is counted and the kill is not",
                 killerSlot);
@@ -111,6 +112,7 @@ public sealed partial class MatchScoreService
         // (`MatchScoreService.Sides.cs`).
         if (AreTeammates(killerSlot, victimSlot))
         {
+            RowOf(killerSlot).FriendlyKills++;
             logger.LogDebug(
                 "Player in slot {KillerSlot} killed its teammate in slot {VictimSlot}; the death is counted "
                 + "and the kill is not",
@@ -128,6 +130,8 @@ public sealed partial class MatchScoreService
         var restateStreak = killer.KillStreakReset;
         killer.KillStreakReset = false;
         killer.Combo += killer.KillStreak - 1;
+        killer.HeadshotStreak = headshot ? killer.HeadshotStreak + 1 : 0;
+        killer.BestHeadshotStreak = Math.Max(killer.BestHeadshotStreak, killer.HeadshotStreak);
         if (headshot)
         {
             killer.Headshots++;
@@ -176,6 +180,7 @@ public sealed partial class MatchScoreService
     {
         row.KillStreak = 0;
         row.ConsecutiveDeaths++;
+        row.WorstDeathStreak = Math.Max(row.WorstDeathStreak, row.ConsecutiveDeaths);
         row.KillStreakReset = true;
         QueueResult(slot, row, DeathResult, row.ConsecutiveDeaths);
     }

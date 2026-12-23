@@ -53,6 +53,7 @@ public static class EventAssignedGameUtils
             writer,
             eventIdentifier,
             eventState: 0,
+            teamCapacity: 0,
             lobbyIdentifier,
             matchType,
             activationTimeSeconds,
@@ -73,6 +74,7 @@ public static class EventAssignedGameUtils
     /// <param name="writer">Writer to append to.</param>
     /// <param name="requestedIdentifier">Event identifier exactly as the request named it.</param>
     /// <param name="eventState">The state its list row carries.</param>
+    /// <param name="teamCapacity">Teams the event holds, or zero when it has no limit.</param>
     /// <param name="lobbyIdentifier">Lobby the event is played in.</param>
     /// <param name="matchType">Event mode, the lobby subtype.</param>
     /// <param name="startTimeSeconds">When the event starts, in epoch seconds.</param>
@@ -82,6 +84,7 @@ public static class EventAssignedGameUtils
         PacketWriter writer,
         int requestedIdentifier,
         byte eventState,
+        int teamCapacity,
         int lobbyIdentifier,
         int matchType,
         int startTimeSeconds,
@@ -94,6 +97,7 @@ public static class EventAssignedGameUtils
             writer,
             requestedIdentifier,
             eventState,
+            teamCapacity,
             lobbyIdentifier,
             matchType,
             startTimeSeconds,
@@ -105,6 +109,7 @@ public static class EventAssignedGameUtils
         PacketWriter writer,
         int eventIdentifier,
         byte eventState,
+        int teamCapacity,
         int lobbyIdentifier,
         int matchType,
         int activationTimeSeconds,
@@ -116,13 +121,16 @@ public static class EventAssignedGameUtils
         writer.WriteInt32(eventIdentifier);
         writer.WriteUInt8(eventState);
 
-        // The fourth of the eight fields behind the roster size counts the bracket's
-        // rows, 32 bytes each, which would follow the name: none are written.
+        // The most rows the client's entrant table keeps, a half nothing reads, and
+        // the teams the event holds, which the information screen prints.
         writer.WriteUInt16(EventConstants.SnapshotParticipantCount);
-        for (var index = 0; index < EventConstants.SnapshotParticipantCount; index++)
-        {
-            writer.WriteUInt16(0);
-        }
+        writer.WriteUInt16(0);
+        writer.WriteUInt16(teamCapacity);
+
+        // The bracket's rows, 32 bytes each, which would follow the name: none are
+        // written. The round being played is among the halves behind the count.
+        writer.WriteUInt16(0);
+        writer.WritePadding(10);
 
         writer.WriteInt32(activationTimeSeconds);
 

@@ -12,11 +12,13 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="Sides">Every member of either team, by character, with its side.</param>
 /// <param name="BotSide">The side of the team the matchmaker formed of bots, if any.</param>
 /// <param name="BotCount">The members of that team; the room fills the rest of its table with bots of its own.</param>
+/// <param name="HasOnlyHumanLeaders">Whether both teams are led by a player, which leaves the room without bots.</param>
 public sealed record EventRoomLineup(
     int MatchIdentifier,
     IReadOnlyDictionary<int, short> Sides,
     short? BotSide,
-    int BotCount)
+    int BotCount,
+    bool HasOnlyHumanLeaders)
 {
     /// <summary>The side a character's event team holds, or null for a character of neither team.</summary>
     /// <param name="characterIdentifier">Character to look up.</param>
@@ -44,7 +46,8 @@ public sealed record EventRoomLineup(
 /// A team the matchmaker formed of bots (<see cref="EventBotTeamService"/>) is
 /// <c>BOT-01</c> onwards, the same characters this host's population seats, so
 /// those bots hold that team's side; the bots that fill the rest of the room are
-/// balanced across both sides.
+/// balanced across both sides. A bot team is the only team a bot leads, so a match
+/// with none is one between two players' teams and its room seats no bot at all.
 /// </para>
 /// <para>
 /// A found lineup is cached for a few seconds: the population pass and every
@@ -173,7 +176,8 @@ public sealed class EventRoomService(
             }
         }
 
-        return new EventRoomLineup(match.Identifier, sides, botSide, botCount);
+        var hasOnlyHumanLeaders = first is not null && second is not null && botSide is null;
+        return new EventRoomLineup(match.Identifier, sides, botSide, botCount, hasOnlyHumanLeaders);
     }
 
     private static bool IsBotTeam(Shared.Persistence.Entities.EventTeam? team) =>

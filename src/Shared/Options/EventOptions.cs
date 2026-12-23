@@ -58,10 +58,10 @@ public sealed class EventOptions
     public string WinRewards { get; set; } = "200,300,400,500,1000";
 
     /// <summary>
-    /// Rule byte the client copies into its information common-rule field. Bits
-    /// 0..6 expose the seven rule rows of the retail screen.
+    /// Days of the week the event is held on: bit 0 is Monday and bit 6 Sunday,
+    /// in Japanese time, which the client turns into the player's own.
     /// </summary>
-    public int InformationRuleFlags { get; set; } = 0x7f;
+    public int InformationDayFlags { get; set; } = 0x7f;
 
     /// <summary>Number of consecutive-win rows the information screen draws.</summary>
     public int DisplayedWinCount { get; set; } = 5;
@@ -219,10 +219,10 @@ public sealed class EventOptions
                 $"EVENT_SCHEDULE_END_MINUTE must be 1..1440 (got {EndMinute}).");
         }
 
-        if (InformationRuleFlags < 0 || InformationRuleFlags > 0xff)
+        if (InformationDayFlags < 0 || InformationDayFlags > 0xff)
         {
             throw new InvalidOperationException(
-                $"EVENT_INFORMATION_RULE_FLAGS must be 0..255 (got {InformationRuleFlags}).");
+                $"EVENT_INFORMATION_RULE_FLAGS must be 0..255 (got {InformationDayFlags}).");
         }
 
         if (DisplayedWinCount < 0 || DisplayedWinCount > WinRewardSlots)

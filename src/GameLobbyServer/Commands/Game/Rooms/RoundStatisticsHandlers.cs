@@ -145,7 +145,13 @@ public sealed class RoundStatisticsProcessor(
     /// <summary>Offset of the target character identifier.</summary>
     private const int TargetOffset = 0x00;
 
-    /// <summary>Offset of the team-win word.</summary>
+    /// <summary>Offset of the detail counters, whose first is the consecutive kills.</summary>
+    private const int DetailCountersOffset = 0x2f;
+
+    /// <summary>Offset of the round-completed word: one when the player saw the round end.</summary>
+    private const int CompletedOffset = 0x1f;
+
+    /// <summary>Offset of the team-win word: one when the player's side won the round.</summary>
     private const int TeamWinOffset = 0x23;
 
     /// <summary>Offset of the round duration word.</summary>
@@ -248,7 +254,9 @@ public sealed class RoundStatisticsProcessor(
                         (short)round.LockDeaths,
                         (short)round.LockStuns,
                         (short)round.LockStunsReceived,
-                        (short)round.ConsecutiveKills)),
+                        (short)round.ConsecutiveKills),
+                    ReadInt16(CompletedOffset) != 0,
+                    ReadDetailCounters(payload)),
                 cancellationToken);
         }
 
@@ -286,6 +294,25 @@ public sealed class RoundStatisticsProcessor(
         return lobby?.SubtypeIdentifier ?? 0;
     }
 
+    /// <summary>Reads the detail counters, or <c>null</c> when the report is too short for them.</summary>
+    private static short?[]? ReadDetailCounters(byte[] payload)
+    {
+        if (payload.Length < DetailCountersOffset + RoundDetailCounterUtils.Count * sizeof(short))
+        {
+            return null;
+        }
+
+        var counters = new short?[RoundDetailCounterUtils.Count];
+        for (var index = 0; index < counters.Length; index++)
+        {
+            counters[index] = unchecked((short)BinaryUtility.ReadUInt16BigEndian(
+                payload,
+                DetailCountersOffset + index * sizeof(short)));
+        }
+
+        return counters;
+    }
+
     /// <summary>Reads the active mode out of the room's stored rotation.</summary>
     private static int ResolveGameMode(Mgo2Server.Shared.Persistence.Entities.Game? game)
     {
@@ -315,6 +342,12 @@ public sealed class RoundStatisticsProcessor(
     /// Parses the reported frame in the layout the client sends: struct A is
     /// fifteen signed counters, and the absolute experience arrives separately.
     /// </summary>
+    /// <remarks>
+    /// The order is that of the client's live counters: its kill handler
+    /// (<c>0x74DC60</c>) raises number 2 for a lock-on kill and 11 for the death, and its
+    /// knock-out handler (<c>0x74C478</c>) 10 and 12 for a lock-on stun. Number 13 says the
+    /// round was completed; 14, that it was played without dying, is not stored.
+    /// </remarks>
     private static RoundStatistics Parse(
         byte[] payload,
         int gameMode,
@@ -325,7 +358,7 @@ public sealed class RoundStatisticsProcessor(
         {
             Aborted = aborted,
             GameMode = gameMode,
-            Wins = readInt16(StructAOffset + 2 * 2),
+            Wins = readInt16(TeamWinOffset),
             Kills = readInt16(StructAOffset + 2 * 0),
             Deaths = readInt16(StructAOffset + 2 * 1),
             StunsReceived = readInt16(StructAOffset + 2 * 5),
@@ -335,11 +368,13 @@ public sealed class RoundStatisticsProcessor(
             HeadshotDeaths = readInt16(StructAOffset + 2 * 7),
             HeadshotStuns = readInt16(StructAOffset + 2 * 8),
             HeadshotStunsReceived = readInt16(StructAOffset + 2 * 9),
-            LockKills = readInt16(StructAOffset + 2 * 10),
+            LockKills = readInt16(StructAOffset + 2 * 2),
             LockDeaths = readInt16(StructAOffset + 2 * 11),
-            LockStuns = readInt16(StructAOffset + 2 * 12),
-            LockStunsReceived = readInt16(StructAOffset + 2 * 13),
-            ConsecutiveKills = readInt16(StructAOffset + 2 * 14),
+            LockStuns = readInt16(StructAOffset + 2 * 10),
+            LockStunsReceived = readInt16(StructAOffset + 2 * 12),
+            ConsecutiveKills = payload.Length >= DetailCountersOffset + sizeof(short)
+                ? readInt16(DetailCountersOffset)
+                : 0,
             Time = readInt16(SecondsOffset),
             Experience = experience,
         };

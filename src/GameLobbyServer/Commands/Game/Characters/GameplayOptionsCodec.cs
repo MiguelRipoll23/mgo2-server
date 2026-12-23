@@ -25,14 +25,16 @@ public static class GameplayOptionsCodec
     private const int CodecNameLength = 64;
 
     /// <summary>
-    /// The 32 bytes closing the read payload: filter, sort and search
-    /// preferences. All zeros is the game's own default.
+    /// Size of the block closing the read payload: filter, sort and search
+    /// preferences, which the client writes back on its own. All zeros is the
+    /// game's own default.
     /// </summary>
-    private static readonly byte[] ListPreferencesTrailer = new byte[32];
+    public const int ListPreferencesSize = 32;
 
     /// <summary>Builds the read payload from the stored settings.</summary>
     /// <param name="stored">Stored settings, or <c>null</c> when the character has none.</param>
-    public static byte[] BuildPayload(CharacterGameplayOptions? stored)
+    /// <param name="listPreferences">Stored list preferences, or <c>null</c> when the character has none.</param>
+    public static byte[] BuildPayload(CharacterGameplayOptions? stored, byte[]? listPreferences)
     {
         var options = stored ?? new CharacterGameplayOptions();
 
@@ -150,7 +152,11 @@ public static class GameplayOptionsCodec
         StringUtility.WriteFixedStringInto(bytes, at, options.Codec4Name, CodecNameLength);
         at += CodecNameLength;
 
-        Array.Copy(ListPreferencesTrailer, 0, bytes, at, ListPreferencesTrailer.Length);
+        if (listPreferences?.Length == ListPreferencesSize)
+        {
+            listPreferences.CopyTo(bytes, at);
+        }
+
         return bytes;
     }
 

@@ -1,3 +1,6 @@
+using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.Shared.Domain.Games;
+
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
@@ -8,20 +11,23 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="Deaths">Deaths the round recorded for the player.</param>
 /// <param name="Score">Score the player finished the round on.</param>
 /// <param name="HeadshotKills">Kills the round credited as headshots.</param>
-/// <param name="BestKillStreak">Longest consecutive kill run the player had.</param>
 /// <param name="KnockoutsDealt">Knock-outs (stuns) the player landed.</param>
 /// <param name="KnockoutsReceived">Knock-outs (stuns) the player took.</param>
+/// <param name="Details">
+/// The detail counters in <see cref="RoundDetailCounter"/> order, <c>null</c> for each one
+/// this host does not count.
+/// </param>
 public sealed record PlayerRoundStats(
     int Kills,
     int Deaths,
     int Score,
     int HeadshotKills,
-    int BestKillStreak,
     int KnockoutsDealt,
-    int KnockoutsReceived)
+    int KnockoutsReceived,
+    int?[] Details)
 {
-    /// <summary>A player the round has no counters for.</summary>
-    public static readonly PlayerRoundStats Empty = new(0, 0, 0, 0, 0, 0, 0);
+    /// <summary>Longest consecutive kill run the player had.</summary>
+    public int BestKillStreak => Details[(int)RoundDetailCounter.ConsecutiveKills] ?? 0;
 }
 
 public sealed partial class MatchScoreService
@@ -37,7 +43,8 @@ public sealed partial class MatchScoreService
     /// player that leaves mid-round is reported there and then, so a later report
     /// for the same slot — the player coming back, or a new player seated in it —
     /// must not carry the counters that were already written. Only the additive
-    /// counters have a baseline; the best kill streak is a running maximum.
+    /// counters have a baseline; the streaks are running maximums
+    /// (<see cref="RoundDetailCounterUtils.IsBest"/>).
     /// </remarks>
     private readonly Dictionary<byte, PlayerRoundStats> reportedBaselines = [];
 
@@ -70,13 +77,17 @@ public sealed partial class MatchScoreService
     {
         if (!rows.TryGetValue(slot, out var row))
         {
-            return PlayerRoundStats.Empty;
+            return EmptyReport();
         }
 
         var report = SinceLastReport(slot, row);
         reportedBaselines[slot] = Absolute(row);
         return report;
     }
+
+    /// <summary>The report of a player the round has no counters for.</summary>
+    /// <returns>Zero for every counter this host counts under the round's rule.</returns>
+    public PlayerRoundStats EmptyReport() => Absolute(new Row());
 
     private PlayerRoundStats SinceLastReport(byte slot, Row row)
     {
@@ -91,18 +102,61 @@ public sealed partial class MatchScoreService
             Math.Max(0, current.Deaths - baseline.Deaths),
             Math.Max(0, current.Score - baseline.Score),
             Math.Max(0, current.HeadshotKills - baseline.HeadshotKills),
-            current.BestKillStreak,
             Math.Max(0, current.KnockoutsDealt - baseline.KnockoutsDealt),
-            Math.Max(0, current.KnockoutsReceived - baseline.KnockoutsReceived));
+            Math.Max(0, current.KnockoutsReceived - baseline.KnockoutsReceived),
+            [
+                .. current.Details.Select((value, index) =>
+                    value is null || RoundDetailCounterUtils.IsBest((RoundDetailCounter)index)
+                        ? value
+                        : Math.Max(0, value.Value - (baseline.Details[index] ?? 0))),
+            ]);
     }
 
-    private static PlayerRoundStats Absolute(Row row) =>
+    private PlayerRoundStats Absolute(Row row) =>
         new(
             row.Kills,
             row.Deaths,
             row.Score,
             row.Headshots,
-            row.BestKillStreak,
             row.KnockoutsDealt,
-            row.KnockoutsReceived);
+            row.KnockoutsReceived,
+            DetailsOf(row));
+
+    /// <summary>
+    /// The detail counters this host sees happen. The rest stay unknown rather than zero:
+    /// a title read from a rate must not take "never counted" for "never happened".
+    /// </summary>
+    private int?[] DetailsOf(Row row)
+    {
+        var details = new int?[RoundDetailCounterUtils.Count];
+        Set(RoundDetailCounter.ConsecutiveKills, row.BestKillStreak);
+        Set(RoundDetailCounter.ConsecutiveDeaths, row.WorstDeathStreak);
+        Set(RoundDetailCounter.ConsecutiveHeadshots, row.BestHeadshotStreak);
+        Set(RoundDetailCounter.Suicides, row.Suicides);
+        Set(RoundDetailCounter.FriendlyKills, row.FriendlyKills);
+        Set(RoundDetailCounter.FriendlyStuns, row.FriendlyStuns);
+        Set(RoundDetailCounter.Salutes, row.Salutes);
+        Set(RoundDetailCounter.PresetRadioMessages, row.PresetRadioMessages);
+        Set(RoundDetailCounter.Rolls, row.Rolls);
+        Set(RoundDetailCounter.BoxUses, row.BoxUses);
+        Set(RoundDetailCounter.ComboPoints, row.Combo);
+        switch (roundState.RoundSettings?.Rule ?? lastRule)
+        {
+            case MatchRuleUtils.Capture:
+                Set(RoundDetailCounter.CapturePuts, row.Checkpoints);
+                break;
+            case MatchRuleUtils.Sneaking:
+                Set(RoundDetailCounter.SnakeBodySearches, row.BodySearches);
+                Set(RoundDetailCounter.SnakeDogTags, row.DogTags);
+                Set(RoundDetailCounter.SneakingHoldUps, row.HoldUps);
+                break;
+            case MatchRuleUtils.Race:
+                Set(RoundDetailCounter.RaceCheckpoints, row.Checkpoints);
+                break;
+        }
+
+        return details;
+
+        void Set(RoundDetailCounter counter, int value) => details[(int)counter] = value;
+    }
 }

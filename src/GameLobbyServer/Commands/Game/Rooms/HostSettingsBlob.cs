@@ -22,7 +22,7 @@ public static class HostSettingsCodec
     /// <summary>Shortest block the reply mapping reads from.</summary>
     public const int MinimumBlobLength = 0x156;
 
-    /// <summary>Length of the 0x4310 block: the unread tail ends at 0x158.</summary>
+    /// <summary>Length of the 0x4310 block: the tail ends at 0x158.</summary>
     public const int BlockSize = 0x159;
 
     /// <summary>Number of rotation entries in the block.</summary>
@@ -43,8 +43,11 @@ public static class HostSettingsCodec
     /// <summary>Length of the password field.</summary>
     private const int PasswordLength = 16;
 
-    /// <summary>Offset of the host-options byte inside the block's unread tail.</summary>
-    private const int HostOptionsOffset = 0x155;
+    /// <summary>
+    /// Offset of the host-options byte inside the block's tail: the tenth of the single bytes
+    /// the client writes from <c>0x14b</c> (sender <c>0xF128D0</c>, settings <c>+0x3b7</c>).
+    /// </summary>
+    private const int HostOptionsOffset = 0x154;
 
     /// <summary>Bit of the host-options byte that marks a non-stat room.</summary>
     private const int NonStatBit = 0b10;
@@ -58,10 +61,10 @@ public static class HostSettingsCodec
     /// <summary>Offset of the 16-byte weapon restrictions.</summary>
     private const int WeaponRestrictionsOffset = 0xd5;
 
-    /// <summary>Offset of the 14-byte unread tail inside the block.</summary>
+    /// <summary>Offset of the 14-byte tail inside the block: the figures of the expansion rules.</summary>
     private const int TailOffset = 0x14b;
 
-    /// <summary>Length of the unread tail.</summary>
+    /// <summary>Length of the tail.</summary>
     private const int TailLength = 14;
 
     /// <summary>Reads every field of the block into a fresh settings row.</summary>
@@ -191,10 +194,11 @@ public static class HostSettingsCodec
         CopyField(output, 0x094, block, 0x90, 0x11);
         CopyField(output, 0x0a5, block, 0xa1, 1);
         CopyField(output, 0x0a6, block, 0xa3, 0x30);
+        CopyField(output, 0x0d6, block, 0xd3, 2);
         CopyField(output, 0x0d8, block, 0xd5, 0x10);
         CopyField(output, 0x0e8, block, 0xe5, 1);
         CopyField(output, 0x0e9, block, 0xe6, 4);
-        CopyField(output, 0x0ed, block, 0xea, 4);
+        CopyField(output, 0x0ed, block, 0xea, 12);
         CopyField(output, 0x0f9, block, 0xf6, 1);
         CopyField(output, 0x0fa, block, 0xf7, 1);
         CopyField(output, 0x0fb, block, 0xf8, 4);
@@ -207,9 +211,7 @@ public static class HostSettingsCodec
         CopyField(output, 0x14a, block, 0x147, 2);
         CopyField(output, 0x14c, block, 0x149, 1);
         CopyField(output, 0x14d, block, 0x14a, 1);
-        CopyField(output, 0x14e, block, 0x14b, 8);
-        CopyField(output, 0x157, block, 0x154, 1);
-        CopyField(output, 0x158, block, 0x155, 1);
+        CopyField(output, 0x14e, block, TailOffset, TailLength);
         return output;
     }
 

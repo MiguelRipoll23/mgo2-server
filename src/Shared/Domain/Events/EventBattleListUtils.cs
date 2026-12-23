@@ -15,12 +15,14 @@ public static class EventBattleListUtils
     /// <summary>Writes the start marker, asserting its size.</summary>
     /// <param name="writer">Writer to append to.</param>
     /// <param name="eventIdentifier">Event correlation identifier.</param>
+    /// <param name="rowCount">Rows that follow; the client shows no row past it.</param>
     /// <param name="environment">Host environment to advertise.</param>
     /// <param name="rewards">Ten consecutive-win rewards.</param>
     /// <param name="participationReward">Participation reward.</param>
     public static void WriteStart(
         PacketWriter writer,
         int eventIdentifier,
+        int rowCount,
         EventHostEnvironment environment,
         IReadOnlyList<int> rewards,
         int participationReward)
@@ -30,9 +32,10 @@ public static class EventBattleListUtils
 
         var start = writer.Size;
         writer.WriteInt32(eventIdentifier);
-        writer.WriteUInt16(0);
-        writer.WriteUInt8(0);
-        writer.WriteUInt8(0);
+        writer.WriteUInt16(rowCount);
+
+        // Flags the client unpacks and a byte it stores; it reads neither.
+        writer.WritePadding(2);
         EventHostEnvironmentUtils.Write(writer, environment);
         writer.WriteInt32(0);
 

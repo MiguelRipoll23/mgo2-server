@@ -19,6 +19,12 @@ public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y
     /// crouched, prone or lying player at the height that player actually holds.
     /// </summary>
     public ActorPosture Posture { get; init; } = ActorPosture.Standing;
+
+    /// <summary>
+    /// Whether the actor has only just come into play and no blow may touch it, so a
+    /// bot does not aim at it (<see cref="PlayerSpawnProtectionService"/>).
+    /// </summary>
+    public bool IsProtected { get; init; }
 }
 
 /// <summary>

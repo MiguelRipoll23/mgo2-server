@@ -58,7 +58,12 @@ public sealed class EventInformationService(IOptions<EventOptions> options)
         writer.WriteFixedString(SelectorName(selector), 16);
         writer.WritePadding(16);
         EventHostEnvironmentUtils.Write(writer, environment);
-        writer.WritePadding(8);
+
+        // Three halves: two nothing reads and, between them, the teams the event
+        // holds, left at zero for no limit. Then the members a team may have, which
+        // the team screen prints beside the players who have joined.
+        writer.WritePadding(6);
+        writer.WriteUInt16(EventConstants.TeamMemberLimit);
         writer.WriteUInt32(0);
         writer.WriteFixedString(settings.Title, 64);
         writer.WriteFixedString(settings.Description, 512);
@@ -75,9 +80,11 @@ public sealed class EventInformationService(IOptions<EventOptions> options)
         writer.WriteUInt32((uint)schedule.Start);
         writer.WriteUInt32((uint)schedule.End);
 
-        // Eleven untouched bytes, then the rule byte and the drawn win count.
+        // A byte nothing reads and the prize gear of the five placings, a
+        // category and an identifier each; no event awards any. Then the days
+        // of the week it is held on and the drawn win count.
         writer.WritePadding(11);
-        writer.WriteUInt8(settings.InformationRuleFlags);
+        writer.WriteUInt8(settings.InformationDayFlags);
         writer.WriteUInt8(0);
         writer.WriteUInt8(0);
         writer.WriteUInt8(settings.DisplayedWinCount);

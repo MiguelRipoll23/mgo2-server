@@ -64,6 +64,7 @@ public sealed partial class MatchPersistenceService
                     0,
                     seconds,
                     0,
+                    completed: false,
                     player),
                 cancellationToken);
             await EvaluateTitlesAsync(member.CharacterId, cancellationToken);
@@ -118,7 +119,8 @@ public sealed partial class MatchPersistenceService
     /// </para>
     /// <para>
     /// The counters this host does not count are zero: headshot deaths, the
-    /// headshot and lock-on stun pairs and the lock-on kill pair. The experience is
+    /// headshot and lock-on stun pairs and the lock-on kill pair. A detail counter it
+    /// does not count is stored as unknown. The experience is
     /// zero too. In a player-hosted room it is the host's rating pass
     /// (<c>0x75EE70</c> in the 1.36 build) over every player's state field
     /// <c>0x12c</c>, and this host does not run that pass yet.
@@ -132,6 +134,7 @@ public sealed partial class MatchPersistenceService
         short winningTeam,
         int seconds,
         int wins,
+        bool completed,
         PlayerRoundStats player) =>
         new(
             gameIdentifier,
@@ -143,9 +146,14 @@ public sealed partial class MatchPersistenceService
             0,
             false,
             match.LobbySubtype,
-            MatchRuleUtils.CountsStatistics(rule)
-                ? CountersOf(wins, player)
-                : CountersOf(0, PlayerRoundStats.Empty));
+            MatchRuleUtils.CountsStatistics(rule) ? CountersOf(wins, player) : NoCounters,
+            completed,
+            DetailCountersOf(MatchRuleUtils.CountsStatistics(rule) ? player : score.EmptyReport()));
+
+    private static readonly RoundCounters NoCounters = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+    private static short?[] DetailCountersOf(PlayerRoundStats player) =>
+        [.. player.Details.Select(value => value is { } counted ? Clamped(counted) : (short?)null)];
 
     private static RoundCounters CountersOf(int wins, PlayerRoundStats player) =>
         new(

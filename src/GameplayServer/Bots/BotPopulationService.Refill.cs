@@ -52,20 +52,21 @@ public sealed partial class BotPopulationService
                 return [];
             }
 
-            var target = TargetFor(policy, members, IncomingPlayerCount(members));
+            var roomSidesRead = await roomSides.ReadAsync(cancellationToken);
+            var lineup = roomSidesRead.Lineup;
+            var target = TargetFor(policy, members, IncomingPlayerCount(members), lineup);
             var before = Bots.Select(bot => bot.RosterKey).ToHashSet();
             if (Bots.Count >= target)
             {
                 return [];
             }
 
-            var teams = (await roomSides.ReadAsync(cancellationToken)).Teams;
+            var teams = roomSidesRead.Teams;
             var humanSides = humans
                 .Select(human => teams.TryGetValue(human.CharacterId, out var side) ? side : (short?)null)
                 .Where(RoomSideUtils.IsSide)
                 .Select(side => side!.Value)
                 .ToList();
-            var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
             await SpawnAsync(target, policy, humanSides, lineup, cancellationToken);
             StoreSeats(matchIdentifier);
 

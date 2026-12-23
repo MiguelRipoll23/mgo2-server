@@ -71,6 +71,7 @@ builder.Services.AddSingleton<MatchResultService>();
 builder.Services.AddSingleton<BriefingStateService>();
 builder.Services.AddSingleton<PlayerVitalsService>();
 builder.Services.AddSingleton<PlayerPositionService>();
+builder.Services.AddSingleton<PlayerSpawnProtectionService>();
 builder.Services.AddSingleton<WeaponSelectionService>();
 builder.Services.AddSingleton<SyncedTableSnapshotService>();
 builder.Services.AddSingleton<SyncedValueService>();

@@ -1,3 +1,5 @@
+using Mgo2Server.Shared.Domain.Games;
+
 namespace Mgo2Server.Shared.Domain.Characters;
 
 /// <summary>
@@ -19,124 +21,39 @@ public static class AnimalRankService
     {
         var totalRounds = statistics.Rounds == 0 ? 1 : statistics.Rounds;
 
-        var deathmatch = statistics.ForMode(0);
-        var teamDeathmatch = statistics.ForMode(1);
-        var sneaking = statistics.ForMode(2);
-        var capture = statistics.ForMode(3);
-        var baseMode = statistics.ForMode(4);
-        var bomb = statistics.ForMode(5);
-        var rescue = statistics.ForMode(6);
-        var race = statistics.ForMode(7);
-        var teamSneaking = statistics.ForMode(8);
-        var survivalDeathmatch = statistics.ForMode(9);
+        var deathmatch = statistics.ForMode(ModeRuleUtils.Deathmatch);
+        var teamDeathmatch = statistics.ForMode(ModeRuleUtils.TeamDeathmatch);
+        var sneaking = statistics.ForMode(ModeRuleUtils.Sneaking);
+        var capture = statistics.ForMode(ModeRuleUtils.Capture);
+        var baseMode = statistics.ForMode(ModeRuleUtils.Base);
+        var bomb = statistics.ForMode(ModeRuleUtils.Bomb);
+        var rescue = statistics.ForMode(ModeRuleUtils.Rescue);
+        var race = statistics.ForMode(ModeRuleUtils.Race);
+        var teamSneaking = statistics.ForMode(ModeRuleUtils.TeamSneaking);
+        var stealthDeathmatch = statistics.ForMode(ModeRuleUtils.StealthDeathmatch);
 
-        // Foxhound family: reached only on sustained, high-quality play. The
-        // thresholds narrow as more rounds are played, and the branches are
-        // evaluated as a chain, so the order is significant.
-        if (statistics.Rounds >= 100)
+        var details = statistics.Details;
+
+        // Foxhound family: reached only on sustained, high-quality play, best title first.
+        var foxhoundFamily = CalculateFoxhoundFamily(statistics);
+        if (foxhoundFamily > 0)
         {
-            var killDeathStunReviveRatio = CalculateKillDeathStunReviveRatio(deathmatch, teamDeathmatch, sneaking);
-            var winRate = CalculateWinRate(capture, baseMode, bomb, rescue, teamSneaking);
-            var baseCaptureRate = baseMode.Rounds > 0 ? (double)statistics.BasesCaptured / baseMode.Rounds : 0;
-            var withdrawalRate = statistics.Rounds > 0 ? (double)statistics.Withdrawals / statistics.Rounds : 0;
-            var raceWinRate = race.Rounds > 0 ? (double)race.Wins / race.Rounds : 1;
-
-            if (killDeathStunReviveRatio >= 1.45 && winRate >= 0.525 && raceWinRate >= 0.50 &&
-                baseCaptureRate >= 1.60 && withdrawalRate <= 0.02)
-            {
-                return 1; // Foxhound
-            }
-
-            if (killDeathStunReviveRatio >= 1.40 && winRate >= 0.475 && raceWinRate >= 0.45 &&
-                baseCaptureRate >= 1.40 && withdrawalRate <= 0.02 && statistics.Rounds >= 50)
-            {
-                return 2; // Fox
-            }
-
-            if (killDeathStunReviveRatio >= 1.35 && winRate >= 0.45 && raceWinRate >= 0.425 &&
-                baseCaptureRate >= 1.20 && withdrawalRate <= 0.04 && statistics.Rounds >= 25)
-            {
-                return 3; // Doberman
-            }
-
-            if (killDeathStunReviveRatio >= 1.30 && winRate >= 0.425 && raceWinRate >= 0.40 &&
-                baseCaptureRate >= 1.00 && withdrawalRate <= 0.04 && statistics.Rounds >= 5)
-            {
-                return 4; // Hound
-            }
-        }
-        else if (statistics.Rounds >= 50)
-        {
-            var killDeathStunReviveRatio = CalculateKillDeathStunReviveRatio(deathmatch, teamDeathmatch, sneaking);
-            var winRate = CalculateWinRate(capture, baseMode, bomb, rescue, teamSneaking);
-            var baseCaptureRate = baseMode.Rounds > 0 ? (double)statistics.BasesCaptured / baseMode.Rounds : 0;
-            var withdrawalRate = statistics.Rounds > 0 ? (double)statistics.Withdrawals / statistics.Rounds : 0;
-            var raceWinRate = race.Rounds > 0 ? (double)race.Wins / race.Rounds : 1;
-
-            if (killDeathStunReviveRatio >= 1.40 && winRate >= 0.475 && raceWinRate >= 0.45 &&
-                baseCaptureRate >= 1.40 && withdrawalRate <= 0.02)
-            {
-                return 2; // Fox
-            }
-
-            if (killDeathStunReviveRatio >= 1.35 && winRate >= 0.45 && raceWinRate >= 0.425 &&
-                baseCaptureRate >= 1.20 && withdrawalRate <= 0.04 && statistics.Rounds >= 25)
-            {
-                return 3; // Doberman
-            }
-
-            if (killDeathStunReviveRatio >= 1.30 && winRate >= 0.425 && raceWinRate >= 0.40 &&
-                baseCaptureRate >= 1.00 && withdrawalRate <= 0.04 && statistics.Rounds >= 5)
-            {
-                return 4; // Hound
-            }
-        }
-        else if (statistics.Rounds >= 25)
-        {
-            var killDeathStunReviveRatio = CalculateKillDeathStunReviveRatio(deathmatch, teamDeathmatch, sneaking);
-            var winRate = CalculateWinRate(capture, baseMode, bomb, rescue, teamSneaking);
-            var baseCaptureRate = baseMode.Rounds > 0 ? (double)statistics.BasesCaptured / baseMode.Rounds : 0;
-            var withdrawalRate = statistics.Rounds > 0 ? (double)statistics.Withdrawals / statistics.Rounds : 0;
-            var raceWinRate = race.Rounds > 0 ? (double)race.Wins / race.Rounds : 1;
-
-            if (killDeathStunReviveRatio >= 1.35 && winRate >= 0.45 && raceWinRate >= 0.425 &&
-                baseCaptureRate >= 1.20 && withdrawalRate <= 0.04)
-            {
-                return 3; // Doberman
-            }
-
-            if (killDeathStunReviveRatio >= 1.30 && winRate >= 0.425 && raceWinRate >= 0.40 &&
-                baseCaptureRate >= 1.00 && withdrawalRate <= 0.04 && statistics.Rounds >= 5)
-            {
-                return 4; // Hound
-            }
-        }
-        else if (statistics.Rounds >= 5)
-        {
-            var killDeathStunReviveRatio = CalculateKillDeathStunReviveRatio(deathmatch, teamDeathmatch, sneaking);
-            var winRate = CalculateWinRate(capture, baseMode, bomb, rescue, teamSneaking);
-            var baseCaptureRate = baseMode.Rounds > 0 ? (double)statistics.BasesCaptured / baseMode.Rounds : 0;
-            var withdrawalRate = statistics.Rounds > 0 ? (double)statistics.Withdrawals / statistics.Rounds : 0;
-            var raceWinRate = race.Rounds > 0 ? (double)race.Wins / race.Rounds : 1;
-
-            if (killDeathStunReviveRatio >= 1.30 && winRate >= 0.425 && raceWinRate >= 0.40 &&
-                baseCaptureRate >= 1.00 && withdrawalRate <= 0.04)
-            {
-                return 4; // Hound
-            }
+            return foxhoundFamily;
         }
 
         // Combat style.
-        var overallRatio = (statistics.Kills + statistics.Stuns + statistics.Deaths + statistics.StunsReceived)
-            / (double)totalRounds;
+        var overallRatio = CalculateCombatRatio(
+            statistics.Kills + statistics.Stuns,
+            statistics.Deaths + statistics.StunsReceived);
 
         if (overallRatio >= 1.50)
         {
             return 5; // Crocodile
         }
 
-        if (overallRatio >= 1.30 && statistics.Kills > 0 &&
-            (double)statistics.HeadshotKills / statistics.Kills >= 0.50)
+        if (overallRatio >= 1.30 && statistics.Kills + statistics.Stuns > 0 &&
+            (double)(statistics.HeadshotKills + statistics.HeadshotStuns)
+                / (statistics.Kills + statistics.Stuns) >= 0.50)
         {
             return 6; // Eagle
         }
@@ -165,35 +82,38 @@ public static class AnimalRankService
         }
 
         // Equipment and play style.
-        if ((double)statistics.CqcGiven / totalRounds >= 5.0)
+        if (details.PerRound(RoundDetailCounter.CqcGiven) >= 5.0)
         {
             return 19; // Bear
         }
 
-        if ((double)statistics.BoxUses / totalRounds >= 15.0)
+        if (details.PerRound(RoundDetailCounter.BoxUses) >= 15.0)
         {
             return 20; // Tortoise
         }
 
-        if ((double)statistics.Scans / totalRounds >= 0.30)
+        if (details.PerRound(RoundDetailCounter.Scans) >= 0.30)
         {
             return 21; // Bee
         }
 
-        if ((double)statistics.Trapped / totalRounds >= 0.30)
+        if (details.PerRound(RoundDetailCounter.TimesTrapped) >= 0.30)
         {
             return 22; // Rat
         }
 
-        if (statistics.TotalTime > 0 && (double)statistics.EvasionTime / statistics.TotalTime >= 0.05)
+        if (details.ShareOfTime(RoundDetailCounter.NightVisionSeconds) >= 0.05)
         {
             return 12; // Owl
         }
 
-        var sneakingRounds = teamSneaking.Rounds + sneaking.Rounds;
+        // Being spotted counts where it can happen: Team Sneaking, and Sneaking as Snake.
+        var sneakingRounds = details.RoundsOf(RoundDetailCounter.TimesSpotted, ModeRuleUtils.TeamSneaking)
+            + details.ValueOf(RoundDetailCounter.RoundsAsSnake);
         if (sneakingRounds >= 15)
         {
-            var spottedRatio = (double)(statistics.Spotted + statistics.SnakeSpotted) / sneakingRounds;
+            var spottedRatio = (double)(details.ValueOf(RoundDetailCounter.TimesSpotted)
+                + details.ValueOf(RoundDetailCounter.TimesSpottedAsSnake)) / sneakingRounds;
             if (spottedRatio <= 0.15)
             {
                 return 40; // Octopus
@@ -205,12 +125,12 @@ public static class AnimalRankService
             }
         }
 
-        if (teamSneaking.Rounds > 0 && (double)statistics.Spotted / teamSneaking.Rounds >= 0.30)
+        if (details.PerRound(RoundDetailCounter.EnemiesSpotted, ModeRuleUtils.TeamSneaking) >= 0.30)
         {
             return 50; // Hawk
         }
 
-        if ((double)statistics.Rolls / totalRounds >= 15.0)
+        if (details.PerRound(RoundDetailCounter.Rolls) >= 15.0)
         {
             return 10; // Flying Squirrel
         }
@@ -221,7 +141,7 @@ public static class AnimalRankService
             return 23; // Fighting Fish
         }
 
-        if (IsModeSpecialist(survivalDeathmatch, totalRounds, 30))
+        if (IsModeSpecialist(stealthDeathmatch, totalRounds, 30))
         {
             return 24; // Komodo Dragon
         }
@@ -267,17 +187,17 @@ public static class AnimalRankService
         }
 
         // Mode-specific behaviour.
-        if (sneaking.Rounds >= 15 && (double)statistics.SnakeHoldups / sneaking.Rounds >= 2.0)
+        if (sneaking.Rounds >= 15 && details.PerRound(RoundDetailCounter.SneakingHoldUps, ModeRuleUtils.Sneaking) >= 2.0)
         {
             return 43; // Puma
         }
 
-        if (baseMode.Rounds >= 15 && (double)statistics.BasesCaptured / baseMode.Rounds >= 2.5)
+        if (baseMode.Rounds >= 15 && details.PerRound(RoundDetailCounter.BasesConquered, ModeRuleUtils.Base) >= 2.5)
         {
             return 42; // Panda
         }
 
-        if (teamSneaking.Rounds > 0 && (double)statistics.Wakeups / teamSneaking.Rounds >= 0.30)
+        if (details.PerRound(RoundDetailCounter.TeamMatesWoken, ModeRuleUtils.TeamSneaking) >= 0.30)
         {
             return 46; // Mantis
         }
@@ -309,24 +229,65 @@ public static class AnimalRankService
         return daysSinceLastLogin >= 30 ? 13 : 0; // Tsuchinoko, or no rank
     }
 
-    private static double CalculateKillDeathStunReviveRatio(
-        ModeStatistics deathmatch,
-        ModeStatistics teamDeathmatch,
-        ModeStatistics sneaking)
+    /// <summary>
+    /// One title of the Foxhound family and what it asks for; the withdrawal rate is the
+    /// most it allows and the rest the least.
+    /// </summary>
+    private sealed record FoxhoundTier(
+        int Rank,
+        int Rounds,
+        double CombatRatio,
+        double WinRate,
+        double RaceWinRate,
+        double BaseCaptureRate,
+        double WithdrawalRate);
+
+    private static readonly FoxhoundTier[] FoxhoundTiers =
+    [
+        new(1, 100, 1.45, 0.525, 0.50, 1.60, 0.02), // Foxhound
+        new(2, 50, 1.40, 0.475, 0.45, 1.40, 0.02), // Fox
+        new(3, 25, 1.35, 0.45, 0.425, 1.20, 0.04), // Doberman
+        new(4, 5, 1.30, 0.425, 0.40, 1.00, 0.04), // Hound
+    ];
+
+    private static int CalculateFoxhoundFamily(CharacterStatistics statistics)
     {
-        var totalRounds = deathmatch.Rounds + teamDeathmatch.Rounds + sneaking.Rounds;
-        if (totalRounds == 0)
-        {
-            return 0;
-        }
+        ModeStatistics[] combat =
+        [
+            statistics.ForMode(ModeRuleUtils.Deathmatch),
+            statistics.ForMode(ModeRuleUtils.TeamDeathmatch),
+            statistics.ForMode(ModeRuleUtils.Sneaking),
+        ];
+        var combatRatio = CalculateCombatRatio(
+            combat.Sum(mode => mode.Kills + mode.Stuns),
+            combat.Sum(mode => mode.Deaths + mode.StunsRec));
+        var winRate = CalculateWinRate(
+            statistics.ForMode(ModeRuleUtils.Capture),
+            statistics.ForMode(ModeRuleUtils.Base),
+            statistics.ForMode(ModeRuleUtils.Bomb),
+            statistics.ForMode(ModeRuleUtils.Rescue),
+            statistics.ForMode(ModeRuleUtils.TeamSneaking));
+        var race = statistics.ForMode(ModeRuleUtils.Race);
+        var raceWinRate = race.Rounds > 0 ? (double)race.Wins / race.Rounds : 1;
+        var baseCaptureRate = statistics.Details.PerRound(RoundDetailCounter.BasesConquered, ModeRuleUtils.Base);
+        var withdrawalRate = statistics.WithdrawalRounds > 0
+            ? (double)statistics.Withdrawals / statistics.WithdrawalRounds
+            : 0;
 
-        var total = deathmatch.Kills + teamDeathmatch.Kills + sneaking.Kills +
-            deathmatch.Stuns + teamDeathmatch.Stuns + sneaking.Stuns +
-            deathmatch.Deaths + teamDeathmatch.Deaths + sneaking.Deaths +
-            deathmatch.StunsRec + teamDeathmatch.StunsRec + sneaking.StunsRec;
-
-        return (double)total / totalRounds;
+        return FoxhoundTiers.FirstOrDefault(tier =>
+            statistics.Rounds >= tier.Rounds
+            && combatRatio >= tier.CombatRatio
+            && winRate >= tier.WinRate
+            && raceWinRate >= tier.RaceWinRate
+            && baseCaptureRate >= tier.BaseCaptureRate
+            && withdrawalRate <= tier.WithdrawalRate)?.Rank ?? 0;
     }
+
+    /// <summary>
+    /// Kills and stuns dealt for each death and stun taken; one who took none is measured
+    /// against a single one.
+    /// </summary>
+    private static double CalculateCombatRatio(int dealt, int taken) => (double)dealt / Math.Max(1, taken);
 
     private static double CalculateWinRate(params ModeStatistics[] modes)
     {

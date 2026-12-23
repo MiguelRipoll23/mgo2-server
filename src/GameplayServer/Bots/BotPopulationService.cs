@@ -45,6 +45,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     private readonly BotTeamAssignmentService teamAssignment;
     private readonly BotRoleAssignmentService roleAssignment;
     private readonly BriefingStateService briefings;
+    private readonly Gameplay.PlayerSpawnProtectionService spawnProtection;
     private readonly MatchRoundStateService roundState;
     private readonly MatchService match;
     private readonly GameService gameService;
@@ -71,6 +72,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <param name="teamAssignment">Resolves which side a bot holds.</param>
     /// <param name="roleAssignment">Distributes the archetypes.</param>
     /// <param name="briefings">The briefing state a bot is readied in.</param>
+    /// <param name="spawnProtection">The spawn protection a bot that leaves takes with it.</param>
     /// <param name="roundState">The round the room is on.</param>
     /// <param name="match">This host's own room.</param>
     /// <param name="gameService">The games domain's rows, which the bot seats are written to.</param>
@@ -88,6 +90,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         BotTeamAssignmentService teamAssignment,
         BotRoleAssignmentService roleAssignment,
         BriefingStateService briefings,
+        Gameplay.PlayerSpawnProtectionService spawnProtection,
         MatchRoundStateService roundState,
         MatchService match,
         GameService gameService,
@@ -109,6 +112,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         this.teamAssignment = teamAssignment;
         this.roleAssignment = roleAssignment;
         this.briefings = briefings;
+        this.spawnProtection = spawnProtection;
         this.roundState = roundState;
         this.match = match;
         this.gameService = gameService;
@@ -232,13 +236,21 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <param name="policy">Which teams bots fill.</param>
     /// <param name="members">The room's members.</param>
     /// <param name="incomingPlayers">Players about to be filed, not yet on the roster.</param>
+    /// <param name="lineup">The event match the room hosts, if any.</param>
     /// <returns>The bots the room may hold.</returns>
     private int TargetFor(
         BotTeamPolicy policy,
         IReadOnlyList<RosterMember> members,
-        int incomingPlayers)
+        int incomingPlayers,
+        EventRoomLineup? lineup)
     {
-        var humans = members.Count(member => !member.IsBot) + incomingPlayers;
+        var filedHumans = members.Count(member => !member.IsBot);
+        if (IsPlayersOnly(lineup, filedHumans))
+        {
+            return 0;
+        }
+
+        var humans = filedHumans + incomingPlayers;
 
         // The host's seat is out of `Capacity` and every joiner's is out of `humans`,
         // so the fill is the room's advertised size less the host and less the players
@@ -302,7 +314,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         // to name and seated them again seconds later, after the client had been told
         // a room of one (live Survival join, 2026-12-03 16:12:56).
         var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
-        var target = waitingForPlayer ? 0 : TargetFor(policy, members, incoming);
+        var target = waitingForPlayer ? 0 : TargetFor(policy, members, incoming, lineup);
 
         var roundNumber = roundState.RoundNumber;
         var entry = MatchRoundPlanUtils.At(rotations.Plan, rotations.PlanRoundOf(Math.Max(0, roundNumber) + 1)).Entry;

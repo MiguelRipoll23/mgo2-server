@@ -559,8 +559,14 @@ eighteen u32) and then walks eighteen row slots, stepping over six of them:
 ```
 
 so the wire order is **0,1,2,3,4,5,6,7,12,15,16,17** — twelve rows of eighteen u32 after the two
-header words, 872 bytes. The disc build's eight rows are the first eight of those at the same grid
-positions, which is why the summary row the player-details card reads is still wire row 7.
+header words, 872 bytes. A row slot is the rule number (`mulli r29,r27,0x48` at `0xf0b220`), so the
+slots are DM, TDM, RES, CAP, SNE, BASE, BOMB, TSNE, SDM (12), SCAP (15), RACE (16); the detail page
+`0xa4c278` reads the time cell of each under its own "Total Time Playing ..." label.
+
+The summary row the player-details card reads is **slot 17, wire row 11**: the card loads
+`profile+0x734` (`0xab7624`, "TOTAL REWARD") and `profile+0x744` (`0xab76a4`, "PLAY TIME"), which are
+columns 13 and 17 of slot 17. The disc build had it at slot 11, its eighth row on the wire; that
+position is Team Sneaking here.
 
 ### `0x4107` — the tail is 82 slots per record, not 73
 
@@ -675,8 +681,8 @@ somewhere plausible.
 | `0xc0` | 4 | host-rating denominator | block `+0x412c` |
 | `0xc4` | 1 | clan emblem flag | block `+0x2338` |
 | `0xc5` | 4 | grade points | block `+0x224` |
-| `0xc9` | 4 | **1.36 only** | block `+0x4180` |
-| `0xcd` | 1 | **1.36 only** | block `+0x2640` |
+| `0xc9` | 4 | **1.36 only** | block `+0x4180`: a flag word; one bit (`0x00000800`) draws a mark on the card |
+| `0xcd` | 1 | **1.36 only** | block `+0x2640`: gender, which chooses the card's picture |
 | `0xce` | 1 | **1.36 only** — the feature byte | `0xf06450`, the same splitter `0x4101`'s feature byte uses |
 
 **Everything through `0xc8` is the disc build's layout at the same offsets**, field for field, so

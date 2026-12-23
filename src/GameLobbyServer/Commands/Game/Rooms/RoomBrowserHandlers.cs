@@ -28,6 +28,12 @@ public sealed class GetGameListHandler(
     /// <summary>Bit marking a password-locked room.</summary>
     private const int HostPasswordBit = 0b1;
 
+    /// <summary>
+    /// Bit marking a room that records no stats: the browser draws its own icon for it and
+    /// asks before joining (client <c>0x9C66D4</c>).
+    /// </summary>
+    private const int NonStatBit = 0b100000;
+
     /// <summary>Trailing byte of a room-list entry, written verbatim.</summary>
     private const int TrailingByte = 0x63;
 
@@ -51,7 +57,8 @@ public sealed class GetGameListHandler(
         {
             var writer = new PacketWriter();
             var settings = hostSettings.GetValueOrDefault(game.HostIdentifier);
-            var hostOptions = game.Password.Length > 0 ? HostPasswordBit : 0;
+            var hostOptions = (game.Password.Length > 0 ? HostPasswordBit : 0)
+                | (settings is { NonStat: true } ? NonStatBit : 0);
 
             // A dedicated host's own room hosts without playing, so its roster
             // holds the host's seat, which is not a participant. Reporting that
@@ -66,11 +73,11 @@ public sealed class GetGameListHandler(
             writer.WriteUInt32((uint)game.Identifier);
             writer.WriteFixedString(game.Name, 16);
             writer.WriteUInt8(hostOptions);
-            writer.WriteUInt8(0x8);
+            writer.WriteUInt8((byte)Math.Clamp(game.LobbySubtype, 0, byte.MaxValue));
             var currentRound = GetCurrentRound(game);
             writer.WriteUInt8(currentRound is { Length: > 0 } ? currentRound[0] : 0);
             writer.WriteUInt8(currentRound is { Length: > 1 } ? currentRound[1] : 0);
-            writer.WriteUInt8(0);
+            writer.WriteUInt8(currentRound is { Length: > 2 } ? currentRound[2] : 0);
             writer.WriteUInt8(Math.Min(game.MaximumPlayers, MaximumPlayers));
             writer.WriteUInt8(game.Stance);
             writer.WriteUInt8(RoomCommonSettingsUtils.CommonA(settings));

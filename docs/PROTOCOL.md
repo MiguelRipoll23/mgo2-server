@@ -1044,24 +1044,25 @@ flush. It is fire-and-forget by construction, so `0x4115` has nothing to answer 
 trip. "The client observably does not stall on it" was an observation about one session; this is
 the reason.
 
-## `0x4112` — connect-family write-back, contents unknown
+## `0x4112` — list preferences write-back
 
 **Client → server.** 32 opaque bytes, and — unlike its neighbour `0x4114` — **the client blocks on
 it**: it registers wait slot `0x18` (`li r4,24` at `0xD3BEDC`). Observed live 2026-07-27 right
 after a player search; unanswered, the screen stalls in the usual way.
 
-Reply `0x4113` is a bare `{u32 result}`, so the command is acknowledged and the body dropped.
+Reply `0x4113` is a bare `{u32 result}`.
 
-The 32-byte payload observed live was:
+The body is the client's own list preferences — filter, sort and search, one setting per half byte
+in bytes `0x00`-`0x0A` — sent from `getOwnListPreferences` (`0xa3afc0` in 1.36, profile `+0x22D9`),
+the same 32 bytes `0x4120` fills at `0x130`. The server stores them per character
+(`characters.list_preferences`) and serves them back there. The field list is on the `0x4112` page
+of `mgo2-docs`.
+
+The payload observed live was:
 
 ```
 0000 1000 0000 0000 1110 0000 0000 0000 0000
 ```
-
-**Contents [UNKNOWN].** Whatever setting those bytes carry will not persist until someone works out
-what they are; answering it only stops the stall. It sits in the connect family beside `0x4110`
-(gameplay options) and `0x4114` (chat macros), both of which are write-backs of a burst packet, so
-a third write-back is the obvious reading — but nothing has been traced to say which one.
 
 ## `0x4102` — get personal stats
 
@@ -1109,7 +1110,8 @@ cluster `0x9193BC`+, striding `0x48`/mode and `0x360`/page). Capture-proven map 
 OBSERVED.md): modes in wire order are Deathmatch, Team Deathmatch, Rescue, Capture, Sneaking,
 Base, a hidden seventh included in the client's computed totals (no page of its own — plausibly
 a slot reserved for a mode that never shipped; identity parked, not pursued — **serve zeros** so
-the visible pages account for every Total), and an unused eighth; columns:
+the visible pages account for every Total), and the player card's summary row. That is the disc
+build: 1.36 carries twelve rows indexed by rule number, see `docs/BUILD_1_36.md`. Columns:
 0/1/4/5 the OTHER-derivation minuends (below), 2 Lockon Kills, 3 Score, 6–9 HS
 Kills/Deaths/Stuns/Stuns-Received, 10 Lockon Stuns, 11 Lockon Deaths, 12 Lockon Stuns-Received,
 14 Rounds, 16 Wins, 17 Play-time-seconds; 13 and 15 are unmapped (markers surfaced nowhere).
@@ -1358,7 +1360,7 @@ unverified names as fact for another build without re-testing.
 entry — and level-limit base is a **u32 at `0xF8`** (tolerance at `0xF7`); flipping only friendly
 fire moved exactly `0x142` bit 3. `applyHostSettings` decodes the toggles into their columns,
 zeroes the idle/team-kill counts when their enable bits (commonA bit 0 / commonB bit 7) are off,
-and reads non-stat from the host-options byte at `0x155` bit 1. An earlier read of a u16 base at
+and reads non-stat from the host-options byte at `0x154` bit 1 (1.36 sender `0xF128D0`, struct `+0x3B7`). An earlier read of a u16 base at
 `0x142` was a bug that stored toggle bits as the base.
 
 **The kick counts are `u16`s at `0x145` and `0x147`, not bytes at `0x146` and `0x148`** (ELF
@@ -2395,7 +2397,9 @@ card (reply shape ELF-confirmed — see the constant's javadoc). Populated since
 reference parity: both references source exactly two fields from storage — the character's
 **rank** and **experience** (grade points mirror experience) — and fabricate the rest; the
 25-entry skill table repeats what the `0x4125` catalogue advertises (`0x6000`, or `0x2000` for
-skills 17/20/22), the clan fields stay 0, and the trailing u32 echoes the character id.
+skills 17/20/22). In 1.36 the last `u32` (`0x86`) is the **total rewards** (profile `+0x2680`, the
+figure behind "TOTAL REWARD"), not the character id the references echo there, `0x7a` is the play
+time in seconds, and `0x84` is the clan state; this server fills all three.
 
 **What `0x4129` is, identified by where its fields land** (ELF 2026-07-26, single-source trace).
 Every field in the tail writes a slot that `0x4101` or `0x4122` already owns —

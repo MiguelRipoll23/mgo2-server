@@ -54,6 +54,14 @@ public sealed class Character
     /// </summary>
     public CharacterGameplayOptions? GameplayOptions { get; set; }
 
+    /// <summary>
+    /// Filter, sort and search preferences of the client's lists, as the block the
+    /// client writes back, or <c>null</c> when the character never changed them.
+    /// </summary>
+    [Column("list_preferences")]
+    [MaxLength(32)]
+    public byte[]? ListPreferences { get; set; }
+
     /// <summary>Timestamp the character was created at.</summary>
     [Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }

@@ -124,6 +124,7 @@ public sealed class EventEntryService(
                 comment: string.Empty,
                 flagBits: 0,
                 password: string.Empty,
+                EventTeamTerms.Open,
                 matchType: lobbySubtype,
                 lobbyIdentifier,
                 eventIdentifier,

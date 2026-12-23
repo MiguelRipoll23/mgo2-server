@@ -59,6 +59,7 @@ public sealed class GetSurvivalBattleListHandler(
         EventBattleListUtils.WriteStart(
             startWriter,
             EventConstants.TransientEventIdentifier,
+            battles.Count * 2,
             EventHostEnvironment.CreateDefault(),
             options.Value.WinRewardTable(),
             options.Value.ParticipationReward);

@@ -29,6 +29,8 @@ public sealed record ClanListEntry(
 /// <param name="LeaderCharacterIdentifier">Character that leads the clan, or zero.</param>
 /// <param name="LeaderCharacterName">Name of the leader, or empty.</param>
 /// <param name="MemberCount">Number of members.</param>
+/// <param name="GradePoints">Combined experience of the members, the clan's grade.</param>
+/// <param name="TotalReward">Combined rewards the members have earned.</param>
 public sealed record ClanDetails(
     int Identifier,
     string Name,
@@ -36,13 +38,20 @@ public sealed record ClanDetails(
     bool HasEmblem,
     int LeaderCharacterIdentifier,
     string LeaderCharacterName,
-    int MemberCount);
+    int MemberCount,
+    long GradePoints,
+    long TotalReward);
 
 /// <summary>A member of a clan joined with its character name.</summary>
 /// <param name="MemberIdentifier">Identifier of the membership row.</param>
 /// <param name="CharacterIdentifier">Character that is a member.</param>
 /// <param name="CharacterName">Name of the member.</param>
-public sealed record ClanMemberEntry(int MemberIdentifier, int CharacterIdentifier, string CharacterName);
+/// <param name="TotalRewards">Rewards the member has earned.</param>
+public sealed record ClanMemberEntry(
+    int MemberIdentifier,
+    int CharacterIdentifier,
+    string CharacterName,
+    int TotalRewards);
 
 /// <summary>The clan a character belongs to.</summary>
 /// <param name="MemberIdentifier">Identifier of the membership row.</param>
@@ -63,7 +72,12 @@ public sealed record ClanMembership(
 /// <param name="CharacterIdentifier">Character that applied.</param>
 /// <param name="Name">Name of the applicant.</param>
 /// <param name="AppliedAt">Moment the application was submitted, in the offset it was stored with.</param>
-public sealed record ClanApplicant(int CharacterIdentifier, string Name, DateTimeOffset AppliedAt);
+/// <param name="TotalRewards">Rewards the applicant has earned.</param>
+public sealed record ClanApplicant(
+    int CharacterIdentifier,
+    string Name,
+    DateTimeOffset AppliedAt,
+    int TotalRewards);
 
 /// <summary>
 /// Owns the clans, their membership rows, their emblems and the pending
@@ -128,17 +142,19 @@ public sealed partial class ClanService(IDbContextFactory<Mgo2DatabaseContext> c
     /// leave a clan nobody can administer.
     /// </summary>
     /// <param name="name">Name of the clan.</param>
+    /// <param name="comment">Comment the founder typed.</param>
     /// <param name="leaderCharacterIdentifier">Character that leads the new clan.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task<Clan> CreateAsync(
         string name,
+        string comment,
         int leaderCharacterIdentifier,
         CancellationToken cancellationToken = default)
     {
         await using var context = await CreateContextAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        var clan = new Clan { Name = name };
+        var clan = new Clan { Name = name, Comment = comment };
         context.Clans.Add(clan);
         await context.SaveChangesAsync(cancellationToken);
 

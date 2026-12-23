@@ -59,6 +59,11 @@ public sealed record RoundCounters(
 /// <param name="Aborted">Whether the round was aborted.</param>
 /// <param name="LobbySubtype">Game type of the lobby the round was played in.</param>
 /// <param name="Counters">Counters the report carries.</param>
+/// <param name="Completed">Whether the player was still there when the round ended.</param>
+/// <param name="DetailCounters">
+/// The detail counters in <see cref="RoundDetailCounter"/> order, <c>null</c> where the host
+/// does not count one, or <c>null</c> when the report carries none.
+/// </param>
 public sealed record RoundReportInput(
     int GameIdentifier,
     int HostCharacterIdentifier,
@@ -69,7 +74,9 @@ public sealed record RoundReportInput(
     int Experience,
     bool Aborted,
     short LobbySubtype,
-    RoundCounters Counters);
+    RoundCounters Counters,
+    bool Completed,
+    short?[]? DetailCounters);
 
 /// <summary>Fields of a stored weapon tally.</summary>
 /// <param name="GameIdentifier">Room the tally belongs to.</param>
@@ -127,6 +134,8 @@ public sealed class RoundReportService(IDbContextFactory<Mgo2DatabaseContext> co
             LockStuns = counters.LockStuns,
             LockStunsReceived = counters.LockStunsReceived,
             ConsecutiveKills = counters.ConsecutiveKills,
+            Completed = input.Completed,
+            DetailCounters = input.DetailCounters,
             CreatedAt = DateTimeOffset.UtcNow,
         });
 

@@ -66,6 +66,7 @@ public sealed partial class BotSimulationService
 
         var target = actors
             .Where(actor => actor.SessionSlot != bot.SessionSlot && actor.Side != side
+                && !actor.IsProtected
                 && BotEngagementUtils.Distance(body, actor) <= ShotRange
                 && (actor.SessionSlot == threat
                     || BotEngagementUtils.InView(

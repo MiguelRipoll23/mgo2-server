@@ -203,7 +203,7 @@ public sealed partial class MatchPersistenceService(
             {
                 var slot = member.SessionSlot;
                 stats.TryGetValue(slot, out var player);
-                player ??= PlayerRoundStats.Empty;
+                player ??= score.EmptyReport();
 
                 // The column is summed across a character's reports, so it is this
                 // round's win and not the game's running count of them.
@@ -219,6 +219,7 @@ public sealed partial class MatchPersistenceService(
                         winningTeam ?? 0,
                         seconds,
                         winsForPlayer,
+                        completed: true,
                         player),
                     cancellationToken);
                 await EvaluateTitlesAsync(member.CharacterId, cancellationToken);

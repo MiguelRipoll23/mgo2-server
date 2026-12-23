@@ -144,6 +144,7 @@ public sealed partial class BotActorPublishService
                 now);
             var gearIdentifier = (ushort)(BotActorRecordUtils.StateIdentifierOf(generation, bot.SessionSlot) + 4);
             records.AddRange(WithGearCadence(block, gearIdentifier, advance.Body, now));
+            NoteBotProtection(bot.SessionSlot, block, advance.Fired, now);
 
             // A shot at a body that was already down is not a hit and carries no
             // record: the reference writes no damage on a corpse, and a word written
@@ -256,6 +257,7 @@ public sealed partial class BotActorPublishService
             views.Add(new BotActorView(bot.SessionSlot, bot.Team ?? 0, body.X, y, body.Z, IsBot: true)
             {
                 Posture = ActorMotionUtils.PostureOf(BotPositionBodiesUtils.PoseOf(body).Motion),
+                IsProtected = IsPlayerProtected(bot.SessionSlot, now),
             });
         }
 
@@ -285,6 +287,7 @@ public sealed partial class BotActorPublishService
                 IsBot: false)
             {
                 Posture = ActorMotionUtils.PostureOf(reported.Motion),
+                IsProtected = spawnProtection.IsProtected(member.CharacterId, now),
             });
         }
 

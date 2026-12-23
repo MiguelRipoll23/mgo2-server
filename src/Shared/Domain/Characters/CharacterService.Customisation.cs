@@ -354,4 +354,21 @@ public sealed partial class CharacterService
         context.CharacterGameplayOptions.Add(options);
         await context.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Stores the list preferences of a character.</summary>
+    /// <param name="characterIdentifier">Identifier of the character.</param>
+    /// <param name="listPreferences">Block the client wrote back.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task UpdateListPreferencesAsync(
+        int characterIdentifier,
+        byte[] listPreferences,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        await context.Characters
+            .Where(character => character.Identifier == characterIdentifier)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(character => character.ListPreferences, listPreferences),
+                cancellationToken);
+    }
 }

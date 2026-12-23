@@ -41,13 +41,6 @@ public static class CharacterCardPayloadBuilder
     private const int ClanNameLength = 16;
 
     /// <summary>
-    /// Third member of the clan triple for a character who belongs to one. Its readers
-    /// test <c>state - 1 &lt;= 1</c>, so a member and a leader take the same branch;
-    /// this service does not distinguish them, so the member value is the honest one.
-    /// </summary>
-    private const int MemberState = 1;
-
-    /// <summary>
     /// The clan emblem flag the client tests for: three means the clan has a published
     /// emblem, in which case the card fetches the image. Zero is not "no picture" but
     /// "never ask", which is why it is the value for a clan without one.
@@ -82,7 +75,14 @@ public static class CharacterCardPayloadBuilder
     /// <param name="character">Character the card describes.</param>
     /// <param name="targetIdentifier">Identifier the request asked for, echoed back as the card's own.</param>
     /// <param name="clan">Clan of that character, when it belongs to one.</param>
-    public static byte[] Build(Character character, int targetIdentifier, CharacterClanInformation? clan)
+    /// <param name="playSeconds">Seconds that character has played, over every mode.</param>
+    /// <param name="gender">Gender of that character's appearance.</param>
+    public static byte[] Build(
+        Character character,
+        int targetIdentifier,
+        CharacterClanInformation? clan,
+        int playSeconds,
+        int gender)
     {
         var experience = character.Experience;
         var writer = new PacketWriter();
@@ -103,7 +103,7 @@ public static class CharacterCardPayloadBuilder
         // "TOTAL REWARDS" figure. It is the character's own reward total and not the
         // round score, which is what used to land here.
         writer.WriteUInt32((uint)character.TotalRewards);
-        writer.WriteUInt32(0);
+        writer.WriteUInt32((uint)playSeconds);
         // Wire 0x26 is the worn title: 1-based, zero for none, and the only thing the
         // card draws its title badge from. It is the rank the title service latched, the
         // same figure the personal-stats header and the 0x4122 write-back carry, so the
@@ -112,7 +112,7 @@ public static class CharacterCardPayloadBuilder
         writer.WriteFixedString(character.Comment, CommentLength);
         writer.WriteUInt32((uint)(clan?.ClanIdentifier ?? 0));
         writer.WriteFixedString(clan?.ClanName ?? string.Empty, ClanNameLength);
-        writer.WriteUInt8(clan is not null ? MemberState : 0);
+        writer.WriteUInt8(clan?.MembershipState ?? 0);
         // Wire 0xbc and 0xc0, the host-rating numerator and denominator. The gauge returns
         // zero when either half is, so an unfilled pair reads as "no bar" rather than as a
         // wrong one.
@@ -122,12 +122,11 @@ public static class CharacterCardPayloadBuilder
         // Grade points, which this server defines as the character's accumulated
         // experience, so the two fields carry the same number here as they do on 0x4129.
         writer.WriteUInt32((uint)experience);
-        // The six bytes 1.36 reads past the disc build's last field: a word and a byte
-        // below grade points, then the feature byte the client splits into its flag set.
-        // None of the three is filled — a guess in a field whose consumer is unknown is
-        // not neutral.
+        // The six bytes 1.36 reads past the disc build's last field: a word of flags, one
+        // of which draws a mark on the card, the gender, which picks one of two pictures,
+        // and the feature byte the client splits into its flag set.
         writer.WriteUInt32(0);
-        writer.WriteUInt8(0);
+        writer.WriteUInt8(gender);
         writer.WriteUInt8(0);
 
         if (writer.Size < Size)

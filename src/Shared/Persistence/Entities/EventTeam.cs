@@ -56,6 +56,27 @@ public sealed class EventTeam
     [MaxLength(16)]
     public string Password { get; set; } = string.Empty;
 
+    /// <summary>Stance the leader chose, which the joinable-team list applies.</summary>
+    [Column("stance")]
+    public int Stance { get; set; }
+
+    /// <summary>Levels a member may be away from the level limit's base.</summary>
+    [Column("level_limit_tolerance")]
+    public int LevelLimitTolerance { get; set; }
+
+    /// <summary>Level the team's level limit is measured from.</summary>
+    [Column("level_limit_base")]
+    public int LevelLimitBase { get; set; }
+
+    /// <summary>Clan the team belongs to, or zero.</summary>
+    [Column("clan_id")]
+    public int ClanIdentifier { get; set; }
+
+    /// <summary>Name of that clan, cached like the names of the members.</summary>
+    [Column("clan_name")]
+    [MaxLength(16)]
+    public string ClanName { get; set; } = string.Empty;
+
     /// <summary>Lifecycle state of the team.</summary>
     [Column("state")]
     public int State { get; set; }

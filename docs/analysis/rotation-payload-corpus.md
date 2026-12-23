@@ -601,8 +601,8 @@ so the block offsets are exact:
 | `0x94` | `0x97` | `+0x37c` | `+0x8C` | index 10 — Deathmatch tickets |
 | `0x96` | `0x9a` | `+0x3ad` | `+0xBD` | `sneaking_snake_kills` |
 | `0x97` | `0x9b` | `+0x3ac` | `+0xBC` | `capture_extra_time` |
-| `0x98` | `0x9c` | `+0x3b7` bit 0 | `+0xC7` bit 0 | unnamed host flag, bit 0 (wire `0x16F`) |
-| `0x99` | `0x9d` | `+0x3b7` bit 2 | `+0xC7` bit 2 | unnamed host flag, bit 2 (wire `0x16F`) |
+| `0x98` | `0x9c` | `+0x3b7` bit 0 | `+0xC7` bit 0 | Solo Capture extra time, inverted (wire `0x16F`) |
+| `0x99` | `0x9d` | `+0x3b7` bit 2 | `+0xC7` bit 2 | Race extra time, inverted (wire `0x16F`) |
 | `0x9a`–`0x9b` | `0x9e` | `+0x398`/`+0x399` | `+0xA8`/`+0xA9` | `unique_red`/`unique_blue`; `0x7f` when zero |
 
 The rule-timer indices are the block's own order — SNE t/r, CAP t/r, RES t/r, TDM
@@ -618,15 +618,15 @@ are the second half of the settings' own byte-sized timer row at wire `0x166`–
 (SDM time/rounds, INT time, DM rounds, SCAP time/rounds, RACE time/rounds), so the body
 carries the **DM, SDM, SCAP and RACE round counts** at block `+0xC1`, `+0xBF`, `+0xC3`
 and `+0xC5`. The two flags at `0x98`/`0x99` are bits 0 and 2 of the byte at `+0xC7` (wire
-`0x16F`), and they have **no name to give**: the fourteen bytes at wire `0x166` are one raw
-block (`0x4310` `src+942`, emitted unchanged at `0xD44C3C`; `0x4313` copies it raw at
-`0xD43BBC`) that the client never reads or writes, zero in all 214 archived `0x4310` pushes,
-so bits 0 and 2 reach the client from the server and pass straight through. No client screen
-names them and no reference server gives them a meaning. The old "bit 1 is the non-stat
-game" label is our own `0x4305` reply echoing the request's `0x155` back, and the ring of
-that echo is the only thing it ever measured. **The role pair is the unique-character pair.** The builder
+`0x16F`), and the 1.36 Create Game screen
+names them: bit 0 is Solo Capture without extra time (toggle `0x9A71B0`), bit 2 Race without extra time
+(`0x9A7058`), and bit 1 the game that records no personal stats (`0x9B1688`). The builder writes them
+inverted, so `1` in the body means extra time on. **The role pair is the unique-character pair.** The builder
 writes `unique_red`/`unique_blue` into object `0x9e`, or `0x7f 0x7f` when both are
 zero, which is why an unassigned round reads `7f 7f`.
+
+**Corrected 2026-12-23:** in the 1.36 build body `0x8e` is the round count of rule 14, and the number
+of dog tags comes from the stage script (`-SneDogTagComplete`). The dog-tag reading below is wrong.
 
 The settings fill does not write two fields: `0x8e` (object `0x91`), the SNE dog-tag
 count — the stage's "Snake wins if he collects a set number of dog tags", `2` in the

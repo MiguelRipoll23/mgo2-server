@@ -12,9 +12,11 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Characters;
 /// built from whatever the row still holds — see <see cref="CharacterCardPayloadBuilder"/>.
 /// </summary>
 /// <param name="characterService">Service that owns the character records.</param>
+/// <param name="statisticsService">Service that owns the lifetime statistics.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 public sealed class GetCharacterCardHandler(
     CharacterService characterService,
+    CharacterStatisticsService statisticsService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -58,19 +60,28 @@ public sealed class GetCharacterCardHandler(
         }
 
         var clan = await characterService.GetClanInformationAsync(targetIdentifier, cancellationToken);
+        var statistics = await statisticsService.FindByCharacterIdentifierAsync(targetIdentifier, cancellationToken: cancellationToken);
+        var appearance = await characterService.GetAppearanceAsync(targetIdentifier, cancellationToken);
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetCharacterCardResult,
-            CharacterCardPayloadBuilder.Build(character, targetIdentifier, clan),
+            CharacterCardPayloadBuilder.Build(
+                character,
+                targetIdentifier,
+                clan,
+                statistics?.TotalTime ?? 0,
+                appearance?.Gender ?? 0),
             cancellationToken);
     }
 }
 
 /// <summary>Serves the post-game statistics screen data.</summary>
 /// <param name="characterService">Service that owns the character records.</param>
+/// <param name="statisticsService">Service that owns the lifetime statistics.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 public sealed class GetPostGameInfoHandler(
     CharacterService characterService,
+    CharacterStatisticsService statisticsService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <summary>Exact size of the post-game payload.</summary>
@@ -89,6 +100,7 @@ public sealed class GetPostGameInfoHandler(
 
         var character = await characterService.FindByIdAsync(characterIdentifier, cancellationToken);
         var clan = await characterService.GetClanInformationAsync(characterIdentifier, cancellationToken);
+        var statistics = await statisticsService.FindByCharacterIdentifierAsync(characterIdentifier, cancellationToken: cancellationToken);
 
         var experience = character?.Experience ?? 0;
         var writer = new PacketWriter();
@@ -108,12 +120,16 @@ public sealed class GetPostGameInfoHandler(
 
         writer.WriteUInt32(0);
         writer.WriteUInt32((uint)experience);
-        writer.WriteUInt32(0xffffff);
+        // The seconds played, from which the client works out what the main game unlocks.
+        writer.WriteUInt32((uint)(statistics?.TotalTime ?? 0));
+        // The clan record of the connect burst, which this packet overwrites: identifier,
+        // pending notifications, membership state and emblem.
         writer.WriteUInt32((uint)(clan?.ClanIdentifier ?? 0));
         writer.WriteUInt16(0);
-        writer.WriteUInt8(1);
+        writer.WriteUInt8(clan?.MembershipState ?? CharacterClanInformation.NoMembershipState);
         writer.WriteUInt8(clan?.HasEmblem == true ? 3 : 0);
-        writer.WriteUInt32((uint)characterIdentifier);
+        // The client keeps this in the slot its screens draw as the player's rewards.
+        writer.WriteUInt32((uint)(character?.TotalRewards ?? 0));
         writer.WriteUInt8(0);
 
         if (writer.Size < BufferSize)

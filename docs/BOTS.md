@@ -113,6 +113,14 @@ state `25 FF 00`, players before bots, from 8 000 units, with a wait between tri
 (`BotSimulationService.SopLink`). `Rules/SopLinkService` decides whom a salute links,
 the same for a bot's and a player's, and writes the list as `0x0a61` class `0x00`.
 
+Bots belong to the server account (`ServerAccountService`), the one that also owns the hosts.
+
+A player or a bot that has just come into play is protected for five seconds or until it attacks
+(`PlayerSpawnProtectionService`). A bot's protection is followed through the records this host writes
+for it, as a player's is through its client's, and every round starts it again. Bots do not target a
+protected actor, and a hit or a CQC grab on one is dropped. Tournament and Survival rooms get no bots when both team leaders are people
+(`EventRoomService`).
+
 Roles are weights over the same actions (`BotRoleCatalogUtils`), so a role changes
 what a bot leans towards and never becomes a second implementation.
 

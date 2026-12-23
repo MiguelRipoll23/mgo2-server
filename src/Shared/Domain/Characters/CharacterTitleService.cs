@@ -68,7 +68,7 @@ public sealed class CharacterTitleService(
     {
         var statistics = await statisticsService.FindByCharacterIdentifierAsync(
             characterIdentifier,
-            cancellationToken);
+            cancellationToken: cancellationToken);
         if (statistics is null)
         {
             return [];
