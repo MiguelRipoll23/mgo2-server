@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Mgo2Server.Shared.Domain.Events;
 
 /// <summary>
-/// Owns the bot teams Survival falls back to when a team has no human opponent.
+/// Owns the bot teams Survival and Tournament fall back to when a team has no
+/// human opponent.
 /// <para>
 /// A bot team is an ordinary team row named <c>BOTS-01</c>, <c>BOTS-02</c>, …
 /// whose roster is the bots' real character rows — <c>BOT-01</c>, <c>BOT-02</c>,

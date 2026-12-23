@@ -124,6 +124,7 @@ public static class GameCommandHandlerRegistration
         services.AddTransient<ReserveTournamentEntryHandler>();
         services.AddTransient<ReportEventGameResultHandler>();
         services.AddTransient<EnterEventHandler>();
+        services.AddTransient<WithdrawFromTournamentHandler>();
 
         // The same screen the lobby select opens, serving a pending entry.
         services.AddTransient<GetGameEntryInfoHandler>();
@@ -232,13 +233,12 @@ public static class GameCommandHandlerRegistration
         registry.Register<GetEventInformationByIdHandler>(ServerType.GameplayLobby, CommandConstants.GetEventInformationById);
         registry.Register<GetTeamCreateInformationHandler>(ServerType.GameplayLobby, CommandConstants.GetTeamCreateInformation);
 
-        // One handler answers all seven unrecovered screens; the registry refuses
+        // One handler answers all six unrecovered screens; the registry refuses
         // two handlers for one command, not one handler for many.
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetSurvivalAdjacentList);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetTournamentAdjacentList);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetEventAdjacentDetail);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetEventAdjacentState);
-        registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetEventAdjacentEntry);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetEventAdjacentTeam);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.SyncEventViewState);
 
@@ -263,6 +263,7 @@ public static class GameCommandHandlerRegistration
         registry.Register<ReserveTournamentEntryHandler>(ServerType.GameplayLobby, CommandConstants.ReserveTournamentEntry);
         registry.Register<ReportEventGameResultHandler>(ServerType.GameplayLobby, CommandConstants.ReportEventGameResult);
         registry.Register<EnterEventHandler>(ServerType.GameplayLobby, CommandConstants.EnterEvent);
+        registry.Register<WithdrawFromTournamentHandler>(ServerType.GameplayLobby, CommandConstants.WithdrawFromTournament);
         registry.Register<GetGameEntryInfoHandler>(ServerType.GameplayLobby, CommandConstants.GetGameEntryInfo);
     }
 

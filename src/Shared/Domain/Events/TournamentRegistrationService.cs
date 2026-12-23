@@ -170,8 +170,9 @@ public sealed class TournamentRegistrationService(
         }
 
         // A drawn field is playing: the seed order names this team, and the next
-        // round is waiting for it.
-        if (await context.TournamentBrackets
+        // round is waiting for it. A place without a team was never drawn.
+        if (existing.TeamIdentifier is not null
+            && await context.TournamentBrackets
                 .AnyAsync(
                     bracket => bracket.EventIdentifier == existing.EventIdentifier,
                     cancellationToken))

@@ -138,7 +138,9 @@ public sealed class EventOptions
 
     /// <summary>
     /// How long a Survival team waits alone for a human opponent, counted from
-    /// its entry, before it is paired with a bot team instead.
+    /// its entry, before it is paired with a bot team instead. A player waiting alone
+    /// in the Tournament lobby for a team to join waits as long, counted from when the
+    /// lobby first sees them waiting.
     /// </summary>
     public int BotFallbackMilliseconds { get; set; } = 30_000;
 

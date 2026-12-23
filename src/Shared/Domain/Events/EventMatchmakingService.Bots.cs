@@ -18,6 +18,39 @@ namespace Mgo2Server.Shared.Domain.Events;
 public sealed partial class EventMatchmakingService
 {
     /// <summary>
+    /// Queues an entered team that has already done its waiting, so the next sweep
+    /// pairs it at once: with a human team that is waiting, or else with bots.
+    /// </summary>
+    /// <param name="teamIdentifier">Team to queue.</param>
+    /// <param name="waitedSince">Moment its players started waiting.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether the team was queued.</returns>
+    public async Task<bool> QueueWaitedAsync(
+        int teamIdentifier,
+        DateTimeOffset waitedSince,
+        CancellationToken cancellationToken = default)
+    {
+        var team = await teamService.FindAsync(teamIdentifier, cancellationToken);
+        if (team is null || !IsReady(team))
+        {
+            return false;
+        }
+
+        lock (gate)
+        {
+            if (IsWaitingLocked(teamIdentifier) || pairedByTeam.ContainsKey(teamIdentifier))
+            {
+                return false;
+            }
+
+            EnqueueLocked(team.LobbyIdentifier, team.MatchType, teamIdentifier);
+            enteredAt[teamIdentifier] = waitedSince;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Removes the lobby's bot teams whose match is over, and forgets any pairing
     /// this process still held for them.
     /// </summary>

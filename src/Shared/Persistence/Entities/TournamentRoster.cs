@@ -4,15 +4,15 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Mgo2Server.Shared.Persistence.Entities;
 
 /// <summary>
-/// One member of a team's roster as it stood when the team entered the field.
+/// One member of a team's roster as it stood when the field was drawn.
 /// <para>
 /// The row exists because a roster is not the same thing as a team. A team is
 /// live: members join, leave and are replaced, and the row the screens read is
 /// rebuilt from it every time. A draw is not live — once a field is frozen the
 /// pairings are settled, and a pairing card that named whoever happened to be
 /// in the team when the card was written would name a team the draw never
-/// matched. So the roster the draw was made with is copied here once, at
-/// submission, and read from here afterwards.
+/// matched. So the roster the draw was made with is copied here once, with
+/// the bracket, and read from here afterwards.
 /// </para>
 /// <para>
 /// The name is copied with the identifier because that is what the card
@@ -24,7 +24,7 @@ namespace Mgo2Server.Shared.Persistence.Entities;
 [Table("tournament_roster")]
 public sealed class TournamentRosterMember
 {
-    /// <summary>Event the roster was submitted to.</summary>
+    /// <summary>Event the roster was drawn in.</summary>
     [Column("event_id")]
     public int EventIdentifier { get; set; }
 
@@ -40,7 +40,7 @@ public sealed class TournamentRosterMember
     [Column("character_id")]
     public int CharacterIdentifier { get; set; }
 
-    /// <summary>Name the member had when the roster was submitted.</summary>
+    /// <summary>Name the member had when the field was drawn.</summary>
     [Column("name")]
     [MaxLength(16)]
     public required string Name { get; set; }
