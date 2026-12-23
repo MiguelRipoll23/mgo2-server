@@ -9,4 +9,4 @@ resources:
 # deploy/README.md for the seed value and why it must not survive a sync.
 images:
   - name: ghcr.io/miguelripoll23/mgo2-server/mgo2-stun
-    newTag: 4a76db71d3b02b3f9f1d8458a4c73f6d46bbbd95
+    newTag: 602b4791bbb85d99618a994a097621dc3d86ad95
