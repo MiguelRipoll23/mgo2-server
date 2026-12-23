@@ -30,8 +30,7 @@ public static class ChatMacroBodiesUtils
     public const byte Terminator = 0x02;
 
     /// <summary>
-    /// Whether a body is a chat macro rather than the room count that shares the
-    /// identifier.
+    /// Whether a body is a chat macro rather than another record of the HUD channel.
     /// </summary>
     /// <param name="body">Body to test.</param>
     /// <returns><c>true</c> for the four-byte chat form.</returns>

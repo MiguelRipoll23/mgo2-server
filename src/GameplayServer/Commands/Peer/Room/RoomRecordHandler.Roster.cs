@@ -134,6 +134,7 @@ public sealed partial class RoomRecordHandler
         if (!member.JoinAnnounced)
         {
             member.JoinAnnounced = true;
+            hudNotices.NotePlayerJoined(member.SessionSlot, GameClockUtils.NowMilliseconds);
             await announcements.AnnounceAsync(context, member, includeEndpointPairs);
         }
     }

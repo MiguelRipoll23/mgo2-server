@@ -137,6 +137,7 @@ public sealed partial class MatchScoreService
         Set(RoundDetailCounter.FriendlyStuns, row.FriendlyStuns);
         Set(RoundDetailCounter.Salutes, row.Salutes);
         Set(RoundDetailCounter.PresetRadioMessages, row.PresetRadioMessages);
+        Set(RoundDetailCounter.TextMessages, row.TextMessages);
         Set(RoundDetailCounter.Rolls, row.Rolls);
         Set(RoundDetailCounter.BoxUses, row.BoxUses);
         Set(RoundDetailCounter.ComboPoints, row.Combo);

@@ -193,31 +193,35 @@ draw). A drawn round credits no side's rounds-won counter. What the corpus adds:
   full vector's byte 2 is block 4, which the write at offset 4 already set to
   `00`, while the write at offset 2 set block 2, which is the vector's byte 0.
 * One further shape, in `mgo2-game1`: a round that ends with no result sends
-  `02 02 06 01` and, 21.9 s later, `02 04 fe 05` — the same two fields, a no-result
-  and a stage value, at the same offsets.
+  `02 02 06 01` and, 21.9 s later, `02 04 fe 05`: nobody scored, so the "top player" is the
+  host's own seat, slot 0, which plays on no side (`0xfe`).
 * **The result block is a sixteen-byte field at block offset 1.**
   `P2P_GetStateField01Byte` (`0x8EAF88`) reads sixteen bytes at offset 1 and
   returns byte `n`, which is how the GCL scripts reach the block, and every result
   write lands inside it: `02 02` is its byte 1, `02 03` its byte 2, `02 04` its
   bytes 3–4, `02 07` its byte 6. So the block is
-  `[0]` the clock's high byte, `[1]` round result, `[2]` match result, `[3]` stage
-  winning team, `[4]` its rounds won, `[5]` the stage's total in the older capture
-  (offset 6) and `[6]` the same total in the modern ones (offset 7); `[7..15]` are
-  zero. The two shapes are one field's two positions, not two meanings, and which
-  of `[5]`/`[6]` a stage screen reads is still **[U]**. This host writes `[6]`.
+  `[0]` the clock's high byte, `[1]` round result, `[2]` match result and `[3..6]` the match's
+  verdict, below; `[7..15]` are the vote's and otherwise zero.
 
-**The stage's own result is written 21.1 s behind the match's.** Two later
-captures of the same flow — `rounded-ended-by-reaching-tickets-limit.pcapng`
-and `swap-spawnpoint-side-between-rounds-enabled.pcapng` — write
-`02 04 02 01 02` and `02 07 01 02` 21.133 s and 21.136 s after the result
-`02 02 02 03 03`. Offset 4 is the result block's bytes 3 and 4: the stage's
-winning team (raw team 1) and the rounds it won (2). Offset 7 is its byte 6 —
-the stage's total (2). The older `pcapng1` writes a team-0 win as
-`02 04 03 00 02 02`, three bytes from offset 4: team 0, its 2 rounds and the
-stage's 2 rounds, with the total at offset 6 instead of offset 7. The two
-reference versions differ in which byte carries the total (the result field's
-byte 5 or 6), not in what the three values mean; this host writes the `02 07`
-position. Which the stage screen reads is **[U]**.
+**The verdict is four bytes, written 21.1 s behind the match's result.** Read from the client's
+host (`Match_RoundEnd_ReportAllInGameSlots`, `0x783790`), corrected 2026-12-23:
+
+| Offset | Value |
+|---|---|
+| 4 | the winning side |
+| 5 | why: `2` rounds won, `5` level on rounds and decided on score, `4` ended early |
+| 6 | team 0's rounds won; with `5`, the winning side or the top player's slot |
+| 7 | team 1's rounds won; with `5`, the same byte as offset 6 |
+
+The host sends only the bytes that change, which is why the captures differ. Team 0's 2-0 in
+`pcapng1` is `02 04 03 00 02 02` and leaves offset 7 at zero. Team 1's 2-0 in
+`rounded-ended-by-reaching-tickets-limit.pcapng` and
+`swap-spawnpoint-side-between-rounds-enabled.pcapng` is `02 04 02 01 02` and `02 07 01 02`, 21.133 s
+and 21.136 s after `02 02 02 03 03`, and leaves offset 6 at zero. This file used to call offset 5
+the winner's rounds and offsets 6 and 7 the stage's total, so this host stated a team-0 win with
+its rounds on team 1's byte. It now writes all four.
+
+The remaining named offsets are listed in `mgo2-docs`, `udp/records/0x1a54/state-block.md`.
 
 ## 4. The briefing countdown is the `0x0b` count — and the 128-unit clock is not it
 

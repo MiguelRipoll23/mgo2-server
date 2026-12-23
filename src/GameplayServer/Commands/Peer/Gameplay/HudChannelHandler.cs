@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Hud;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Interfaces;
 using Mgo2Server.Shared.Types;
@@ -6,8 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 
 /// <summary>
-/// Confirms a client's chat macro and passes it to its audience as the host's
-/// broadcast rather than the client's request.
+/// Answers the HUD channel (<see cref="HudRecordType"/>): confirms a client's chat macro
+/// and chat text in the host's form, counts its text messages and passes the rest on.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -27,8 +28,10 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// therefore room-wide, because no round is open there.
 /// </para>
 /// <para>
-/// <b>The identifier also carries the room count.</b> Only the four-byte body is
-/// a chat macro; a two-byte count is relayed unchanged.
+/// <b>Chat text needs the host as well.</b> A client takes its own line back when it
+/// sends <c>04</c> and shows it once the host's <c>03</c> arrives (ELF <c>0xB624D0</c>,
+/// <c>0xB62210</c>), so the confirmation goes to the sender and the whole room. The
+/// records the client has already applied to itself are relayed to the others.
 /// </para>
 /// <para>
 /// <b>The request's class bit is not part of the confirmation.</b> The captured
@@ -44,10 +47,10 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// <param name="audience">Chooser of the peers a confirmed macro is for.</param>
 /// <param name="score">The round's counters, which count the message.</param>
 /// <param name="logger">Logger of this handler.</param>
-public sealed class ChatMacroHandler(
+public sealed class HudChannelHandler(
     ChatMacroAudienceService audience,
     MatchScoreService score,
-    ILogger<ChatMacroHandler> logger) : IPeerCommandHandler
+    ILogger<HudChannelHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
     public async Task HandleAsync(PeerContext context)
@@ -55,8 +58,19 @@ public sealed class ChatMacroHandler(
         var body = context.Message.Body;
         if (!ChatMacroBodiesUtils.IsChatMacro(body))
         {
-            // The room count and any other shape under this identifier keep the
-            // relay's fate.
+            if (body.Length == HudRecordBodiesUtils.TextLength && body[0] == (byte)HudRecordType.TextRequest)
+            {
+                await ConfirmTextAsync(context);
+                return;
+            }
+
+            // Only the host reads this one.
+            if (body.Length == 2 && body[0] == (byte)HudRecordType.TextMessageSent)
+            {
+                score.NoteTextMessage(body[1]);
+                return;
+            }
+
             var relay = context.Relay ?? context.Broadcast;
             await relay(context.Message.Type, body, context.Message.Flags);
             return;
@@ -88,5 +102,12 @@ public sealed class ChatMacroHandler(
         var confirmedType = ChatMacroBodiesUtils.ConfirmedIdentifier(context.Message.Type);
         await context.Send(confirmedType, confirmed, context.Message.Flags);
         await audience.BroadcastAsync(context, confirmedType, confirmed, context.Message.Flags);
+    }
+    private static async Task ConfirmTextAsync(PeerContext context)
+    {
+        var confirmed = HudRecordBodiesUtils.ConfirmText(context.Message.Body);
+        var type = ChatMacroBodiesUtils.ConfirmedIdentifier(context.Message.Type);
+        await context.Send(type, confirmed, context.Message.Flags);
+        await context.Broadcast(type, confirmed, context.Message.Flags);
     }
 }

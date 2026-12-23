@@ -72,6 +72,16 @@ public sealed partial class MatchScoreService
         }
     }
 
+    /// <summary>Counts a text message.</summary>
+    /// <param name="slot">Slot of the player that sent it.</param>
+    public void NoteTextMessage(byte slot)
+    {
+        if (slot > 0 && roundState.IsOpen)
+        {
+            RowOf(slot).TextMessages++;
+        }
+    }
+
     /// <summary>Whether a motion belongs to the client's cardboard box plug-in.</summary>
     private static bool IsInBox(ActorMotion motion) => motion is >= ActorMotion.BoxStill and <= ActorMotion.BoxLeaveMoving;
 }

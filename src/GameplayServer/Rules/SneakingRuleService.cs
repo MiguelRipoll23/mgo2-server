@@ -87,6 +87,9 @@ public sealed class SneakingRuleService
         }
     }
 
+    /// <summary>The Mk. II's slot while a Sneaking round plays, or <c>null</c>.</summary>
+    public byte? MarkTwo => markTwo;
+
     /// <summary>
     /// Places the room's slots for the round's rule: in a Sneaking round, keeps the
     /// Snake still seated or names the lowest seated player once two seats are held, and

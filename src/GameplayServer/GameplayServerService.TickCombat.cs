@@ -82,7 +82,7 @@ public sealed partial class GameplayServerService
 
             if (applied && shooter is { } attacker)
             {
-                rules.NoteHit(attacker, hit.VictimSlot, hit.Weapon);
+                rules.NoteHit(attacker, hit.VictimSlot, hit.Weapon, hit.IsHeadshot);
             }
 
             // A knock-out is a score event: the client's ComputeScore counts the
@@ -268,7 +268,7 @@ public sealed partial class GameplayServerService
         if (outcome == Bots.BotGrabOutcome.ThroatCut)
         {
             botActors.NoteThroatCut(grab, holder);
-            rules.NoteHit(holder, grab.HeldSlot, Bots.ThroatCutUtils.Weapon);
+            rules.NoteHit(holder, grab.HeldSlot, Bots.ThroatCutUtils.Weapon, headshot: false);
         }
     }
 }

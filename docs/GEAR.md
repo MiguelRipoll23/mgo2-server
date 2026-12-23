@@ -76,8 +76,8 @@ two things look like candidates and neither is one:
   clocks, and another working capture (`briefing-then-solo-game`) writes `1e` there, so the value
   is the match's, not an unlock.
 - `0x0a61`, which does carry short lists (`18 01 02 03 04 05 06 fe ff 07 fe fe`). It is the
-  rules-roster record; the ids in it are rule numbers, and the weapons the player chose travel as
-  the three `0x12e2`–`0x12e4` rows and nothing else.
+  rules-roster record; the ids in it are rule numbers, and the weapons a player holds travel in
+  its own weapon record.
 
 So the loadout screen's list is read from the gear table above: serve the 130 ids and every weapon
 is offered, serve the 67 wardrobe ids and it is not.

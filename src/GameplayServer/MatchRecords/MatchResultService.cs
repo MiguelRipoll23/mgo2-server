@@ -38,7 +38,6 @@ public sealed partial class MatchResultService(
     MatchScoreService score,
     LobbySlotService lobbySlots,
     MatchRoundStateService roundState,
-    MatchSettingsService matchSettings,
     ScoreboardPublishService publisher,
     MatchRecordSequenceService sequences,
     Rules.RuleClockVerdictService ruleVerdicts,
@@ -301,33 +300,20 @@ public sealed partial class MatchResultService(
             }
 
             NoteTeamRoundsWon();
-            settledResult = DecideMatchResult(score.Standing(slots));
+            var standing = score.Standing(slots);
+            settledResult = DecideMatchResult(standing);
 
             // The stage's score is read from the rounds-won counters before the
-            // reset below clears them. A game level on rounds still names a side, and
-            // its stage result states the rounds that side took; a drawn game has none.
+            // reset below clears them. A drawn game has none.
             if (roundState.LastRoundClosedGame
                 && settledResult is { } matchCode
                 && MatchRecordBodiesUtils.TeamOfResult(matchCode) is { } matchWinner)
             {
-                var rounds = TeamRoundsWon(matchWinner);
-                if (rounds > 0)
-                {
-                    stageResult = new StageResult(
-                        (byte)matchWinner,
-                        (byte)Math.Clamp(rounds, 0, byte.MaxValue),
-                        (byte)Math.Clamp(
-                            matchSettings.RoundsInGame(roundState.RoundNumber),
-                            0,
-                            byte.MaxValue));
-                    logger.LogInformation(
-                        "UDP {LocalPort}: the stage's result is team {Team}, {Rounds} round(s) of "
-                        + "{StageRounds}",
-                        context.LocalPort,
-                        matchWinner,
-                        rounds,
-                        stageResult.StageRounds);
-                }
+                stageResult = StageResultOf((byte)matchWinner, standing);
+                logger.LogInformation(
+                    "UDP {LocalPort}: the stage's result is {StageResult}",
+                    context.LocalPort,
+                    stageResult);
             }
 
             // A game's last round is where the screen that states the game's score

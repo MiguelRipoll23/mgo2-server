@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Hud;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Types;
@@ -47,6 +48,7 @@ public sealed partial class RuleEngineService(
     SneakingRuleService sneaking,
     RuleClockVerdictService clockVerdicts,
     FriendlyFireService friendlyFire,
+    HudNoticeService hudNotices,
     SopLinkService sopLinks,
     SopHackService sopHacks,
     DogTagService dogTags,
@@ -127,7 +129,9 @@ public sealed partial class RuleEngineService(
 
             owed.AddRange(AdvanceClocks(now));
             owed.AddRange(AdvanceModes(players, now, ref scoreChanged));
-            owed.AddRange(friendlyFire.Drain(players.Select(player => player.Slot).ToHashSet()));
+            var seated = players.Select(player => player.Slot).ToHashSet();
+            owed.AddRange(friendlyFire.Drain(seated));
+            owed.AddRange(hudNotices.Drain(seated, now).Select(body => new RuleRecord(RuleRecordStream.HudAnnouncement, 0, body)));
 
             if (now >= nextRestateAt)
             {
@@ -205,6 +209,7 @@ public sealed partial class RuleEngineService(
         participants.Reset();
         clockVerdicts.Reset();
         friendlyFire.Reset();
+        hudNotices.Reset();
         sopLinks.Reset();
         sopHacks.Reset();
         BeginDogTags();
@@ -336,7 +341,7 @@ public sealed partial class RuleEngineService(
                 RuleRecordStream.Target => RuleRecordBodiesUtils.TargetIdentifier(generation, record.Index),
                 RuleRecordStream.BaseGauge => RuleRecordBodiesUtils.BaseGaugeIdentifier(generation, record.Index),
                 RuleRecordStream.HomeBase => RuleRecordBodiesUtils.HomeBaseIdentifier(generation, record.Index),
-                RuleRecordStream.HudAnnouncement => generation.RoomCount,
+                RuleRecordStream.HudAnnouncement => generation.HudChannel,
                 RuleRecordStream.WorldObject => (ushort)(generation.ItemBox | (record.Index == 1 ? RuleRecordBodiesUtils.PayloadClassBit : 0)),
                 RuleRecordStream.DogTags => StageObjects.StageObjectIdentifiersUtils.DogTagsOf(generation.Operations),
                 _ => generation.Operations,

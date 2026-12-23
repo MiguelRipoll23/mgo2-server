@@ -54,31 +54,15 @@ public static class PeerCommandHandlerRegistration
             registry.Register<JoinStateHandler>(identifier);
         }
 
-        // The weapon-select block a client reports its own choices on: six
-        // identifiers, each a two-byte body of the value and the reporting
-        // player's slot (WeaponSelectionBodiesUtils). Three of them carry the
-        // three weapon families, and those are the three a client reports on. The
-        // records are otherwise only answered by the answer pass; registering them
-        // is what lets the choice be filed and the slot's block be published.
-        // 0x12e1 is not of this block: it is the dog tags' stream (DogTagHandler). Both rounds' sets and both class-bit forms are
-        // registered: a Survival client reports on 0x1ae2 through its briefing and
-        // as 0x92e4 in its round, and bound to the round's plain set alone those
-        // reports were only acknowledged and never answered with their rows.
-        foreach (var identifier in WeaponSelectionBodiesUtils.ReportIdentifiers)
-        {
-            registry.Register<WeaponSelectionHandler>(identifier);
-        }
-
-        // Chat macros share 0x1a58 with the room count. The four-byte macro body
+        // The HUD channel, whose chat macros the host confirms. The four-byte macro body
         // was relayed without a handler, so the sender never received the host's
         // kind-2 confirmation and its macro did not appear. Registering both
         // generations and both class-bit forms makes that confirmation a
         // decision: the capture's first macro is `0x1a58` and every later one is
-        // `0x9a58`. A two-byte room count under the same identifiers stays on the
-        // relay.
-        foreach (var identifier in MatchRecordGenerationUtils.ChatMacroIdentifiers)
+        // `0x9a58`.
+        foreach (var identifier in MatchRecordGenerationUtils.HudChannelIdentifiers)
         {
-            registry.Register<ChatMacroHandler>(identifier);
+            registry.Register<HudChannelHandler>(identifier);
         }
 
         // The players' vitals, the two identifiers that carry one player's health
@@ -127,7 +111,7 @@ public static class PeerCommandHandlerRegistration
             registry.Register<BombDeviceHandler>(identifier);
         }
 
-        // The turrets, mortars and catapults, whose user the host decides.
+        // The turrets, mortars, catapults and held objects, whose user the host decides.
         foreach (var identifier in StageObjects.StageObjectIdentifiersUtils.Identifiers)
         {
             registry.Register<StageObjectHandler>(identifier);
@@ -166,9 +150,8 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<JoinProbeHandler>();
         services.AddSingleton<SyncedTableRequestHandler>();
         services.AddSingleton<JoinStateHandler>();
-        services.AddSingleton<WeaponSelectionHandler>();
         services.AddSingleton<ChatMacroAudienceService>();
-        services.AddSingleton<ChatMacroHandler>();
+        services.AddSingleton<HudChannelHandler>();
         services.AddSingleton<PlayerVitalsHandler>();
         services.AddSingleton<WorldObjectPickupHandler>();
         services.AddSingleton<OperationsStreamHandler>();

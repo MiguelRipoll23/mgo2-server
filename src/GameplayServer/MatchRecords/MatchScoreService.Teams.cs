@@ -84,7 +84,7 @@ public sealed partial class MatchScoreService
     /// there and plays on neither side.
     /// </remarks>
     /// <param name="slots">The room's players, by slot and side.</param>
-    /// <returns>Both sides' totals and the top player's side.</returns>
+    /// <returns>Both sides' totals and the top player.</returns>
     public GameStanding Standing(IReadOnlyList<LobbyTeamSlot> slots)
     {
         ArgumentNullException.ThrowIfNull(slots);
@@ -100,14 +100,16 @@ public sealed partial class MatchScoreService
         return new GameStanding(
             players.Where(player => player.Team == 0).Sum(player => player.Score),
             players.Where(player => player.Team == 1).Sum(player => player.Score),
-            top.Team);
+            top.Team,
+            (byte)top.Slot);
     }
 
     /// <summary>The game's score, as a game level on rounds is decided on it.</summary>
     /// <param name="FirstTeam">Total score of team 0's players.</param>
     /// <param name="SecondTeam">Total score of team 1's players.</param>
     /// <param name="TopPlayerTeam">Side of the highest-scoring player, or <c>null</c> for none.</param>
-    public sealed record GameStanding(int FirstTeam, int SecondTeam, short? TopPlayerTeam);
+    /// <param name="TopPlayerSlot">Slot of that player.</param>
+    public sealed record GameStanding(int FirstTeam, int SecondTeam, short? TopPlayerTeam, byte TopPlayerSlot);
 
     /// <summary>The rule of the round playing, or of the last one played.</summary>
     public int? PlayedRule => roundState.RoundSettings?.Rule ?? lastRule;

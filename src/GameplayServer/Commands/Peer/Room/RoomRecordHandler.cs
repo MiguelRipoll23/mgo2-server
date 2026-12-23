@@ -72,6 +72,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// <param name="roomSides">The room's sides, kept in memory.</param>
 /// <param name="bots">The room's bots, which give up a seat before a player is answered.</param>
 /// <param name="seats">What each peer has been told of the room's seats.</param>
+/// <param name="hudNotices">The kill log's line for a player who joined.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed partial class RoomRecordHandler(
     RoomRosterService roster,
@@ -89,6 +90,7 @@ public sealed partial class RoomRecordHandler(
     RoomSideCacheService roomSides,
     BotPopulationService bots,
     BotSeatAnnouncementService seats,
+    Hud.HudNoticeService hudNotices,
     ILogger<RoomRecordHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />

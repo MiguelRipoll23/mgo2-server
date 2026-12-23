@@ -447,15 +447,15 @@ which is why the gaps above are data/behavior gaps rather than transport gaps.
 
 | ELF entry | project name | what it establishes |
 | ---: | --- | --- |
-| `0x00C50848` | `Gcl_COM_svGetRule` | the stage command every rule's script branches on; creates the rule object (`+0x60`) |
-| `0x005AC628` / `0x00097C10` | `Gcl_ComGetCurrentRule_A/B` | the current-rule getters |
-| `0x00229A78` | `Gcl_COM_svGetTeamType` | reads the `-team` argument and sets match bits `0x10000`/`0x40000`; blue/red/orange coding |
-| `0x002ACD58` | `Gcl_NewSupervisor` | constructs the round's supervisor; stage arguments include `-TSneAlertSec`, `-GOP_FFLock_sec`, `-Liquid_GOP_sec`, `-SneDogTagComplete`, `-respawn_wait`, `-penalty_die`, `-penalty_max` |
-| `0x000470E8` | `Gcl_Score_SetRuleRow` | the stage's `-score` row (`0xEDE912`); column 0 kill score award, column 1 death score penalty |
-| `0x00B20B98` | `Gcl_Score_SetRuleSummary` | the shorter rule-score row |
-| `0x0076F790` | `Gcl_NewTestItemboxManager` | per-box respawn timers; it does not choose box positions or items |
-| `0x008EB0C0` | `Gcl_ItemMng_SetItemList` | the rule's item window |
-| `0x00047110` | `Gcl_WpMng_SetWeaponList` | the rule's weapon pool; `-team` here is a loadout row, not a side |
+| `0x00747ED0` | `Gcl_COM_svGetRule` | the stage command every rule's script branches on |
+| `0x008EB148` | `P2P_GetRoomRotationRule` | the current-rule getter, under two command hashes |
+| `0x007498B0` | `Gcl_GetUniqueCharacterForSide` | the command `COM_svGetTeamType` |
+| `0x0077C1F0` | `Supervisor_CreateForRole` | constructs the round's supervisor; stage arguments include `-TSneAlertSec`, `-GOP_FFLock_sec`, `-Liquid_GOP_sec`, `-SneDogTagComplete`, `-respawn_wait`, `-penalty_die`, `-penalty_max` |
+| `0x007606A0` | `Gcl_Score_SetRuleRow` | the stage's `-score` row (`0xEDE912`); column 0 kill score award, column 1 death score penalty |
+| `0x00760030` | `Gcl_Score_SetRuleSummary` | the shorter rule-score row |
+| `0x005941B8` | `Gcl_NewTestItemboxManager` | per-box respawn timers; it does not choose box positions or items |
+| `0x00B27EE0` | `Gcl_ItemMng_SetItemList` | the rule's item window |
+| `0x00B25840` | `Gcl_WpMng_SetWeaponList` | the rule's weapon pool; `-team` here is a loadout row, not a side |
 | `0x00270E00` | `P2P_RunOpener_BuildAndSend` | the host's run/state body |
 | `0x002729D8` | `P2P_PhaseTick_SendOperations` | the phase tick's `0x01` clock, `0x0e` round-over, `0x0c` words, lone `0x00` |
 | `0x0027E2B0` | `P2P_GetOperationStateBlock` | state index → the 1248-byte slot block |
@@ -538,9 +538,9 @@ python3 tools/pcap_decrypt.py .pcapngs/pcapng1/mgo2-game1.pcapng --type tcp --js
 python3 tools/udp_frame.py .pcapngs/pcapng1/mgo2-game1.pcapng --flow ...
 
 # Ghidra
-#   Gcl_COM_svGetRule       0x00C50848
-#   Gcl_COM_svGetTeamType   0x00229A78
-#   Gcl_Score_SetRuleRow    0x000470E8
+#   Gcl_COM_svGetRule       0x00747ED0
+#   Gcl_GetUniqueCharacterForSide 0x007498B0
+#   Gcl_Score_SetRuleRow    0x007606A0
 #   P2P_PhaseTick_SendOperations 0x002729D8
 ```
 

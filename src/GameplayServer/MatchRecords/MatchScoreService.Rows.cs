@@ -44,6 +44,7 @@ public sealed partial class MatchScoreService
         public int FriendlyStuns;
         public int Salutes;
         public int PresetRadioMessages;
+        public int TextMessages;
         public int Rolls;
         public int BoxUses;
         public int Combo;
