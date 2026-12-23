@@ -142,9 +142,14 @@ public sealed class MatchSettingsService(
             ? 0
             : MatchRoundPlanUtils.At(
                 rotations.Plan,
-                rotations.PlanRoundOf(roundState.IsOpen || roundState.IsStageEnding
-                    ? roundState.RoundNumber
-                    : roundState.RoundNumber + 1)).RotationIndex;
+                rotations.PlanRoundOf(ActiveRoundNumber)).RotationIndex;
+
+    /// <summary>The number of the round the room is on now, the upcoming one's while none is open.</summary>
+    private int ActiveRoundNumber =>
+        roundState.RoundNumber + (roundState.IsOpen || roundState.IsStageEnding ? 0 : 1);
+
+    /// <summary>Whether the round the room is on now, or the upcoming one, swaps its sides.</summary>
+    public bool ActiveSidesSwapped => !roundState.IsStageEnding && SidesSwapped(ActiveRoundNumber);
 
     /// <summary>The room's configured seventeen-word rule timer bank.</summary>
     public IReadOnlyList<int> RuleTimers => ruleTimers;
@@ -181,7 +186,9 @@ public sealed class MatchSettingsService(
         options.GameplayServerTeamsSwitchPositions,
         options.GameplayServerGhosts,
         options.GameplayServerEnemyNametags,
-        options.GameplayServerSilentMode);
+        options.GameplayServerSilentMode,
+        roundState.IsStageEnding ? 0 : roundState.StageRoundsClosed,
+        ActiveSidesSwapped);
 
     /// <summary>
     /// The dog-tag count the room's body states at <c>0x8e</c>. The client reads the byte as
@@ -312,8 +319,8 @@ public sealed class MatchSettingsService(
     /// <summary>
     /// Whether a round plays its game's sides swapped: every even round of a game, in a
     /// room whose teams switch positions
-    /// (<see cref="ServerOptions.GameplayServerTeamsSwitchPositions"/>). The rule engine
-    /// writes it into the state block.
+    /// (<see cref="ServerOptions.GameplayServerTeamsSwitchPositions"/>). The round's open
+    /// and the room body tell the client (<see cref="Rooms.RoundStateField.SidesSwapped"/>).
     /// </summary>
     /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
     /// <returns><c>true</c> when the round's sides are swapped.</returns>

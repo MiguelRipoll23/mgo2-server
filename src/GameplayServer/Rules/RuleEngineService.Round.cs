@@ -50,17 +50,6 @@ public sealed partial class RuleEngineService
             room.HostFlag2 && race.HasCourse,
             Playing: false);
 
-        // The sides' swap is the state block's byte 0xa4, which every client's own
-        // rule reads to place its goals and its attackers (Race's first goals,
-        // Capture's, Rescue's); a host that leaves it at zero tells them the sides
-        // never swap while this one judges them swapped.
-        opening.Add(new RuleRecord(
-            RuleRecordStream.Operations,
-            0,
-            MatchRecordBodiesUtils.StateWrite(
-                RuleObjectiveUtils.SideSwapOffset,
-                (byte)(sidesSwapped ? 1 : 0))));
-
         logger.LogInformation(
             "Round {RoundNumber} opens rule {Rule} on map {Map} as round {RoundInGame} of its game: "
             + "{Targets} carried target(s), attackers team {Attacker}, stage placements {Placements}",
@@ -218,16 +207,7 @@ public sealed partial class RuleEngineService
         // The holder bytes are not among them: a real host writes each once per
         // change (ObjectiveTargetService.Restate), and restating a carrier's own
         // holder every two seconds is not what its client is shown by one.
-        var records = new List<RuleRecord>
-        {
-            new(
-                RuleRecordStream.Operations,
-                0,
-                MatchRecordBodiesUtils.StateWrite(
-                    RuleObjectiveUtils.SideSwapOffset,
-                    (byte)(sidesSwapped ? 1 : 0))),
-        };
-        records.AddRange(friendlyFire.Restate());
+        var records = new List<RuleRecord>(friendlyFire.Restate());
         if (IsCapture)
         {
             records.Add(ClockRecord(captureClocks.Length));

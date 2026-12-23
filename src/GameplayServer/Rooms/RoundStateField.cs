@@ -28,11 +28,11 @@ public enum RoundStateField : byte
     Population = 10,
 
     /// <summary>
-    /// Object <c>+0x58</c>, <c>u8</c>, flags <c>0x0064</c>: written <c>1</c> by
-    /// a round that follows another of its own stage and left out of the map by
-    /// a stage's first round.
+    /// Object <c>+0x58</c>, <c>u8</c>, flags <c>0x0064</c>: the round's place in its
+    /// stage, the first being <c>0</c>. The host's round advance steps it and a new
+    /// game clears it (<c>P2P_HostAdvanceRoundState</c>, <c>0x7A8AD0</c>).
     /// </summary>
-    FollowsAnotherRound = 13,
+    StageRoundIndex = 13,
 
     /// <summary>
     /// Object <c>+0x5a</c>, <c>u8</c>, flags <c>0x0025</c>: raw team 0's rounds
@@ -77,4 +77,11 @@ public enum RoundStateField : byte
     /// 2's, <c>3</c> at the next stage's briefing.
     /// </summary>
     RoundsPlayed = 51,
+
+    /// <summary>
+    /// Object <c>+0xa4</c>, <c>u8</c>: <c>1</c> while the round plays with its sides
+    /// swapped. The client places its goals and spawns from it as the stage loads
+    /// (<c>P2P_GetSideOfTeam</c>, <c>0x7502D8</c>), so it has to arrive before then.
+    /// </summary>
+    SidesSwapped = 53,
 }

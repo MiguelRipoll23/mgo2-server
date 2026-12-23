@@ -170,10 +170,8 @@ public sealed partial class MatchResultService(
     /// <c>02 02 02 02 02</c>, the round's and the match's results — which is what
     /// the captured server that decides a match writes, and a round inside a game
     /// writes offset 2 alone (<c>docs/protocol/STATE_VECTOR.md</c> §3). The value is
-    /// the side that took the game: the side that swept it, or, when the rounds
-    /// were split, the side with the higher total score. <c>replay_360824_6</c>
-    /// splits its rounds one each and its match goes to the side that lost the last
-    /// of them on that total (<c>docs/GAMEPLAY_SERVER.md</c> §5 item 1).
+    /// the side that took the game (<see cref="DecideMatchResult"/>,
+    /// <c>docs/GAMEPLAY_SERVER.md</c> §5 item 1).
     /// </para>
     /// </remarks>
     /// <param name="context">Context the result is written through.</param>
@@ -265,7 +263,7 @@ public sealed partial class MatchResultService(
     /// <param name="context">Context the result is written through.</param>
     /// <returns>
     /// The game's result code when this round decided the game, or <c>null</c> when
-    /// the game has another round or its rounds were split.
+    /// the game has another round.
     /// </returns>
     private async Task<byte?> AwardRoundWinAsync(byte roundResult, PeerContext context)
     {
@@ -281,15 +279,17 @@ public sealed partial class MatchResultService(
             settledResult = null;
             stageResult = null;
 
-            if (MatchRecordBodiesUtils.TeamOfResult(roundResult) is { } winningTeam)
+            // A round Snake takes is credited to nobody: Sneaking's round end awards the
+            // two sides alone (Sneaking_OnRoundEndAwardWin, 0x7A65D0).
+            var slots = await lobbySlots.ReadAsync(CancellationToken.None);
+            if (MatchRecordBodiesUtils.TeamOfResult(roundResult) is { } winningTeam and (0 or 1))
             {
-                var slots = await lobbySlots.ReadAsync(CancellationToken.None);
                 var winners = slots
                     .Where(slot => slot.Team == winningTeam)
                     .Select(slot => slot.Slot)
                     .ToList();
 
-                var credited = score.NoteRoundWin(winners);
+                var credited = score.NoteRoundWin(winningTeam, winners);
 
                 logger.LogInformation(
                     "UDP {LocalPort}: team {Team} took round {RoundNumber}, so its {PlayerCount} player(s) step "
@@ -300,22 +300,17 @@ public sealed partial class MatchResultService(
                     credited);
             }
 
-            NoteTeamRoundsWon(await lobbySlots.ReadAsync(CancellationToken.None));
-            settledResult = await DecideMatchResultAsync();
+            NoteTeamRoundsWon();
+            settledResult = DecideMatchResult(score.Standing(slots));
 
             // The stage's score is read from the rounds-won counters before the
-            // reset below clears them. A split game names the side with the higher
-            // total score too, so its stage result is written from the rounds that
-            // side took; only a level split has no result to write.
+            // reset below clears them. A game level on rounds still names a side, and
+            // its stage result states the rounds that side took; a drawn game has none.
             if (roundState.LastRoundClosedGame
                 && settledResult is { } matchCode
                 && MatchRecordBodiesUtils.TeamOfResult(matchCode) is { } matchWinner)
             {
-                var rounds = (await lobbySlots.ReadAsync(CancellationToken.None))
-                    .Where(slot => slot.Team == matchWinner)
-                    .Select(slot => score.RoundsWon(slot.Slot))
-                    .DefaultIfEmpty(0)
-                    .Max();
+                var rounds = TeamRoundsWon(matchWinner);
                 if (rounds > 0)
                 {
                     stageResult = new StageResult(

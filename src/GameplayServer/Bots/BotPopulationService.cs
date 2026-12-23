@@ -47,6 +47,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     private readonly BriefingStateService briefings;
     private readonly Gameplay.PlayerSpawnProtectionService spawnProtection;
     private readonly MatchRoundStateService roundState;
+    private readonly MatchScoreService score;
     private readonly MatchService match;
     private readonly GameService gameService;
     private readonly BotPlayService play;
@@ -74,6 +75,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <param name="briefings">The briefing state a bot is readied in.</param>
     /// <param name="spawnProtection">The spawn protection a bot that leaves takes with it.</param>
     /// <param name="roundState">The round the room is on.</param>
+    /// <param name="score">The room's score, where a bot that takes a slot starts from nothing.</param>
     /// <param name="match">This host's own room.</param>
     /// <param name="gameService">The games domain's rows, which the bot seats are written to.</param>
     /// <param name="play">Takes the bots' ticks.</param>
@@ -92,6 +94,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         BriefingStateService briefings,
         Gameplay.PlayerSpawnProtectionService spawnProtection,
         MatchRoundStateService roundState,
+        MatchScoreService score,
         MatchService match,
         GameService gameService,
         BotPlayService play,
@@ -114,6 +117,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
         this.briefings = briefings;
         this.spawnProtection = spawnProtection;
         this.roundState = roundState;
+        this.score = score;
         this.match = match;
         this.gameService = gameService;
         this.play = play;

@@ -41,6 +41,10 @@ public sealed partial class MatchScoreService
         foreach (var (slot, side) in slots.Where(entry => entry.Side is 0 or 1))
         {
             sides[slot] = side;
+            if (rows.TryGetValue(slot, out var row))
+            {
+                row.Side = side;
+            }
         }
     }
 

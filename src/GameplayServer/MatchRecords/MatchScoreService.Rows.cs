@@ -1,7 +1,7 @@
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
-/// The counters the round is scored from, one row per player, and the pending
+/// The counters the game is scored from, one row per player, and the pending
 /// scoreboard bits waiting to be published for them.
 /// </summary>
 /// <remarks>
@@ -14,6 +14,8 @@ public sealed partial class MatchScoreService
 {
     private sealed class Row
     {
+        /// <summary>Side the player was last known on, or <c>null</c> in a round without sides.</summary>
+        public short? Side;
         public int Kills;
         public int Deaths;
         public int TeamWins;
@@ -44,13 +46,34 @@ public sealed partial class MatchScoreService
         public bool KillStreakReset;
         public int SentLastResult = -1;
         public int SentStreak = -1;
+
+        /// <summary>A copy of the counters as they stand.</summary>
+        public Row Copy() => (Row)MemberwiseClone();
+
+        /// <summary>
+        /// Starts what is the round's own over: the streaks and their bests, and
+        /// whether a kill feed has named a killer. The counters go on.
+        /// </summary>
+        public void BeginRound()
+        {
+            KillsKnown = false;
+            KillStreak = 0;
+            BestKillStreak = 0;
+            ConsecutiveDeaths = 0;
+            WorstDeathStreak = 0;
+            HeadshotStreak = 0;
+            BestHeadshotStreak = 0;
+            KillStreakReset = false;
+            SentLastResult = -1;
+            SentStreak = -1;
+        }
     }
 
     private Row RowOf(byte slot)
     {
         if (!rows.TryGetValue(slot, out var row))
         {
-            row = new Row();
+            row = new Row { Side = sides.TryGetValue(slot, out var side) ? side : null };
             rows[slot] = row;
         }
 

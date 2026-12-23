@@ -242,7 +242,7 @@ writes as `01 00`; it is not the field at `0x66`.
 | 3–8 | `0x4a`–`0x54` | `u8`, `u16`, `u8`, `u8`, `u32`, `u16` | `11 b4 00 02 03 22 40 27 00 00 00` | Field 3 is the character cap, 4 a client constant, 5 the setup state (`0x02` in game, `0x14` at briefing), 6 the team-kill kick, 7 the room's switch word and 8 the idle kick in seconds — **not** the briefing time, which is `0x61`–`0x62` — see below. |
 | 9 | `0x55` | `u8` | `04` | Current rotation-slot index; native readers use it to select a triple. **[V]** |
 | 10 | `0x56` | `u8` | `02` | Room population, host included, inferred from matched joins. **[I]** |
-| 13, 17–23, 25–27 | `0x57`–`0x64` | `u8` / `u16` | `00 00 00 05 00 00 00 05 00 00 01 00 00 00` | Field 13 at `0x57` is the room's unique-character setting and field 53 at `0xa0` repeats it in all fifteen captured bodies; `0x60` is the host stance, `0x61`–`0x62` the briefing time in minutes, `0x63`/`0x64` the level band (below), and `0x5a`/`0x5e` the teams' remaining tickets. |
+| 13, 17–23, 25–27 | `0x57`–`0x64` | `u8` / `u16` | `00 00 00 05 00 00 00 05 00 00 01 00 00 00` | Field 13 at `0x57` is the current round's place in its stage, from zero, and field 53 at `0xa0` whether its sides are swapped; `0x60` is the host stance, `0x61`–`0x62` the briefing time in minutes, `0x63`/`0x64` the level band (below), and `0x5a`/`0x5e` the teams' remaining tickets. |
 | 29 | `0x65`–`0x86` | 17 little-endian `u16`s | See below. | Eight standard timers verified; higher rule-index entries partly identified. |
 | 30–53 | `0x87`–`0xa0` | `u8` / `u16` | `02 02 02 02 02 02 02 02 01 02 02 02 32 1e 05 03 00 00 00 7f 7f ff 8c 28 01 00` | In fields 30–44: `0x87`–`0x8d` are the per-rule round counts, `0x8e` the SNE dog-tag count, `0x93`/`0x94` the two ticket counts, `0x8f`–`0x92` the DM/SDM/SCAP/RACE round counts, `0x95` the checkpoint count, `0x96`/`0x97` the Sneaking kill count and Capture extra time, `0x98`/`0x99` bits 0 and 2 of an unnamed host-flag byte the client never reads, and `0x9a`/`0x9b` the unique-character pair; field 51 is the settings generation (below); field 52 remains opaque. |
 
@@ -354,10 +354,11 @@ Other native consumers narrow, but do not fully resolve, a few fields:
 * Field 51 (`+161`) is initialized from an instance byte, and field 52 (`+162`,
   `u16`) from a global word. Their values vary between captures; neither source
   has a resolved semantic name.
-* Field 53 (`+164`, body offset `0xa0`) is the room's unique-character setting,
-  repeated at `0x57`. The client's start-round picker `P2P_AssignRoleSlots`
-  (`0x77b628`) assigns the pair at `0x9a`/`0x9b` when the room states the role
-  slots, so the captured zero is the setting off rather than an unread selector.
+* Field 53 (`+164`, body offset `0xa0`) is `1` while the round plays with its sides
+  swapped, and field 13 (`+88`, body offset `0x57`) is the round's place in its stage.
+  `P2P_HostAdvanceRoundState` (`0x7A8AD0`) steps the second and toggles the first.
+  Neither is the unique-character setting: `pcapng3`, the one captured room with a
+  pair, carries `0` in both, and rooms joined in a second round carry `1` at `0x57`.
   Field 54 (`+165`) is written natively but is not selected by this payload's
   presence map.
 

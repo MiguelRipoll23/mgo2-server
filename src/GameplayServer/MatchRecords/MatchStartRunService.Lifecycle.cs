@@ -172,8 +172,12 @@ public sealed partial class MatchStartRunService
         }
 
         // The round's rows are written before its report screens and before the
-        // next open clears the score.
+        // next open moves the score on.
         RecordClosedRound(round, openedAt, roundResult);
+        if (closesGame)
+        {
+            score.EndGame();
+        }
 
         // A round inside a stage is followed by the next round of that stage, not
         // by a briefing. Each rotation entry is a stage played for its rule's round

@@ -167,6 +167,7 @@ public sealed partial class TeamArrayService
             }
 
             var map = roundState.RoundSettings?.Map ?? matchSettings.Map;
+            var sidesSwapped = matchSettings.ActiveSidesSwapped;
             var index = (byte)0;
             foreach (var player in players)
             {
@@ -186,7 +187,7 @@ public sealed partial class TeamArrayService
                     player.SpawnIndex = RoomPlayerEntryBodiesUtils.MarkTwoIndex;
                     run.Add(
                         new(UdpCommandConstants.RoomRecord,
-                            RoomPlayerEntryBodiesUtils.BuildMarkTwo(player.SessionSlot, map),
+                            RoomPlayerEntryBodiesUtils.BuildMarkTwo(player.SessionSlot, map, sidesSwapped),
                             roster.TakeRunOrdinal()));
                     continue;
                 }
@@ -198,7 +199,8 @@ public sealed partial class TeamArrayService
                             index++,
                             player.SessionSlot,
                             RoomPlayerEntryBodiesUtils.TeamByteOf(side?.Team),
-                            map),
+                            map,
+                            sidesSwapped),
                         roster.TakeRunOrdinal()));
             }
 

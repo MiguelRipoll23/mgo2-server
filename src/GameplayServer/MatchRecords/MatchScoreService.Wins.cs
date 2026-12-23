@@ -8,17 +8,26 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </summary>
 /// <remarks>
 /// It is split from <c>MatchScoreService.cs</c> for the size rule, and because it
-/// outlives what the rest of that file counts: the round's kills, deaths and score
-/// are cleared when the next round opens, and a game's rounds won are not.
+/// counts a side's rounds rather than a player's own actions. Both are the game's:
+/// see <c>MatchScoreService.Rounds.cs</c> for what starts them over.
 /// </remarks>
 public sealed partial class MatchScoreService
 {
     /// <summary>
     /// Rounds each slot's side has won in the game now playing. It is apart from
-    /// <see cref="rows"/> because a round's counters are cleared at every open and
-    /// this one is the game's.
+    /// <see cref="rows"/> because it starts over as soon as the game's last round is
+    /// awarded, and the score stands until the next game opens.
     /// </summary>
     private readonly Dictionary<byte, int> roundWins = [];
+
+    /// <summary>
+    /// Rounds each side has won in the game now playing. It is the side's own count, as
+    /// the client's host keeps it, so it stands when the players who won them leave.
+    /// </summary>
+    private readonly Dictionary<short, int> teamRoundWins = [];
+
+    /// <summary>The rounds each side has won in the game now playing, by raw team.</summary>
+    public IReadOnlyDictionary<short, int> TeamRoundWins => teamRoundWins;
 
     /// <summary>
     /// Awards the round to the players of the side that won it, and queues the
@@ -35,11 +44,14 @@ public sealed partial class MatchScoreService
     /// put at the top — a side's <c>02</c> against the other's <c>00</c> — so a
     /// round that names no side credits nobody.
     /// </remarks>
+    /// <param name="team">Raw team that won the round.</param>
     /// <param name="slots">Slots of the players on the winning side.</param>
     /// <returns>How many players were credited.</returns>
-    public int NoteRoundWin(IReadOnlyCollection<byte> slots)
+    public int NoteRoundWin(short team, IReadOnlyCollection<byte> slots)
     {
         ArgumentNullException.ThrowIfNull(slots);
+
+        teamRoundWins[team] = teamRoundWins.GetValueOrDefault(team) + 1;
 
         foreach (var slot in slots)
         {
@@ -63,21 +75,6 @@ public sealed partial class MatchScoreService
     }
 
     /// <summary>
-    /// The rounds the player in a slot has won in the game now playing.
-    /// </summary>
-    /// <remarks>
-    /// It is what the game's own result is read from: the side whose players hold
-    /// the rounds is the side that took the game, which is how the one split replay
-    /// contradicts a match decided by its last round.
-    /// </remarks>
-    /// <param name="slot">Roster slot the player holds.</param>
-    /// <returns>Rounds the slot's player has won since the game's counters started.</returns>
-    public int RoundsWon(byte slot)
-    {
-        return roundWins.TryGetValue(slot, out var wins) ? wins : 0;
-    }
-
-    /// <summary>
     /// Starts the rounds-won counters over, which is what a decided game does: the
     /// score its result screen states is that game's and not the process's.
     /// </summary>
@@ -88,7 +85,7 @@ public sealed partial class MatchScoreService
     /// </remarks>
     public void ResetRoundWins()
     {
-        if (roundWins.Count == 0)
+        if (teamRoundWins.Count == 0)
         {
             return;
         }
@@ -96,6 +93,12 @@ public sealed partial class MatchScoreService
         logger.LogInformation(
             "The game is over; the rounds-won counters of {PlayerCount} player(s) start over",
             roundWins.Count);
+        ClearRoundWins();
+    }
+
+    private void ClearRoundWins()
+    {
         roundWins.Clear();
+        teamRoundWins.Clear();
     }
 }

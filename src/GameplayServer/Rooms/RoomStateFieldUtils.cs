@@ -118,18 +118,19 @@ internal static class RoomStateFieldUtils
     private static RoomCommonSettingsFlag SwitchWhen(bool condition, RoomCommonSettingsFlag flag) =>
         condition ? flag : 0;
 
-    /// <summary>Body <c>0x57</c>: the room's unique-character setting.</summary>
+    /// <summary>
+    /// Body <c>0x57</c>: the current round's place in its stage, from zero
+    /// (<see cref="RoundStateField.StageRoundIndex"/>).
+    /// </summary>
     /// <remarks>
-    /// It is the leading copy; the trailing copy is at <c>0xa0</c>
-    /// (<see cref="WriteTailFields"/>). The client's role picker assigns the pair at
-    /// <c>0x9a</c>/<c>0x9b</c> when the room states the setting. It is a <c>bool</c> here
-    /// because it is one: the wire takes <c>0</c> or <c>1</c> and nothing else.
+    /// Rooms joined in a game's second round state <c>1</c> here, and the one captured
+    /// room with a unique-character pair (<c>pcapng3</c>) states <c>0</c>.
     /// </remarks>
     /// <param name="body">The body being built.</param>
-    /// <param name="uniqueCharacters">Whether the room enables the setting.</param>
-    internal static void WriteUniqueCharacterSetting(List<byte> body, bool uniqueCharacters)
+    /// <param name="settings">The room's settings.</param>
+    internal static void WriteStageRoundIndex(List<byte> body, RoomBodySettings settings)
     {
-        body.Add(uniqueCharacters ? (byte)1 : (byte)0); // 0x57
+        body.Add((byte)Math.Clamp(settings.StageRoundIndex, 0, byte.MaxValue)); // 0x57
     }
 
     /// <summary>
@@ -278,23 +279,23 @@ internal static class RoomStateFieldUtils
 
     /// <summary>
     /// Body <c>0x9c</c>–<c>0xa0</c>: the unassigned slot, the settings
-    /// generation, the room's tail word, and the unique-character setting repeated.
+    /// generation, the room's tail word, and whether the round's sides are swapped
+    /// (<see cref="RoundStateField.SidesSwapped"/>).
     /// </summary>
     /// <param name="body">The body being built.</param>
     /// <param name="settingsGeneration">
     /// The room's settings generation: the byte the client adopts and bumps on each
     /// applied field-<c>0xa1</c> record.
     /// </param>
-    /// <param name="uniqueCharacters">Whether the room enables the setting.</param>
+    /// <param name="settings">The room's settings.</param>
     internal static void WriteTailFields(
         List<byte> body,
         byte settingsGeneration,
-        bool uniqueCharacters,
         RoomBodySettings settings)
     {
         body.Add(RoomStateBodyConstants.UnassignedSlot); // 0x9c
         body.Add(settingsGeneration);                                  // 0x9d
         StateBodyWriterUtils.WriteUInt16LittleEndian(body, settings.RoomTailWord); // 0x9e-0x9f
-        body.Add(uniqueCharacters ? (byte)1 : (byte)0); // 0xa0
+        body.Add(settings.SidesSwapped ? (byte)1 : (byte)0); // 0xa0
     }
 }

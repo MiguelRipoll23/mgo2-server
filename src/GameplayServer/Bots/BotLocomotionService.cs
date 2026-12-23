@@ -33,9 +33,11 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </remarks>
 /// <param name="destinations">Chooses the placement a bot walks to.</param>
 /// <param name="navigation">Routes a bot across the stage.</param>
+/// <param name="matchSettings">The room's settings, which say whether the round swaps its sides.</param>
 public sealed class BotLocomotionService(
     BotMovementDestinationService destinations,
-    BotNavigationAgent navigation)
+    BotNavigationAgent navigation,
+    MatchSettingsService matchSettings)
 {
     /// <summary>
     /// Walking speed, in stage units per second: fifteen wire units — a hundred and
@@ -177,7 +179,7 @@ public sealed class BotLocomotionService(
     /// </remarks>
     private BotPosition SpawnOf(BotParticipant bot, int map)
     {
-        var spawns = MapSpawnUtils.For(map);
+        var spawns = MapSpawnUtils.For(map, matchSettings.ActiveSidesSwapped);
         var side = SideOf(bot);
         var facing = spawns.FacingOf(side);
         return destinations.StandOn(
@@ -340,7 +342,7 @@ public sealed class BotLocomotionService(
         body.X = stand.X;
         body.Y = stand.Y;
         body.Z = stand.Z;
-        body.Yaw = (ushort)MapSpawnUtils.For(map).SpawnOf(SideOf(bot)).First;
+        body.Yaw = (ushort)MapSpawnUtils.For(map, matchSettings.ActiveSidesSwapped).SpawnOf(SideOf(bot)).First;
         AimForward(body);
     }
 
