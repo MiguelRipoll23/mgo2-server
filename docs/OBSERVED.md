@@ -5003,6 +5003,10 @@ archived captures carry it entirely zero, byte for byte.
 
 ### The retraction
 
+**Superseded for the 1.36 build (2026-12-23):** its sender (`0xF128D0`) writes this byte from struct
+`+0x3B7` at wire `0x154`, bit 1 is the Log Personal Stats toggle (`0x9B1688`), and the server reads
+it there. What follows holds for the disc build only.
+
 This file and our code both claimed the server decodes `non_stat` from byte 10 (wire `0x155`), and
 that this was capture-proven. **It was circular.** `HostSettingsReply` writes reply `0x158` from the
 request's `0x155`; the client's parser lands that in the struct; its builder sends the struct byte

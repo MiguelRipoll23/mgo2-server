@@ -44,6 +44,12 @@ public sealed partial class BotActorPublishService
         MatchRecordGenerationUtils generation,
         long now)
     {
+        // A round already on its way when the player came into play lands on nobody.
+        if (IsPlayerProtected(shot.VictimSlot, now))
+        {
+            return [];
+        }
+
         if (shot.Kind is BotWeaponKind.StunDart or BotWeaponKind.StunKnife)
         {
             return PlayerStun(shot, killerSlot, generation, now);

@@ -30,6 +30,16 @@ public sealed partial class MatchScoreService
         public int KillStreak;
         public int BestKillStreak;
         public int ConsecutiveDeaths;
+        public int WorstDeathStreak;
+        public int HeadshotStreak;
+        public int BestHeadshotStreak;
+        public int Suicides;
+        public int FriendlyKills;
+        public int FriendlyStuns;
+        public int Salutes;
+        public int PresetRadioMessages;
+        public int Rolls;
+        public int BoxUses;
         public int Combo;
         public bool KillStreakReset;
         public int SentLastResult = -1;

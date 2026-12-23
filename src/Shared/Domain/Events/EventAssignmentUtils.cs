@@ -161,7 +161,7 @@ public static class EventAssignmentUtils
         writer.WriteInt32(cardIdentifier);
         writer.WriteInt32(ownTeam.LobbyIdentifier);
         writer.WriteUInt8(ownTeam.MatchType);
-        writer.WriteUInt8(ownTeam.PrimaryEquipmentType);
+        writer.WriteUInt8(ownTeam.Rule);
         writer.WriteInt32(Clamped(ownTeam.ConsecutiveWins));
         writer.WriteInt32(Clamped(opponentTeam.ConsecutiveWins));
         EventTeamBlockUtils.WriteTeamBlock(writer, ownTeamIdentity, ownBlock.Name, ownBlock.Members);
@@ -273,7 +273,7 @@ public static class EventAssignmentUtils
         var start = writer.Size;
         writer.WriteInt32(ownTeam.LobbyIdentifier);
         writer.WriteUInt8(ownTeam.MatchType);
-        writer.WriteUInt8(ownTeam.PrimaryEquipmentType);
+        writer.WriteUInt8(ownTeam.Rule);
         writer.WriteInt32(NonNegative(ownTeam.ConsecutiveWins));
         writer.WriteInt32(NonNegative(opponentTeam.ConsecutiveWins));
         EventTeamBlockUtils.WriteParticipantIdentifiers(writer, ownTeam);
@@ -312,7 +312,7 @@ public static class EventAssignmentUtils
         writer.WriteInt32(hostCharacterIdentifier);
         writer.WriteInt32(ownTeam.LobbyIdentifier);
         writer.WriteUInt8(ownTeam.MatchType);
-        writer.WriteUInt8(ownTeam.PrimaryEquipmentType);
+        writer.WriteUInt8(ownTeam.Rule);
         writer.WriteInt32(NonNegative(ownTeam.ConsecutiveWins));
         writer.WriteInt32(NonNegative(opponentTeam.ConsecutiveWins));
         writer.WriteUInt8(EventConstants.EventGameRotationIndex);

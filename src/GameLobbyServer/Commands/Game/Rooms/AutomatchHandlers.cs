@@ -139,10 +139,12 @@ public static class AutomatchPushWriter
 
     /// <summary>Builds the push that releases a formed group with its room.</summary>
     /// <param name="gameIdentifier">Identifier of the created room.</param>
-    public static byte[] BuildMatchGame(int gameIdentifier)
+    /// <param name="rule">Rule of the first round.</param>
+    /// <param name="map">Map of the first round.</param>
+    public static byte[] BuildMatchGame(int gameIdentifier, int rule, int map)
     {
         var writer = new PacketWriter();
-        WriteMatchGame(writer, gameIdentifier);
+        WriteMatchGame(writer, gameIdentifier, rule, map);
         return writer.Build();
     }
 
@@ -202,13 +204,26 @@ public static class AutomatchPushWriter
         writer.WriteUInt32(0);
         writer.WriteUInt8(0);
         writer.WriteBytes(settings);
+
+        // The prize-match draw (chance, amount, on), which the parser (0xF2CF30) always
+        // reads: left out, it takes whatever an earlier packet left in the buffer.
+        writer.WriteUInt8(0);
+        writer.WriteUInt16(0);
+        writer.WriteUInt8(0);
     }
 
     /// <summary>Writes the push that releases a formed group with its room.</summary>
+    /// <remarks>The client loads the first round from the rule and the map (<c>0xAA1140</c>).</remarks>
     /// <param name="writer">Writer to append to.</param>
     /// <param name="gameIdentifier">Identifier of the created room.</param>
-    public static void WriteMatchGame(PacketWriter writer, int gameIdentifier) =>
+    /// <param name="rule">Rule of the first round.</param>
+    /// <param name="map">Map of the first round.</param>
+    public static void WriteMatchGame(PacketWriter writer, int gameIdentifier, int rule, int map)
+    {
         writer.WriteUInt32((uint)gameIdentifier);
+        writer.WriteUInt8(rule);
+        writer.WriteUInt8(map);
+    }
 
     /// <summary>Writes the push that tells a group its host never created the room.</summary>
     /// <param name="writer">Writer to append to.</param>

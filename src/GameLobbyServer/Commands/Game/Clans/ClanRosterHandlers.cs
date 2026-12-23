@@ -70,13 +70,15 @@ public sealed class GetClanMemberInfoHandler(
         response.WriteUInt32(0);
         response.WriteUInt32((uint)clan.Identifier);
         response.WriteFixedString(clan.Name, 16);
-        response.WriteUInt8(0);
+        // What the asking player is to this clan, in the words of the 0x4B47 role byte.
+        response.WriteUInt8(member is null ? 0xff : member.Identifier == clan.LeaderIdentifier ? 2 : 1);
         response.WriteUInt32((uint)details.LeaderCharacterIdentifier);
         response.WriteFixedString(details.LeaderCharacterName, 16);
         response.WriteUInt32(0);
         response.WriteFixedString(string.Empty, 16);
-        response.WritePadding(32);
-        response.WritePadding(2);
+        response.WriteUInt32(0);
+        response.WriteUInt32((uint)details.MemberCount);
+        response.WritePadding(26);
         // No emblem is ever held half-edited: an upload is the published emblem, so
         // the flag byte stays zero and only the on-display byte can be set.
         response.WriteUInt8(0);
@@ -86,9 +88,11 @@ public sealed class GetClanMemberInfoHandler(
         response.WriteFixedString(clan.Notice, 512);
         response.WriteUInt32((uint)(clan.NoticeAt?.ToUnixTimeSeconds() ?? 0));
         response.WriteFixedString(noticeWriterCharacterName, 16);
+        // Seconds left before the clan can be disbanded, and before its emblem can be
+        // put on display again. This server imposes neither wait.
         response.WriteUInt32(0);
         response.WriteUInt32(0);
-        response.WriteUInt32((uint)clan.Identifier);
+        response.WriteUInt32(ClanEntryWriter.ToCounter(details.GradePoints));
 
         await sessionHelper.SendPacketAsync(session, CommandConstants.GetClanMemberInfoResult, response.Build(), cancellationToken);
     }
@@ -113,30 +117,46 @@ public sealed class GetClanRosterHandler(
             ? await clanService.GetMembersWithNamesAsync(clanIdentifier, cancellationToken)
             : [];
 
+        // The leader's roster also holds the pending applicants, marked by their own
+        // flag: it is where the client gets the character id an application letter
+        // does not carry, which accepting or declining it needs.
+        var membership = session.CharacterIdentifier is { } characterIdentifier
+            ? await clanService.FindMembershipByCharacterAsync(characterIdentifier, cancellationToken)
+            : null;
+        var applicants = membership is { IsLeader: true } && membership.ClanIdentifier == clanIdentifier
+            ? await clanService.GetApplicantsAsync(clanIdentifier, cancellationToken)
+            : [];
+
+        List<(int CharacterIdentifier, string Name, int TotalRewards, bool IsMember)> rows =
+        [
+            .. members.Select(member => (member.CharacterIdentifier, member.CharacterName, member.TotalRewards, true)),
+            .. applicants.Select(applicant => (applicant.CharacterIdentifier, applicant.Name, applicant.TotalRewards, false)),
+        ];
+
         // One query for the whole roster rather than one per row: presence is shared,
         // so a member connected to another lobby is reported where they are while the
         // clan's own process has no session for them at all.
         var locations = await presenceService.FindLocationsAsync(
-            [.. members.Select(member => member.CharacterIdentifier)],
+            [.. rows.Select(row => row.CharacterIdentifier)],
             cancellationToken);
 
         await sessionHelper.SendStartEndPacketAsync(session, CommandConstants.GetClanRosterStart, cancellationToken);
 
-        for (var offset = 0; offset < members.Count; offset += ClanEntryWriter.MaximumPerPacket)
+        for (var offset = 0; offset < rows.Count; offset += ClanEntryWriter.MaximumPerPacket)
         {
-            var page = members.Skip(offset).Take(ClanEntryWriter.MaximumPerPacket).ToList();
+            var page = rows.Skip(offset).Take(ClanEntryWriter.MaximumPerPacket).ToList();
             var writer = new PacketWriter();
 
-            foreach (var member in page)
+            foreach (var row in page)
             {
-                writer.WriteUInt32((uint)member.CharacterIdentifier);
-                writer.WriteFixedString(member.CharacterName, 16);
-                writer.WriteUInt8(1);
+                writer.WriteUInt32((uint)row.CharacterIdentifier);
+                writer.WriteFixedString(row.Name, 16);
+                writer.WriteUInt8(row.IsMember ? 1 : 0);
                 writer.WriteUInt32(0);
-                writer.WriteUInt32((uint)member.CharacterIdentifier);
+                writer.WriteUInt32((uint)row.TotalRewards);
                 // The same location block the friend roster and the player search
                 // carry, and the third packet that carries it.
-                CharacterLocationWriter.Write(writer, locations.GetValueOrDefault(member.CharacterIdentifier));
+                CharacterLocationWriter.Write(writer, locations.GetValueOrDefault(row.CharacterIdentifier));
             }
 
             await sessionHelper.SendPacketAsync(session, CommandConstants.GetClanRosterPage, writer.Build(), cancellationToken);
@@ -175,7 +195,7 @@ public sealed class GetClanApplicantsHandler(
             foreach (var applicant in page)
             {
                 var recordStart = writer.Size;
-                writer.WriteUInt32((uint)applicant.CharacterIdentifier);
+                writer.WriteUInt32((uint)applicant.AppliedAt.ToUnixTimeSeconds());
                 // Applications carry no message on the wire.
                 writer.WritePadding(64);
                 writer.WriteFixedString(applicant.Name, 16);
@@ -198,11 +218,11 @@ public sealed class GetClanApplicantsHandler(
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 public sealed class GetClanStatsHandler(SessionHelper sessionHelper) : ICommandHandler
 {
-    /// <summary>Size of the per-mode statistics grid: a result word, a page word, then 8 × 18 u32.</summary>
-    private const int StatisticsGridSize = 584;
+    /// <summary>Size of the per-mode statistics grid: a result word, a page word, then 12 modes × 18 u32.</summary>
+    private const int StatisticsGridSize = 872;
 
-    /// <summary>Size of the trailing blocks packet: a result word, then 2 × 72 u32.</summary>
-    private const int StatisticsBlocksSize = 580;
+    /// <summary>Size of the trailing blocks packet: a result word, then 2 × 77 u32.</summary>
+    private const int StatisticsBlocksSize = 620;
 
     /// <summary>
     /// Page selector of the grid. Only two and three are accepted: any other value

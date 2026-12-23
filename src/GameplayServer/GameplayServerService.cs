@@ -53,6 +53,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
     private readonly Match.MatchSettingsService matchSettings;
     private readonly PlayerVitalsService vitals;
     private readonly PlayerPositionService positions;
+    private readonly PlayerSpawnProtectionService spawnProtection;
     private readonly Bots.BotPopulationService bots;
     private readonly Bots.BotSimulationService botSimulation;
     private readonly Bots.BotActorPublishService botActors;
@@ -120,6 +121,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         matchSettings = serviceProvider.GetRequiredService<Match.MatchSettingsService>();
         vitals = serviceProvider.GetRequiredService<PlayerVitalsService>();
         positions = serviceProvider.GetRequiredService<PlayerPositionService>();
+        spawnProtection = serviceProvider.GetRequiredService<PlayerSpawnProtectionService>();
         bots = serviceProvider.GetRequiredService<Bots.BotPopulationService>();
         botSimulation = serviceProvider.GetRequiredService<Bots.BotSimulationService>();
         botActors = serviceProvider.GetRequiredService<Bots.BotActorPublishService>();

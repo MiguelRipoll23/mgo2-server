@@ -1,4 +1,8 @@
+using Mgo2Server.GameplayServer.Rules;
+using Mgo2Server.GameplayServer.StageObjects;
 using Mgo2Server.Shared.Types;
+using Mgo2Server.Shared.Udp;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.Spectators;
 
@@ -13,7 +17,8 @@ namespace Mgo2Server.GameplayServer.Spectators;
 /// same result the players' clients reached.
 /// </remarks>
 /// <param name="objects">The objects lying in the round.</param>
-public sealed class SpectatorRoomCacheService(SpectatorObjectCacheService objects)
+/// <param name="dogTags">The round's dog tags, whose records only say what changed.</param>
+public sealed class SpectatorRoomCacheService(SpectatorObjectCacheService objects, DogTagService dogTags)
 {
     private readonly Dictionary<string, (long Order, UdpMessage Message)> records = [];
     private long nextOrder;
@@ -49,6 +54,9 @@ public sealed class SpectatorRoomCacheService(SpectatorObjectCacheService object
     [
         .. records.Values.OrderBy(entry => entry.Order).Select(entry => entry.Message),
         .. objects.Records(),
+        .. dogTags.State() is { } state
+            ? [FrameBuilderUtility.MessageOf(StageObjectIdentifiersUtils.DogTagIdentifiers[0], state)]
+            : Array.Empty<UdpMessage>(),
     ];
 
     /// <summary>Forgets the room.</summary>

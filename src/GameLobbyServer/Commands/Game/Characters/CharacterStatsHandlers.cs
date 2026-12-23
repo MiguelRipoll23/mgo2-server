@@ -59,7 +59,13 @@ public sealed class GetPersonalStatsHandler(
             return;
         }
 
-        var statistics = await statisticsService.FindByCharacterIdentifierAsync(targetIdentifier, cancellationToken);
+        var statistics = await statisticsService.FindByCharacterIdentifierAsync(
+            targetIdentifier,
+            cancellationToken: cancellationToken);
+        var monthlyStatistics = await statisticsService.FindByCharacterIdentifierAsync(
+            targetIdentifier,
+            currentMonth: true,
+            cancellationToken);
         var clan = await characterService.GetClanInformationAsync(targetIdentifier, cancellationToken);
         var friendsAndBlocked = await characterService.GetFriendsAndBlockedAsync(targetIdentifier, cancellationToken);
         var instructor = await instructorService.FindInstructorAsync(targetIdentifier, cancellationToken);
@@ -98,7 +104,7 @@ public sealed class GetPersonalStatsHandler(
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetPersonalStatsPage,
-            PersonalStatisticsMatrixBuilder.Build(statistics, 1, character),
+            PersonalStatisticsMatrixBuilder.Build(monthlyStatistics, 1, character),
             cancellationToken);
 
         // Both periods of each counter the tail carries. The training totals have no
@@ -114,7 +120,12 @@ public sealed class GetPersonalStatsHandler(
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetPersonalStatsTail,
-            PersonalStatisticsPayloadBuilder.BuildTail(studentsTrained, studentsTrainedThisMonth, trainingSeconds),
+            PersonalStatisticsPayloadBuilder.BuildTail(
+                statistics,
+                monthlyStatistics,
+                studentsTrained,
+                studentsTrainedThisMonth,
+                trainingSeconds),
             cancellationToken);
     }
 

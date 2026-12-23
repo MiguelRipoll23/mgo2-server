@@ -29,6 +29,7 @@ public sealed class EventTeamService(IDbContextFactory<Mgo2DatabaseContext> cont
     /// <param name="comment">Team comment.</param>
     /// <param name="flagBits">Option bits.</param>
     /// <param name="password">Join password, or empty.</param>
+    /// <param name="terms">Who the team is open to.</param>
     /// <param name="matchType">Match type, which is the lobby selector.</param>
     /// <param name="lobbyIdentifier">Lobby the team forms in.</param>
     /// <param name="eventIdentifier">Event the team entered.</param>
@@ -42,11 +43,14 @@ public sealed class EventTeamService(IDbContextFactory<Mgo2DatabaseContext> cont
         string comment,
         int flagBits,
         string password,
+        EventTeamTerms terms,
         int matchType,
         int lobbyIdentifier,
         int eventIdentifier,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(terms);
+
         var now = DateTimeOffset.UtcNow;
         var team = new EventTeam
         {
@@ -58,6 +62,11 @@ public sealed class EventTeamService(IDbContextFactory<Mgo2DatabaseContext> cont
             Comment = comment,
             FlagBits = flagBits,
             Password = password,
+            Stance = terms.Stance,
+            LevelLimitTolerance = terms.LevelLimitTolerance,
+            LevelLimitBase = terms.LevelLimitBase,
+            ClanIdentifier = terms.ClanIdentifier,
+            ClanName = terms.ClanName,
             State = EventConstants.TeamJoinableState,
             Sequence = 1,
             CreatedAt = now,
@@ -176,6 +185,11 @@ public sealed class EventTeamService(IDbContextFactory<Mgo2DatabaseContext> cont
             Comment = team.Comment,
             FlagBits = team.FlagBits,
             JoinPassword = team.Password,
+            Stance = team.Stance,
+            LevelLimitTolerance = team.LevelLimitTolerance,
+            LevelLimitBase = team.LevelLimitBase,
+            ClanIdentifier = team.ClanIdentifier,
+            ClanName = team.ClanName,
             LobbyIdentifier = team.LobbyIdentifier,
             MatchType = team.MatchType,
             EventIdentifier = team.EventIdentifier,
@@ -203,7 +217,6 @@ public sealed class EventTeamService(IDbContextFactory<Mgo2DatabaseContext> cont
             }
         }
 
-        snapshot.PrimaryEquipmentType = 0;
         return snapshot;
     }
 }

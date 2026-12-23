@@ -17,7 +17,10 @@ public sealed class CreateClanHandler(
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <summary>Length of the clan name field.</summary>
-    private const int ClanNameLength = 15;
+    private const int ClanNameLength = 16;
+
+    /// <summary>Length of the clan comment, which follows the name.</summary>
+    private const int CommentLength = 128;
 
     /// <summary>Prefixes reserved for system clans.</summary>
     private static readonly string[] ReservedPrefixes = [":#", "GM_", "GM-", "GM.", "GM,"];
@@ -35,6 +38,7 @@ public sealed class CreateClanHandler(
 
         var reader = new PacketReader(packet.Payload);
         var name = reader.ReadFixedString(ClanNameLength);
+        var comment = reader.Remaining >= CommentLength ? reader.ReadFixedString(CommentLength) : string.Empty;
 
         if (!StringUtility.IsValidName(name) ||
             ReservedPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
@@ -58,8 +62,12 @@ public sealed class CreateClanHandler(
             return;
         }
 
-        await clanService.CreateAsync(name, characterIdentifier, cancellationToken);
-        await sessionHelper.SendPacketAsync(session, CommandConstants.CreateClanResult, null, cancellationToken);
+        var clan = await clanService.CreateAsync(name, comment, characterIdentifier, cancellationToken);
+
+        var writer = new PacketWriter();
+        writer.WriteUInt32(ErrorCodeConstants.ResultNone);
+        writer.WriteUInt32((uint)clan.Identifier);
+        await sessionHelper.SendPacketAsync(session, CommandConstants.CreateClanResult, writer.Build(), cancellationToken);
     }
 }
 
@@ -87,11 +95,14 @@ public sealed class DisbandClanHandler(
             }
         }
 
-        await sessionHelper.SendPacketAsync(session, CommandConstants.DisbandClanResult, null, cancellationToken);
+        await sessionHelper.SendResultAsync(session, CommandConstants.DisbandClanResult, ErrorCodeConstants.ResultNone, cancellationToken);
     }
 }
 
-/// <summary>Removes the caller from the clan it names.</summary>
+/// <summary>
+/// Removes the caller from their clan. The request has no payload, so the clan is
+/// the one the caller belongs to.
+/// </summary>
 /// <param name="clanService">Service that owns the clans.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 public sealed class LeaveClanHandler(
@@ -101,14 +112,21 @@ public sealed class LeaveClanHandler(
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
     {
-        if (session.CharacterIdentifier is { } characterIdentifier && packet.Payload.Length >= 4)
+        var result = ErrorCodeConstants.ResultNone;
+        if (session.CharacterIdentifier is { } characterIdentifier &&
+            await clanService.FindMembershipByCharacterAsync(characterIdentifier, cancellationToken) is { } membership)
         {
-            var reader = new PacketReader(packet.Payload);
-            var clanIdentifier = (int)reader.ReadUInt32();
-            await clanService.RemoveMemberAsync(clanIdentifier, characterIdentifier, cancellationToken);
+            if (membership.IsLeader)
+            {
+                result = ErrorCodeConstants.ResultCharacterIsClanLeader;
+            }
+            else
+            {
+                await clanService.RemoveMemberAsync(membership.ClanIdentifier, characterIdentifier, cancellationToken);
+            }
         }
 
-        await sessionHelper.SendPacketAsync(session, CommandConstants.LeaveClanResult, null, cancellationToken);
+        await sessionHelper.SendResultAsync(session, CommandConstants.LeaveClanResult, result, cancellationToken);
     }
 }
 
@@ -205,85 +223,6 @@ public sealed class UpdateClanStateHandler(
         notInClan.WriteUInt8(0);
         notInClan.WriteFixedString(string.Empty, 16);
         await sessionHelper.SendPacketAsync(session, CommandConstants.UpdateClanStateResult, notInClan.Build(), cancellationToken);
-    }
-}
-
-/// <summary>Transfers clan leadership to another membership row.</summary>
-/// <param name="clanService">Service that owns the clans.</param>
-/// <param name="sessionHelper">Helper used to write the replies.</param>
-public sealed class TransferClanLeadershipHandler(
-    ClanService clanService,
-    SessionHelper sessionHelper) : ICommandHandler
-{
-    /// <inheritdoc />
-    public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
-    {
-        if (packet.Payload.Length >= 8 && session.CharacterIdentifier is { } characterIdentifier)
-        {
-            var reader = new PacketReader(packet.Payload);
-            var clanIdentifier = (int)reader.ReadUInt32();
-            var newLeaderMemberIdentifier = (int)reader.ReadUInt32();
-
-            // Only the current leader may hand the clan over, and only to a
-            // membership row that belongs to that same clan.
-            var clan = await clanService.FindByIdAsync(clanIdentifier, cancellationToken);
-            var callerMember = clan is null
-                ? null
-                : await clanService.GetMemberAsync(clanIdentifier, characterIdentifier, cancellationToken);
-
-            if (clan is not null && callerMember is not null && clan.LeaderIdentifier == callerMember.Identifier)
-            {
-                var members = await clanService.GetMembersAsync(clanIdentifier, cancellationToken);
-                if (members.Any(member => member.Identifier == newLeaderMemberIdentifier))
-                {
-                    await clanService.SetLeaderAsync(clanIdentifier, newLeaderMemberIdentifier, cancellationToken);
-                }
-            }
-        }
-
-        await sessionHelper.SendPacketAsync(session, CommandConstants.TransferClanLeadershipResult, null, cancellationToken);
-    }
-}
-
-/// <summary>Assigns the clan's emblem editor to a membership row.</summary>
-/// <param name="clanService">Service that owns the clans.</param>
-/// <param name="sessionHelper">Helper used to write the replies.</param>
-public sealed class SetEmblemEditorHandler(
-    ClanService clanService,
-    SessionHelper sessionHelper) : ICommandHandler
-{
-    /// <inheritdoc />
-    public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
-    {
-        if (packet.Payload.Length >= 8 && session.CharacterIdentifier is { } characterIdentifier)
-        {
-            var reader = new PacketReader(packet.Payload);
-            var clanIdentifier = (int)reader.ReadUInt32();
-            var memberIdentifier = (int)reader.ReadUInt32();
-
-            var clan = await clanService.FindByIdAsync(clanIdentifier, cancellationToken);
-            var callerMember = clan is null
-                ? null
-                : await clanService.GetMemberAsync(clanIdentifier, characterIdentifier, cancellationToken);
-
-            if (clan is not null && callerMember is not null && clan.LeaderIdentifier == callerMember.Identifier)
-            {
-                if (memberIdentifier == 0)
-                {
-                    await clanService.SetEmblemEditorAsync(clanIdentifier, null, cancellationToken);
-                }
-                else
-                {
-                    var members = await clanService.GetMembersAsync(clanIdentifier, cancellationToken);
-                    if (members.Any(member => member.Identifier == memberIdentifier))
-                    {
-                        await clanService.SetEmblemEditorAsync(clanIdentifier, memberIdentifier, cancellationToken);
-                    }
-                }
-            }
-        }
-
-        await sessionHelper.SendPacketAsync(session, CommandConstants.SetEmblemEditorResult, null, cancellationToken);
     }
 }
 

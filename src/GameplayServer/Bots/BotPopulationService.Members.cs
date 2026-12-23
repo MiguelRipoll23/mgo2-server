@@ -103,7 +103,7 @@ public sealed partial class BotPopulationService
             var incoming = members.Any(
                 member => !member.IsBot && member.RemoteAddress == remoteAddress) ? 0 : 1;
             var lineup = (await roomSides.ReadAsync(cancellationToken)).Lineup;
-            var target = TargetFor(policy, members, incoming);
+            var target = TargetFor(policy, members, incoming, lineup);
             Trim(target, humans, waitingForPlayer: false);
             if (incoming > 0)
             {
@@ -332,6 +332,7 @@ public sealed partial class BotPopulationService
         if (seat >= 0)
         {
             briefings.Forget(ordered[seat].CharacterId);
+            spawnProtection.Forget(ordered[seat].CharacterId);
         }
 
         identities.Release(bot.Name);

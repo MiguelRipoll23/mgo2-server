@@ -184,8 +184,9 @@ public sealed class MatchSettingsService(
         options.GameplayServerSilentMode);
 
     /// <summary>
-    /// The room's current SNE dog-tag count, body <c>0x8e</c>: the number Snake must
-    /// collect. It starts at <see cref="ServerOptions.GameplayServerSneakingDogTags"/>;
+    /// The dog-tag count the room's body states at <c>0x8e</c>. The client reads the byte as
+    /// rule 14's round count; Snake wins with the stage's own number instead
+    /// (<c>SneakingRuleService.StageDogTags</c>). It starts at <see cref="ServerOptions.GameplayServerSneakingDogTags"/>;
     /// a gameplay change raises it with <see cref="IncreaseSneakingDogTags"/> and the
     /// next body built carries the new value.
     /// </summary>

@@ -54,6 +54,15 @@ public sealed class DogTagService(SyncedTableSnapshotService snapshots)
     /// <summary>The tags Snake's side has collected.</summary>
     public int SnakeTotal => totals[SneakingRuleService.SnakeTeam];
 
+    /// <summary>
+    /// The tags and totals as they stand, for a reader that has no slot of its own, or
+    /// <c>null</c> while there is nothing to tell.
+    /// </summary>
+    public byte[]? State() =>
+        Standing().Any() || totals.Any(total => total > 0)
+            ? DogTagBodiesUtils.Snapshot(DogTagBodiesUtils.OnFloor, Standing(), TagCount, totals)
+            : null;
+
     /// <summary>Starts a round: no tag lies anywhere and no side has one.</summary>
     public void Begin()
     {

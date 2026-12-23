@@ -143,6 +143,11 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<byte[]>("ListPreferences")
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("list_preferences");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1663,6 +1668,16 @@ namespace Mgo2Server.Shared.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Identifier"));
 
+                    b.Property<int>("ClanIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("clan_id");
+
+                    b.Property<string>("ClanName")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("clan_name");
+
                     b.Property<string>("Comment")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -1684,6 +1699,14 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.Property<int>("FlagBits")
                         .HasColumnType("integer")
                         .HasColumnName("flag_bits");
+
+                    b.Property<int>("LevelLimitBase")
+                        .HasColumnType("integer")
+                        .HasColumnName("level_limit_base");
+
+                    b.Property<int>("LevelLimitTolerance")
+                        .HasColumnType("integer")
+                        .HasColumnName("level_limit_tolerance");
 
                     b.Property<int>("LobbyIdentifier")
                         .HasColumnType("integer")
@@ -1716,6 +1739,10 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.Property<int>("Sequence")
                         .HasColumnType("integer")
                         .HasColumnName("sequence");
+
+                    b.Property<int>("Stance")
+                        .HasColumnType("integer")
+                        .HasColumnName("stance");
 
                     b.Property<int>("State")
                         .HasColumnType("integer")
@@ -2409,6 +2436,10 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("aborted");
 
+                    b.Property<bool?>("Completed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("completed");
+
                     b.Property<short>("ConsecutiveKills")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
@@ -2426,6 +2457,10 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasDefaultValue((short)0)
                         .HasColumnName("deaths");
+
+                    b.PrimitiveCollection<short?[]>("DetailCounters")
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("detail_counters");
 
                     b.Property<int>("Experience")
                         .ValueGeneratedOnAdd()

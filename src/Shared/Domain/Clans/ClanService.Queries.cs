@@ -87,6 +87,8 @@ public sealed partial class ClanService
                     ? clan.Leader.Character.Name
                     : string.Empty,
                 MemberCount = clan.Members.Count,
+                GradePoints = clan.Members.Sum(member => member.Character != null ? (long)member.Character.Experience : 0),
+                TotalReward = clan.Members.Sum(member => member.Character != null ? (long)member.Character.TotalRewards : 0),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -99,7 +101,9 @@ public sealed partial class ClanService
                 details.Emblem != null,
                 details.LeaderCharacterIdentifier,
                 details.LeaderCharacterName,
-                details.MemberCount);
+                details.MemberCount,
+                details.GradePoints,
+                details.TotalReward);
     }
 
     /// <summary>Lists the members of a clan joined with their character names.</summary>
@@ -117,7 +121,8 @@ public sealed partial class ClanService
             .Select(member => new ClanMemberEntry(
                 member.Identifier,
                 member.CharacterIdentifier,
-                member.Character != null ? member.Character.Name : string.Empty))
+                member.Character != null ? member.Character.Name : string.Empty,
+                member.Character != null ? member.Character.TotalRewards : 0))
             .ToListAsync(cancellationToken);
     }
 

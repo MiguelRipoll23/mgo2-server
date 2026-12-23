@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.Combat;
 using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Utils;
 
@@ -30,6 +31,7 @@ public sealed partial class GameplayServerService
     {
         var remoteAddress = session.RemoteAddress;
         var answered = false;
+        NoteOwnActor(message, session);
 
         // A client's hit is a class-0x00 damage record: the identifier names the
         // victim's slot and the subtype says what the blow is — a body hit, a
@@ -40,6 +42,13 @@ public sealed partial class GameplayServerService
         if (message.Flags == Bots.BotActorRecordUtils.DamageAttributeClass &&
             DamageRecordUtils.Decode(message.Type, message.Body) is { } hit)
         {
+            // A blow on a player who has only just come into play is dropped whole, as
+            // the game's own host drops it: not applied, not echoed and not relayed.
+            if (botActors.RefusesHit(hit))
+            {
+                return true;
+            }
+
             // The echo carries the hit's subtype, and so the death drawn. It is taken
             // before the hit is applied: the echo drops a hit on an actor that is
             // already down, and the blow that kills is the one that carries the
@@ -155,7 +164,7 @@ public sealed partial class GameplayServerService
             // until it faces the client holding it.
             var holder = roster.Find(remoteAddress)?.SessionSlot ?? (byte)0;
             var now = GameClockUtils.NowMilliseconds;
-            if (holder > 0 && botSimulation.HoldSlot(heldSlot, holder, now))
+            if (holder > 0 && !botActors.RefusesGrab(heldSlot) && botSimulation.HoldSlot(heldSlot, holder, now))
             {
                 if (score.NoteHoldUp(holder, heldSlot))
                 {
@@ -165,6 +174,43 @@ public sealed partial class GameplayServerService
         }
 
         return answered;
+    }
+
+    /// <summary>
+    /// Follows a player's spawn protection and counted actions through its own state and
+    /// position records.
+    /// </summary>
+    /// <param name="message">The record as it arrived.</param>
+    /// <param name="session">Session of the peer that wrote it.</param>
+    private void NoteOwnActor(UdpMessage message, PeerSession session)
+    {
+        if (message.Flags is not (Bots.BotActorRecordUtils.StateAttributeClass
+                or Bots.BotActorRecordUtils.PositionAttributeClass)
+            || roster.Find(session.RemoteAddress)?.SessionSlot is not { } slot
+            || slot == 0)
+        {
+            return;
+        }
+
+        // The class byte is an ordinal on other records, so the identifier decides.
+        var state = Bots.BotActorRecordUtils.StateIdentifierOf(MatchRecordGenerationUtils.First, slot);
+        var type = message.Type;
+        if (message.Flags == Bots.BotActorRecordUtils.StateAttributeClass)
+        {
+            if (IsOwnChannel(type, state))
+            {
+                spawnProtection.NoteState(session.CharacterId, message.Body);
+                score.NoteAction(slot, message.Body);
+            }
+        }
+        else if (IsOwnChannel(type, (ushort)(state + 2)))
+        {
+            spawnProtection.NotePosition(session.CharacterId, message.Body, GameClockUtils.NowMilliseconds);
+            score.NoteMotion(slot, message.Body);
+        }
+
+        static bool IsOwnChannel(ushort type, ushort channel) =>
+            type == channel || type == (channel ^ MatchRecordGenerationUtils.SiblingBit);
     }
 
     /// <summary>
@@ -190,6 +236,12 @@ public sealed partial class GameplayServerService
         // Waking a team mate and searching an enemy name their partner the same way and
         // hold nobody; the search is what a dog tag falls out of (`Rules.BodySearchUtils`).
         if (rules.NotePartnerMotion(holder, grab))
+        {
+            return;
+        }
+
+        // The game lets nobody take hold of an actor that is still protected.
+        if (botActors.RefusesGrab(grab.HeldSlot))
         {
             return;
         }

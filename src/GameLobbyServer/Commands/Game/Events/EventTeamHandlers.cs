@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.Characters;
+using Mgo2Server.Shared.Domain.Clans;
 using Mgo2Server.Shared.Domain.Events;
 using Mgo2Server.Shared.Domain.Lobbies;
 using Mgo2Server.Shared.Interfaces;
@@ -13,6 +14,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 public sealed class CreateEventTeamHandler(
     EventTeamService teamService,
     CharacterService characterService,
+    ClanService clanService,
     LobbyService lobbyService,
     SessionHelper sessionHelper,
     ILogger<CreateEventTeamHandler> logger) : ICommandHandler
@@ -55,10 +57,11 @@ public sealed class CreateEventTeamHandler(
         var password = reader.ReadFixedString(16);
         var matchType = reader.ReadUInt8();
 
-        // The record ends here. Its last six bytes are a provable constant zero
-        // — the screen memsets its instance on entry, no site writes them, and
-        // the reply parser has no field for them either — so nothing is read
-        // past the match type, and the size above is what bounds the request.
+        // Who the team is open to. The event, its start time and its lobby
+        // follow; the lobby the connection landed in already decides all three.
+        var stance = reader.ReadUInt8();
+        var levelLimitTolerance = reader.ReadUInt8();
+        var levelLimitBase = reader.ReadInt32();
 
         if (!EventTeamTextUtils.IsValidTeamName(name)
             || !EventTeamTextUtils.IsValidPassword(flagBits, password))
@@ -107,6 +110,9 @@ public sealed class CreateEventTeamHandler(
             packet.Payload.Length);
 
         var character = await characterService.FindByIdAsync(characterIdentifier, cancellationToken);
+        var clan = EventTeamTerms.NamesClan(flagBits, stance)
+            ? await clanService.FindMembershipByCharacterAsync(characterIdentifier, cancellationToken)
+            : null;
         var team = await teamService.CreateAsync(
             characterIdentifier,
             character?.Name ?? string.Empty,
@@ -115,6 +121,12 @@ public sealed class CreateEventTeamHandler(
             comment,
             flagBits,
             password,
+            new EventTeamTerms(
+                stance,
+                levelLimitTolerance,
+                levelLimitBase,
+                clan?.ClanIdentifier ?? 0,
+                clan?.ClanName ?? string.Empty),
             matchType,
             lobbyIdentifier,
             eventIdentifier,

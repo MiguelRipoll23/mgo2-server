@@ -93,10 +93,13 @@ public static class CharacterPayloadBuilder
         return writer.Build();
     }
 
-    /// <summary>Fixed block that follows the clan header of the personal-information payload.</summary>
+    /// <summary>
+    /// Clan notifications behind the membership state, none pending, and eleven halves
+    /// the client stores and never reads.
+    /// </summary>
     private static readonly byte[] PersonalInfoFixedBytes =
     [
-        0x01, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x0c, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
     ];
 
@@ -134,6 +137,7 @@ public static class CharacterPayloadBuilder
         // Clan header: identifier plus name, zeroed when the character has none.
         writer.WriteUInt32((uint)(clan?.ClanIdentifier ?? 0));
         writer.WriteFixedString(clan?.ClanName ?? string.Empty, 16);
+        writer.WriteUInt8(clan?.MembershipState ?? CharacterClanInformation.NoMembershipState);
         writer.WriteBytes(PersonalInfoFixedBytes);
         writer.WriteUInt32((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 

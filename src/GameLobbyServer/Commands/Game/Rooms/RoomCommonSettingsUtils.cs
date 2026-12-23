@@ -33,6 +33,12 @@ public static class RoomCommonSettingsUtils
     /// <summary>Host-options bit of a room whose rounds record no stats.</summary>
     private const int NonStatBit = 0x02;
 
+    /// <summary>Length of the settings block's tail.</summary>
+    private const int TailLength = 14;
+
+    /// <summary>Position of the host-options byte in the tail.</summary>
+    private const int HostOptionsIndex = 9;
+
     /// <summary>The first byte: idle kick, friendly fire, ghosts, auto aim and unique characters.</summary>
     /// <param name="settings">The host's settings row, or <c>null</c> when it has none.</param>
     /// <returns>The byte.</returns>
@@ -65,11 +71,22 @@ public static class RoomCommonSettingsUtils
                 | (settings.VoiceChat ? VoiceChatBit : 0)
                 | (settings.FriendlyFire && settings.TeamKillKick > 0 ? TeamKillKickBit : 0);
 
-    /// <summary>The host-options byte, which marks a room that records no stats.</summary>
+    /// <summary>
+    /// The settings block's last fourteen bytes: the times and rounds of the expansion
+    /// rules, then the host-options byte, whose stats bit is the row's own column.
+    /// </summary>
     /// <param name="settings">The host's settings row, or <c>null</c> when it has none.</param>
-    /// <returns>The byte.</returns>
-    public static int HostOptions(CharacterHostSettings? settings) =>
-        settings is { NonStat: true } ? NonStatBit : 0;
+    /// <returns>The bytes.</returns>
+    public static byte[] Tail(CharacterHostSettings? settings)
+    {
+        var tail = new byte[TailLength];
+        settings?.UnreadTail?.AsSpan(0, Math.Min(settings.UnreadTail.Length, TailLength)).CopyTo(tail);
+
+        tail[HostOptionsIndex] = settings is { NonStat: true }
+            ? (byte)(tail[HostOptionsIndex] | NonStatBit)
+            : (byte)(tail[HostOptionsIndex] & ~NonStatBit);
+        return tail;
+    }
 
     /// <summary>
     /// Whether the row's columns state the switches: a pushed row always carries the first

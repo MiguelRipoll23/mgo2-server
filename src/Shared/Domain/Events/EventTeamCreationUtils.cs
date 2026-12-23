@@ -5,9 +5,8 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// <summary>
 /// The event a newly formed team is placed in.
 /// <para>
-/// The create request names no event: the client zeroes the lobby id and the
-/// rule before sending and stops at the last field of the record, so the event
-/// has to be decided by the lobby the team was formed in. Survival is the easy
+/// The server does not take the event from the create request: the client zeroes
+/// the lobby id and the rule before sending, so the event has to be decided by the lobby the team was formed in. Survival is the easy
 /// case — it has one standing information record and every team in the lobby
 /// joins that one. The Tournament registration lobby is different, because its
 /// events are scheduled and a team belongs to the specific one the player was
@@ -17,22 +16,17 @@ namespace Mgo2Server.Shared.Domain.Events;
 public static class EventTeamCreationUtils
 {
     /// <summary>
-    /// Size of the create record, in bytes: the first 168 bytes of the shared
-    /// team record, which is every field the request carries.
+    /// Size of the part of the create record the server reads, in bytes: the first
+    /// 168 bytes of the shared team record.
     /// </summary>
     public const int CreateRequestRecordSize = 168;
 
     /// <summary>
     /// Whether an arrival is long enough to hold the create record.
     /// <para>
-    /// This is a lower bound, not an equality. Every field the request carries
-    /// is inside the first 168 bytes, so bytes past that are trailing and
-    /// unread — and the exact size has been misjudged twice: a layout that
-    /// demanded 178 read three fields at struct offsets 0x2E0 and 0x2E8, which
-    /// are positions 736 and 744 and cannot be in a request of any length, and
-    /// a later reading of 168 came from the send path and was not confirmed on
-    /// the wire either. A refusal here is the client's "Unable to create team",
-    /// so the bound is drawn where the record actually ends and no further.
+    /// This is a lower bound, not an equality. The 1.36 client sends 178 bytes;
+    /// the last ten are not read. A refusal here is the client's "Unable to create
+    /// team", so the bound is drawn at the last field the server needs.
     /// </para>
     /// </summary>
     /// <param name="payloadLength">Length of the request payload.</param>

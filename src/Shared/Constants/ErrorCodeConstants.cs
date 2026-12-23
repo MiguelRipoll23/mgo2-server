@@ -117,6 +117,9 @@ public static class ErrorCodeConstants
     /// </summary>
     public const uint ResultCharacterIsClanLeader = 0xfffffb44;
 
+    /// <summary>"You are not clan leader." (-1203), the code the client's own senders give.</summary>
+    public const uint ResultNotClanLeader = 0xfffffb4d;
+
     /// <summary>Official AUTOMATCH_CANNOT_START(-950).</summary>
     public const uint ResultAutomatchCannotStart = 0xfffffc4a;
 

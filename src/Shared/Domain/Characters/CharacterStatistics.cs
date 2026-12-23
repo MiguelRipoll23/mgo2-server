@@ -8,8 +8,11 @@ namespace Mgo2Server.Shared.Domain.Characters;
 /// </summary>
 public sealed class CharacterStatistics
 {
-    /// <summary>Number of game modes the client's matrix and title rules address.</summary>
-    public const int ModeCount = 11;
+    /// <summary>
+    /// Number of per-mode tallies: one for every rule number up to the highest one a round
+    /// is scored under, see <see cref="ModeRuleUtils"/>.
+    /// </summary>
+    public const int ModeCount = ModeRuleUtils.Race + 1;
 
     /// <summary>Rounds played.</summary>
     public int Rounds { get; init; }
@@ -35,6 +38,9 @@ public sealed class CharacterStatistics
     /// <summary>Headshot deaths.</summary>
     public int HeadshotDeaths { get; init; }
 
+    /// <summary>Headshot stuns delivered.</summary>
+    public int HeadshotStuns { get; init; }
+
     /// <summary>Lock-on kills.</summary>
     public int LockKills { get; init; }
 
@@ -44,44 +50,17 @@ public sealed class CharacterStatistics
     /// <summary>Knife stuns.</summary>
     public int KnifeStuns { get; init; }
 
-    /// <summary>Close-quarters-combat holds applied.</summary>
-    public int CqcGiven { get; init; }
-
-    /// <summary>Times a box was used.</summary>
-    public int BoxUses { get; init; }
-
-    /// <summary>Scans performed.</summary>
-    public int Scans { get; init; }
-
-    /// <summary>Times trapped.</summary>
-    public int Trapped { get; init; }
-
     /// <summary>Total seconds played.</summary>
     public int TotalTime { get; init; }
 
-    /// <summary>Seconds spent with evasion gear.</summary>
-    public int EvasionTime { get; init; }
-
-    /// <summary>Times spotted while sneaking.</summary>
-    public int SnakeSpotted { get; init; }
-
-    /// <summary>Enemies spotted.</summary>
-    public int Spotted { get; init; }
-
-    /// <summary>Rolls performed.</summary>
-    public int Rolls { get; init; }
-
-    /// <summary>Bases captured.</summary>
-    public int BasesCaptured { get; init; }
-
-    /// <summary>Times the character withdrew.</summary>
+    /// <summary>Rounds the character left before their end.</summary>
     public int Withdrawals { get; init; }
 
-    /// <summary>Hold-ups performed in snake mode.</summary>
-    public int SnakeHoldups { get; init; }
+    /// <summary>Rounds that say whether the character stayed to their end.</summary>
+    public int WithdrawalRounds { get; init; }
 
-    /// <summary>Teammates woken up.</summary>
-    public int Wakeups { get; init; }
+    /// <summary>The reports' detail counters.</summary>
+    public CharacterDetailCounters Details { get; init; } = CharacterDetailCounters.Empty;
 
     /// <summary>Score earned.</summary>
     public int Score { get; init; }

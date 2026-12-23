@@ -69,14 +69,8 @@ public sealed class EventSnapshot
     /// <summary>Match type of the team.</summary>
     public int MatchType { get; set; }
 
-    /// <summary>Primary equipment preset selector.</summary>
-    public int PrimaryEquipmentType { get; set; }
-
-    /// <summary>Unestablished field at snapshot offset 0x296.</summary>
-    public int Field296 { get; set; }
-
-    /// <summary>Unestablished field at snapshot offset 0x298.</summary>
-    public int Field298 { get; set; }
+    /// <summary>Rule of the event. No screen of the team reads it before a match, and zero is sent.</summary>
+    public int Rule { get; set; }
 
     /// <summary>
     /// Identifier of the room the team is deployed to, or zero when it holds
@@ -91,51 +85,32 @@ public sealed class EventSnapshot
     /// </summary>
     public int GameIdentifier { get; set; }
 
-    /// <summary>
-    /// The snapshot's 16-byte name slot, set from the leader's slot. It is the
-    /// block's game-name field on the wire, and the client's own analysis of the
-    /// disc build finds no reader for it (<c>mgo2_cmd_4987_s2c.ksy</c>).
-    /// </summary>
+    /// <summary>Name of the leader, which the joinable-team list shows.</summary>
     public string HostName { get; set; } = string.Empty;
 
-    /// <summary>Unestablished field at snapshot offset 0x2b4.</summary>
-    public int Field2B4 { get; set; }
+    /// <summary>Clan the team belongs to, or zero.</summary>
+    public int ClanIdentifier { get; set; }
 
-    /// <summary>Secondary name the snapshot carries.</summary>
-    public string SecondaryName { get; set; } = string.Empty;
-
-    /// <summary>Unestablished field at snapshot offset 0x2ca.</summary>
-    public int Field2CA { get; set; }
+    /// <summary>Name of that clan, or empty.</summary>
+    public string ClanName { get; set; } = string.Empty;
 
     /// <summary>Event the team entered.</summary>
     public int EventIdentifier { get; set; }
 
-    /// <summary>Unestablished field at snapshot offset 0x2d4.</summary>
-    public int Field2D4 { get; set; }
+    /// <summary>Points a team pays to enter; zero is free.</summary>
+    public int EntryFee { get; set; }
 
-    /// <summary>Unestablished field at snapshot offset 0x2d8.</summary>
-    public int Field2D8 { get; set; }
+    /// <summary>Stance of the team, one of the room stances.</summary>
+    public int Stance { get; set; }
 
-    /// <summary>Unestablished field at snapshot offset 0x0a8.</summary>
-    public int Field0A8 { get; set; }
+    /// <summary>Levels a member may be away from <see cref="LevelLimitBase"/>.</summary>
+    public int LevelLimitTolerance { get; set; }
 
-    /// <summary>Unestablished field at snapshot offset 0x0a9.</summary>
-    public int Field0A9 { get; set; }
-
-    /// <summary>Unestablished field at snapshot offset 0x0ac.</summary>
-    public int Field0AC { get; set; }
-
-    /// <summary>Unestablished field at snapshot offset 0x2e0.</summary>
-    public int Field2E0 { get; set; }
-
-    /// <summary>Unestablished field at snapshot offset 0x2e8.</summary>
-    public int Field2E8 { get; set; }
+    /// <summary>Level the team's level limit is measured from.</summary>
+    public int LevelLimitBase { get; set; }
 
     /// <summary>Per-participant state bytes, mirrored into the array.</summary>
     public byte[] ParticipantStates { get; } = new byte[EventConstants.SnapshotParticipantCount];
-
-    /// <summary>Unestablished field at snapshot offset 0x2ea.</summary>
-    public int Field2EA { get; set; }
 
     /// <summary>Consecutive wins the team carries; server-side, for the battle list.</summary>
     public int ConsecutiveWins { get; set; }

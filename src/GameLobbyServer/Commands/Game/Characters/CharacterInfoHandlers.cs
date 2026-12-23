@@ -118,7 +118,7 @@ public sealed class GetCharacterInfoHandler(
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetGameplayOptionsResult,
-            GameplayOptionsCodec.BuildPayload(storedOptions),
+            GameplayOptionsCodec.BuildPayload(storedOptions, character.ListPreferences),
             cancellationToken);
 
         var macros = await characterService.GetChatMacrosAsync(characterIdentifier, cancellationToken);

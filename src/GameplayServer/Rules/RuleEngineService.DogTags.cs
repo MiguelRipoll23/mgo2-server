@@ -87,11 +87,12 @@ public sealed partial class RuleEngineService
         return [.. bodies.Select(body => new RuleRecord(RuleRecordStream.DogTags, 0, body))];
     }
 
-    /// <summary>Whether Snake's side has collected the tags the room asks for.</summary>
-    private bool HasSnakeEveryDogTag() =>
-        dogTags.SnakeTotal >= (matchSettings.SneakingDogTags > 0
-            ? matchSettings.SneakingDogTags
-            : SneakingRuleService.DefaultDogTags);
+    /// <summary>
+    /// Whether Snake's side has collected the tags the stage asks for. The number is the
+    /// stage script's and no setting of the room (<c>SneManager_CheckRoundOver</c>,
+    /// MGO2.ELF 0x78E348).
+    /// </summary>
+    private bool HasSnakeEveryDogTag() => dogTags.SnakeTotal >= SneakingRuleService.StageDogTags;
 
     /// <summary>Runs one beat of the stage's usable objects.</summary>
     private IEnumerable<Shared.Types.UdpMessage> AdvanceStageObjects(IReadOnlyList<RuleParticipant> players, long now) =>

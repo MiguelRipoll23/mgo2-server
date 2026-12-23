@@ -69,8 +69,8 @@ public sealed class SneakingRuleService
     /// <summary>Players on the sides before one of them is made Mk. II.</summary>
     public const int PlayersForMarkTwo = 12;
 
-    /// <summary>Dog tags that win when the room states none: the stages' <c>-SneDogTagComplete 3</c>.</summary>
-    public const int DefaultDogTags = 3;
+    /// <summary>Dog tags that win the round: the stages' <c>-SneDogTagComplete 3</c>.</summary>
+    public const int StageDogTags = 3;
 
     private byte? snake;
     private byte? published = 0xff;

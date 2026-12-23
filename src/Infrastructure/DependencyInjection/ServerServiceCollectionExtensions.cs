@@ -191,9 +191,9 @@ public static class ServerServiceCollectionExtensions
                 "EVENT_PARTICIPATION_REWARD",
                 options.ParticipationReward);
             options.WinRewards = configuration.ReadText("EVENT_WIN_REWARDS") ?? options.WinRewards;
-            options.InformationRuleFlags = configuration.ReadNumber(
+            options.InformationDayFlags = configuration.ReadNumber(
                 "EVENT_INFORMATION_RULE_FLAGS",
-                options.InformationRuleFlags);
+                options.InformationDayFlags);
             options.DisplayedWinCount = configuration.ReadNumber(
                 "EVENT_DISPLAYED_WIN_COUNT",
                 options.DisplayedWinCount);
@@ -252,6 +252,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<AuthenticationService>();
         services.AddSingleton<SessionService>();
         services.AddSingleton<UserService>();
+        services.AddSingleton<ServerAccountService>();
         services.AddSingleton<NewsService>();
         services.AddSingleton<LobbyService>();
         services.AddSingleton<LobbyGameTypeService>();

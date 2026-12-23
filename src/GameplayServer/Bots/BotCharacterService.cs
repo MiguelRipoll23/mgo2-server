@@ -19,10 +19,9 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// made last time rather than a second set.
 /// </para>
 /// <para>
-/// <b>The rows are the characters domain's.</b> The bots' account and the
-/// get-or-create of a bot's row live in
-/// <see cref="CharacterService.EnsureBotAsync"/>, which the lobby also uses when it
-/// forms a bot team, so both name the same characters.
+/// <b>The rows are the characters domain's.</b> The get-or-create of a bot's row, under
+/// the server account, lives in <see cref="CharacterService.EnsureBotAsync"/>, which the
+/// lobby also uses when it forms a bot team, so both name the same characters.
 /// </para>
 /// <para>
 /// The appearance is written once, from the captured looks

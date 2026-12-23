@@ -1,6 +1,5 @@
-using System.Security.Cryptography;
-using Mgo2Server.Shared.Domain;
 using Mgo2Server.Shared.Domain.Games;
+using Mgo2Server.Shared.Domain.Users;
 using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -14,21 +13,18 @@ namespace Mgo2Server.GameplayServer.Identity;
 /// clients that join its matches.
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
-/// <param name="cryptographyService">Service that hashes the account password.</param>
+/// <param name="serverAccounts">The users domain's service for the server account.</param>
 /// <param name="options">Options of this instance.</param>
 public sealed class AccountService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
-    CryptographyService cryptographyService,
+    ServerAccountService serverAccounts,
     IOptions<ServerOptions> options,
     ILogger<AccountService> logger)
 {
     /// <summary>Comment shown for the gameplay server character.</summary>
     public const string CharacterComment = "Gameplay server";
 
-    private readonly string accountName = options.Value.GameplayServerAccountName;
-    private readonly string accountPassword = string.IsNullOrEmpty(options.Value.GameplayServerAccountPassword)
-        ? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32))
-        : options.Value.GameplayServerAccountPassword;
+    private readonly string accountName = serverAccounts.Name;
     private readonly string characterName = options.Value.GameplayServerCharacterName;
 
     /// <summary>Gets or creates the gameplay server account and character by name.</summary>
@@ -52,29 +48,13 @@ public sealed class AccountService(
                 $"'{DedicatedHostNameUtils.DedicatedHostNamePrefix}'.");
         }
 
-        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        // MD5 is unsalted because the client computes and sends the digest
-        // itself; the server only reproduces what the protocol carries, so this
-        // must not be "upgraded" to a modern KDF without a client-side change.
-        await context.Database.ExecuteSqlAsync(
-            $"""
-             INSERT INTO accounts (display_name, password)
-             VALUES ({accountName}, {cryptographyService.ComputeMd5Hex(accountPassword)})
-             ON CONFLICT (display_name) DO NOTHING
-             """,
-            cancellationToken);
-
-        var accountIdentifier = await context.Accounts
-            .Where(account => account.DisplayName == accountName)
-            .Select(account => account.Identifier)
-            .FirstAsync(cancellationToken);
+        var accountIdentifier = await serverAccounts.EnsureAsync(cancellationToken);
         logger.LogDebug(
             "Gameplay host account {AccountName} resolved to account {AccountIdentifier}",
             accountName,
             accountIdentifier);
 
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await context.Database.ExecuteSqlAsync(
             $"""
              INSERT INTO characters (account_id, name, comment, created_at)
@@ -100,9 +80,8 @@ public sealed class AccountService(
                 $"to account '{accountName}'.");
         }
 
-        await transaction.CommitAsync(cancellationToken);
         logger.LogDebug(
-            "Gameplay host character {CharacterName} resolved to character {CharacterIdentifier}; account transaction committed",
+            "Gameplay host character {CharacterName} resolved to character {CharacterIdentifier}",
             characterName,
             character.Identifier);
         return character.Identifier;

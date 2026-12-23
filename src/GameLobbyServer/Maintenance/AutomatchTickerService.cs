@@ -120,7 +120,10 @@ public sealed class AutomatchTickerService(
 
         foreach (var match in automatchService.TakeReleasedMatches())
         {
-            var payload = AutomatchPushWriter.BuildMatchGame(match.GameIdentifier);
+            var payload = AutomatchPushWriter.BuildMatchGame(
+                match.GameIdentifier,
+                match.Rules.Count > 0 ? match.Rules[0] : 0,
+                match.Map);
 
             // The host is included, and that is load-bearing: this push is what
             // moves a client off the match-found screen into the room, and the host

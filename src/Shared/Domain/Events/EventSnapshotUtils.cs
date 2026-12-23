@@ -61,24 +61,30 @@ public static class EventSnapshotUtils
 
         writer.WriteInt32(snapshot.LobbyIdentifier);
         writer.WriteUInt8(snapshot.MatchType);
-        writer.WriteUInt8(snapshot.PrimaryEquipmentType);
-        writer.WriteUInt16(snapshot.Field296);
-        writer.WriteUInt16(snapshot.Field298);
+        writer.WriteUInt8(snapshot.Rule);
+
+        // Two halves the client stores and never reads.
+        writer.WritePadding(4);
         writer.WriteInt32(snapshot.GameIdentifier);
         writer.WriteFixedString(snapshot.HostName, 16);
-        writer.WriteInt32(snapshot.Field2B4);
-        writer.WriteFixedString(snapshot.SecondaryName, 16);
-        writer.WriteUInt16(snapshot.Field2CA);
+        writer.WriteInt32(snapshot.ClanIdentifier);
+        writer.WriteFixedString(snapshot.ClanName, 16);
+
+        // Stored by the client and never read, like the word after the event.
+        writer.WriteUInt16(0);
         writer.WriteInt32(snapshot.EventIdentifier);
-        writer.WriteInt32(snapshot.Field2D4);
-        writer.WriteInt32(snapshot.Field2D8);
-        writer.WriteUInt8(snapshot.Field0A8);
-        writer.WriteUInt8(snapshot.Field0A9);
-        writer.WriteInt32(snapshot.Field0AC);
-        writer.WriteInt32(snapshot.Field2E0);
-        writer.WriteUInt16(snapshot.Field2E8);
+        writer.WriteInt32(0);
+        writer.WriteInt32(snapshot.EntryFee);
+        writer.WriteUInt8(snapshot.Stance);
+        writer.WriteUInt8(snapshot.LevelLimitTolerance);
+        writer.WriteInt32(snapshot.LevelLimitBase);
+
+        // The start time and the lobby of the event. The client keeps them and
+        // no team screen reads them.
+        writer.WriteInt32(0);
+        writer.WriteUInt16(0);
         writer.WriteBytes(snapshot.ParticipantStates);
-        writer.WriteUInt8(snapshot.Field2EA);
+        writer.WriteUInt8(0);
 
         var written = writer.Size - start;
         var expected = includeHostEnvironment

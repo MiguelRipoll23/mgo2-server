@@ -276,7 +276,9 @@ internal static class RoomStateBodyConstants
     internal const int TeamSneakingRounds = 0x04;
 
     /// <summary>
-    /// Body <c>0x8e</c>: the SNE dog-tag count, written from the room's live count.
+    /// Body <c>0x8e</c>: written from the room's live dog-tag count. The client reads it only
+    /// as the round count of rule 14 (<c>Supervisor_HostWriteRoundsOfRule</c>, 0x7A7F40);
+    /// Sneaking takes its number of tags from the stage.
     /// </summary>
     internal const int SneakingDogTagsOffset = 0x8e;
 

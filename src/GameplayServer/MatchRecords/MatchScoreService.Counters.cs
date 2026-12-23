@@ -97,6 +97,10 @@ public sealed partial class MatchScoreService
             attacker.KnockoutsDealt++;
             QueueScore(attackerSlot, attacker);
         }
+        else
+        {
+            attacker.FriendlyStuns++;
+        }
 
         logger.LogDebug(
             "Player in slot {AttackerSlot} knocked out the player in slot {VictimSlot}; "

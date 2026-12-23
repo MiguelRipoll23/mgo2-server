@@ -160,6 +160,20 @@ public sealed class RoundReport
     [Column("consecutive_kills")]
     public short ConsecutiveKills { get; set; }
 
+    /// <summary>
+    /// The report's detail counters in wire order, or <c>null</c> for a report stored
+    /// without them. An element is <c>null</c> when the host that wrote it does not count it.
+    /// </summary>
+    [Column("detail_counters")]
+    public short?[]? DetailCounters { get; set; }
+
+    /// <summary>
+    /// Whether the player was still there when the round ended, or <c>null</c> for a
+    /// report stored before it was kept.
+    /// </summary>
+    [Column("completed")]
+    public bool? Completed { get; set; }
+
     /// <summary>Timestamp with time zone the report was stored at.</summary>
     [Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
@@ -177,7 +191,7 @@ public sealed class RoundReport
     public Character? Target { get; set; }
 }
 
-/// <summary>End-of-round per-weapon statistics; stored only, nothing derives from them yet.</summary>
+/// <summary>End-of-round per-weapon statistics, which the knife's counters are read from.</summary>
 [Table("round_weapon_stats")]
 public sealed class RoundWeaponStat
 {

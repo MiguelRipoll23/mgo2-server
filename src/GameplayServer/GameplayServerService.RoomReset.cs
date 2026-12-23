@@ -56,6 +56,7 @@ public sealed partial class GameplayServerService
         botActors.Reset();
         botSimulation.Reset();
         positions.Reset();
+        spawnProtection.Reset();
         vitals.Reset();
         roster.Reset();
         roster.RestartExchange();

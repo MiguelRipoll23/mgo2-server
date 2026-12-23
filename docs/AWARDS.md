@@ -240,7 +240,7 @@ Every input exists in `round_report` or `round_weapon_tally` **except last-login
 | knife kills | `round_weapon_tally`, weapon id 1 |
 | rounds, per mode | `count(*)` grouped by `rule` |
 | wins | `team_win` |
-| **withdrawal rate** | `counter_0x1f` (round_completed) — 1 minus its mean |
+| **withdrawal rate** | `round_reports.completed` (report `0x1f`) — 1 minus its mean |
 | bases conquered | struct B b25 |
 | rolls, CQC, box uses, scans, traps, ENVG | b12, b10, b21, b19, b18, b13 |
 | weekly anything | the `Period.WEEKLY` window already built |
@@ -295,6 +295,10 @@ The medal rows live in the same `src/main/resources/awards.json` as the titles, 
 are not a free choice**: each is the number the client prints in that caption, so changing one makes
 the screen state a requirement we did not apply. They are in the file only so both kinds of award
 live together.
+
+The detail counters behind these rules are stored in `round_reports.detail_counters`
+(`RoundDetailCounter`); a rate is taken over the rounds whose host counted that counter, because the
+dedicated host sees only some of them.
 
 Families that cannot light yet are listed with the titles' blockers under "What still cannot be
 earned" below.
@@ -386,6 +390,6 @@ the granting code.
 | award | blocked by |
 | --- | --- |
 | **CHAMELEON** (title bit 16) | needs Team Sneaking (`rule = 7`), which release-day scope keeps switched off (`GATES.md` §1). `mode_round_share` over TSNE is permanently zero until it is enabled |
-| **consecutive kills / headshots / deaths** (ids 1-3, 10-12, 20-22) | read `0x4107` slots 1, 3 and 2, which we serve as **zero** until stage boundaries are stored (BACKLOG) |
+| **consecutive kills / headshots / deaths** (ids 1-3, 10-12, 20-22) | nothing since 2026-12-23: the 1.36 report states the stage's best, and `0x4107` slots 1, 3 and 2 carry the greatest |
 | **Mk.II destructions** (ids 63-65) | needs a **12+ player** Sneaking round for the Mk.II to exist at all (`GATES.md` §4) |
 | **`%d targets captured`** (ids 80-82) | not in `awards.json` at all: the client's own accessor (`0xD5C2A8`) has **no arm for those ids**, so no bit can draw them. Twelve families are implemented, not thirteen |

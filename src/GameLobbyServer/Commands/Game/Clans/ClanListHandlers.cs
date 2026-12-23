@@ -84,6 +84,9 @@ public sealed class GetClanInfoHandler(
     ClanService clanService,
     SessionHelper sessionHelper) : ICommandHandler
 {
+    /// <summary>Tournament and Survival counters that close the card.</summary>
+    private const int EventCounterCount = 8;
+
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
     {
@@ -113,10 +116,12 @@ public sealed class GetClanInfoHandler(
         writer.WriteFixedString(details.LeaderCharacterName, 16);
         writer.WriteUInt8(details.HasEmblem ? 3 : 0);
         writer.WriteFixedString(comment, 128);
-        writer.WriteUInt32(0);
+        writer.WriteUInt32(ClanEntryWriter.ToCounter(details.GradePoints));
         writer.WriteUInt32((uint)details.MemberCount);
-        writer.WriteUInt32((uint)details.Identifier);
-        writer.WritePadding(32);
+        writer.WriteUInt32(ClanEntryWriter.ToCounter(details.TotalReward));
+        // The card's Tournament and Survival figures. No event result is kept per
+        // clan, so all eight counters are zero.
+        writer.WritePadding(EventCounterCount * sizeof(uint));
 
         await sessionHelper.SendPacketAsync(session, CommandConstants.GetClanInfoResult, writer.Build(), cancellationToken);
     }
@@ -174,7 +179,7 @@ public sealed class SearchClanHandler(
                 var writer = new PacketWriter();
                 foreach (var clan in page)
                 {
-                    ClanEntryWriter.WriteClanListEntry(writer, clan);
+                    ClanEntryWriter.WriteClanSearchEntry(writer, clan);
                 }
 
                 await sessionHelper.SendPacketAsync(session, CommandConstants.SearchClanPage, writer.Build(), cancellationToken);

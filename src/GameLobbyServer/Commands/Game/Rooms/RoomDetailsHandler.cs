@@ -154,9 +154,7 @@ public sealed class GetGameDetailsHandler(
         writer.WriteUInt32((uint)game.Ping);
         writer.WriteUInt8(hostSettings is { CaptureExtraTime: true } ? 1 : 0);
         writer.WriteUInt8((byte)(hostSettings?.SneakingSnakeKills ?? 0));
-        writer.WritePadding(9);
-        writer.WriteUInt8(RoomCommonSettingsUtils.HostOptions(hostSettings));
-        writer.WritePadding(4);
+        writer.WriteBytes(RoomCommonSettingsUtils.Tail(hostSettings));
 
         if (writer.Size != FixedSize)
         {

@@ -11,6 +11,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 /// </summary>
 public sealed class GetEventTeamListHandler(
     EventTeamService teamService,
+    EventScheduleService scheduleService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -41,10 +42,20 @@ public sealed class GetEventTeamListHandler(
             CommandConstants.GetEventTeamListStart,
             cancellationToken);
 
+        var startTimes = new Dictionary<int, int>();
         foreach (var team in teams)
         {
+            if (!startTimes.TryGetValue(team.EventIdentifier, out var startTimeSeconds))
+            {
+                var schedule = await scheduleService.FindAsync(team.EventIdentifier, cancellationToken);
+                startTimeSeconds = schedule is { PublishStart: > 0 and <= int.MaxValue }
+                    ? (int)schedule.PublishStart
+                    : 0;
+                startTimes[team.EventIdentifier] = startTimeSeconds;
+            }
+
             var writer = new PacketWriter();
-            EventTeamListUtils.WriteItem(writer, EventTeamService.BuildSnapshot(team));
+            EventTeamListUtils.WriteItem(writer, EventTeamService.BuildSnapshot(team), startTimeSeconds);
             await sessionHelper.SendPacketAsync(
                 session,
                 CommandConstants.GetEventTeamListPage,

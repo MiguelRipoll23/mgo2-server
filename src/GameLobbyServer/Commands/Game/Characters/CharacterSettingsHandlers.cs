@@ -69,11 +69,28 @@ public sealed class UpdateGameplayOptionsHandler(
     }
 }
 
-/// <summary>Acknowledges the user-interface settings blob, which is not persisted.</summary>
+/// <summary>
+/// Stores the filter, sort and search preferences of the client's lists. The block
+/// is the trailer of the gameplay options the connect burst serves.
+/// </summary>
+/// <param name="characterService">Service that owns the stored preferences.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
-public sealed class UpdateUiSettingsHandler(SessionHelper sessionHelper) : ICommandHandler
+public sealed class UpdateUiSettingsHandler(
+    CharacterService characterService,
+    SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
-    public Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken) =>
-        sessionHelper.SendResultAsync(session, CommandConstants.UpdateUiSettingsResult, ErrorCodeConstants.ResultNone, cancellationToken);
+    public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
+    {
+        if (session.CharacterIdentifier is { } characterIdentifier &&
+            packet.Payload.Length >= GameplayOptionsCodec.ListPreferencesSize)
+        {
+            await characterService.UpdateListPreferencesAsync(
+                characterIdentifier,
+                packet.Payload[..GameplayOptionsCodec.ListPreferencesSize],
+                cancellationToken);
+        }
+
+        await sessionHelper.SendResultAsync(session, CommandConstants.UpdateUiSettingsResult, ErrorCodeConstants.ResultNone, cancellationToken);
+    }
 }

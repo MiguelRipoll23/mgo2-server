@@ -85,7 +85,11 @@ public sealed partial class CharacterService
                 context.Clans,
                 member => member.ClanIdentifier,
                 clan => clan.Identifier,
-                (_, clan) => new CharacterClanInformation(clan.Identifier, clan.Name, clan.Emblem != null))
+                (member, clan) => new CharacterClanInformation(
+                    clan.Identifier,
+                    clan.Name,
+                    clan.Emblem != null,
+                    clan.LeaderIdentifier == member.Identifier))
             .FirstOrDefaultAsync(cancellationToken);
     }
 

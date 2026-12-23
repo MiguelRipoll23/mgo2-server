@@ -169,6 +169,9 @@ public sealed class GetMessagesHandler(
     /// <summary>Length of the subject field in an entry.</summary>
     private const int SubjectLength = 128;
 
+    /// <summary>Letter type of a clan application, which the client titles "Clan Join Mail" itself.</summary>
+    private const int ClanApplicationType = 1;
+
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
     {
@@ -217,7 +220,8 @@ public sealed class GetMessagesHandler(
             writer.WriteFixedString(letter.Counterparty, SubjectLength);
             writer.WriteFixedString(letter.Subject, SubjectLength);
             writer.WriteUInt32((uint)letter.SentAtEpoch);
-            writer.WritePadding(2);
+            writer.WriteUInt8(selector == ClanApplicationsSelector ? ClanApplicationType : 0);
+            writer.WriteUInt8(0);
             writer.WriteUInt8(letter.Read ? 1 : 0);
             await sessionHelper.SendPacketAsync(session, CommandConstants.GetMessagesPage, writer.Build(), cancellationToken);
         }

@@ -122,6 +122,7 @@ public sealed partial class MatchStartRunService(
     BriefingCountdownService countdown,
     MatchRecordSequenceService sequences,
     Gameplay.PlayerVitalsService vitals,
+    Gameplay.PlayerSpawnProtectionService spawnProtection,
     Bots.BotSimulationService botSimulation,
     Rules.RaceRuleService race,
     GameTickService ticks,
@@ -285,6 +286,7 @@ public sealed partial class MatchStartRunService(
         // under the next round's actor identifier, which is a character that does
         // not come back.
         vitals.BeginRound();
+        spawnProtection.BeginRound();
 
         // The round's score starts empty: the previous round's kills and deaths
         // are not this one's, and the scoreboard is a per-round board.

@@ -12,7 +12,8 @@ public static class EventTeamListUtils
     /// <summary>Writes one row, asserting its exact size.</summary>
     /// <param name="writer">Writer to append to.</param>
     /// <param name="snapshot">Team the row describes.</param>
-    public static void WriteItem(PacketWriter writer, EventSnapshot snapshot)
+    /// <param name="startTimeSeconds">When its event starts, in epoch seconds, or zero.</param>
+    public static void WriteItem(PacketWriter writer, EventSnapshot snapshot, int startTimeSeconds)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -22,21 +23,31 @@ public static class EventTeamListUtils
         writer.WriteUInt8(snapshot.State);
         writer.WriteUInt8(snapshot.FlagBits);
         writer.WriteFixedString(snapshot.HostName, 16);
-        writer.WriteInt32(0);
+        writer.WriteInt32(snapshot.ClanIdentifier);
         // The column shows "n / m" and gates the join on it, so it is the number
         // of members a team may hold rather than the number of roster slots.
         writer.WriteUInt8(EventConstants.TeamMemberLimit);
         writer.WriteUInt8(snapshot.OccupiedParticipantCount());
-        writer.WriteUInt8(snapshot.State);
-        writer.WriteInt32(snapshot.GameIdentifier);
-        writer.WriteUInt8(snapshot.Field0A8);
-        writer.WriteUInt8(snapshot.Field0A9);
-        writer.WriteInt32(snapshot.Field0AC);
-        writer.WritePadding(2);
+
+        // Friend and blocked marks. The team does not know who is reading its
+        // row, so neither is claimed.
+        writer.WriteUInt8(0);
+
+        // The key of the lobby's list row: a player who already holds an entry
+        // there is refused before asking.
         writer.WriteInt32(snapshot.LobbyIdentifier);
+
+        // Two bytes the client stores and never reads.
+        writer.WritePadding(2);
+        writer.WriteInt32(EventBattleListUtils.AverageParticipantExperience(snapshot));
+        writer.WriteUInt8(snapshot.Stance);
+        writer.WriteUInt8(snapshot.LevelLimitTolerance);
+        writer.WriteInt32(snapshot.LevelLimitBase);
         writer.WriteInt32(snapshot.EventIdentifier);
-        writer.WriteInt32(snapshot.Field2E0);
-        writer.WriteUInt16(snapshot.Sequence);
+        writer.WriteInt32(startTimeSeconds);
+
+        // The client prints the name of this lobby.
+        writer.WriteUInt16(snapshot.LobbyIdentifier);
 
         var written = writer.Size - start;
         if (written != EventConstants.TeamListItemWireSize)

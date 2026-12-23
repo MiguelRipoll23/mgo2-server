@@ -147,6 +147,7 @@ public sealed class GetEventDetailHandler(
             writer,
             requested,
             schedule is null ? EventConstants.EventListStateAcceptingPlayers : EventScheduleListUtils.StateOf(schedule),
+            schedule is null ? 0 : EventScheduleService.TeamCapacityOf(schedule),
             playLobby.Identifier,
             playLobby.Subtype,
             start,

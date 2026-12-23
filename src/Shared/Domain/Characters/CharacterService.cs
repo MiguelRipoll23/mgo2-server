@@ -1,3 +1,4 @@
+using Mgo2Server.Shared.Domain.Users;
 using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,15 @@ public sealed record CharacterFriendEntry(int TargetIdentifier, string TargetNam
 /// <param name="ClanIdentifier">Identifier of the clan.</param>
 /// <param name="ClanName">Name of the clan.</param>
 /// <param name="HasEmblem">Whether the clan published an emblem.</param>
-public sealed record CharacterClanInformation(int ClanIdentifier, string ClanName, bool HasEmblem);
+/// <param name="IsLeader">Whether the character leads the clan.</param>
+public sealed record CharacterClanInformation(int ClanIdentifier, string ClanName, bool HasEmblem, bool IsLeader)
+{
+    /// <summary>Membership state the client keeps for a character without a clan.</summary>
+    public const int NoMembershipState = 0xff;
+
+    /// <summary>Membership state of the client: one for a member, two for the leader.</summary>
+    public int MembershipState => IsLeader ? 2 : 1;
+}
 
 /// <summary>
 /// Owns the character records and everything attached to them: appearance,
@@ -32,8 +41,10 @@ public sealed record CharacterClanInformation(int ClanIdentifier, string ClanNam
 /// class.
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
+/// <param name="serverAccounts">The users domain's service for the account that owns the bots.</param>
 public sealed partial class CharacterService(
-    IDbContextFactory<Mgo2DatabaseContext> contextFactory)
+    IDbContextFactory<Mgo2DatabaseContext> contextFactory,
+    ServerAccountService serverAccounts)
     : DomainService(contextFactory)
 {
     /// <summary>Lists the active characters of an account.</summary>

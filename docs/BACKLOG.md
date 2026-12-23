@@ -879,40 +879,13 @@ Worth doing because it is cheap to investigate and would unlock the largest rema
 unexercised slots in `0x4390`. Not urgent: nothing is broken without it.
 
 
-## Stamp a stage boundary on round_report so slots 1/2/3 become servable
+## Stamp a stage boundary on round_report — SUPERSEDED for 1.36, 2026-12-23
 
-*Pinned 2026-07-28, while serving the stats screens.* `0x4107` slots 1/2/3 (Consecutive Kills,
-Deaths, Headshots) are served as **zero** because they cannot be derived correctly today, and that
-is the one place the stats screen deliberately under-reports.
-
-Struct-B b00/b01/b02 are *deltas of a per-stage record* (store-if-greater, zeroed on stage
-rotation). Within one stage the deltas telescope exactly — the record starts at 0 and only grows —
-so a stage's final record is `sum` over that stage's reports and the career best is `max` over
-stages. **The blocker is purely the grouping**, and `round_report` stores no stage boundary.
-
-Two tempting substitutes both fail, the second dangerously:
-
-- `max(b00)` over single reports is a strict *lower* bound. It never over-awards, but it answers
-  "largest streak growth in one report", which is not the label.
-- `max(sum(b00) group by game_id)` **over-counts**, because a game contains several stages (DM
-  rotates every round, TDM every two). Two 5-streak stages in one game would report 10 and mint the
-  10-kill medal — exactly the failure the honest-zeros rule exists to prevent.
-
-The cheap hook is *not* `markRoundPlayers`: that fires per round, and a stage is 1 round in DM and 2
-in TDM. Order of questions:
-
-1. **Does `0x4392` (`SET_GAME`) fire between rounds during a live rotation?** Its handler already
-   logs. If it does, `game.current_game` at report time is the stage index, and stamping a monotone
-   `stage_seq` onto `round_report` at insert makes slots 1/2/3 exact in every mode.
-2. Otherwise stamp a round ordinal and combine it with the per-mode stage length.
-
-**DM is exact for free either way**: a DM stage is one round, so
-`max(detail_counters[1]) filter (where rule = 0)` is already the exact DM career best with no schema
-change — a defensible partial ship if the medal ever matters.
-
-Falsifiable consequence of shipping zeros, worth checking live: **the consecutive-kills medals
-(5/10/25) and consecutive-headshots medals (3/10/30) must not appear on any character.** If one
-does, something other than these slots feeds it, and that is a finding.
+The disc build reported consecutive kills, deaths and headshots as what the stage's best had grown
+by, which no sum or maximum over reports could undo. The 1.36 builder
+(`StatReport_SendRoundReportForSlot`, `0x27C7A8`) writes the stage's best itself for `B0`, `B1`,
+`B2` and `B24` (Team Deathmatch consecutive survivals), so the greatest of the reports is exact.
+`round_reports.detail_counters` stores the whole block and `0x4107` serves it.
 
 ## The instructor and clan gates disagree by six on the same column
 
