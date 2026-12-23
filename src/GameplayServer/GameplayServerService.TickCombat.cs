@@ -251,5 +251,12 @@ public sealed partial class GameplayServerService
         {
             botActors.NoteScoreChanged();
         }
+
+        // The cut's blow goes to the room as any client's killing blow does.
+        if (outcome == Bots.BotGrabOutcome.ThroatCut)
+        {
+            botActors.NoteThroatCut(grab, holder);
+            rules.NoteHit(holder, grab.HeldSlot, Bots.ThroatCutUtils.Weapon);
+        }
     }
 }

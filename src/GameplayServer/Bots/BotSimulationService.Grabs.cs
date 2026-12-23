@@ -15,6 +15,9 @@ public enum BotGrabOutcome
 
     /// <summary>The grab's choke emptied the bot's stamina and knocked it out.</summary>
     KnockedOut,
+
+    /// <summary>The grab cut the bot's throat: its death is on its way.</summary>
+    ThroatCut,
 }
 
 /// <summary>
@@ -158,6 +161,14 @@ public sealed partial class BotSimulationService
                 stunned = true;
                 outcome = BotGrabOutcome.KnockedOut;
             }
+        }
+
+        // The blow waits for its record like any killing blow (`PendingDeaths`), and a
+        // hold broken before it lands kills nobody.
+        if (!body.DeathPending && ThroatCutUtils.Lands(grab, now - body.GrabStepStartedMilliseconds))
+        {
+            HoldDeath(body, holder, headshot: false, now);
+            outcome = BotGrabOutcome.ThroatCut;
         }
 
         var (motion, turnedAbout) = CqcGrabUtils.VictimMotionOf(

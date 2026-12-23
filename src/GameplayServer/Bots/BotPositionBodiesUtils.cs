@@ -30,12 +30,15 @@ public static class BotPositionBodiesUtils
     /// <c>-23750</c> as <c>-2375</c>.
     /// </remarks>
     /// <param name="body">The bot's body.</param>
-    /// <returns>The sixteen-byte body, or a corpse's thirty-two.</returns>
+    /// <returns>
+    /// The sixteen-byte body, which a cut throat's corpse keeps, or any other corpse's
+    /// thirty-two.
+    /// </returns>
     public static byte[] Build(BotBodyState body)
     {
         ArgumentNullException.ThrowIfNull(body);
 
-        if (body.IsDead)
+        if (body.IsDead && !body.DiedInHold)
         {
             return BuildDown(body, DownMarker(body));
         }
@@ -47,7 +50,7 @@ public static class BotPositionBodiesUtils
         return position;
     }
 
-    /// <summary>The pose a living bot's position record writes.</summary>
+    /// <summary>The pose a sixteen-byte position record writes.</summary>
     /// <remarks>
     /// <list type="bullet">
     /// <item><b>Asleep, <c>01 1C</c>.</b> A sleeping body is not a corpse: the sleep
@@ -74,6 +77,12 @@ public static class BotPositionBodiesUtils
     public static ActorPose PoseOf(BotBodyState body)
     {
         ArgumentNullException.ThrowIfNull(body);
+
+        // A cut throat leaves the sixteen-byte body, dead in the hold's motion: `42 35`.
+        if (body.DiedInHold)
+        {
+            return new(ActorMotion.FinishedInHold, Life: ActorLifeState.Dead);
+        }
 
         if (body.Sleeping)
         {

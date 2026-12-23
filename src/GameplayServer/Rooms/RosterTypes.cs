@@ -235,6 +235,12 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     /// </summary>
     public bool SpawnedAsMarkTwo { get; set; }
 
+    /// <summary>
+    /// The round the member last drew one of Sneaking's own spawn points in and which it
+    /// drew, or <c>null</c> (<see cref="SpawnPointService"/>).
+    /// </summary>
+    public (int Round, int Pick)? SneakingSpawn { get; set; }
+
     /// <summary>Builds the player-profile record that puts this player on a peer's roster.</summary>
     /// <remarks>
     /// <b>A bot's record carries the recorded hosts' own family at <c>0x08</c>.</b>

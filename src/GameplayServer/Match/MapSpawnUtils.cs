@@ -65,6 +65,16 @@ public readonly record struct MapSpawns(
     /// <returns>The side's look-at point, or the other side's spawn when none is stated.</returns>
     public MapSpawnPoint FacingOf(byte team) =>
         team == 1 ? BlueFacing ?? RedFacing ?? Blue : RedFacing ?? BlueFacing ?? Blue;
+
+    /// <summary>The point an entry carries for the side a raw team byte states.</summary>
+    /// <param name="team">Raw team byte, where <c>1</c> is blue and anything else is red.</param>
+    /// <returns>The point.</returns>
+    public MapEntryPoint EntryOf(byte team)
+    {
+        var spawn = SpawnOf(team);
+        var facing = FacingOf(team);
+        return new MapEntryPoint(spawn.First, spawn.Along, facing.First, facing.Along);
+    }
 }
 
 /// <summary>

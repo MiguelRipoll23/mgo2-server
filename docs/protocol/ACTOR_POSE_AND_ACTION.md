@@ -195,7 +195,7 @@ capture plays is not listed.
 | `0x102` | `41 20` | `CqcPullSecondEnd` | The second half of motion `0x0FF`. |
 | `0x103` | `61 20` | `CqcHold` | Holding the target. |
 | `0x105` | `A1 20` | `CqcRelease` | Letting a choked-out body fall. |
-| `0x10A` | `41 21` | `CqcFinish` | Finishing the target in the hold. |
+| `0x10A` | `41 21` | `CqcFinish` | Cutting the target's throat (`ThroatCutUtils`): it dies about 1.07 s later. |
 | `0x10D` | `A1 21` | `CqcChoke` | Choking the target. |
 | `0x10E` | `C1 21` | `CqcChokePause` | The pause between chokes. |
 | `0x112` | `41 22` | `CqcMiss` | A reach that caught nobody. |
@@ -244,7 +244,7 @@ capture plays is not listed.
 | `0x19E` | `C1 33` | `PulledThird` | Pulled by motion `0x102`. |
 | `0x1A0` | `01 34` | `PulledThirdEnd` | Settling into a hold after motion `0x19E`. |
 | `0x1A8` | `01 35` | `Choked` | Choked. |
-| `0x1AA` | `41 35` | `FinishedInHold` | Finished in the hold by motion `0x10A`. |
+| `0x1AA` | `41 35` | `FinishedInHold` | Throat cut by motion `0x10A`; the corpse keeps it as `42 35`. |
 | `0x1AF` | `E1 35` | `Held` | Held. |
 | `0x1B0` | `01 36` | `CrouchedCaughtFront` | Caught crouched from the front. |
 | `0x1B1` | `21 36` | `CrouchedCaughtBehind` | Caught crouched from behind. |
