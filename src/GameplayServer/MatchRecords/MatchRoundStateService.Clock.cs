@@ -101,6 +101,7 @@ public sealed partial class MatchRoundStateService
         if (clockFrozenAt is { } frozenAt)
         {
             clockStartsAt += now - frozenAt;
+            clockRefillsAt += now - frozenAt;
             clockFrozenAt = null;
         }
 
@@ -179,7 +180,12 @@ public sealed partial class MatchRoundStateService
             // A held clock is read at the instant it stopped: that is the
             // time the room still holds for a solo round, whatever the wall
             // clock has done since (NoteSolo).
-            var now = clockFrozenAt ?? GameClockUtils.Now.ToUnixTimeMilliseconds();
+            var now = ClockNow;
+            if (clockRefillsAt is { } refillsAt)
+            {
+                return RoundClockUtils.RefilledRemainingUnits(refillsAt, now);
+            }
+
             return now >= clockStartsAt
                 ? RoundClockUtils.RemainingUnits(settings, clockStartsAt, now)
                 : settings.TimeLimitUnits;

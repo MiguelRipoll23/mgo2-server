@@ -174,6 +174,11 @@ public sealed partial class BotActorPublishService
                 {
                     records.AddRange(PlayerHit(shot, bot.SessionSlot, generation, now));
                 }
+
+                if (!IsPlayerProtected(shot.VictimSlot, now) && rules.NoteDiscovery(bot.SessionSlot, shot.VictimSlot))
+                {
+                    NoteScoreChanged();
+                }
             }
         }
 

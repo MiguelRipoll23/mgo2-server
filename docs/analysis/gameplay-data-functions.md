@@ -758,3 +758,24 @@ not assign meanings to them.
 | `0x00775220` | `Supervisor_StartTeamItemWait` | the side's wait at `+0x6BC + side × 4`; `0xFD` if no carrier |
 | `0x007752A8` | `Supervisor_TickTeamItemState` | per side: a lost carrier → `0xFD` while waiting, else `0xFE`/`0xFF` by the count at `0x3B + side` |
 | `0x0075B150` | `BaseConfig_ReadOptions` | Base options × 3000; `+0x18` the item wait, `[316b66]` default 25 |
+
+### Discovery, Liquid's comeback and the versus screens
+
+| entry | Ghidra name | what it does |
+|---:|---|---|
+| `0x00774518` | `Sneaking_OnHitRaiseAlert` | an enemy's hit on Snake raises the ten-second alert |
+| `0x0076B3D0` | `TeamSneaking_OnHitRaiseAlert` | a defender's hit on a sneaker discovers the whole team for five seconds |
+| `0x0076A700` | `TeamSneaking_GetAlertRemaining` | what the clients test to show the team |
+| `0x00769A08` | `StealthDeathmatch_OnHitReveal` | a hit reveals its victim for five seconds |
+| `0x007687D8` | `StealthDeathmatch_GetRevealRemaining` | the same test, per player |
+| `0x00777140` | `Supervisor_UpdateHudValues` | gives the HUD the seconds left of the alert or reveal, rules 7 and 12 |
+| `0x007773E8` | `Supervisor_PublishHudValuePointers` | hands the HUD the addresses of those values |
+| `0x00B9D798` | `CautionTimer_Create` | loads the CAUTION countdown, rules 7 and 12 only |
+| `0x00B9D950` | `CautionTimer_Tick` | shows it above one second and counts it down |
+| `0x00B9D708` | `CautionTimer_IsShown` | hides the clock's role icons while it is up |
+| `0x0077D3C0` | `Supervisor_TickUniqueCharacterEnding` | plays Liquid's comeback on every client |
+| `0x007487D0` | `Match_IsUniqueCharacterEndingPlaying` | whether it is playing |
+| `0x0075A690` | `PlayerLifecycle_CanLiquidRevive` | whether Liquid's actor is down |
+| `0x00BCBD38` | `SurvivalVersus_SetTeams` | team names from the event record (`0x4A13`, `0x4E20`) |
+| `0x00BD1258` | `TournamentVersus_SetTeams` | team names from the entrant table, on `0x4961` |
+| `0x00B1E550`, `0x00B1E4E0` | `Match_IsTournament`, `Match_IsSurvival` | choose which of the two the round panels read |

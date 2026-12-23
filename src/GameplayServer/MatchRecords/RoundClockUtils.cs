@@ -23,6 +23,33 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </remarks>
 public static class RoundClockUtils
 {
+    /// <summary>Wait between Liquid Ocelot's scene starting and the clock filling again.</summary>
+    public const int RefillDelayMilliseconds = 13_833;
+
+    /// <summary>How long the clock takes to fill.</summary>
+    public const int RefillMilliseconds = 2_000;
+
+    private const int RefilledUnits = 60_000 / MatchRecordBodiesUtils.ClockUnitMilliseconds;
+
+    /// <summary>
+    /// What is left of a clock that was filled again after it ran out
+    /// (<see cref="MatchRoundStateService.RefillClock"/>).
+    /// </summary>
+    /// <param name="refillsAtMilliseconds">When it starts to fill, in Unix milliseconds.</param>
+    /// <param name="nowMilliseconds">The moment to read it at, in Unix milliseconds.</param>
+    /// <returns>Units of the round clock still to run.</returns>
+    public static int RefilledRemainingUnits(long refillsAtMilliseconds, long nowMilliseconds)
+    {
+        var filling = nowMilliseconds - refillsAtMilliseconds;
+        if (filling < RefillMilliseconds)
+        {
+            return (int)(Math.Max(0, filling) * RefilledUnits / RefillMilliseconds);
+        }
+
+        var spent = (filling - RefillMilliseconds) / MatchRecordBodiesUtils.ClockUnitMilliseconds;
+        return (int)Math.Max(0, RefilledUnits - spent);
+    }
+
     /// <summary>
     /// How long a round runs, in milliseconds, from the time its rule states.
     /// </summary>

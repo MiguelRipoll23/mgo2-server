@@ -116,6 +116,21 @@ public static class MatchScoreboardFramesUtils
     /// </summary>
     public const int DestabilizerUsesBit = 57;
 
+    /// <summary>Bit carrying the enemies a player discovered in Team Sneaking (state offset <c>0x80</c>).</summary>
+    public const int EnemiesSpottedBit = 55;
+
+    /// <summary>Bit carrying the times a player was discovered in Team Sneaking (<c>0x82</c>).</summary>
+    public const int TimesSpottedBit = 56;
+
+    /// <summary>Bit carrying the times a player discovered Snake (<c>0x86</c>).</summary>
+    public const int SnakeSpottedBit = 58;
+
+    /// <summary>Bit carrying the times a player was discovered as Snake (<c>0x88</c>).</summary>
+    public const int TimesSpottedAsSnakeBit = 59;
+
+    /// <summary>Bit carrying the lives of Snake a player was the first to discover (<c>0x8A</c>).</summary>
+    public const int SnakeFirstSpotsBit = 60;
+
     /// <summary>Bit carrying the player's last-result code, one byte wide.</summary>
     public const int LastResultBit = 152;
 

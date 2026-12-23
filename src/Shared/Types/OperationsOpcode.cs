@@ -141,6 +141,12 @@ public enum OperationsOpcode : byte
     RaceGoal = 0x12,
 
     /// <summary>
+    /// Liquid Ocelot stands up at the end of the round's clock and the round goes on:
+    /// <c>11 &lt;slot&gt; &lt;result&gt;</c> (<c>P2P_PublishOpcode11ForRoundResult</c>, <c>0x781540</c>).
+    /// </summary>
+    UniqueCharacterEnding = 0x11,
+
+    /// <summary>
     /// One row of the per-player rating: an array of signed sixteens behind the count.
     /// The parser maps it; this host does not write it.
     /// </summary>

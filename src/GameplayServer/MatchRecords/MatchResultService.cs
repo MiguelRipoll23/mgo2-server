@@ -41,6 +41,7 @@ public sealed partial class MatchResultService(
     ScoreboardPublishService publisher,
     MatchRecordSequenceService sequences,
     Rules.RuleClockVerdictService ruleVerdicts,
+    Rules.UniqueCharacterEndingService endings,
     GameTickService ticks,
     ILogger<MatchResultService> logger)
 {

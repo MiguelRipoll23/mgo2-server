@@ -49,6 +49,9 @@ public sealed partial class RuleEngineService(
     RuleClockVerdictService clockVerdicts,
     FriendlyFireService friendlyFire,
     HudNoticeService hudNotices,
+    SneakingDiscoveryService discoveries,
+    UniqueCharacterEndingService endings,
+    SnakeMusicService snakeMusic,
     SopLinkService sopLinks,
     SopHackService sopHacks,
     DogTagService dogTags,
@@ -127,6 +130,10 @@ public sealed partial class RuleEngineService(
             owed.AddRange(targetRecords);
             var scoreChanged = Note(events, players, now, owed);
 
+            endings.Note(rule, players);
+            owed.AddRange(endings.Drain());
+            owed.AddRange(AdvanceDiscoveries(players, now));
+            owed.AddRange(AdvanceSnakeMusic());
             owed.AddRange(AdvanceClocks(now));
             owed.AddRange(AdvanceModes(players, now, ref scoreChanged));
             var seated = players.Select(player => player.Slot).ToHashSet();
@@ -210,6 +217,9 @@ public sealed partial class RuleEngineService(
         clockVerdicts.Reset();
         friendlyFire.Reset();
         hudNotices.Reset();
+        discoveries.Reset();
+        endings.Begin(0);
+        snakeMusic.Reset();
         sopLinks.Reset();
         sopHacks.Reset();
         BeginDogTags();

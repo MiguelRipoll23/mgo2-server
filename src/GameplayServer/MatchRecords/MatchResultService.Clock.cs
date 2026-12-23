@@ -20,6 +20,23 @@ public sealed partial class MatchResultService
     public bool HoldsPastTimeUp => ruleVerdicts.Holds(roundState.RoundNumber);
 
     /// <summary>
+    /// Plays Liquid Ocelot's comeback in place of the end the clock asks for, when the
+    /// round has one, and gives the round the scene's extra time.
+    /// </summary>
+    /// <param name="result">The result the round would end on.</param>
+    /// <returns><c>true</c> when the round goes on.</returns>
+    public bool TryPlayOn(byte? result)
+    {
+        if (!endings.TryStart(roundState.RoundNumber, result))
+        {
+            return false;
+        }
+
+        roundState.RefillClock();
+        return true;
+    }
+
+    /// <summary>
     /// The result of a round that ended on its clock: the side ahead, the drawn code
     /// when no side is, or <c>null</c> when this host has no score to decide it with.
     /// </summary>

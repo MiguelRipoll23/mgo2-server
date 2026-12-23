@@ -384,7 +384,22 @@ which no record carries (`BodySearchUtils`).
 
 **The alert.** `SneManager_RaiseAlert` (`0x78E850`, host) names a spotted player at
 write offset `0x58` with a countdown at `0x57` and raises script event `0x160015` —
-the replays' `02 57 02 <secs> <slot>`. Not played here.
+the replays' `02 57 02 <secs> <slot>`. The clients turn Snake's camouflage off until the
+countdown, ten seconds, reaches zero. An enemy's hit or hold on Snake starts it; the
+Mk. II never does. Team Sneaking has its own of five seconds for the whole sneaking team
+(`TeamSneaking_OnHitRaiseAlert`, `0x76B3D0`) and Stealth Deathmatch one per player
+(`StealthDeathmatch_OnHitReveal`, `0x769A08`). This server plays all three
+(`SneakingDiscoveryService`).
+
+**The CAUTION countdown is Team Sneaking's and Stealth Deathmatch's only.** The client
+loads the panel (`tsm_timer.la2`, `CautionTimer_Create`, `0xB9D798`) when its HUD is built,
+and only for rules 7 and 12 (`HudActor_Create`, `0xB31D60`). `CautionTimer_Tick`
+(`0xB9D950`) opens it once the seconds of the alert, or of the reader's own reveal, are
+above one, and counts them down; no record of its own is needed. `Supervisor_UpdateHudValues`
+(`0x777140`) gives the HUD those seconds for the same two rules. In Sneaking the panel does
+not exist, so a discovered Snake gets the "!" and no CAUTION text, whatever a
+host sends. The clock's own CAUTION label (`HudClock_TickTime`, `0xB4A700`) is
+something else: a side is about to lose. **[V]** from the image, not on a live client.
 
 ### 7.6 Sneaking Capture (`SneakingCapture_TickAndJudge` `0x76EFB0`)
 

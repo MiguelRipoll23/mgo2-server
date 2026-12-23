@@ -156,6 +156,13 @@ public sealed partial class MatchScoreService
                 Set(RoundDetailCounter.SnakeBodySearches, row.BodySearches);
                 Set(RoundDetailCounter.SnakeDogTags, row.DogTags);
                 Set(RoundDetailCounter.SneakingHoldUps, row.HoldUps);
+                Set(RoundDetailCounter.SnakeSpotted, row.SnakeSpotted);
+                Set(RoundDetailCounter.TimesSpottedAsSnake, row.TimesSpottedAsSnake);
+                Set(RoundDetailCounter.SnakeFirstSpots, row.SnakeFirstSpots);
+                break;
+            case MatchRuleUtils.TeamSneaking:
+                Set(RoundDetailCounter.EnemiesSpotted, row.EnemiesSpotted);
+                Set(RoundDetailCounter.TimesSpotted, row.TimesSpotted);
                 break;
             case MatchRuleUtils.Race:
                 Set(RoundDetailCounter.RaceCheckpoints, row.Checkpoints);
