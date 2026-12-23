@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Bots;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
@@ -181,6 +182,38 @@ public sealed partial class RuleEngineService
     /// <summary>A client's actor is holding the pose that links team mates close by.</summary>
     /// <param name="slot">The client's slot.</param>
     public void NoteSopLinkPose(byte slot) => sopLinks.NotePose(slot, GameClockUtils.NowMilliseconds);
+
+    /// <summary>
+    /// Follows a player's hold or scan of an enemy for the SOP hack it makes. A new hack
+    /// counts towards the player's score (event 5 of <c>Match_HandlePlayerEvent</c>, ELF
+    /// <c>0x74DEE0</c>).
+    /// </summary>
+    /// <param name="slot">The player's slot.</param>
+    /// <param name="partner">The motion and the slot it names.</param>
+    /// <returns><c>true</c> when a score moved.</returns>
+    public bool NoteSopHack(byte slot, CqcGrab partner)
+    {
+        ArgumentNullException.ThrowIfNull(partner);
+        if (!roundState.IsOpen
+            || !AreEnemies(slot, partner.HeldSlot)
+            || !sopHacks.Note(slot, partner, GameClockUtils.NowMilliseconds))
+        {
+            return false;
+        }
+
+        score.NoteScan(slot);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether two players oppose each other: on two sides, or in a rule without sides.
+    /// Sneaking's Snake stands on neither side and is everyone's enemy.
+    /// </summary>
+    private bool AreEnemies(byte slot, byte other) =>
+        slot != 0 && other != 0 && slot != other
+        && (TeamOf(slot) is { } team && TeamOf(other) is { } otherTeam
+            ? team != otherTeam
+            : !MatchRuleUtils.HasTeams(rule));
 
     /// <summary>
     /// Whether one slot of an open team round's side struck another of it. The host's

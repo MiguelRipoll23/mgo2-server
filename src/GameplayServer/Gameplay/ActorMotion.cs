@@ -252,6 +252,8 @@ public enum ActorMotion : ushort
     CqcChoke = 0x10d,
     /// <summary>The pause between chokes: <c>C1 21</c>.</summary>
     CqcChokePause = 0x10e,
+    /// <summary>Scanning the held target, which hacks its SOP. Read from the client.</summary>
+    CqcScan = 0x110,
     /// <summary>A reach that caught nobody.</summary>
     CqcMiss = 0x112,
     /// <summary>Reaching for a target crouched: <c>61 23</c>.</summary>
@@ -270,6 +272,8 @@ public enum ActorMotion : ushort
     CqcCrouchedChoke = 0x127,
     /// <summary>The pause between crouched chokes: <c>01 25</c>.</summary>
     CqcCrouchedChokePause = 0x128,
+    /// <summary>Scanning the held target crouched, which hacks its SOP. Read from the client.</summary>
+    CqcCrouchedScan = 0x12a,
     /// <summary>A blow with the weapon's butt.</summary>
     ButtStrike = 0x133,
     /// <summary>A blow with the weapon's butt that catches the target.</summary>
@@ -355,4 +359,11 @@ public enum ActorMotion : ushort
     CarriedMove = 0x1d2,
     /// <summary>Put down by a carrier.</summary>
     CarriedPutDown = 0x1d3,
+
+    // Scanning a stunned enemy.
+
+    /// <summary>Getting down to a stunned enemy to scan it. Read from the client.</summary>
+    ScanStart = 0x20e,
+    /// <summary>Scanning a stunned enemy, which hacks its SOP: <c>E1 41</c>.</summary>
+    Scan = 0x20f,
 }

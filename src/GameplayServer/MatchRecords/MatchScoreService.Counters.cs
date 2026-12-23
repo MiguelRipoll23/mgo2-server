@@ -169,6 +169,36 @@ public sealed partial class MatchScoreService
     public bool NoteDestabilizer(byte planterSlot) =>
         NoteObjective(planterSlot, 0, ObjectiveKind.Destabilizer);
 
+    /// <summary>Counts a base a player stood on as its side took it.</summary>
+    /// <param name="slot">The player's slot.</param>
+    public void NoteBaseConquered(byte slot)
+    {
+        var row = RowOf(slot);
+        row.BasesConquered++;
+        Queue(slot, MatchScoreboardFramesUtils.BasesConqueredBit, row.BasesConquered);
+        QueueScore(slot, row);
+    }
+
+    /// <summary>Counts four more seconds a player stood on a base its side does not own.</summary>
+    /// <param name="slot">The player's slot.</param>
+    public void NoteBaseCaptureTime(byte slot)
+    {
+        var row = RowOf(slot);
+        row.BaseCaptureTime++;
+        Queue(slot, MatchScoreboardFramesUtils.BaseCaptureTimeBit, row.BaseCaptureTime);
+        QueueScore(slot, row);
+    }
+
+    /// <summary>Counts an enemy whose SOP a player hacked.</summary>
+    /// <param name="slot">The hacker's slot.</param>
+    public void NoteScan(byte slot)
+    {
+        var row = RowOf(slot);
+        row.Scans++;
+        Queue(slot, MatchScoreboardFramesUtils.ScansBit, row.Scans);
+        QueueScore(slot, row);
+    }
+
     /// <summary>The dog tags a player has collected this game.</summary>
     /// <param name="slot">Key in the room's 24-entry player table.</param>
     /// <returns>The count, or zero when the slot has none.</returns>

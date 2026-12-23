@@ -35,6 +35,12 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// A bot has no client to ask for it, so this host steps for a bot standing within
 /// <see cref="BaseRadius"/> of a base at the client's pace **[I]**.
 /// </para>
+/// <para>
+/// <b>Who stands on a base.</b> The game tests a box turned with the base's prop, 2000
+/// units to each side (ELF <c>0x785BE0</c>), and this host does not know how the prop is
+/// turned. A living player's client asks for its step only from inside that box, whoever
+/// owns the base, so a player is on the base its last requests named.
+/// </para>
 /// </remarks>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
@@ -44,6 +50,15 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
 
     /// <summary>Milliseconds between two steps of one player's client (<c>0x5DC</c> ticks).</summary>
     public const int StepMilliseconds = 500;
+
+    /// <summary>Milliseconds a client's step request keeps it on the base: two of its steps and a half.</summary>
+    private const int ClientStepMilliseconds = 1_250;
+
+    /// <summary>
+    /// Milliseconds on a base that count as one of capture time (12000 ticks of
+    /// <c>RepressBase_Tick</c>, ELF <c>0x741710</c>).
+    /// </summary>
+    private const int CaptureTimeMilliseconds = 4_000;
 
     /// <summary>Radius of a base for a bot's steps, in stage units **[I]**.</summary>
     public const int BaseRadius = 3_000;
@@ -55,6 +70,9 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     private readonly int[] written = new int[RuleRecordBodiesUtils.BaseGaugeCount];
     private readonly short[] owners = new short[RuleRecordBodiesUtils.BaseGaugeCount];
     private readonly Dictionary<byte, long> botNextStepAt = [];
+    private readonly Dictionary<byte, (int Base, long At)> clientSteps = [];
+    private readonly Dictionary<(int Base, byte Slot), long> captureTimes = [];
+    private long? advancedAt;
 
     /// <summary>Puts every base back to neutral for a new round.</summary>
     /// <param name="now">The round's open, in milliseconds of <see cref="Environment.TickCount64"/>.</param>
@@ -64,6 +82,9 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
         Array.Fill(written, 0);
         Array.Fill(owners, Neutral);
         botNextStepAt.Clear();
+        clientSteps.Clear();
+        captureTimes.Clear();
+        advancedAt = null;
     }
 
     /// <summary>How many bases each side owns.</summary>
@@ -79,8 +100,9 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     /// </summary>
     /// <param name="index">The base.</param>
     /// <param name="body">The record's body.</param>
+    /// <param name="now">Monotonic milliseconds.</param>
     /// <returns><c>true</c> when the body was a step request.</returns>
-    public bool NoteStepRequest(int index, ReadOnlySpan<byte> body)
+    public bool NoteStepRequest(int index, ReadOnlySpan<byte> body, long now)
     {
         if (index < 0 || index >= progress.Length || body.Length < 2)
         {
@@ -99,6 +121,7 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
             return false;
         }
 
+        clientSteps[body[1]] = (index, now);
         Step(index, step);
         return true;
     }
@@ -110,17 +133,28 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     /// <param name="participants">The round's players.</param>
     /// <param name="bases">The stage's bases in play.</param>
     /// <param name="now">The beat's time.</param>
-    /// <returns>The gauge records owed.</returns>
-    public IReadOnlyList<RuleRecord> Advance(
+    /// <returns>
+    /// The gauge records owed, the slots that stood on a base as their side took it, and
+    /// the slots owed one of capture time.
+    /// </returns>
+    public (IReadOnlyList<RuleRecord> Records, IReadOnlyList<byte> Conquerors, IReadOnlyList<byte> Capturers) Advance(
         IReadOnlyList<RuleParticipant> participants,
         IReadOnlyList<RuleStagePoint> bases,
         long now)
     {
         StepBots(participants, bases, now);
         var records = new List<RuleRecord>();
+        var conquerors = new List<byte>();
         for (var index = 0; index < Math.Min(bases.Count, progress.Length); index++)
         {
-            Settle(index);
+            // Every player of the side that takes the base is credited, contested or not.
+            if (Settle(index))
+            {
+                conquerors.AddRange(Occupants(participants, bases, index, now)
+                    .Where(player => player.Team == owners[index])
+                    .Select(player => player.Slot));
+            }
+
             if (progress[index] != written[index])
             {
                 written[index] = progress[index];
@@ -131,7 +165,7 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
             }
         }
 
-        return records;
+        return (records, conquerors, AdvanceCaptureTimes(participants, bases, now));
     }
 
     /// <summary>
@@ -140,18 +174,17 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     /// </summary>
     /// <param name="participants">The round's players.</param>
     /// <param name="bases">The stage's bases in play.</param>
+    /// <param name="now">The beat's time.</param>
     /// <returns>Each player with the base it stands in.</returns>
-    public static List<(int Base, RuleParticipant Player)> UncontestedOccupants(
+    public List<(int Base, RuleParticipant Player)> UncontestedOccupants(
         IReadOnlyList<RuleParticipant> participants,
-        IReadOnlyList<RuleStagePoint> bases)
+        IReadOnlyList<RuleStagePoint> bases,
+        long now)
     {
         var occupants = new List<(int Base, RuleParticipant Player)>();
         for (var index = 0; index < bases.Count; index++)
         {
-            var inside = participants
-                .Where(player => player is { Alive: true, Team: 0 or 1, Position: { } position }
-                    && RuleObjectiveUtils.IsAt(position, bases[index], BaseRadius))
-                .ToList();
+            var inside = Occupants(participants, bases, index, now);
             if (inside.Select(player => player.Team).Distinct().Count() == 1)
             {
                 occupants.AddRange(inside.Select(player => (index, player)));
@@ -159,6 +192,68 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
         }
 
         return occupants;
+    }
+
+    /// <summary>The living players of either side on one base.</summary>
+    private List<RuleParticipant> Occupants(
+        IReadOnlyList<RuleParticipant> participants,
+        IReadOnlyList<RuleStagePoint> bases,
+        int index,
+        long now) =>
+    [
+        .. participants.Where(player => player is { Alive: true, Team: 0 or 1 }
+            && (player.IsBot
+                ? player.Position is { } position && RuleObjectiveUtils.IsAt(position, bases[index], BaseRadius)
+                : clientSteps.TryGetValue(player.Slot, out var step)
+                    && step.Base == index && now - step.At < ClientStepMilliseconds)),
+    ];
+
+    /// <summary>
+    /// Runs each player's time on each base. A contested base's times stand still, and a
+    /// player who steps off starts again. Time on a base the player's side already owns
+    /// runs too, and earns nothing.
+    /// </summary>
+    /// <returns>The slots owed one of capture time.</returns>
+    private List<byte> AdvanceCaptureTimes(
+        IReadOnlyList<RuleParticipant> participants,
+        IReadOnlyList<RuleStagePoint> bases,
+        long now)
+    {
+        var elapsed = now - (advancedAt ?? now);
+        advancedAt = now;
+        var capturers = new List<byte>();
+        for (var index = 0; index < Math.Min(bases.Count, progress.Length); index++)
+        {
+            var inside = Occupants(participants, bases, index, now);
+            foreach (var key in captureTimes.Keys
+                .Where(key => key.Base == index && inside.All(player => player.Slot != key.Slot))
+                .ToList())
+            {
+                captureTimes.Remove(key);
+            }
+
+            if (inside.Select(player => player.Team).Distinct().Count() != 1)
+            {
+                continue;
+            }
+
+            foreach (var player in inside)
+            {
+                var time = captureTimes.GetValueOrDefault((index, player.Slot)) + elapsed;
+                if (time >= CaptureTimeMilliseconds)
+                {
+                    time -= CaptureTimeMilliseconds;
+                    if (owners[index] != player.Team)
+                    {
+                        capturers.Add(player.Slot);
+                    }
+                }
+
+                captureTimes[(index, player.Slot)] = time;
+            }
+        }
+
+        return capturers;
     }
 
     /// <summary>Every gauge as it stands, for a peer that came into the round late.</summary>
@@ -201,16 +296,18 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     }
 
     /// <summary><c>RepressBase_Tick</c>'s settle: the owner at the threshold, the clamp at twice it.</summary>
-    private void Settle(int index)
+    /// <returns><c>true</c> when the base changed hands.</returns>
+    private bool Settle(int index)
     {
         var value = progress[index];
         if (Math.Abs(value) < CaptureThreshold)
         {
-            return;
+            return false;
         }
 
         var side = value < 0 ? (short)0 : (short)1;
-        if (owners[index] != side)
+        var isTaken = owners[index] != side;
+        if (isTaken)
         {
             owners[index] = side;
             logger.LogInformation("Team {Team} captured base {Base}", side, index + 1);
@@ -220,6 +317,8 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
         {
             progress[index] = Math.Clamp(value, -CaptureThreshold, CaptureThreshold);
         }
+
+        return isTaken;
     }
 
     /// <summary>Steps, at a client's pace, for each living bot standing on a base.</summary>

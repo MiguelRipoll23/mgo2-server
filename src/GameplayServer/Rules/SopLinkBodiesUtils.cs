@@ -17,6 +17,12 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// The groups follow the first slot each one holds, and the slots ascend, which is the
 /// order the game's own host writes them in.
 /// </para>
+/// <para>
+/// <b>Class <c>0x01</c> names the hacked links</b>: <c>&lt;hacked link&gt; &lt;hacker's
+/// link&gt; &lt;hacker's slot&gt;</c> for each, closed by one <c>FE</c>
+/// (<c>SopLink_WriteHacks</c>, ELF <c>0x819770</c>). Here a slot on its own counts as a
+/// link under its own number.
+/// </para>
 /// </remarks>
 public static class SopLinkBodiesUtils
 {
@@ -87,4 +93,10 @@ public static class SopLinkBodiesUtils
         body.Add(ListEnd);
         return [.. body];
     }
+
+    /// <summary>Builds the list of hacked links.</summary>
+    /// <param name="hacks">The hacks, by ascending hacked link.</param>
+    /// <returns>The class-<c>0x01</c> record body.</returns>
+    public static byte[] BuildHacks(IEnumerable<(byte HackedLink, byte HackerLink, byte HackerSlot)> hacks) =>
+        [.. hacks.SelectMany(hack => new[] { hack.HackedLink, hack.HackerLink, hack.HackerSlot }), ListEnd];
 }

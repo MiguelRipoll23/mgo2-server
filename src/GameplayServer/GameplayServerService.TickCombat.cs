@@ -233,6 +233,18 @@ public sealed partial class GameplayServerService
             return;
         }
 
+        // A hold may scan its enemy, which hacks the enemy's SOP and goes on as a hold; the
+        // scan of a stunned enemy holds nobody (`Rules.SopHackUtils`).
+        if (rules.NoteSopHack(holder, grab))
+        {
+            botActors.NoteScoreChanged();
+        }
+
+        if (Rules.SopHackUtils.IsScan(grab))
+        {
+            return;
+        }
+
         // Waking a team mate and searching an enemy name their partner the same way and
         // hold nobody; the search is what a dog tag falls out of (`Rules.BodySearchUtils`).
         if (rules.NotePartnerMotion(holder, grab))

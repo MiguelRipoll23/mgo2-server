@@ -48,6 +48,7 @@ public sealed partial class RuleEngineService(
     RuleClockVerdictService clockVerdicts,
     FriendlyFireService friendlyFire,
     SopLinkService sopLinks,
+    SopHackService sopHacks,
     DogTagService dogTags,
     StageObjects.StageObjectService stageObjects,
     MatchRecordSequenceService sequences,
@@ -205,6 +206,7 @@ public sealed partial class RuleEngineService(
         clockVerdicts.Reset();
         friendlyFire.Reset();
         sopLinks.Reset();
+        sopHacks.Reset();
         BeginDogTags();
         stageObjects.Reset();
     }

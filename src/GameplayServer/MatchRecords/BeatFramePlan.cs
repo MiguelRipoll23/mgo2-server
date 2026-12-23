@@ -61,6 +61,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// Whether the links changed within the last few frames, which writes their class of
 /// the pair ahead of its second.
 /// </param>
+/// <param name="SopHacks">The round's hacked SOP links, encoded, or <c>null</c> for none.</param>
+/// <param name="SopHacksDue">The same as <paramref name="SopLinksDue"/> for the hacked links' class.</param>
 public sealed record BeatFramePlan(
     int FrameIndex,
     MatchRecordGenerationUtils Generation,
@@ -73,7 +75,9 @@ public sealed record BeatFramePlan(
     bool WritesItemBoxes,
     byte[]? VitalsBody = null,
     Match.ItemBoxPlacement? ItemBoxPlacement = null,
-    bool SopLinksDue = false)
+    bool SopLinksDue = false,
+    byte[]? SopHacks = null,
+    bool SopHacksDue = false)
 {
     /// <summary>
     /// Which insertion this frame carries, decided from its index alone.
@@ -326,7 +330,7 @@ public sealed record BeatFramePlan(
             : null;
 
         var frame = MatchRecordFramesUtils.BeatFrame(
-            Generation, insertions, IncludeVitals, itemBoxes, SopLinks, VitalsBody);
+            Generation, insertions, IncludeVitals, itemBoxes, SopLinks, VitalsBody, SopHacks);
         frame.RemoveAll(record => record.Type == Generation.RulesRoster && !RulesPairClassDue(record.FourthByte));
         return frame;
     }
@@ -337,7 +341,8 @@ public sealed record BeatFramePlan(
     public const int RulesPairPeriodFrames = 30;
 
     /// <summary>
-    /// Frames the empty-list class trails the member-list class by: half a second.
+    /// Frames the hacked-links class, empty in every capture, trails the member-list class
+    /// by: half a second.
     /// </summary>
     public const int RulesPairEmptyListPhaseFrames = 15;
 
@@ -358,5 +363,5 @@ public sealed record BeatFramePlan(
     private bool RulesPairClassDue(byte recordClass) =>
         recordClass == MatchRecordFramesUtils.RulesRosterMemberListClass
             ? SopLinksDue || FrameIndex % RulesPairPeriodFrames == 0
-            : FrameIndex % RulesPairPeriodFrames == RulesPairEmptyListPhaseFrames;
+            : SopHacksDue || FrameIndex % RulesPairPeriodFrames == RulesPairEmptyListPhaseFrames;
 }

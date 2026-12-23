@@ -127,6 +127,8 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rooms.UniqueCharacterHol
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.FriendlyFireService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SopLinkService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rooms.PlayerSkillLevelService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SopHackService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.DogTagService>();
 // The stage's usable objects, whose user the host decides.
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.StageObjects.TurretService>();

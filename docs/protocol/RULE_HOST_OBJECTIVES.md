@@ -333,11 +333,24 @@ lies (`Destabilizer_Construct`, `0x7DEC70`), and nothing stops its 5 s fuse
 side's wait of the same length, and the planter's own client awards its points. The outage is
 the client's: the host leaves the links in `0x0a61` alone, and a death ends it. The host also
 steps the planter's counter at `0x84` (scoreboard bit 57), which BASE's score row pays at 10
-**[I]**. No replay in the repository holds a detonation.
+(column 15 of `Match_RecomputePlayerScores`, `0x7619F0`, reads `+0x6a`). **[V]** No replay in the repository holds a detonation.
 
 A Base stage places three bases below ten stage players and five otherwise (`proc56`); one
 player fills a base's 38-step threshold in 19 s at one step per 0.5 s (see the gauge table
 above).
+
+**The other two Base counters.** `RepressBase_Tick` (host only, round running) also steps:
+
+| Live counter | Scoreboard bit | Score column | When |
+| --- | --- | --- | --- |
+| `+0x66` capture time | 55 | 13, pays 1 | every 12000 ticks (4 s) a player stands on a base with one side on it, unless its side owns the base; stepping off starts the 4 s again, a contested base holds them |
+| `+0x68` bases conquered | 56 | 14, pays 5 | the base changes hands: every living player of the new owner's side on it, contested or not |
+
+**Who is on a base.** `BaseArea_ContainsPoint` (`0x785BE0`) tests a box turned with the
+prop, ±2000 on both ground axes and −1000 to +2000 up. This host has the bases' points and
+not their turn, so it takes a player's own step requests, which its client writes from
+inside that box alone, as standing there for 1.25 s. A bot is on a base within 3000 of its
+point **[I]**.
 
 ### 7.5 Sneaking
 
@@ -419,3 +432,20 @@ held for the keep time (5 s) after the last cooling, then drains at
 `time_to_defuse / clear_time` per unit of time — a full defuse empties in 7.5 s. The
 host does the same. **[U]** what `-put_time` paces: it is read into the block but the
 fuse tick does not use it.
+
+### 7.8 SOP hacks (`SopLink_HackLinkOf` `0x819D90`)
+
+The second list of `0x0a61`/`0x0261`, class `0x01`: `<hacked link> <hacker's link>
+<hacker's slot>` per hack, closed by `FE` (`SopLink_WriteHacks`, `0x819770`). The host makes
+a hack out of the motion in a player's position record, which carries its victim's slot as
+the last byte (`Player_SendPositionRecord`, `0x811AB0`). **[V]**
+
+| Motion | Code | Duration |
+| --- | --- | --- |
+| `0x110`, `0x12a` in a hold, once per hold | `PlayerCqc_UpdateHold` `0x856BC0`, `PlayerCqc_UpdateHoldVariant` `0x85A240` | table `0xFDCD70`, `{0, 9000, 18000, 27000}` of 300 a second, by Scanning (16) less the victim's SOP Jamming (23); Scanning EX (22) takes the last |
+| `0x20f` over a stunned enemy | `PlayerScan_OnScanState` `0x898618` | 27000, 90 s |
+
+Roles 3 and 6 are not hacked. The hacks follow the links' numbers and end with their time,
+with either link, or when the hacker spawns again (`SopLink_HostTick`, `0x81A028`). A new
+hack raises event 5 of `Match_HandlePlayerEvent` (`0x74DEE0`), which steps the hacker's
+`+0x4a`: scoreboard bit 41, score column 7. No capture holds a hack.

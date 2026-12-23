@@ -173,19 +173,7 @@ public sealed partial class MatchRecordService
                 || roundState.IsStageEnding;
 
             var links = sopLinks.Body();
-            var linksHex = Convert.ToHexString(links);
-            if (linksHex != beat.LastSopLinks)
-            {
-                beat.LastSopLinks = linksHex;
-                beat.SopLinkRepeats = SopLinkFramesAfterChange;
-            }
-
-            var linksDue = beat.SopLinkRepeats > 0;
-            if (linksDue)
-            {
-                beat.SopLinkRepeats--;
-            }
-
+            var hacks = sopLinks.HacksBody();
             var plan = new BeatFramePlan(
                 beat.FrameIndex,
                 generation,
@@ -198,7 +186,9 @@ public sealed partial class MatchRecordService
                 carriesItemBoxes,
                 beat.VitalsRepeats > 0 || beat.FrameIndex % VitalsPeriodFrames == 0 ? vitals : null,
                 RoundItemBoxes(),
-                linksDue);
+                beat.SopLinks.Next(links),
+                hacks,
+                beat.SopHacks.Next(hacks));
 
             // The insertions' fourth bytes are taken inside the plan, from the
             // stream of the identifier each record travels under; what advances
@@ -223,9 +213,6 @@ public sealed partial class MatchRecordService
             context.LocalPort,
             session.RemoteAddress);
     }
-
-    /// <summary>Frames a changed SOP link list is written on, as measured.</summary>
-    private const int SopLinkFramesAfterChange = 4;
 
     /// <summary>
     /// Beats a changed vitals body is written on, counting the one it changed on:
