@@ -33,6 +33,9 @@ public static class RuleRecordBodiesUtils
     /// <summary>Step from the operations identifier to the first carried target's.</summary>
     public const ushort TargetIdentifierStep = 0x02;
 
+    /// <summary>Step from the operations identifier to team 0's main base.</summary>
+    public const ushort HomeBaseIdentifierStep = 0x11;
+
     /// <summary>Step from the operations identifier to Base's first gauge.</summary>
     public const ushort BaseGaugeIdentifierStep = 0x13;
 
@@ -92,16 +95,16 @@ public static class RuleRecordBodiesUtils
     public const byte FeedRaceFinished = 0x15;
 
     /// <summary>
-    /// The objective feed: a destabilizer went off at the enemy's main base (HUD
-    /// <c>0xF6</c> "Your main base is under attack!", enemies of the slot only).
+    /// The HUD stream: Base's destabilizer was bought (HUD <c>0x10C</c> ally, <c>0x10D</c>
+    /// enemy; <c>HudNotice_AnnounceItemBought</c>, ELF <c>0xB9D120</c>).
     /// </summary>
-    public const byte FeedMainBaseAttacked = 0x04;
+    public const byte AnnounceItemBought = 0x13;
 
-    /// <summary>The objective feed: Base's destabilizer was bought (HUD <c>0x10C</c> ally, <c>0x10D</c> enemy).</summary>
-    public const byte FeedItemBought = 0x05;
+    /// <summary>The HUD stream: the destabilizer was set down (HUD <c>0x10E</c> ally, <c>0x10F</c> enemy).</summary>
+    public const byte AnnounceItemSetDown = 0x15;
 
-    /// <summary>The objective feed: the destabilizer's carrier was defeated (HUD <c>0x111</c> ally, <c>0x110</c> enemy).</summary>
-    public const byte FeedItemCarrierDefeated = 0x07;
+    /// <summary>The HUD stream: the destabilizer's carrier was defeated (HUD <c>0x111</c> ally, <c>0x110</c> enemy).</summary>
+    public const byte AnnounceItemCarrierDefeated = 0x16;
 
     /// <summary>The objective feed: the planted bomb was defused (HUD <c>0x116</c>, "A %i was removed!").</summary>
     public const byte FeedBombRemoved = 0x0f;
@@ -151,6 +154,31 @@ public static class RuleRecordBodiesUtils
     /// <returns>The identifier.</returns>
     public static ushort BaseGaugeIdentifier(MatchRecordGenerationUtils generation, int index) =>
         (ushort)(generation.Operations + BaseGaugeIdentifierStep + index);
+
+    /// <summary>The identifier a side's main base travels under.</summary>
+    /// <param name="generation">The round's identifier set.</param>
+    /// <param name="team">The side the base belongs to, zero or one.</param>
+    /// <returns>The identifier.</returns>
+    public static ushort HomeBaseIdentifier(MatchRecordGenerationUtils generation, int team) =>
+        (ushort)(generation.Operations + HomeBaseIdentifierStep + team);
+
+    /// <summary>
+    /// A destabilizer went off at a main base: <c>00 &lt;planter&gt;</c>, written on the
+    /// attacked side's base (<c>HomeBase_PostAttackedNotice</c>, ELF <c>0x743638</c>).
+    /// </summary>
+    /// <param name="planter">The slot that set the device down.</param>
+    /// <returns>The body.</returns>
+    public static byte[] HomeBaseAttacked(byte planter) => [0x00, planter];
+
+    /// <summary>
+    /// The host's answer to an item request: <c>0a &lt;slot | granted &lt;&lt; 7&gt;</c>
+    /// (<c>P2P_PublishOpcode0A</c>, ELF <c>0x7552D8</c>).
+    /// </summary>
+    /// <param name="slot">The slot that asked.</param>
+    /// <param name="granted">Whether the slot now carries the item.</param>
+    /// <returns>The body.</returns>
+    public static byte[] ItemRequestAnswer(byte slot, bool granted) =>
+        [(byte)OperationsOpcode.ItemRequestAnswer, (byte)((slot & 0x7f) | (granted ? 0x80 : 0))];
 
     /// <summary>
     /// Every identifier a peer writes a carried target's records under: both

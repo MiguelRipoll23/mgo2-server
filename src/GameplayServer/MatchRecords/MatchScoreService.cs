@@ -281,7 +281,8 @@ public sealed partial class MatchScoreService(
             BodySearches: row.BodySearches,
             DogTags: row.DogTags,
             HoldUps: row.HoldUps,
-            Checkpoints: row.Checkpoints);
+            Checkpoints: row.Checkpoints,
+            DestabilizerUses: row.DestabilizerUses);
         var score = MatchScoreRulesUtils.Score(rule, counters);
         if (!force && (row.ScoreKnown ? row.Score == score : score == 0))
         {

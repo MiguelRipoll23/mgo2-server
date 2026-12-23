@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
-/// The per-rule half of the rule engine: Base's points and destabilizer, Race's
-/// goals, Sneaking Capture's timers and Bomb's bombs, and the peer requests that
-/// reach them.
+/// The per-rule half of the rule engine: Race's goals, Sneaking Capture's timers and
+/// Bomb's bombs, and the peer requests that reach them. Base's are in
+/// <c>RuleEngineService.Base.cs</c>.
 /// </summary>
 /// <remarks>Split from <c>RuleEngineService.cs</c> for the size rule.</remarks>
 public sealed partial class RuleEngineService
@@ -22,7 +22,7 @@ public sealed partial class RuleEngineService
         baseCount = 0;
         return rule switch
         {
-            MatchRuleUtils.Base => [destabilizers.Begin()],
+            MatchRuleUtils.Base => [destabilizers.Begin(IsDrebinRound, now)],
             MatchRuleUtils.Bomb => [bomb.Begin()],
             MatchRuleUtils.SneakingCapture => [sneakingCapture.Begin(now)],
             MatchRuleUtils.Sneaking => sneaking.Restate(),
@@ -45,33 +45,7 @@ public sealed partial class RuleEngineService
         switch (rule)
         {
             case MatchRuleUtils.Base when points is { } stage:
-                // [I] "stage players" read as the players the room holds when the
-                // round's first beat runs: the script asks once, at the stage's start.
-                if (baseCount == 0)
-                {
-                    baseCount = Math.Min(StageAreaUtils.BaseCount(players.Count), stage.Bases.Length);
-                }
-
-                records.AddRange(bases.Advance(players, stage.Bases.Take(baseCount).ToList(), now));
-                var (destabilizer, defeated) = destabilizers.Advance(players, now);
-                if (destabilizer is not null)
-                {
-                    records.Add(destabilizer);
-                }
-
-                // "Defeated %s, who has a %i!" to his enemies and "%s has been
-                // defeated! %s had a %i!" to his side: kind 7 under Base
-                // (HudNotice_OnObjectiveEvent, ELF 0xB9C408, item 0x44). **[I]** that
-                // the destabilizer's carrier falling is what raises it.
-                records.AddRange(defeated.Select(slot => Notice(RuleRecordBodiesUtils.FeedItemCarrierDefeated, slot)));
-
-                // "Your main base is under attack!" to the planter's enemies: kind 4
-                // with the planter's slot, as HomeBase_PostAttackedNotice (0x743638) raises
-                // it when the device's fuse runs out.
-                records.AddRange(destabilizers.Detonate(now)
-                    .Where(slot => slot < RuleObjectiveUtils.HolderNobody)
-                    .Select(slot => Notice(RuleRecordBodiesUtils.FeedMainBaseAttacked, slot)));
-
+                records.AddRange(AdvanceBase(stage, players, now, ref scoreChanged));
                 break;
 
             case MatchRuleUtils.Race:
@@ -135,41 +109,6 @@ public sealed partial class RuleEngineService
                 : null);
 
     /// <summary>
-    /// A peer asks to buy its side's destabilizer: <c>1e &lt;slot&gt; &lt;side&gt;</c> on
-    /// the operations stream.
-    /// </summary>
-    /// <param name="generation">The round's identifier set.</param>
-    /// <param name="senderSlot">The sender's slot.</param>
-    /// <param name="slot">The slot the request names.</param>
-    /// <param name="team">The side the request names.</param>
-    /// <returns>The state write to send the room, or an empty list.</returns>
-    public async Task<IReadOnlyList<Shared.Types.UdpMessage>> RequestDestabilizerAsync(
-        MatchRecords.MatchRecordGenerationUtils generation,
-        byte senderSlot,
-        byte slot,
-        byte team)
-    {
-        if (!roundState.IsOpen || rule != MatchRuleUtils.Base || slot != senderSlot)
-        {
-            return [];
-        }
-
-        await tickGate.WaitAsync();
-        try
-        {
-            // The purchase is "%s bought a %i!" to the buyer's side and "A %i seen
-            // on enemy team!" to the other: kind 5 under Base (HUD 0x10C/0x10D).
-            return destabilizers.Request(slot, team) is { } record
-                ? Stamp(generation, [record, Notice(RuleRecordBodiesUtils.FeedItemBought, slot)])
-                : [];
-        }
-        finally
-        {
-            tickGate.Release();
-        }
-    }
-
-    /// <summary>
     /// A peer set the bomb down as a device: the plant. The time bomb's
     /// constructor (ELF <c>0x7E7A10</c>) runs on every peer that learns of the
     /// device and ends in <c>Bomb_MarkPlantedIfBombRule</c> (<c>0x7639E0</c>), which sets the
@@ -192,54 +131,6 @@ public sealed partial class RuleEngineService
             {
                 logger.LogInformation("Slot {Slot} planted the bomb", slot);
             }
-        }
-        finally
-        {
-            tickGate.Release();
-        }
-    }
-
-    /// <summary>
-    /// A peer's step request on a Base gauge (<see cref="BaseCaptureService.NoteStepRequest"/>);
-    /// the next beat settles it and writes the gauge.
-    /// </summary>
-    /// <param name="index">The base.</param>
-    /// <param name="body">The record's body.</param>
-    /// <returns><c>true</c> when this host took the record as a step.</returns>
-    public async Task<bool> NoteBaseStepAsync(int index, byte[] body)
-    {
-        if (!roundState.IsOpen || rule != MatchRuleUtils.Base || (baseCount > 0 && index >= baseCount))
-        {
-            return false;
-        }
-
-        await tickGate.WaitAsync();
-        try
-        {
-            return bases.NoteStepRequest(index, body);
-        }
-        finally
-        {
-            tickGate.Release();
-        }
-    }
-
-    /// <summary>
-    /// A peer set Base's destabilizer down as a device: its fuse starts
-    /// (<see cref="BaseDestabilizerService.NoteSetDown"/>).
-    /// </summary>
-    /// <param name="slot">The planter's slot.</param>
-    public async Task NoteDestabilizerSetDownAsync(byte slot)
-    {
-        if (!roundState.IsOpen || rule != MatchRuleUtils.Base)
-        {
-            return;
-        }
-
-        await tickGate.WaitAsync();
-        try
-        {
-            destabilizers.NoteSetDown(slot, GameClockUtils.NowMilliseconds);
         }
         finally
         {

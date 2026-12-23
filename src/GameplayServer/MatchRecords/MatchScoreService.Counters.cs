@@ -50,6 +50,9 @@ public sealed partial class MatchScoreService
 
         /// <summary>A checkpoint passed by a target carrier.</summary>
         Checkpoint,
+
+        /// <summary>A destabilizer gone off at the enemy's main base.</summary>
+        Destabilizer,
     }
 
     private readonly Dictionary<(byte Attacker, byte Victim), long> recentKnockouts = [];
@@ -160,6 +163,12 @@ public sealed partial class MatchScoreService
     public bool NoteCheckpoint(byte carrierSlot, byte checkpointSlot = 0) =>
         NoteObjective(carrierSlot, checkpointSlot, ObjectiveKind.Checkpoint);
 
+    /// <summary>Records a player's destabilizer going off at the enemy's main base.</summary>
+    /// <param name="planterSlot">Slot of the player who set it down.</param>
+    /// <returns><c>true</c> when it was not already counted.</returns>
+    public bool NoteDestabilizer(byte planterSlot) =>
+        NoteObjective(planterSlot, 0, ObjectiveKind.Destabilizer);
+
     /// <summary>The dog tags a player has collected this game.</summary>
     /// <param name="slot">Key in the room's 24-entry player table.</param>
     /// <returns>The count, or zero when the slot has none.</returns>
@@ -214,6 +223,10 @@ public sealed partial class MatchScoreService
                 break;
             case ObjectiveKind.Checkpoint:
                 row.Checkpoints++;
+                break;
+            case ObjectiveKind.Destabilizer:
+                row.DestabilizerUses++;
+                Queue(slot, MatchScoreboardFramesUtils.DestabilizerUsesBit, row.DestabilizerUses);
                 break;
         }
 

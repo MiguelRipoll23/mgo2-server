@@ -30,6 +30,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// column for it — SCAP's full 37-column row is not among the seven the stage
 /// scripts state — so the counter is kept and contributes nothing yet.
 /// </param>
+/// <param name="DestabilizerUses">Destabilizers gone off at the enemy's main base: column 15.</param>
 public readonly record struct MatchScoreCounters(
     int Kills = 0,
     int Deaths = 0,
@@ -41,7 +42,8 @@ public readonly record struct MatchScoreCounters(
     int BodySearches = 0,
     int DogTags = 0,
     int HoldUps = 0,
-    int Checkpoints = 0);
+    int Checkpoints = 0,
+    int DestabilizerUses = 0);
 
 /// <summary>
 /// The client's 37-column coefficient table, for the rules the stage scripts
@@ -99,6 +101,13 @@ public static class MatchScoreCounterUtils
 
     /// <summary>Column of the objective deliveries: B46 capture_put_count, which CAP pays at 1.</summary>
     private const int CheckpointsColumn = 27;
+
+    /// <summary>
+    /// Column of the destabilizers gone off, which BASE pays at 10. **[I]** from the live
+    /// counters <c>+0x66</c>, <c>+0x68</c> and <c>+0x6a</c> (a base held, taken, destabilized)
+    /// lying in the order of the row's three Base columns 13, 14 and 15.
+    /// </summary>
+    private const int DestabilizerUsesColumn = 15;
 
     /// <summary>Column of the dog tags collected.</summary>
     private const int DogTagsColumn = 29;
@@ -179,7 +188,8 @@ public static class MatchScoreCounterUtils
             + (long)row[CheckpointsColumn] * counters.Checkpoints
             + (long)row[BodySearchesColumn] * counters.BodySearches
             + (long)row[DogTagsColumn] * counters.DogTags
-            + (long)row[HoldUpsColumn] * counters.HoldUps;
+            + (long)row[HoldUpsColumn] * counters.HoldUps
+            + (long)row[DestabilizerUsesColumn] * counters.DestabilizerUses;
 
         return (int)Math.Clamp(total, 0, MatchScoreRulesUtils.ScoreCeiling);
     }

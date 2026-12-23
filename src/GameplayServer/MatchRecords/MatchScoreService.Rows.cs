@@ -29,6 +29,7 @@ public sealed partial class MatchScoreService
         public int DogTags;
         public int HoldUps;
         public int Checkpoints;
+        public int DestabilizerUses;
         public int KillStreak;
         public int BestKillStreak;
         public int ConsecutiveDeaths;
