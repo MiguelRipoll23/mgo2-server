@@ -34,8 +34,8 @@ prints all six languages. How the lookup works, and the in-game HUD notices, are
 | Packet | Parser | UI event | Meaning |
 | --- | --- | --- | --- |
 | `0x4A00` | `Parse_4A00_ActiveEventStart` 0xF21A5C | 25 | opens the event; stores the event id at `session+0x22CF8`, zeroes `rec+0x88..0x98` |
-| `0x491A` | `Parse_491A_EventTeamCleared` 0xF1C4A8 | 3 | team cleared |
-| `0x491D` | `Parse_491D_EventTeamSubmitted` 0xF1C3B0 | 4 | entered team disbanded until it is played; ends the wait after `0x36B` |
+| `0x491A` | `Parse_491A_EventTeamCleared` 0xF1C4A8 | 3 | team cleared: `0x35A` "The team has been disbanded."; also ends the wait after `0x36B` |
+| `0x491D` | `Parse_491D_EventTeamLeaderAbsent` 0xF1C3B0 | 4 | as 3, but `0x35F` "The team has been disbanded because the team leader is no longer present." (`EventTeamScreen_ShowDisbanded` 0x9F4DEC) |
 | `0x4961` | `parse_team_game_assigned` 0xF1B718 | 12 | room assigned; a Tournament client takes both team names from its entrant table here (0x9F0550) |
 | `0x4A01` | `Parse_4A01_ActiveEventUpdate` 0xF20BFC | 27 | entrant count, rounds and current round |
 | `0x4A12` | end of the entrant table | 30 | table filled |

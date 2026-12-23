@@ -7,94 +7,18 @@ using Mgo2Server.Shared.Utils;
 namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 
 /// <summary>
-/// Answers the snapshot selector the client sends when it opens an assigned
-/// game. The reply is the full active-game snapshot, host environment included,
-/// because the client rebuilds its event cache from it.
-/// </summary>
-public sealed class GetAssignedGameSnapshotHandler(
-    EventAssignmentService assignmentService,
-    SessionHelper sessionHelper) : ICommandHandler
-{
-    /// <inheritdoc />
-    public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
-    {
-        // Without a character there is no assignment to build a snapshot of.
-        if (session.CharacterIdentifier is null)
-        {
-            await RefuseAsync(session, cancellationToken);
-            return;
-        }
-
-        var characterIdentifier = session.CharacterIdentifier.Value;
-
-        // The request is one selector word and nothing else.
-        if (packet.Payload.Length != EventConstants.SnapshotSelectorRequestWireSize)
-        {
-            await RefuseAsync(session, cancellationToken);
-            return;
-        }
-
-        var selector = new PacketReader(packet.Payload).ReadInt32();
-        var assignment = await EventAssignmentSupport.FindForSessionAsync(
-            session,
-            characterIdentifier,
-            assignmentService,
-            cancellationToken);
-        var team = assignment?.TeamOfCharacter(characterIdentifier);
-        if (assignment is null || team is null || selector != assignment.ActiveStateIdentifier)
-        {
-            await RefuseAsync(session, cancellationToken);
-            return;
-        }
-
-        var writer = new PacketWriter();
-        EventSnapshotUtils.WriteFull(writer, team);
-        await sessionHelper.SendPacketAsync(
-            session,
-            CommandConstants.GetActiveGameSnapshotResult,
-            writer.Build(),
-            cancellationToken);
-
-        // The snapshot reply clears the client's event caches, so the live
-        // event state is restored immediately after it rather than on the next
-        // screen the player opens. The restore quotes the team the snapshot just
-        // wrote, because the client checks the record's leading pair against that
-        // team record and drops a record quoting anything else.
-        var activeEventWriter = new PacketWriter();
-        EventActiveEventUtils.WriteActiveEventState(
-            activeEventWriter,
-            team.SnapshotIdentifier,
-            team.Sequence,
-            team.EventIdentifier,
-            EventConstants.ActiveEventAssignedState,
-            EventActiveEventService.BuildParticipantStates(team),
-            team.HostEnvironment,
-            assignment.ActivationTimeSeconds,
-            flagByte: 0,
-            detailByte: 0);
-        await sessionHelper.SendPacketAsync(
-            session,
-            CommandConstants.ActiveEventStart,
-            activeEventWriter.Build(),
-            cancellationToken);
-    }
-
-    private Task RefuseAsync(TcpSession session, CancellationToken cancellationToken) =>
-        sessionHelper.SendResultAsync(
-            session,
-            CommandConstants.GetActiveGameSnapshotResult,
-            EventConstants.ResultActiveStateMismatch,
-            cancellationToken);
-}
-
-/// <summary>
 /// Confirms the assignment the client selected. A confirmation is only accepted
 /// while the room it names is still held by that match and the match still holds
 /// the confirming character, so a confirmation that lost a race is answered as a
 /// mismatch rather than silently replacing a newer assignment.
+/// <para>
+/// A Tournament team that has arrived and is still waiting for the draw confirms with
+/// the same request, and is answered with its own standing.
+/// </para>
 /// </summary>
 public sealed class ConfirmEventAssignmentHandler(
     EventAssignmentService assignmentService,
+    TournamentTeamReturnService returnService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -116,13 +40,15 @@ public sealed class ConfirmEventAssignmentHandler(
             return;
         }
 
+        var entered = await returnService.ReturnAsync(session, cancellationToken);
         var assignment = await EventAssignmentSupport.FindForSessionAsync(
             session,
             characterIdentifier,
             assignmentService,
             cancellationToken);
-        var team = assignment?.TeamOfCharacter(characterIdentifier);
-        if (assignment is null || team is null)
+        var team = assignment?.TeamOfCharacter(characterIdentifier)
+            ?? (entered is null ? null : EventTeamService.BuildSnapshot(entered));
+        if (team is null)
         {
             await RefuseAsync(session, cancellationToken);
             return;
