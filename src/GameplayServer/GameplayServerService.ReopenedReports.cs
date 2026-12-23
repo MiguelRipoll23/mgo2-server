@@ -10,13 +10,11 @@ public sealed partial class GameplayServerService
 {
     /// <summary>
     /// The streams a client reports on and this host answers on under the same
-    /// identifier: the synced-table request and the weapon-select block, both sets, keyed by
-    /// their low twelve bits.
+    /// identifier: the synced-table request, both sets, keyed by its low twelve bits.
     /// </summary>
     private static readonly HashSet<ushort> ReportStreams =
     [
         .. MatchRecordGenerationUtils.SyncedTableRequestIdentifiers
-            .Concat(WeaponSelectionBodiesUtils.ReportIdentifiers)
             .Select(MatchRecordSequenceService.StreamOf),
     ];
 

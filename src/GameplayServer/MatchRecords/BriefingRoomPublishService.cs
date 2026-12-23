@@ -36,20 +36,12 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// is the gap `docs/analysis/join-stall-after-mode2.md` §25 records.
 /// </para>
 /// <para>
-/// <b>The count is the room's and not the host's.</b> Every captured one carries
-/// the same number the Lobby's own details state for that room — one player of a
-/// limit of seventeen in <c>started-on-briefing</c>, five joiners in
-/// <c>joined-when-red-team</c> — and it is written again when that number moves
-/// and not on every tick, which is why a peer that joins into an unchanged room
-/// sees it once (<see cref="MatchRecordBodiesUtils.RoomCount"/>).
-/// </para>
-/// <para>
 /// <b>It does not fault.</b> It runs beside the waits for the round rather than
 /// inside them, so a failed send says what ending it says anyway: the peer is
 /// gone.
 /// </para>
 /// </remarks>
-/// <param name="roster">The room's roster, whose count is what the count record carries.</param>
+/// <param name="roster">The room's roster, which numbers the pair.</param>
 /// <param name="roundState">The room's round, whose opening ends the publication.</param>
 /// <param name="lobbySlots">
 /// The room's players, by the key each holds in its 24-entry player table: every
@@ -65,7 +57,6 @@ public sealed partial class BriefingRoomPublishService(
     MatchRoundStateService roundState,
     LobbySlotService lobbySlots,
     MatchStartRunService matchStart,
-    MatchRecordSequenceService sequences,
     ILogger<BriefingRoomPublishService> logger)
 {
     /// <summary>
@@ -343,42 +334,5 @@ public sealed partial class BriefingRoomPublishService(
                 new(UdpCommandConstants.RoomRecord, teams, ordinals[0]),
                 new(UdpCommandConstants.RoomRecord, occupancy, ordinals[1]),
             ]);
-    }
-
-    /// <summary>
-    /// Writes the room's count when it has moved since this peer was last told,
-    /// and returns the count the peer now holds.
-    /// </summary>
-    /// <remarks>
-    /// The room's player table is 24 keys wide, so a room's count is one byte with
-    /// room to spare (<see cref="RoomRosterService.SessionSlotCount"/>).
-    /// </remarks>
-    /// <param name="context">Context the record is written through.</param>
-    /// <param name="sentCount">Count this peer was last told, or <see cref="NoCountSent"/>.</param>
-    /// <returns>The count the peer has now been told.</returns>
-    private async Task<int> PublishCountAsync(PeerContext context, int sentCount)
-    {
-        var count = roster.JoinerCount;
-        if (count == sentCount)
-        {
-            return sentCount;
-        }
-
-        var generation = BriefingGeneration;
-        logger.LogDebug(
-            "UDP {LocalPort}: telling {RemoteAddress} the room holds {PlayerCount} player(s) on 0x{Identifier:x4}",
-            context.LocalPort,
-            context.Remote,
-            count,
-            generation.RoomCount);
-
-        // The value is taken here, from the room count's stream, and travels with the record.
-        await MatchRecordSendUtils.SendAsync(
-            context,
-            [new(
-                generation.RoomCount,
-                MatchRecordBodiesUtils.RoomCount((byte)count),
-                sequences.Take(generation.RoomCount))]);
-        return count;
     }
 }

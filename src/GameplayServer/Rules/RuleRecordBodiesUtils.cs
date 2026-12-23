@@ -98,13 +98,13 @@ public static class RuleRecordBodiesUtils
     /// The HUD stream: Base's destabilizer was bought (HUD <c>0x10C</c> ally, <c>0x10D</c>
     /// enemy; <c>HudNotice_AnnounceItemBought</c>, ELF <c>0xB9D120</c>).
     /// </summary>
-    public const byte AnnounceItemBought = 0x13;
+    public const byte AnnounceItemBought = (byte)Hud.HudRecordType.DestabilizerBought;
 
     /// <summary>The HUD stream: the destabilizer was set down (HUD <c>0x10E</c> ally, <c>0x10F</c> enemy).</summary>
-    public const byte AnnounceItemSetDown = 0x15;
+    public const byte AnnounceItemSetDown = (byte)Hud.HudRecordType.DestabilizerPlanted;
 
     /// <summary>The HUD stream: the destabilizer's carrier was defeated (HUD <c>0x111</c> ally, <c>0x110</c> enemy).</summary>
-    public const byte AnnounceItemCarrierDefeated = 0x16;
+    public const byte AnnounceItemCarrierDefeated = (byte)Hud.HudRecordType.DestabilizerCarrierDefeated;
 
     /// <summary>The objective feed: the planted bomb was defused (HUD <c>0x116</c>, "A %i was removed!").</summary>
     public const byte FeedBombRemoved = 0x0f;

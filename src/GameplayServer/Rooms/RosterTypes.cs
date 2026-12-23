@@ -171,6 +171,15 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     public byte[] AnnouncedAppearance { get; set; } = [];
 
     /// <summary>
+    /// The skills the client reported for the round, or <c>null</c> before it reported any,
+    /// when the character's saved skills stand (<see cref="ReportedLoadoutService"/>).
+    /// </summary>
+    public IReadOnlyList<LobbySkill>? ReportedSkills { get; set; }
+
+    /// <summary>The report being received, one entry per skill place.</summary>
+    public LobbySkill?[] PendingSkills { get; } = new LobbySkill?[ReportedLoadoutBodiesUtils.SkillPlaces];
+
+    /// <summary>
     /// The experience the player's join request stated, or <c>null</c> when it stated
     /// none. The recorded host writes it into the player's loadout unchanged
     /// (<see cref="Mgo2Server.Shared.Utils.PlayerProfileRecord.AnnouncedExperience"/>).

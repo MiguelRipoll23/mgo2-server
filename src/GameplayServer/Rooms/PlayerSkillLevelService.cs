@@ -13,8 +13,17 @@ public sealed class PlayerSkillLevelService(RoomRosterService roster, CharacterP
     /// <returns>The level, or zero when it is not equipped or the profile is still being read.</returns>
     public int LevelOf(byte slot, SkillIdentifier skill)
     {
-        if (roster.Snapshot().FirstOrDefault(member => member.SessionSlot == slot) is not { } member
-            || profiles.GetAsync(member.CharacterId) is not { IsCompletedSuccessfully: true } read
+        if (roster.Snapshot().FirstOrDefault(member => member.SessionSlot == slot) is not { } member)
+        {
+            return 0;
+        }
+
+        if (member.ReportedSkills is { } reported)
+        {
+            return reported.FirstOrDefault(equipped => equipped.Identifier == (byte)skill)?.Level ?? 0;
+        }
+
+        if (profiles.GetAsync(member.CharacterId) is not { IsCompletedSuccessfully: true } read
             || !LoadoutFramesUtils.TrySkillsOf(read.Result.EquippedSkills, out var skills))
         {
             return 0;

@@ -227,6 +227,11 @@ in the round. Otherwise it picks the lowest seated slot, people before bots.
 | BASE | `04 05 <buyer>` | a destabilizer is bought | `0x10C` to the buyer's side, `0x10D` to the other [I]: no 1.36 caller of `P2P_PublishOpcode04Second` was found |
 | BASE | `04 07 <carrier>` | the destabilizer's carrier falls | `0x111` to his side, `0x110` to the other [I] |
 
+The HUD channel (`0x1A58`) carries the notices that are records of their own. This server sends
+`00 <slot>` one second after a player joins, `09 <name> <team>` when one leaves, `13`/`15`/`16`/`17`
+for Base's destabilizer, and `25 <slot>` (text `0x13D`) to a player whose hit was not to the head in
+a Headshots Only round. All its types are in `mgo2-docs`, `udp/records/0x1a58.md`.
+
 The kind-0 slot in Sneaking Capture names the taker. The taker sees `0x125`/`0x126` and everyone
 else sees CAP's enemy lines (`P2P_GetLocalSlot` `0x26D588` is compared with the slot).
 

@@ -28,7 +28,7 @@ namespace Mgo2Server.Shared.Types;
 /// builders that write them (<c>0x7548F0</c>, <c>0x754A90</c>); <see cref="VoteBegin"/>
 /// and <see cref="VoteEnd"/> are the host's vote records, and
 /// <see cref="TwoBytePair"/> an opcode the image builds and no capture carries;
-/// <see cref="JoinerRecord"/> and <see cref="JoinerTail"/> are the joiner's own, identical
+/// <see cref="EquippedSkill"/> and <see cref="EquippedGear"/> are the joiner's own, identical
 /// in all eleven captures that carry them. The reading is
 /// <c>docs/analysis/supervisor-opcode-builders.md</c>.
 /// </para>
@@ -169,24 +169,18 @@ public enum OperationsOpcode : byte
     BriefingReady = 0x1f,
 
     /// <summary>
-    /// The joiner's own block: five seven-byte records <c>1d slot index a b 00 00</c> whose
-    /// index runs <c>0</c> to <c>4</c>, sent when the player enters its round's stream.
+    /// One equipped skill of the set a client plays the round with:
+    /// <c>1d &lt;slot&gt; &lt;place&gt; &lt;skill&gt; &lt;level&gt; &lt;experience, 2 bytes&gt;</c>, one record for
+    /// each of the five places. The host writes the pair into the player's state block
+    /// (<c>P2P_ApplyOpcode1DRecord</c>, <c>0x7578C8</c>).
     /// </summary>
-    /// <remarks>
-    /// <b>Its bodies are the same in every capture, whatever the player.</b> Index <c>0</c>
-    /// carries <c>01 03</c>, index <c>1</c> carries <c>02 01</c> and the three behind are
-    /// zero, over eleven captures, four players and four stages — so the block states the
-    /// client's own record set and not anything about the match. What each index means is
-    /// **[U]**: the client's state table stops at <c>0x19</c> and the parser has no entry
-    /// (<c>docs/protocol/STATE_VECTOR.md</c> §1, <c>udp-record-dispatch.md</c> §3.6).
-    /// </remarks>
-    JoinerRecord = 0x1d,
+    EquippedSkill = 0x1d,
 
     /// <summary>
-    /// The joiner's own twenty-two-byte record, sent with <see cref="JoinerRecord"/>:
-    /// its slot and eighteen bytes that do not change across the captures.
+    /// The gear a client plays the round with: <c>22 &lt;slot&gt;</c> and twenty bytes, which the
+    /// host writes into the player's appearance (<c>0x780668</c>).
     /// </summary>
-    JoinerTail = 0x22,
+    EquippedGear = 0x22,
 
     /// <summary>
     /// A points award: <c>26 &lt;slot&gt; &lt;signed amount&gt;</c>. The named slot adds the amount

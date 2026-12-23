@@ -34,6 +34,7 @@ public sealed partial class RuleEngineService
         carriedItems.Begin();
         sopLinks.Begin(roundRule);
         sopHacks.Reset();
+        hudNotices.Reset();
         BeginDogTags();
         bases.Begin(now);
         clockVerdicts.Note(round, null);

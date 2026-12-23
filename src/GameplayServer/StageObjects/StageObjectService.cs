@@ -2,12 +2,17 @@ namespace Mgo2Server.GameplayServer.StageObjects;
 
 /// <summary>
 /// The usable objects of the stage, for the domains that write and advance them: turrets,
-/// mortars and catapults.
+/// mortars, catapults and held objects.
 /// </summary>
 /// <param name="turrets">The turrets.</param>
 /// <param name="mortars">The mortars.</param>
 /// <param name="catapults">The catapults.</param>
-public sealed class StageObjectService(TurretService turrets, MortarService mortars, CatapultService catapults)
+/// <param name="heldObjects">The objects one player at a time holds.</param>
+public sealed class StageObjectService(
+    TurretService turrets,
+    MortarService mortars,
+    CatapultService catapults,
+    HeldObjectService heldObjects)
 {
     /// <summary>Applies a peer's record to the object it was written on.</summary>
     /// <param name="identifier">Identifier the record travelled under.</param>
@@ -23,6 +28,7 @@ public sealed class StageObjectService(TurretService turrets, MortarService mort
             StageObjectKind.Turret => turrets.Receive(identifier, slot, body),
             StageObjectKind.Mortar => mortars.Receive(identifier, slot, body),
             StageObjectKind.Catapult => catapults.Receive(identifier, slot, peer, body, map, now),
+            StageObjectKind.HeldObject => heldObjects.Receive(identifier, slot, body),
             _ => [],
         };
 
@@ -38,7 +44,7 @@ public sealed class StageObjectService(TurretService turrets, MortarService mort
     {
         turrets.Advance(standing);
         mortars.Advance(standing);
-        return catapults.Advance(present, now);
+        return [.. catapults.Advance(present, now), .. heldObjects.Advance(present)];
     }
 
     /// <summary>Drops every object, because the room has emptied.</summary>
@@ -47,5 +53,6 @@ public sealed class StageObjectService(TurretService turrets, MortarService mort
         turrets.Reset();
         mortars.Reset();
         catapults.Reset();
+        heldObjects.Reset();
     }
 }

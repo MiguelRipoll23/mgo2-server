@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.Bots;
 using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
 
@@ -167,8 +168,22 @@ public sealed partial class RuleEngineService
     /// <param name="attacker">The attacker's slot.</param>
     /// <param name="victim">The victim's slot.</param>
     /// <param name="source">The weapon or damage source of the hit.</param>
-    public void NoteHit(byte attacker, byte victim, byte source)
+    /// <param name="headshot">Whether the hit was on the head.</param>
+    public void NoteHit(byte attacker, byte victim, byte source, bool headshot)
     {
+        // Supervisor_HostScoreHit (ELF 0x74AD50) spares the hits on and by the Mk. II.
+        if (!headshot
+            && roundState.IsOpen
+            && (matchSettings.CurrentRoundOptions & RoundOption.HeadshotsOnly) != 0
+            && HeadshotsOnlyUtils.Applies(source)
+            && AreEnemies(attacker, victim)
+            && sneaking.MarkTwo is var markTwo
+            && attacker != markTwo
+            && victim != markTwo)
+        {
+            hudNotices.NoteHitOutsideHead(attacker);
+        }
+
         if (FriendlyFireService.RaisesAlert(source) && AreTeamMates(attacker, victim))
         {
             friendlyFire.NoteHit(attacker);

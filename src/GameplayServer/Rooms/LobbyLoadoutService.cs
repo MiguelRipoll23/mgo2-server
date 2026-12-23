@@ -125,6 +125,7 @@ public sealed class LobbyLoadoutService(
                 null,
                 [],
                 null,
+                null,
                 isBot: false,
                 cancellationToken),
         };
@@ -136,6 +137,7 @@ public sealed class LobbyLoadoutService(
                 hasTeams && sides.TryGetValue(member.SessionSlot, out var side) ? side : null,
                 member.AnnouncedAppearance,
                 member.AnnouncedExperience,
+                member.ReportedSkills,
                 member.IsBot,
                 cancellationToken));
         }
@@ -181,6 +183,9 @@ public sealed class LobbyLoadoutService(
     /// <param name="announcedExperience">
     /// The experience the player's own join request stated, or <c>null</c>.
     /// </param>
+    /// <param name="reportedSkills">
+    /// The skills the client reported for the round, or <c>null</c> for the saved ones.
+    /// </param>
     /// <param name="isBot">
     /// Whether the player is a bot this host added, which is announced at
     /// <see cref="BotLevel"/> instead of a level read from a row.
@@ -193,6 +198,7 @@ public sealed class LobbyLoadoutService(
         short? side,
         byte[] announcedAppearance,
         int? announcedExperience,
+        IReadOnlyList<LobbySkill>? reportedSkills,
         bool isBot,
         CancellationToken cancellationToken)
     {
@@ -243,6 +249,11 @@ public sealed class LobbyLoadoutService(
                 characterIdentifier,
                 slot);
             skills = [];
+        }
+
+        if (reportedSkills is not null)
+        {
+            skills = [.. reportedSkills];
         }
 
         // The briefing table's LEVEL column is derived from the experience the

@@ -11,6 +11,9 @@ public enum StageObjectKind
 
     /// <summary>A catapult a player rides.</summary>
     Catapult,
+
+    /// <summary>An object one player at a time holds (<see cref="HeldObjectService"/>).</summary>
+    HeldObject,
 }
 
 /// <summary>
@@ -19,8 +22,8 @@ public enum StageObjectKind
 /// </summary>
 /// <remarks>
 /// The low eleven bits are the client's own virtual ids, each registered as
-/// <c>base + index</c>: catapults <c>0x2CD</c> (17), dog tags <c>0x2E1</c>, mortars
-/// <c>0x2F3</c> (8) and turrets <c>0x2FC</c> (8).
+/// <c>base + index</c>: catapults <c>0x2CD</c> (17), dog tags <c>0x2E1</c>, held
+/// objects <c>0x2E2</c> (16), mortars <c>0x2F3</c> (8) and turrets <c>0x2FC</c> (8).
 /// </remarks>
 public static class StageObjectIdentifiersUtils
 {
@@ -42,6 +45,7 @@ public static class StageObjectIdentifiersUtils
     private static readonly (StageObjectKind Kind, ushort First, int Count)[] Ranges =
     [
         (StageObjectKind.Catapult, 0x2CD, 17),
+        (StageObjectKind.HeldObject, 0x2E2, 16),
         (StageObjectKind.Mortar, 0x2F3, 8),
         (StageObjectKind.Turret, 0x2FC, 8),
     ];

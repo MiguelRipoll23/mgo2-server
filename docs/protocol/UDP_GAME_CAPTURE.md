@@ -1936,7 +1936,7 @@ in the red-team one). Neither is a gap. **[V]**
 | record | our body | what the bench shows |
 | --- | --- | --- |
 | `0x0a5c/4` | `02 00 00 00` | `mgo2-game2` writes that body exactly; the bench carries `20 00 00 00`, `2a …`, `22 06 …`, `1e …`, `56 …`, `40 08 10 00`, `08 00 00 00`, `88 …` and one `00 00 00 00` (round 1) — the joined set is per room, not a constant |
-| `0x1a58/2` | `00 01` | the room count: `mgo2-game2` writes `00 01` then `00 02` as a second player joins; others `00 05` … `00 11`, `00 08`; round 1's `22 11` is a different record shape |
+| `0x1a58/2` | `00 01` | the HUD's line for a player who joined, `00 <slot>`: `mgo2-game2` writes `00 01` then `00 02` as a second player joins; others `00 05` … `00 11`, `00 08`. Round 1's `22 11` is slot 17 opening a screen |
 | `0x1a54/90` | `… ff 20 0d` | the round clock in 1/8 s: `20 0d` = 3 360 (7 min) in `mgo2-game1` and `joined-final-round…`, `60 09` = 2 400 (5 min), `00 0f` = 3 840 (8 min), `ef 08` — a settings value, not a constant |
 | `0x1ade` payload | `e0 01 00 00 00 00 00 00` | byte 1 echoes the reporter's lobby slot: `e0 02`, `e0 03`, `e0 0b`, `e0 10`, `e0 15` … across captures; both the 5-byte and the 8-byte tails occur |
 | `0x1001/10` | `… 02` | the trailing byte is the publication's sequence, 0–9 across the bench |
@@ -2082,7 +2082,7 @@ written reconstruction.
 | `0x9a54` / `0x9a50` | 34 / 3 | 0 / 0 | **not a missing family**: the same id in the `0x8000` class (`0x1a5x \| 0x8000`), and the receiver masks class bits out before dispatch (`UDP_COMMANDS.md`, "The type word"). These are the operations and world-object commands written in that class; the beat writes the plain `0x1a5x` form, which the receiver reads as the same command |
 | `0x0a5c` | `00 00 10 00`, `40 08 10 00` | `00 00 00 00` | **not a defect**: `mgo2-started-on-game-round1`'s own reference host writes `00 00 00 00` six times, so the word is the room's |
 | `0xd001` | classes 1, 2 here; 0–255 in round1 | classes 0, 1, 2 | **not a defect**: the class is a per-record ordinal, and the round1 reference spans the whole byte |
-| `0x1a58` | 0 | 1 | we tell the peer the room's count where the reference does not, in this window |
+| `0x1a58` | 0 | 1 | we write a joined line where the reference does not, in this window |
 | `0xc90d` | 0 | 20 before the fix, 0 after | **a real defect, fixed**: it is the answer to the tick record `0x890d` (`0x090d` with the payload bit), and `PeerAcknowledgementUtils.IsNumberedRecord` now masks that bit so tick records are never answered |
 | `0x1001` | 32 | 30 | the settings burst matches in count; its bodies carry this host's own identity, which is expected |
 

@@ -60,6 +60,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// <param name="roster">The room's members, which name a request's sender.</param>
 /// <param name="rules">The round's rule, which answers a destabilizer request.</param>
 /// <param name="votes">The room's votes, which a vote request and its ballots run.</param>
+/// <param name="reportedLoadouts">The skills and gear each client reports for the round.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class OperationsStreamHandler(
     BriefingStateService briefingStates,
@@ -71,6 +72,7 @@ public sealed class OperationsStreamHandler(
     RoomRosterService roster,
     Rules.RuleEngineService rules,
     RoomVoteService votes,
+    ReportedLoadoutService reportedLoadouts,
     ILogger<OperationsStreamHandler> logger) : IPeerCommandHandler
 {
     /// <summary>Opcode the operations stream uses for its kill feed.</summary>
@@ -93,11 +95,13 @@ public sealed class OperationsStreamHandler(
     {
         var body = context.Message.Body;
 
-        // The joiner's own rows (`1d` and `22`) are what a briefing's run is spaced behind.
+        // The client's own set for the round (`1d` and `22`), which a briefing's run is
+        // also spaced behind.
         if (body.Length > 0
-            && body[0] is (byte)OperationsOpcode.JoinerRecord or (byte)OperationsOpcode.JoinerTail)
+            && body[0] is (byte)OperationsOpcode.EquippedSkill or (byte)OperationsOpcode.EquippedGear)
         {
             matchStart.OnOperationsRows(context.Session);
+            await reportedLoadouts.NoteAsync(context);
         }
 
         if (IsKillFeed(body))

@@ -15,21 +15,26 @@ image. Do not apply the old release-day addresses to it.
 The stage scripts are decompiled by `.gametools/gcl-vscode`; every command refers
 to a 24-bit name hash. `.gametools/gcl-vscode/data/commands.txt` maps the hash to
 the command label. The ELF's GCX native registry is a sorted run of 8-byte
-`{opd, nameHash}` entries. For example:
+`{nameHash, opd}` entries, sorted by hash, from `0x0121E56C` to `0x0121EECC`. For example:
 
 ```
-0x0121E618: 01 20 3E 78    OPD
 0x0121E61C: 00 0F 4B 64    ItemMng_SetItemList
+0x0121E620: 01 20 A9 48    OPD
 ```
 
-The OPD holds `{entry, toc}` in the PPC64 ELFv1 form. At `0x01203E78`:
+The OPD holds `{entry, toc}` in the PPC64 ELFv1 form. At `0x0120A948`:
 
 ```
-00 8E B0 C0    entry
+00 B2 7E E0    entry
 01 22 2A 00    TOC
 ```
 
-So `ItemMng_SetItemList` is the function at `0x008EB0C0`. The other mappings below
+**Corrected 2026-12-23.** This file used to read the pairs as `{opd, nameHash}`, which gave
+every command the function of the entry before it. The right pairing puts each command on code
+that does its work: `NewHeadUpDisplay` on the HUD actor's constructor, `NewSupervisor` on the
+supervisor's, `ComGetCurrentRule` on the reader of the rotation's rule.
+
+So `ItemMng_SetItemList` is the function at `0x00B27EE0`. The other mappings below
 were derived the same way. The names are the **registered command names**, not
 claims about the wrapper body: several commands are thin wrappers over shared
 operation-state accessors, and the wrapper's locals are deliberately left unnamed
@@ -39,18 +44,18 @@ where the body does not prove a field.
 
 | GCL command | hash | registry OPD | function entry | Ghidra name |
 |---|---:|---:|---:|---|
-| `ItemMng_SetItemList` | `0x000F4B64` | `0x01203E78` | `0x008EB0C0` | `Gcl_ItemMng_SetItemList` |
-| `DP_SetActionPoint` | `0x00AFE7F0` | `0x011F86E8` | `0x00542BB8` | `Gcl_DP_SetActionPoint` |
-| `COM_svGetRule` | `0x00F576C7` | `0x0120D9A8` | `0x00C50848` | `Gcl_COM_svGetRule` |
-| `ComGetCurrentRule` | `0x001E226C` | `0x011F93D0` | `0x005AC628` | `Gcl_ComGetCurrentRule_A` |
-| `ComGetCurrentRule` | `0x00A10D47` | `0x011EA498` | `0x00097C10` | `Gcl_ComGetCurrentRule_B` |
-| `addrs` | `0x00CEA915` | `0x01204110` | `0x008EECD8` | `GcxAddrsNative_LoadHostOverrides` |
+| `ItemMng_SetItemList` | `0x000F4B64` | `0x0120A948` | `0x00B27EE0` | `Gcl_ItemMng_SetItemList` |
+| `DP_SetActionPoint` | `0x00AFE7F0` | `0x011FD430` | `0x007440C8` | `Gcl_DP_SetActionPoint` |
+| `COM_svGetRule` | `0x00F576C7` | `0x011FD618` | `0x00747ED0` | `Gcl_COM_svGetRule` |
+| `ComGetCurrentRule` | `0x001E226C` | `0x01203E80` | `0x008EB148` | `P2P_GetRoomRotationRule` |
+| `ComGetCurrentRule` | `0x00A10D47` | `0x01203E80` | `0x008EB148` | `P2P_GetRoomRotationRule` |
+| `addrs` | `0x00CEA915` | `0x01204138` | `0x008EF0D8` | `Gcl_addrs` |
 
 Each function carries a Ghidra plate comment with its hash, OPD and the source of
 the name.
 
-`GcxAddrsNative_LoadHostOverrides` is the only one whose fields are named with
-confidence in this pass. Its locals are now:
+`GcxAddrsNative_LoadHostOverrides` (`0x008EECD8`, hash `0x00CE57D8`) is the entry before
+`addrs`, and the only one whose fields are named with confidence in this pass. Its locals are now:
 
 | local | meaning |
 |---|---|
@@ -114,12 +119,12 @@ registry entry → OPD → entry:
 
 | GCL command | hash | registry | OPD | function entry | Ghidra name |
 |---|---:|---:|---:|---:|---|
-| `NewSupervisor` | `0x0099E3A0` | `0x0121EA9C` | `0x011F28B8` | `0x002ACD58` | `Gcl_NewSupervisor` |
-| `NewTestItemboxManager` | `0x004B3368` | `0x0121E7E4` | `0x011FE650` | `0x0076F790` | `Gcl_NewTestItemboxManager` |
-| `NewHeadUpDisplay` | `0x00D4EA76` | `0x0121ED44` | `0x011FE088` | `0x0075E120` | `Gcl_NewHeadUpDisplay` |
-| `DP_SetMultiplier` | `0x004342CB` | `0x0121E77C` | `0x012092E8` | `0x00AC4D58` | `Gcl_DP_SetMultiplier` |
-| `COM_svGetTeamType` | `0x009CD15B` | `0x0121EACC` | `0x011EFC50` | `0x00229A78` | `Gcl_COM_svGetTeamType` |
-| `COM_svIsHost` | `0x003DC855` | `0x0121E754` | `0x011E8298` | `0x00036C18` | `Gcl_COM_svIsHost` |
+| `NewSupervisor` | `0x0099E3A0` | `0x0121EA9C` | `0x011FEB98` | `0x0077C1F0` | `Supervisor_CreateForRole` |
+| `NewTestItemboxManager` | `0x004B3368` | `0x0121E7E4` | `0x011F91C0` | `0x005941B8` | `Gcl_NewTestItemboxManager` |
+| `NewHeadUpDisplay` | `0x00D4EA76` | `0x0121ED44` | `0x0120ACB8` | `0x00B31D60` | `HudActor_Create` |
+| `DP_SetMultiplier` | `0x004342CB` | `0x0121E77C` | `0x011FD428` | `0x00744080` | `Gcl_DP_SetMultiplier` |
+| `COM_svGetTeamType` | `0x009CD15B` | `0x0121EACC` | `0x011FD7F8` | `0x007498B0` | `Gcl_GetUniqueCharacterForSide` |
+| `COM_svIsHost` | `0x003DC855` | `0x0121E754` | `0x011FD5E8` | `0x00747D88` | `Gcl_COM_svIsHost` |
 
 `NewSupervisor` is the round's owner. Every stage builds it with `-player_proc`,
 `-init_hud`, `-next`, `-exit`, `-respawn_wait`, the two penalties and the mode
@@ -138,12 +143,12 @@ resolve the same way:
 
 | GCL command | hash | registry | OPD | function entry | Ghidra name |
 |---|---:|---:|---:|---:|---|
-| `WpMng_SetWeaponList` | `0x00D7CBE5` | `0x0121ED6C` | `0x011E8788` | `0x00047110` | `Gcl_WpMng_SetWeaponList` |
-| `WpMng_SetAmmoCount` | `0x005D0CC1` | `0x0121E894` | `0x011FCD40` | `0x00717640` | `Gcl_WpMng_SetAmmoCount` |
-| `WpMng_SetCustom` | `0x00538FD2` | `0x0121E844` | `0x011EA5A0` | `0x0009BFC0` | `Gcl_WpMng_SetCustom` |
-| `GM_COM_InventoryWeaponSet` | `0x005AF36E` | `0x0121E874` | `0x011F82C8` | `0x00519200` | `Gcl_GM_COM_InventoryWeaponSet` |
-| `ComNetPlayerSetArgs` | `0x004EF1F0` | `0x0121E824` | `0x011F3228` | `0x002D08D8` | `Gcl_ComNetPlayerSetArgs` |
-| `ComHostingSmallRoom` | `0x0047E592` | `0x0121E7BC` | `0x011E8198` | `0x00035EB0` | `Gcl_ComHostingSmallRoom` |
+| `WpMng_SetWeaponList` | `0x00D7CBE5` | `0x0121ED6C` | `0x0120A770` | `0x00B25840` | `Gcl_WpMng_SetWeaponList` |
+| `WpMng_SetAmmoCount` | `0x005D0CC1` | `0x0121E894` | `0x0120A728` | `0x00B24510` | `Gcl_WpMng_SetAmmoCount` |
+| `WpMng_SetCustom` | `0x00538FD2` | `0x0121E844` | `0x0120A718` | `0x00B23E78` | `Gcl_WpMng_SetCustom` |
+| `GM_COM_InventoryWeaponSet` | `0x005AF36E` | `0x0121E874` | `0x011EA1D8` | `0x0008AB70` | `Gcl_GM_COM_InventoryWeaponSet` |
+| `ComNetPlayerSetArgs` | `0x004EF1F0` | `0x0121E824` | `0x011FDE48` | `0x00759558` | `SpawnPoints_LoadFromScript` |
+| `ComHostingSmallRoom` | `0x0047E592` | `0x0121E7BC` | `0x011FD7F0` | `0x00749858` | `Gcl_ComHostingSmallRoom` |
 
 `WpMng_SetWeaponList` (2 291 calls) is the rule's weapon pool and
 `WpMng_SetAmmoCount` (2 148) its starting ammunition — the stage-side twin of the
@@ -264,8 +269,8 @@ the same row number means a different loadout under each rule.
 
 Two further places name a side, and both of them are numeric and both stop at
 `2`: a `chara` spawn (`proc 62` writes `-team 0 -prp PRP_HOMEBASE_A` and
-`-team 1 -prp PRP_HOMEBASE_B`, one home base each), and `COM_svGetTeamType`'s
-own body, where the argument at hash `0x0025FF48` is read and `0`, `1` and `2`
+`-team 1 -prp PRP_HOMEBASE_B`, one home base each), and the command
+`0x9CB8E3` (`0x00229A78`, no name known), where the argument at hash `0x0025FF48` is read and `0`, `1` and `2`
 set bit 16, bit 18 and neither of them at match `+0x394`. Three values, three
 colours — that is the side enumeration, and it is the same one the wire carries.
 

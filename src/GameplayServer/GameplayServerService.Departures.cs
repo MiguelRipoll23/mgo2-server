@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Hud;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Constants;
@@ -127,6 +128,14 @@ public sealed partial class GameplayServerService
         foreach (var body in bodies)
         {
             SendToOthers(session, UdpCommandConstants.RoomRecord, body, roster.TakeRunOrdinal());
+        }
+
+        if (roundStates.IsOpen)
+        {
+            var team = roomSides.Current.Teams.TryGetValue(member.CharacterId, out var side) ? (byte)side : byte.MaxValue;
+            var ordinals = serviceProvider.GetRequiredService<MatchRecordSequenceService>();
+            var channel = roundStates.Generation.HudChannel;
+            SendToOthers(session, channel, HudRecordBodiesUtils.PlayerLeft(member.Name, team), ordinals.Take(channel));
         }
 
         serviceProvider.GetRequiredService<BotSeatAnnouncementService>().NoteEveryPeer();

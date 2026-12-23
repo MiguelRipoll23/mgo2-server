@@ -62,23 +62,10 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// datagram as its synced-table request, carrying its own lobby slot — and answered
 /// by the host with the room's players in a bit mask.
 /// </param>
-/// <param name="RoomCount">
-/// The room's own count: a two-byte record carrying how many players the room
-/// holds, written when a peer is answered and again when that count moves
-/// (<c>docs/protocol/DATA_PHASE_DELIVERY.md</c> §"The two records a briefing is
-/// sent"). Its second byte is the room's    /// population and not its limit, which the lobby's own details settle:
-    /// <c>mgo2-game-started-on-briefing</c> joins a room whose <c>0x4313</c> says one
-    /// player of a limit of seventeen, and the host writes <c>00 01</c> beside the
-    /// join and <c>00 02</c> once a second player arrives.
-    /// <para>
-    /// <b>The same identifier carries a different four-byte body.</b> A chat macro
-    /// is <c>[kind, slot, macro, 0x02]</c> under <c>0x1a58</c>: a client sends kind
-    /// <c>0x01</c>, the host broadcasts the same slot and macro as kind <c>0x02</c>,
-    /// and macro <c>0x00</c> is idle (<c>sending-chat-macros.pcapng</c>). Only the
-    /// two-byte body is the room count; a reader must check the length before
-    /// reading the population.
-    /// </para>
-    /// </param>
+/// <param name="HudChannel">
+/// The HUD channel: chat macros, kill log lines and notices, told apart by their first
+/// byte (<see cref="Hud.HudRecordType"/>).
+/// </param>
 /// <param name="ReportedByte">
 /// Byte the capture's round start carried — the one the client carried in its
 /// synced-table request and the one the run's payload record hands back. It is the
@@ -95,7 +82,7 @@ public sealed record MatchRecordGenerationUtils(
     ushort ItemBox,
     ushort ItemBoxState,
     ushort JoinState,
-    ushort RoomCount,
+    ushort HudChannel,
     byte ReportedByte)
 {
     /// <summary>The bit one round's identifiers differ from the next round's by.</summary>
@@ -145,7 +132,7 @@ public sealed record MatchRecordGenerationUtils(
 
     /// <summary>The streams a report into this set is answered on, which a client opens
     /// at zero each time it enters the set (<see cref="MatchRecordSequenceService.ForgetReports"/>).</summary>
-    public IReadOnlyList<ushort> ReportStreams => [MatchStartPayload, ReadyState, RoomCount, .. StageObjects.StageObjectIdentifiersUtils.StreamsOf(Operations)];
+    public IReadOnlyList<ushort> ReportStreams => [MatchStartPayload, ReadyState, HudChannel, .. StageObjects.StageObjectIdentifiersUtils.StreamsOf(Operations)];
 
     /// <summary>
     /// The first round's set, as the capture's own first run and beat frames
@@ -171,7 +158,7 @@ public sealed record MatchRecordGenerationUtils(
             (ushort)(ItemBox ^ SiblingBit),
             (ushort)(ItemBoxState ^ SiblingBit),
             (ushort)(JoinState ^ SiblingBit),
-            (ushort)(RoomCount ^ SiblingBit),
+            (ushort)(HudChannel ^ SiblingBit),
             ReportedByte);
 
     /// <summary>
@@ -306,26 +293,21 @@ public sealed record MatchRecordGenerationUtils(
     ];
 
     /// <summary>
-    /// Identifiers that carry both the room count and a four-byte chat macro.
+    /// Identifiers of the HUD channel.
     /// </summary>
     /// <remarks>
-    /// <b>The body length tells them apart.</b> A two-byte <c>00 &lt;count&gt;</c>
-    /// body is the room count; a four-byte
-    /// <c>[kind, slot, macro, 0x02]</c> body is a chat macro
-    /// (<see cref="ChatMacroBodiesUtils"/>). Both round generations are listed,
-    /// and both class-bit forms with them: the first macro of
-    /// <c>sending-chat-macros.pcapng</c> arrives under <c>0x1a58</c> and every
+    /// Both round generations are listed, and both class-bit forms with them: the first
+    /// macro of <c>sending-chat-macros.pcapng</c> arrives under <c>0x1a58</c> and every
     /// later one under <c>0x9a58</c>. A handler registered on the base alone
     /// answers the first and never sees the rest.
     /// </remarks>
-    public static IReadOnlyList<ushort> ChatMacroIdentifiers { get; } =
+    public static IReadOnlyList<ushort> HudChannelIdentifiers { get; } =
     [
-        First.RoomCount,
-        (ushort)(First.RoomCount | PeerAcknowledgementUtils.PayloadClassBit),
-        First.Sibling.RoomCount,
-        (ushort)(First.Sibling.RoomCount | PeerAcknowledgementUtils.PayloadClassBit),
+        First.HudChannel,
+        (ushort)(First.HudChannel | PeerAcknowledgementUtils.PayloadClassBit),
+        First.Sibling.HudChannel,
+        (ushort)(First.Sibling.HudChannel | PeerAcknowledgementUtils.PayloadClassBit),
     ];
-
 
     /// <summary>
     /// Whether a record identifier is one a client's synced-table request arrives

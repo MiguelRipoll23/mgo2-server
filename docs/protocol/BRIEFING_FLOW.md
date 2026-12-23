@@ -74,13 +74,10 @@ written by `started-on-briefing` from its roster answer through its whole 198 s
 briefing, 12 to 26 times per ten seconds, and it rides inside the sparse
 controls and blobs; both captures that hold a join write it in the roster run
 itself, ahead of the roster entries, and the beat takes it over when a round
-opens. The **room's count** is a two-byte `0x1258`/`0x1a58` record whose second
-byte is how many players the room holds: `started-on-briefing` writes `00 01`
-beside its join and `00 02` once a second player is in the room, while the
-`0x4313` reply it joined on reads **one player of a limit of seventeen** — so
-the byte is the room's population and not its limit — and `joined-when-red-team`
-writes `00 05` into a room of five joiners. Written as
-`BriefingRoomPublishService`, which also writes the pair.
+opens. The two-byte `0x1258`/`0x1a58` record
+beside a join is not a count of the room but the HUD's line for the player who joined,
+`00 <slot>` ([`DATA_PHASE_DELIVERY.md`](DATA_PHASE_DELIVERY.md)). The pair is written by
+`BriefingRoomPublishService`.
 
 **A briefing's answer to `83 NN` is the pair, the countdown and a settings
 header — and no entry.** The four-byte request to be placed in the room is

@@ -2901,14 +2901,11 @@ records — every capture that holds them holds them beside tick traffic — so 
 what a client in a fade is waiting for, and this host wrote none of them when the
 measurement above was taken.
 
-**The six-family block is written now, and `0x12e1` still is not.**
-`WeaponSelectionHandler` files the two-byte report a client sends under `0x12e2`–`0x12e7`
-and publishes the reporting slot's block as six rows of `<value> <slot> 18`, the last
-identifier first, with `0xff` for a family that slot never reported — the shape every
-captured block has (`GameplayServer/Rooms/WeaponSelectionBodiesUtils.cs`). The `0x12e1`
-row stays unwritten because its seven bytes have one observation (`00 11 05 00 00 00 00`
-for the client that reported `08 11`) and the first byte says `00` where the client said
-`08`, which one sample cannot turn into a rule.
+**Corrected 2026-12-23: `0x12e2`–`0x12f1` are held stage objects.** Each is an object that one
+player at a time holds, and `ff <slot> 18` is the host's answer to a player who asks for its holder:
+nobody (`ObjectOwnership_ReadSnapshot`, `0x751C78`). `StageObjects.HeldObjectService` answers them.
+They were read as a player's weapon choices before that, and the service that wrote them that way
+is gone. `0x12e1` is the dog tags (`Rules.DogTagService`).
 
 ### 31.2 The early rules pair is not the cause, and the ordinal stream is inconsistent
 

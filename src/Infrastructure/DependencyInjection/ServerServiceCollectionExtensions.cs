@@ -291,6 +291,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<EventScheduleService>();
         services.AddSingleton<TournamentRegistrationService>();
         services.AddSingleton<TournamentSubmissionService>();
+        services.AddSingleton<TournamentTeamEntryService>();
         services.AddSingleton<TournamentRosterService>();
         services.AddSingleton<TournamentFormationService>();
         services.AddSingleton<TournamentLoneEntryService>();

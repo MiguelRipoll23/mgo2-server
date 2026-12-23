@@ -129,18 +129,12 @@ hold a join write it in the roster run itself, ahead of the roster entries.
 `MatchRecordFramesUtils.RulesPair` is that record, and
 `BriefingRoomPublishService` writes it for as long as the room is briefed.
 
-The second is the room's own count: a two-byte `0x1258`/`0x1a58` record whose
-second byte is how many players the room holds. It is not an answer either —
-`udp_response_probe.py --session-only` lists it among the records that never
-followed a client silence longer than two seconds — and the Lobby's own details
-for the same room settle what the byte counts: `started-on-briefing` joins
-`Best TDM [EU]`, whose `0x4313` reply reads **one player of a limit of
-seventeen**, and that host writes `00 01` beside the join and `00 02` once a
-second player is in the room; `joined-when-red-team` writes `00 05` into a room
-of five joiners. So the byte is the room's count and not its limit, and the
-host's own seat is not in it (`MatchRecordBodiesUtils.RoomCount`,
-[`GAME_SETTINGS_WIRE.md`](GAME_SETTINGS_WIRE.md) §1). **[V]** on the byte; **[I]**
-on the room's count being the same population the roster holds.
+The second is the line of a player who joined: `00 <slot>` on the HUD channel (`0x1258`/`0x1a58`),
+written one second after the player's slot is set up (`HudKillLog_SendPlayerJoined`, `0xB56988`).
+It was read as a count of the room's players until 2026-12-23, because the captured rooms fill
+their slots in order: `started-on-briefing` writes `00 01` beside the join and `00 02` for the
+second player, `joined-when-red-team` writes `00 05` for the fifth. It is not an answer either.
+`Hud.HudNoticeService` writes it. **[V]**
 
 ## The round start is written for the report, and never before one
 
