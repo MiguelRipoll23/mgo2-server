@@ -21,7 +21,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="KnockoutsDealt">Knock-outs the player landed: column 2.</param>
 /// <param name="KnockoutsReceived">Knock-outs the player took: column 3.</param>
 /// <param name="Headshots">Headshot kills: column 4.</param>
-/// <param name="Combo">The player's combo total: column 8.</param>
+/// <param name="Combo">The player's combo total, which column 9 caps and pays one point each for.</param>
 /// <param name="BodySearches">Body searches that yielded an item: column 28.</param>
 /// <param name="DogTags">Dog tags collected: column 29.</param>
 /// <param name="HoldUps">CQC hold-ups performed: column 35.</param>
@@ -100,8 +100,11 @@ public static class MatchScoreCounterUtils
     /// <summary>Column of the headshot count.</summary>
     private const int HeadshotsColumn = 4;
 
-    /// <summary>Column of the combo total.</summary>
-    private const int ComboColumn = 8;
+    /// <summary>
+    /// Column of the combo. Its value is the most one kill adds to the combo
+    /// (<see cref="ComboStep"/>); the score itself reads it as zero or one.
+    /// </summary>
+    private const int ComboColumn = 9;
 
     /// <summary>Column of the body searches.</summary>
     private const int BodySearchesColumn = 28;
@@ -180,6 +183,19 @@ public static class MatchScoreCounterUtils
     public static bool HasRow(int rule) => RowOf(rule) is not null;
 
     /// <summary>
+    /// What a kill adds to the killer's combo: the kills that came before it in the run,
+    /// up to the rule's cap (<c>Match_GetComboCap</c>, ELF <c>0x75FFA0</c>, read by the
+    /// kill credit at <c>0x74D680</c>). A rule with a zero cap has no combo.
+    /// </summary>
+    /// <param name="rule">Rule id from the round's rotation, or <c>null</c> when none is known.</param>
+    /// <param name="killStreak">The unbroken kill run, this kill included.</param>
+    /// <returns>The step, uncapped in a rule whose row is not known.</returns>
+    public static int ComboStep(int? rule, int killStreak) =>
+        rule is { } known && RowOf(known) is { } row
+            ? Math.Min(killStreak - 1, row[ComboColumn])
+            : killStreak - 1;
+
+    /// <summary>
     /// Computes a player's score from the counters this host holds, in the
     /// client's own table.
     /// </summary>
@@ -200,7 +216,7 @@ public static class MatchScoreCounterUtils
             + (long)row[KnockoutsDealtColumn] * counters.KnockoutsDealt
             + (long)row[KnockoutsReceivedColumn] * counters.KnockoutsReceived
             + (long)row[HeadshotsColumn] * counters.Headshots
-            + (long)row[ComboColumn] * counters.Combo
+            + (long)Math.Min(row[ComboColumn], 1) * counters.Combo
             + (long)row[CheckpointsColumn] * counters.Checkpoints
             + (long)row[BodySearchesColumn] * counters.BodySearches
             + (long)row[DogTagsColumn] * counters.DogTags

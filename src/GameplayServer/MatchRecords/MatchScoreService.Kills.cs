@@ -129,7 +129,8 @@ public sealed partial class MatchScoreService
         killer.BestKillStreak = Math.Max(killer.BestKillStreak, killer.KillStreak);
         var restateStreak = killer.KillStreakReset;
         killer.KillStreakReset = false;
-        killer.Combo += killer.KillStreak - 1;
+        var comboStep = MatchScoreCounterUtils.ComboStep(PlayedRule, killer.KillStreak);
+        killer.Combo += comboStep;
         killer.HeadshotStreak = headshot ? killer.HeadshotStreak + 1 : 0;
         killer.BestHeadshotStreak = Math.Max(killer.BestHeadshotStreak, killer.HeadshotStreak);
         if (headshot)
@@ -140,7 +141,7 @@ public sealed partial class MatchScoreService
 
         Queue(killerSlot, MatchScoreboardFramesUtils.KillsBit, killer.Kills);
         QueueScore(killerSlot, killer);
-        if (killer.KillStreak > 1)
+        if (comboStep > 0)
         {
             Queue(killerSlot, MatchScoreboardFramesUtils.ComboBit, killer.Combo);
         }

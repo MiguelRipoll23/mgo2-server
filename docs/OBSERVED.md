@@ -3401,6 +3401,8 @@ objective-flavoured. Sean's B51/B53/B55 trio = his kills both rounds (4 then 5) 
 in 1v1 with snake-deaths readings; open. Model checks: 0x21 flawless-win behaves in SNE
 (Sean 1 here; nobody in the died-while-winning round); **B36=7 from 5 kills — second
 unreachable value under the TDM combo rule**, confirming SNE feeds combo differently.
+  *Resolved 2026-12-23 from the ELF: a kill's combo step is capped by the rule's score column 9,
+  which is 2 in SNE: 0+1+2+2 = 5 from 4 kills, 0+1+2+2+2 = 7 from 5. Kills alone feed it.*
 
 ### First Rescue round: B28 = GA-KO defended (slot-rule hit); B29/B41/B42 first light
 
