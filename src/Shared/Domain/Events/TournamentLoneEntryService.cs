@@ -23,6 +23,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="scheduleService">Service that says whether an event is still open.</param>
+/// <param name="arrivalService">Service that says which teams have come to play.</param>
 /// <param name="formationService">Service that forms the player's team.</param>
 /// <param name="matchmakingService">Service that owns the waiting queue.</param>
 /// <param name="sessionDirectory">Lookup of the sessions this process is serving.</param>
@@ -30,6 +31,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 public sealed class TournamentLoneEntryService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     EventScheduleService scheduleService,
+    TournamentArrivalService arrivalService,
     TournamentFormationService formationService,
     EventMatchmakingService matchmakingService,
     EventSessionDirectoryService sessionDirectory,
@@ -130,10 +132,8 @@ public sealed class TournamentLoneEntryService(
         }
 
         return waitingPlayers >= EventConstants.MinimumFieldSize
-            || await context.TournamentRegistrations.AnyAsync(
-                registration => registration.EventIdentifier == eventIdentifier
-                    && context.EventTeams.Any(team => team.Identifier == registration.TeamIdentifier),
-                cancellationToken);
+            || (await arrivalService.ListAsync(eventIdentifier, cancellationToken))
+                .Any(entry => entry.Arrival != TournamentArrival.Absent);
     }
 
     private async Task QueueAsync(

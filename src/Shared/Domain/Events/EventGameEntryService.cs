@@ -77,6 +77,16 @@ public sealed class EventGameEntryService(
         return (tournament?.Identifier ?? lobbyIdentifier, EventConstants.TournamentSelector);
     }
 
+    /// <summary>Whether a lobby is the one Tournament teams are formed in.</summary>
+    /// <param name="lobbyIdentifier">Lobby to look for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<bool> IsRegistrationLobbyAsync(
+        int lobbyIdentifier,
+        CancellationToken cancellationToken = default) =>
+        (await lobbyService.FindListedGameLobbyAsync(
+            EventConstants.TournamentRegistrationSelector,
+            cancellationToken))?.Identifier == lobbyIdentifier;
+
     private async Task<EventGameEntry?> FindAssignedAsync(
         int characterIdentifier,
         int teamIdentifier,

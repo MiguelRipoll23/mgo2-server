@@ -173,7 +173,7 @@ public sealed class EventBracketPushService(
         for (var index = 0; index < rows.Count && index < EventConstants.BracketMaximumRound; index++)
         {
             var writer = new PacketWriter();
-            EventBracketUtils.WriteBracketRow(writer, snapshot.EventIdentifier, index + 1, rows[index], statuses);
+            EventBracketUtils.WriteBracketRow(writer, snapshot.EventIdentifier, index, rows[index], statuses);
             payloads.Add(writer.Build());
         }
 

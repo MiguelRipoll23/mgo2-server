@@ -156,7 +156,7 @@ public static partial class CommandConstants
     /// <summary>Carries the result of an assignment confirmation.</summary>
     public const ushort ConfirmActiveGameAssignmentResult = 0x491C;
 
-    /// <summary>Carries the submitted active-team record.</summary>
+    /// <summary>Tells the members of an entered team that it is disbanded until it is played.</summary>
     public const ushort ActiveTeamSubmitted = 0x491D;
 
     /// <summary>Removes an event game entry or reservation.</summary>
@@ -196,6 +196,9 @@ public static partial class CommandConstants
 
     /// <summary>Closes the event-list reply stream.</summary>
     public const ushort GetEventListEnd = 0x4A43;
+
+    /// <summary>Pushes a Tournament's entrant count, rounds and current round.</summary>
+    public const ushort EventTournamentUpdate = 0x4A01;
 
     /// <summary>
     /// Opens the reply stream that fills one event record's entrant table. It is
@@ -335,14 +338,13 @@ public static partial class CommandConstants
     public const ushort GetSurvivalAdjacentListResult = 0x49E1;
 
     /// <summary>
-    /// A team-screen action, not the Tournament list (that is <see cref="GetEventList"/>).
-    /// Body: <c>u32, u32, u8</c> (<c>0xF1F1B4</c>); the <c>0x4F14</c> reply is a
-    /// lone result, and success sets bit <c>0x20</c> of the team record's flags.
+    /// Opens a Tournament team to solo players, from the team menu. Body: event, team and a
+    /// one (<c>0xF1F1B4</c>); on a zero result the client sets the team's option <c>0x08</c>.
     /// </summary>
-    public const ushort GetTournamentAdjacentList = 0x4F13;
+    public const ushort AcceptSoloPlayers = 0x4F13;
 
-    /// <summary>Carries the result of <see cref="GetTournamentAdjacentList"/>.</summary>
-    public const ushort GetTournamentAdjacentListResult = 0x4F14;
+    /// <summary>Carries the result of <see cref="AcceptSoloPlayers"/>.</summary>
+    public const ushort AcceptSoloPlayersResult = 0x4F14;
 
     /// <summary>
     /// A team-leader action, not an event detail (that is <see cref="GetEventInformationById"/>).

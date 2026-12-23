@@ -12,11 +12,11 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 /// cancel Tournament" (1503) otherwise.
 /// <para>
 /// The player gives up the place they hold. When the sweep has just given them a team instead,
-/// it is that team they leave.
+/// it is that team they leave, like the team they entered with.
 /// </para>
 /// </summary>
 public sealed class WithdrawFromTournamentHandler(
-    TournamentRegistrationService registrationService,
+    TournamentWithdrawalService withdrawalService,
     EventMatchmakingService matchmakingService,
     EventTeamMemberService memberService,
     SessionHelper sessionHelper) : ICommandHandler
@@ -35,7 +35,7 @@ public sealed class WithdrawFromTournamentHandler(
         }
 
         // A character holds one place at most, so the event the request names adds nothing.
-        var outcome = await registrationService.CancelAsync(characterIdentifier, cancellationToken);
+        var outcome = await withdrawalService.WithdrawAsync(characterIdentifier, cancellationToken);
         if (outcome == TournamentCancelOutcome.AlreadyFrozen)
         {
             // The bracket is waiting for this team, so its place is not given up.

@@ -147,7 +147,7 @@ public sealed class GetTeamCreateInformationHandler(
 
 /// <summary>
 /// Answers a directly reachable event screen whose success body is not
-/// recovered. One handler serves all six commands, because they differ only in
+/// recovered. One handler serves all five commands, because they differ only in
 /// their identifiers and the shape the screen sends.
 /// </summary>
 /// <param name="sessionHelper">Helper used to write the reply.</param>

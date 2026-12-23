@@ -103,6 +103,7 @@ public static class GameCommandHandlerRegistration
         services.AddTransient<GetEventInformationByIdHandler>();
         services.AddTransient<GetTeamCreateInformationHandler>();
         services.AddTransient<EventAdjacentRequestHandler>();
+        services.AddTransient<AcceptSoloPlayersHandler>();
         services.AddTransient<CreateEventTeamHandler>();
         services.AddTransient<JoinEventTeamHandler>();
         services.AddTransient<LeaveEventTeamHandler>();
@@ -233,10 +234,10 @@ public static class GameCommandHandlerRegistration
         registry.Register<GetEventInformationByIdHandler>(ServerType.GameplayLobby, CommandConstants.GetEventInformationById);
         registry.Register<GetTeamCreateInformationHandler>(ServerType.GameplayLobby, CommandConstants.GetTeamCreateInformation);
 
-        // One handler answers all six unrecovered screens; the registry refuses
+        // One handler answers all five unrecovered screens; the registry refuses
         // two handlers for one command, not one handler for many.
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetSurvivalAdjacentList);
-        registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetTournamentAdjacentList);
+        registry.Register<AcceptSoloPlayersHandler>(ServerType.GameplayLobby, CommandConstants.AcceptSoloPlayers);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetEventAdjacentDetail);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetEventAdjacentState);
         registry.Register<EventAdjacentRequestHandler>(ServerType.GameplayLobby, CommandConstants.GetEventAdjacentTeam);
