@@ -1,5 +1,4 @@
 using Mgo2Server.GameplayServer.Match;
-using Mgo2Server.GameplayServer.Rooms;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
@@ -15,6 +14,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// </remarks>
 public sealed partial class MatchResultService
 {
+    /// <summary>Raw team Sneaking puts its Snake on.</summary>
+    private const short SnakeTeam = 2;
+
     /// <summary>
     /// The game's result when the round that just ended was its last, or <c>null</c>
     /// when the game goes on.
@@ -39,12 +41,9 @@ public sealed partial class MatchResultService
     /// on neither side, so a game only Snake took rounds in is named for Snake here.
     /// </para>
     /// </remarks>
-    /// <param name="slots">The room's players, by slot and side.</param>
     /// <param name="standing">The game's score before the last round's win was paid.</param>
     /// <returns>The match's result code, or <c>null</c>.</returns>
-    private byte? DecideMatchResult(
-        IReadOnlyList<LobbyTeamSlot> slots,
-        MatchScoreService.GameStanding standing)
+    private byte? DecideMatchResult(MatchScoreService.GameStanding standing)
     {
         if (!roundState.LastRoundClosedGame)
         {
@@ -64,11 +63,10 @@ public sealed partial class MatchResultService
             return MatchRecordBodiesUtils.ResultCode(winner);
         }
 
-        if (first == 0
-            && slots.FirstOrDefault(slot => slot.Team > 1 && score.RoundsWon(slot.Slot) > 0) is { Team: { } third })
+        if (first == 0 && TeamRoundsWon(SnakeTeam) > 0)
         {
-            logger.LogInformation("Only team {Team} took rounds of the game, so the game is its own", third);
-            return MatchRecordBodiesUtils.ResultCode(third);
+            logger.LogInformation("Only Snake took rounds of the game, so the game is Snake's");
+            return MatchRecordBodiesUtils.ResultCode(SnakeTeam);
         }
 
         if (score.PlayedRule is not { } rule

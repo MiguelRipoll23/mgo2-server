@@ -280,6 +280,7 @@ public sealed partial class BotPopulationService
 
             var side = EventSideFor(lineup, characterIdentifier, balanced);
             var member = roster.RegisterBot(identity.Name, characterIdentifier);
+            score.SeatPlayer(member);
             var role = roleAssignment.Choose();
             var weapon = BotWeaponLoadoutUtils.Choose(role);
             var participant = new BotParticipant(

@@ -1,5 +1,3 @@
-using Mgo2Server.GameplayServer.Rooms;
-
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
@@ -44,19 +42,9 @@ public sealed partial class MatchResultService
         teamRoundsWon.TryGetValue(team, out var rounds) ? rounds : 0;
 
     /// <summary>
-    /// Takes each side's rounds won from its players' rounds-won counters.
+    /// Takes each side's rounds won as they stand, before a decided game starts the
+    /// counters over (<see cref="MatchScoreService.TeamRoundWins"/>).
     /// </summary>
-    /// <remarks>
-    /// A side's count is the highest of its players': every player of a side steps
-    /// together (<see cref="MatchScoreService.NoteRoundWin"/>), and one who joined
-    /// late holds fewer rounds than the side has taken.
-    /// </remarks>
-    /// <param name="slots">The room's lobby slots and the team each one plays on.</param>
-    private void NoteTeamRoundsWon(IReadOnlyList<LobbyTeamSlot> slots) =>
-        teamRoundsWon = slots
-            .Where(slot => slot.Team is not null)
-            .GroupBy(slot => slot.Team!.Value)
-            .ToDictionary(
-                side => side.Key,
-                side => side.Select(slot => score.RoundsWon(slot.Slot)).DefaultIfEmpty(0).Max());
+    private void NoteTeamRoundsWon() =>
+        teamRoundsWon = new Dictionary<short, int>(score.TeamRoundWins);
 }

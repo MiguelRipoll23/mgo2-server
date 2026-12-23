@@ -232,6 +232,7 @@ public sealed partial class MatchScoreService(
         }
 
         pending.Clear();
+        SeatResetPending = false;
         return deltas;
     }
 

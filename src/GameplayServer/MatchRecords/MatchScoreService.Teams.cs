@@ -23,7 +23,9 @@ public sealed partial class MatchScoreService
     /// A player the room's rows put on no side counts for neither team, which is
     /// the same reading the lobby-slot pair writes: it marks the slot taken and
     /// names no side, so a score summed over a team the player is not on would
-    /// put its numbers on a side the client does not show it as being on.
+    /// put its numbers on a side the client does not show it as being on. A player
+    /// who has left still counts for the side it played on: a side's tickets do not
+    /// come back when the player who spent them goes (<see cref="SeatPlayer"/>).
     /// </remarks>
     /// <param name="slots">The room's players, by slot and side.</param>
     /// <returns>One entry per side the room holds players on.</returns>
@@ -35,13 +37,20 @@ public sealed partial class MatchScoreService
         foreach (var slot in slots.Where(slot => slot.Team is 0 or 1))
         {
             var team = slot.Team!.Value;
-            var row = rows.TryGetValue(slot.Slot, out var stored) ? stored : null;
-            var start = roundStarts.GetValueOrDefault(slot.Slot);
-            var (kills, deaths, known) = totals.TryGetValue(team, out var total) ? total : (0, 0, false);
-            totals[team] = (
-                kills + Math.Max(0, (row?.Kills ?? 0) - (start?.Kills ?? 0)),
-                deaths + Math.Max(0, (row?.Deaths ?? 0) - (start?.Deaths ?? 0)),
-                known || (row?.KillsKnown ?? false));
+            totals.TryAdd(team, departedCounts.GetValueOrDefault(team));
+            if (rows.TryGetValue(slot.Slot, out var row))
+            {
+                Add(team, slot.Slot, row);
+            }
+        }
+
+        // A seat nobody has taken yet keeps its row, under the side it was played on.
+        foreach (var (slot, row) in rows.Where(entry => slots.All(held => held.Slot != entry.Key)))
+        {
+            if (row.Side is { } side && totals.ContainsKey(side))
+            {
+                Add(side, slot, row);
+            }
         }
 
         return
@@ -53,6 +62,13 @@ public sealed partial class MatchScoreService
                     entry.Value.Deaths,
                     entry.Value.KillsKnown)),
         ];
+
+        void Add(short team, byte slot, Row row)
+        {
+            var (kills, deaths, known) = totals[team];
+            var round = RoundCounts(slot, row);
+            totals[team] = (kills + round.Kills, deaths + round.Deaths, known || row.KillsKnown);
+        }
     }
 
     /// <summary>

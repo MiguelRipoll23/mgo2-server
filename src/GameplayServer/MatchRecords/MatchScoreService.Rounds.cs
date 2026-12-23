@@ -78,7 +78,12 @@ public sealed partial class MatchScoreService
         nextRound = NextRoundScore.Continues;
         var shown = rows.ToDictionary(entry => entry.Key, entry => entry.Value);
 
-        pending.Clear();
+        // What is still to be told stays true inside a game; a new one clears it.
+        if (opening == NextRoundScore.StartsOver)
+        {
+            pending.Clear();
+        }
+
         ClearRecentReports();
         lastRule = roundState.RoundSettings?.Rule ?? lastRule;
 
@@ -94,10 +99,11 @@ public sealed partial class MatchScoreService
             }
             else
             {
-                roundWins.Clear();
+                ClearRoundWins();
             }
         }
 
+        departedCounts.Clear();
         roundStarts.Clear();
         reportedBaselines.Clear();
         foreach (var (slot, row) in rows)
@@ -136,6 +142,8 @@ public sealed partial class MatchScoreService
     public void Reset()
     {
         rows.Clear();
+        occupants.Clear();
+        departedCounts.Clear();
         roundStarts.Clear();
         pending.Clear();
         reportedBaselines.Clear();

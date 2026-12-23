@@ -229,6 +229,7 @@ public sealed partial class RoomRecordHandler(
             context.Session.PeerIdentifier,
             context.Session.PeerAddressData,
             clanIdentifier);
+        score.SeatPlayer(member);
         logger.LogDebug(
             "UDP {LocalPort}: registered roster entry for {RemoteAddress}: character {CharacterId}, "
             + "slot {RosterIndex}, current joiner count {JoinerCount}",

@@ -320,7 +320,8 @@ public sealed partial class BotActorPublishService(
         // and the killer's behind it (`BotActorPublishService.Kills.cs`).
         // The scoreboard publisher writes to the whole room itself, so it runs
         // once, behind the beat that carried the feed, and not once per writer.
-        if (built && scoreboardDue)
+        // A slot that changed hands has its zeros to state as well.
+        if (built && (scoreboardDue || score.SeatResetPending))
         {
             scoreboardDue = false;
             await scoreboard.PublishAsync(context);

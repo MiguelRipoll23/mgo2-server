@@ -396,7 +396,10 @@ the next, as the client's host carries them (`P2P_HostAdvanceRoundState`, `0x7A8
 and start over with the next game (`MatchScoreService.BeginRound`). A round's tickets, its
 clock result and its stat report count only what moved since that round opened. A round
 restarted by a vote goes back to the score it opened on
-(`P2P_HostRestoreRoundStartCounters`, `0x7A7DA0`).
+(`P2P_HostRestoreRoundStartCounters`, `0x7A7DA0`). A player who takes a slot starts from
+nothing, also one who left and came back (`Supervisor_TickPlayerSlots`, `0x776A00`;
+`Player_ResetSlotCounters`, `0x27C648`), while the tickets its side has lost and the rounds
+it has won stay (`MatchScoreService.SeatPlayer`).
 
 At a stage's last round the room does not go straight back to its briefing. The
 capture's client spends the next 44.8 s on its own round result, score graph and

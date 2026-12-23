@@ -14,6 +14,8 @@ public sealed partial class MatchScoreService
 {
     private sealed class Row
     {
+        /// <summary>Side the player was last known on, or <c>null</c> in a round without sides.</summary>
+        public short? Side;
         public int Kills;
         public int Deaths;
         public int TeamWins;
@@ -71,7 +73,7 @@ public sealed partial class MatchScoreService
     {
         if (!rows.TryGetValue(slot, out var row))
         {
-            row = new Row();
+            row = new Row { Side = sides.TryGetValue(slot, out var side) ? side : null };
             rows[slot] = row;
         }
 

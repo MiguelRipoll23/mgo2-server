@@ -290,7 +290,7 @@ public sealed partial class MatchResultService(
                     .Select(slot => slot.Slot)
                     .ToList();
 
-                var credited = score.NoteRoundWin(winners);
+                var credited = score.NoteRoundWin(winningTeam, winners);
 
                 logger.LogInformation(
                     "UDP {LocalPort}: team {Team} took round {RoundNumber}, so its {PlayerCount} player(s) step "
@@ -301,8 +301,8 @@ public sealed partial class MatchResultService(
                     credited);
             }
 
-            NoteTeamRoundsWon(slots);
-            settledResult = DecideMatchResult(slots, standing);
+            NoteTeamRoundsWon();
+            settledResult = DecideMatchResult(standing);
 
             // The stage's score is read from the rounds-won counters before the
             // reset below clears them. A game level on rounds still names a side, and
@@ -311,11 +311,7 @@ public sealed partial class MatchResultService(
                 && settledResult is { } matchCode
                 && MatchRecordBodiesUtils.TeamOfResult(matchCode) is { } matchWinner)
             {
-                var rounds = slots
-                    .Where(slot => slot.Team == matchWinner)
-                    .Select(slot => score.RoundsWon(slot.Slot))
-                    .DefaultIfEmpty(0)
-                    .Max();
+                var rounds = TeamRoundsWon(matchWinner);
                 if (rounds > 0)
                 {
                     stageResult = new StageResult(
