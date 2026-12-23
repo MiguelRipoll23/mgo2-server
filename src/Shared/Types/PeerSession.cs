@@ -158,6 +158,13 @@ public sealed class PeerSession
     public bool Retired { get; set; }
 
     /// <summary>
+    /// Whether the peer has been sent the number of a new channel set, state field
+    /// <c>0xa1</c>, since it last moved to one. It cannot change set without it
+    /// (<c>P2P_ApplyFieldA1Record</c>, <c>0x26DD60</c>).
+    /// </summary>
+    public bool SetChangeAnnounced { get; set; }
+
+    /// <summary>
     /// When the last datagram from this peer arrived, on <see cref="GameClockUtils.NowMilliseconds"/>.
     /// </summary>
     public long LastSeenAt { get; set; }

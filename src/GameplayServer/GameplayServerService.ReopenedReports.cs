@@ -66,7 +66,7 @@ public sealed partial class GameplayServerService
             return;
         }
 
-        if (!ReportStreams.Contains(stream) || !ReopenInbound(session, identifier, ordinal))
+        if (!ReportStreams.Contains(stream) || !InboundChannels.OpenAgain(session, identifier, ordinal))
         {
             return;
         }
@@ -90,52 +90,6 @@ public sealed partial class GameplayServerService
             stream,
             identifier,
             abandoned ?? 0);
-    }
-
-    /// <summary>
-    /// Lets a peer's stream start over when a new round has opened its channel again.
-    /// </summary>
-    /// <remarks>
-    /// Without it the gate keeps the count of the last round played on the set, and refuses
-    /// the new round's first records after they have been answered.
-    /// </remarks>
-    /// <param name="session">Session the record arrived on.</param>
-    /// <param name="record">Record that arrived.</param>
-    private void RestartReopenedStream(PeerSession session, QueuedRecord record)
-    {
-        if (inboundGate.ExpectedOf(session.RemoteAddress, record.Type) is not { } expected
-            || !OpensAgain(session, record, expected))
-        {
-            return;
-        }
-
-        ReopenInbound(session, record.Type, record.Flags);
-        logger.LogDebug(
-            "[{LogPrefix}] IN {RemoteAddress} opened stream 0x{Stream:x3} again; it was waiting for 0x{Expected:x2}",
-            LogPrefix,
-            session.RemoteAddress,
-            MatchRecordSequenceService.StreamOf(record.Type),
-            expected);
-    }
-
-    /// <summary>
-    /// Starts a peer's stream over at its record <c>0</c>, unless that record is only late:
-    /// the ones behind it have been read, and the stream goes on from them.
-    /// </summary>
-    /// <returns><c>true</c> when the stream had been opened before and now starts over.</returns>
-    private bool ReopenInbound(PeerSession session, ushort identifier, byte ordinal)
-    {
-        if (ordinal != 0
-            || inboundGate.ExpectedOf(session.RemoteAddress, identifier) is not { } expected
-            || receivedRecords.IsLateOpening(session, identifier, expected)
-            || !inboundGate.Reopen(session.RemoteAddress, identifier, ordinal))
-        {
-            return false;
-        }
-
-        receivedRecords.Forget(session, identifier);
-        earlyRecords.Restart(session, identifier);
-        return true;
     }
 
     /// <summary>The streams of the stage objects and the dog tags, keyed by their low twelve bits.</summary>
@@ -165,7 +119,7 @@ public sealed partial class GameplayServerService
         }
 
         var stream = MatchRecordSequenceService.StreamOf(identifier);
-        ReopenInbound(session, identifier, ordinal);
+        InboundChannels.OpenAgain(session, identifier, ordinal);
         if (body.Length >= 2)
         {
             serviceProvider.GetRequiredService<SyncedTableSnapshotService>().Release(identifier, body[1]);

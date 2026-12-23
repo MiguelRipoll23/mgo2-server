@@ -192,8 +192,8 @@ public sealed partial class GameplayServerService
     /// <remarks>
     /// <para>
     /// <b>Every service here files its state against the endpoint or against the session
-    /// object, and neither is released by dropping the session.</b> The gate's expectation per
-    /// container and the queue's buffered entries are keyed by endpoint; the entry note and the
+    /// object, and neither is released by dropping the session.</b> The queue's
+    /// buffered entries are keyed by endpoint; the inbound channels, the entry note and the
     /// round's written-run flag are keyed by the session itself; the held roster answer is keyed
     /// by the endpoint of the copy that armed it. Each one read after the peer is gone is a
     /// record written to nobody, and each one read after the peer comes back is worse.
@@ -225,8 +225,7 @@ public sealed partial class GameplayServerService
             RecordDepartingPlayer(session);
         }
 
-        inboundGate.Forget(session.RemoteAddress);
-        inboundGate.Forget(session.DialBackAddress);
+        InboundChannels.Forget(session);
         inboundRecords.Forget(session.RemoteAddress);
         inboundRecords.Forget(session.DialBackAddress);
         rosterAnswers.Forget(session.RemoteAddress);

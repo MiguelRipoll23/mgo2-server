@@ -207,7 +207,7 @@ here can be found in the code by its name rather than reconstructed from a log.
 | `append_udp_datagram_to_send_buffer` `0x2696d8` | `Shared/Udp/OutboundDatagramBufferService.AppendToBuffer` (`-1` on no room) and `Split` built on it |
 | `P2P_PhaseTick_SendOperations` `0x2729d8` | `GameplayServer/GameTickService` and `GameThreadSynchronizationContext.Run`: a fixed 60 Hz tick that releases the due waits, runs what was received and queued, then flushes each keyed session's outbox once (`GameplayServerService.Outbox.cs`), packed by `OutboundDatagramBufferService.Split` |
 | `P2P_QueueInboundRecord` `0x269b00` | `Shared/Udp/InboundRecordQueueService`: twelve-byte entry, ordinal zeroed for an unsequenced record, `false` when the queue is full |
-| `read_queued_p2p_message` `0x26b5c8` | `Shared/Udp/InboundRecordGateService`: `(state & 5) == 5`, compare the container's expectation, advance on equality, drop without advancing on a mismatch |
+| `read_queued_p2p_message` `0x26b5c8` | `GameplayServer/InboundChannelService`: `(state & 5) == 5`, compare the channel's expectation, advance on equality, keep the record waiting on a mismatch |
 | `P2P_FlushChannelQueues` `0x285b58` | `GameplayServerService/StreamRetransmitService`: one window per stream, measured in entry bytes against the record queue's capacity word (`queue + 0`), drained at `capacity >> 1` back under `capacity >> 2`, re-sent only for the streams a peer frame names, the same `0xff` abandon |
 | `decode_p2p_datagram` answer branch `0x2666c8` | `PeerAcknowledgementUtils` / `GameplayServerService.FrameDispatch`: an answer echoes the record's fourth byte and frees the window to it, and is never queued |
 

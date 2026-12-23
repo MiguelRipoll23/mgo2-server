@@ -89,6 +89,8 @@ public sealed class BriefingOpeningPublishService(
             // (StageEndTransferBodiesUtils, live session of 2026-11-30 12:22).
             var transfers = StageEndTransferBodiesUtils.Build(next);
             await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
+            // The hold's field 51 moves the client to the briefing's channel set.
+            context.Session.SetChangeAnnounced = true;
             await context.Send(UdpCommandConstants.RoomRecord, transfers[0], roster.TakeRunOrdinal());
 
             // **Every player's stage is reset beside the hold.** The reference writes

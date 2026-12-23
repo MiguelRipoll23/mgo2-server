@@ -30,21 +30,6 @@ public sealed partial class GameplayServerService
     /// </remarks>
     private readonly InboundRecordQueueService inboundRecords = new();
 
-    /// <summary>
-    /// The gate a queued record passes before its handler sees it.
-    /// </summary>
-    /// <remarks>
-    /// <b>It is <c>read_queued_p2p_message</c>'s comparison.</b> A sequenced record is handed
-    /// out only when its fourth byte is the one its stream waits for, and the stream then
-    /// advances. Any other byte leaves the stream where it is, and the record waits
-    /// (<see cref="EarlyRecordService"/>). Applying it is what makes this host read its streams
-    /// the way the image does rather than accepting whatever arrives.
-    /// </remarks>
-    private readonly InboundRecordGateService inboundGate = new();
-
-    /// <summary>The numbered records each peer has sent, which tell its copies apart.</summary>
-    private readonly ReceivedRecordService receivedRecords = new();
-
     private async Task HandleDatagramAsync(byte[] wire, IPEndPoint remote)
     {
         // Formatted once per datagram and handed down, rather than once per stage.
@@ -234,18 +219,8 @@ public sealed partial class GameplayServerService
             // a frame first and draining it afterwards filled the 0x578 buffer and refused
             // 74 and 160 records of the client's join burst (2026-11-16), which are records
             // it then had to write again to be heard at all.
-            while (TryReadRecord(session, out var queued))
+            while (TryReadRecord(session, out var queued, out var isCopy))
             {
-                RestartReopenedReportStream(session, queued.Type, queued.Flags, queued.Body);
-                RestartReopenedStream(session, queued);
-
-                // The reader's own order, before any handler runs: a sequenced record ahead of
-                // its stream waits for the missing one (`GameplayServerService.InboundOrder.cs`).
-                if (!TakeInOrder(session, queued))
-                {
-                    continue;
-                }
-
                 var message = new UdpMessage(
                     queued.Type,
                     (byte)(queued.Body.Length + 1),
@@ -358,7 +333,7 @@ public sealed partial class GameplayServerService
                     continue;
                 }
 
-                await DispatchMessageAsync(message, remote, session);
+                await DispatchMessageAsync(message, remote, session, isCopy);
             }
         }
 
