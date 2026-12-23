@@ -47,8 +47,9 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <para>
 /// <b>The last fifteen bytes are the map's: a heading and one point.</b>
 /// <c>+10</c> is a signed sixteen-bit turn, <c>+12</c> is the spawn's <c>x</c>,
-/// <c>+16</c> and <c>+20</c> are the point the side faces' <c>y</c> and <c>z</c>, and
-/// <c>+24</c> is a zero. Reading them as a position and a facing of three shorts each
+/// <c>+16</c> and <c>+20</c> are its height and its <c>z</c>, and <c>+24</c> is a zero.
+/// Sneaking's Snake and Mk. II carry a point of their own
+/// (<see cref="SneakingSpawnUtils"/>). Reading them as a position and a facing of three shorts each
 /// is what §76 of <c>docs/analysis/join-stall-after-mode2.md</c> corrects: the
 /// "third short" of the spawn is the high half of <c>x</c> and the "tail" behind the
 /// facing is the high half of <c>z</c>, so both are the sign of those coordinates and
@@ -122,10 +123,10 @@ public static class RoomPlayerEntryBodiesUtils
     /// <summary>Offset of the spawn's <c>x</c>, a signed thirty-two.</summary>
     public const int XOffset = 0x0c;
 
-    /// <summary>Offset of the point the side faces' <c>y</c>, a signed thirty-two.</summary>
+    /// <summary>Offset of the spawn's height, a signed thirty-two.</summary>
     public const int YOffset = 0x10;
 
-    /// <summary>Offset of the point the side faces' <c>z</c>, a signed thirty-two.</summary>
+    /// <summary>Offset of the spawn's <c>z</c>, a signed thirty-two.</summary>
     public const int ZOffset = 0x14;
 
     /// <summary>Offset of the record's last byte, zero in every measured body.</summary>
@@ -152,9 +153,8 @@ public static class RoomPlayerEntryBodiesUtils
 
 
     /// <summary>
-    /// Builds the room's entry for one player: the map's spawn and facing pair
-    /// for the player's side, with the index, the player's own key and its side
-    /// written into it.
+    /// Builds the room's entry for one player: where it enters the map, with the index,
+    /// the player's own key and its side written into it.
     /// </summary>
     /// <param name="index">The entry's index, written as given.</param>
     /// <param name="slot">
@@ -163,15 +163,10 @@ public static class RoomPlayerEntryBodiesUtils
     /// It is written raw and not as the key plus one the loadout record carries.
     /// </param>
     /// <param name="team">The raw team byte, <c>0</c> or <c>1</c>, or <see cref="NoTeamByte"/>.</param>
-    /// <param name="map">Map id the room plays; the side's spawn comes from it.</param>
-    /// <param name="sidesSwapped">Whether the round plays with its sides swapped.</param>
+    /// <param name="point">Where the player enters (<see cref="SpawnPointService"/>).</param>
     /// <returns>The record body.</returns>
-    public static byte[] Build(byte index, byte slot, byte team, int map, bool sidesSwapped)
+    public static byte[] Build(byte index, byte slot, byte team, MapEntryPoint point)
     {
-        var spawns = MapSpawnUtils.For(map, sidesSwapped);
-        var spawn = spawns.SpawnOf(team);
-        var facing = spawns.FacingOf(team);
-
         var body = new byte[BodyLength];
         body[0] = Opcode;
         body[1] = EntryIdentifier;
@@ -184,10 +179,10 @@ public static class RoomPlayerEntryBodiesUtils
         body[SecondRepeatSlotByteOffset] = slot;
         body[TeamByteOffset] = team;
 
-        WriteCoordinate(body, HeadingOffset, spawn.First);
-        WriteInt32(body, XOffset, spawn.Along);
-        WriteInt32(body, YOffset, facing.First);
-        WriteInt32(body, ZOffset, facing.Along);
+        WriteCoordinate(body, HeadingOffset, point.Heading);
+        WriteInt32(body, XOffset, point.X);
+        WriteInt32(body, YOffset, point.Y);
+        WriteInt32(body, ZOffset, point.Z);
         body[ClosingByteOffset] = 0;
         return body;
     }
@@ -203,12 +198,11 @@ public static class RoomPlayerEntryBodiesUtils
     /// byte, and the game's own writer puts a zero in place of the side (<c>0x81FE20</c>).
     /// </remarks>
     /// <param name="slot">The player's key in the room's 24-entry player table.</param>
-    /// <param name="map">Map id the room plays; the third side's spawn comes from it.</param>
-    /// <param name="sidesSwapped">Whether the round plays with its sides swapped.</param>
+    /// <param name="point">Where the robot enters (<see cref="SpawnPointService"/>).</param>
     /// <returns>The record body.</returns>
-    public static byte[] BuildMarkTwo(byte slot, int map, bool sidesSwapped)
+    public static byte[] BuildMarkTwo(byte slot, MapEntryPoint point)
     {
-        var body = Build(MarkTwoIndex, slot, (byte)Rules.SneakingRuleService.SnakeTeam, map, sidesSwapped)[..MarkTwoBodyLength];
+        var body = Build(MarkTwoIndex, slot, (byte)Rules.SneakingRuleService.SnakeTeam, point)[..MarkTwoBodyLength];
         body[LengthByteOffset] = MarkTwoBodyLength - HeaderLength;
         body[KindByteOffset] = MarkTwoKind;
         body[TeamByteOffset] = 0;

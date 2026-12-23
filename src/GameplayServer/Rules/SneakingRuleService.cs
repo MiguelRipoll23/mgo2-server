@@ -169,6 +169,12 @@ public sealed class SneakingRuleService
         namedForRound = null;
     }
 
+    /// <summary>Whether a slot is Snake's or Mk. II's, who enter at points of their own.</summary>
+    /// <param name="slot">The slot as the rule placed it, or <c>null</c>.</param>
+    /// <returns><c>true</c> for the third side's two roles.</returns>
+    public static bool IsSneaker(Rooms.LobbyTeamSlot? slot) =>
+        slot is { Team: SnakeTeam, Role: SnakeRole or MarkTwoRole };
+
     /// <summary>Whether a slot is Metal Gear Mk. II's, whose body is a robot.</summary>
     /// <param name="slot">The slot as the rule placed it, or <c>null</c>.</param>
     /// <returns><c>true</c> for the third side's role <c>1</c>.</returns>

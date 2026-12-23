@@ -60,13 +60,14 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// The briefing's own clock, whose record an answer given before a round carries
 /// (<see cref="BriefingCountdownService.AnswerRecord"/>).
 /// </param>
+/// <param name="spawnPoints">Says where each member's entry puts it.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class TeamArrayService(
     LobbySlotService lobbySlots,
     RoomRosterService roster,
-    MatchSettingsService matchSettings,
     MatchRoundStateService roundState,
     MatchRecords.BriefingCountdownService countdowns,
+    SpawnPointService spawnPoints,
     ILogger<TeamArrayService> logger)
 {
     /// <summary>

@@ -75,6 +75,7 @@ builder.Services.AddSingleton<PlayerSpawnProtectionService>();
 builder.Services.AddSingleton<WeaponSelectionService>();
 builder.Services.AddSingleton<SyncedTableSnapshotService>();
 builder.Services.AddSingleton<SyncedValueService>();
+builder.Services.AddSingleton<SpawnPointService>();
 builder.Services.AddSingleton<TeamArrayService>();
 // The bots are assembled from their parts: the identity service names them, the
 // population service holds them, and the decision stack is what a bot's tick

@@ -37,8 +37,8 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="loadouts">Reader of the room's own players and their appearances.</param>
 /// <param name="lobbySlots">Reader of the slot and side the room puts the member on.</param>
 /// <param name="burst">Builder of the loadout body the settings burst uses.</param>
-/// <param name="roundState">The room's round, which names the map and says whether a spawn is due.</param>
-/// <param name="matchSettings">The room's stage, used when no round names one.</param>
+/// <param name="roundState">The room's round, which says whether a spawn is due.</param>
+/// <param name="spawnPoints">Says where the member's entry puts it.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class RoomMemberAnnouncementService(
     RoomRosterService roster,
@@ -46,7 +46,7 @@ public sealed class RoomMemberAnnouncementService(
     LobbySlotService lobbySlots,
     PlayerSettingsBurstService burst,
     MatchRoundStateService roundState,
-    MatchSettingsService matchSettings,
+    SpawnPointService spawnPoints,
     ILogger<RoomMemberAnnouncementService> logger)
 {
     /// <summary>
@@ -219,7 +219,7 @@ public sealed class RoomMemberAnnouncementService(
                 member.RemoteAddress);
         }
 
-        var map = roundState.RoundSettings?.Map ?? matchSettings.Map;
+        var point = spawnPoints.PointFor(member, seat);
         var side = seat?.Team;
         member.SpawnedAsMarkTwo = Rules.SneakingRuleService.IsMarkTwo(seat);
         member.SpawnIndex = member.SpawnedAsMarkTwo
@@ -230,13 +230,12 @@ public sealed class RoomMemberAnnouncementService(
             new(
                 UdpCommandConstants.RoomRecord,
                 member.SpawnedAsMarkTwo
-                    ? RoomPlayerEntryBodiesUtils.BuildMarkTwo(member.SessionSlot, map, matchSettings.ActiveSidesSwapped)
+                    ? RoomPlayerEntryBodiesUtils.BuildMarkTwo(member.SessionSlot, point)
                     : RoomPlayerEntryBodiesUtils.Build(
                         member.SpawnIndex.Value,
                         member.SessionSlot,
                         RoomPlayerEntryBodiesUtils.TeamByteOf(side),
-                        map,
-                        matchSettings.ActiveSidesSwapped),
+                        point),
                 roster.TakeRunOrdinal()),
             new(
                 UdpCommandConstants.RoomRecord,

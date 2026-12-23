@@ -1,3 +1,5 @@
+using Mgo2Server.GameplayServer.Gameplay;
+
 namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
@@ -35,5 +37,9 @@ public static class BotDeathUtils
         body.KillAimSlot = BotBodyState.NoTarget;
         body.KillAimUntilMilliseconds = 0;
         body.TargetSlot = BotBodyState.NoTarget;
+
+        // Only a throat cut leaves its motion on the corpse; no other hold outlives the body.
+        body.DiedInHold = body.HeldPose?.Motion is ActorMotion.FinishedInHold;
+        body.HeldPose = null;
     }
 }

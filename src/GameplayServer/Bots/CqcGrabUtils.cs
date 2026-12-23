@@ -168,9 +168,12 @@ public static class CqcGrabUtils
 
     /// <summary>Whether the grab is a choke, which drains the held body's stamina.</summary>
     /// <param name="grab">The grab.</param>
-    /// <returns><c>true</c> for the chokes and the two motions that end one.</returns>
+    /// <returns>
+    /// <c>true</c> for the chokes and the crouched release. The throat cut spends no
+    /// stamina: it kills (<see cref="ThroatCutUtils"/>).
+    /// </returns>
     public static bool Chokes(CqcGrab grab) =>
-        grab.Motion is ActorMotion.CqcChoke or ActorMotion.CqcChokePause or ActorMotion.CqcFinish
+        grab.Motion is ActorMotion.CqcChoke or ActorMotion.CqcChokePause
             or ActorMotion.CqcCrouchedChoke or ActorMotion.CqcCrouchedRelease;
 
     /// <summary>
@@ -219,8 +222,8 @@ public static class CqcGrabUtils
         var lagging = sinceStep < PoseLagMilliseconds;
         return grab.Motion switch
         {
-            ActorMotion.CqcChoke or ActorMotion.CqcChokePause or ActorMotion.CqcFinish
-                => (ActorMotion.Choked, false),
+            ActorMotion.CqcChoke or ActorMotion.CqcChokePause => (ActorMotion.Choked, false),
+            ActorMotion.CqcFinish => (ThroatCutUtils.VictimMotionAt(sinceStep, previous), false),
             ActorMotion.CqcCrouchedChoke or ActorMotion.CqcCrouchedRelease when lagging
                 => (ActorMotion.CrouchedHeld, false),
             ActorMotion.CqcCrouchedRelease => (ActorMotion.CrouchedReleased, false),
@@ -267,13 +270,16 @@ public static class CqcGrabUtils
         // the record writes (`BotPositionBodiesUtils`).
         // **The distance and bearing follow the motion** (`cqc-hold-emulator`): a crouched
         // hold stands 61 tenths off until the choke pulls it to 43, and a body held or
-        // choked standing is 30 degrees round from the grabber's heading.
+        // choked standing is 30 degrees round from the grabber's heading, as is one whose
+        // throat is cut.
         var distance = IsCrouchedHeld(motion)
             && grab.Motion is ActorMotion.CqcCrouchedReach or ActorMotion.CqcCrouchedCatchFront
                 or ActorMotion.CqcCrouchedCatchBehind or ActorMotion.CqcCrouchedHold
             ? FrontHoldDistance
             : HoldDistance;
-        var bearing = motion is ActorMotion.Held or ActorMotion.Choked ? ChokeBearingDegrees : 0f;
+        var bearing = motion is ActorMotion.Held or ActorMotion.Choked or ActorMotion.FinishedInHold
+            ? ChokeBearingDegrees
+            : 0f;
         var angle = (grab.Heading / 65536f * 2f * MathF.PI) + (bearing * MathF.PI / 180f);
         body.Y = grab.Y * 10f;
         body.X = (grab.X * 10f) + (MathF.Sin(angle) * distance);

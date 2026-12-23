@@ -73,6 +73,7 @@ blast, because it carries the victim's animation rather than a relay of damage
 
 | byte | blow | zone | effect | health | marker | weapon seen |
 |---|---|---|---|---|---|---|
+| `10` | critical knife or throat cut, 11 bytes | none | critical | the whole bar | `04` | `01` |
 | `11` | body hit | body | wound | the points in the word (33–69 in the capture; five or six put a body down) | `01` | `0x18` |
 | `12` | **headshot** | head | critical, but a wound from the OPERATOR and SIG GSR | the whole bar (`10 7d` = 250.1); 85–169 from those two handguns | `01` | `0x18`, `0x03`, `0x07` |
 | `41` | **stun** (Mk.2 dart, body) | body | sleep | **none** — 36 of the stun bar | `01` | `02` |
@@ -111,6 +112,10 @@ Readings that matter to a host:
   unrelated transform/vector code, so no Ghidra function rename follows from them. The
   wire names the zone in the subtype and the sleep/stun family in the row, which is what
   `DamageHit.Zone` and `DamageHit.Effect` now state separately.
+- **A throat cut is the victim's host's record.** The grabber's client writes only its motion
+  `0x10A`; in `pcapng3` slot 16 dies 1.07 s after slot 8 starts, with `10 04 08 7d 01 …` under
+  its own damage id, its stamina untouched and `09 08 10` behind it. Counted as a choke, it put
+  a bot to sleep instead (`ThroatCutUtils`).
 - **The knife's marker byte decides.** `91 00` is a knockdown: two of them in the working
   capture, neither in any feed, neither victim's vitals at zero.
 

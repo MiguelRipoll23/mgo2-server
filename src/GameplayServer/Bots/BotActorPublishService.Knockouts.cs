@@ -1,3 +1,5 @@
+using Mgo2Server.GameplayServer.Combat;
+
 namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
@@ -7,7 +9,8 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <remarks>
 /// It is split from <c>BotActorPublishService.Players.cs</c> for the size rule.
 /// The state it reads is already kept there and in <c>BotSimulationService</c>;
-/// this is the one question both halves answer the same way.
+/// this is the one question both halves answer the same way. The throat cut's record,
+/// the hold that ends in a death instead, is written here too.
 /// </remarks>
 public sealed partial class BotActorPublishService
 {
@@ -37,5 +40,21 @@ public sealed partial class BotActorPublishService
             bot.SessionSlot == slot
             && simulation.BodyOf(bot, map) is { } body
             && (body.Sleeping || body.StunnedUntilMilliseconds > now));
+    }
+
+    /// <summary>
+    /// Queues the damage record of a cut throat. The grabber's client leaves it to the
+    /// victim's host, which is this one for a bot (<see cref="ThroatCutUtils"/>).
+    /// </summary>
+    /// <param name="grab">The grab that cut it.</param>
+    /// <param name="killerSlot">Slot of the grabber.</param>
+    public void NoteThroatCut(CqcGrab grab, byte killerSlot)
+    {
+        ArgumentNullException.ThrowIfNull(grab);
+
+        NoteDamageEcho(
+            BotActorRecordUtils.DamageIdentifierOf(roundState.Generation, grab.HeldSlot),
+            ThroatCutUtils.BuildDamageBody(grab, killerSlot),
+            DamageKind.CriticalMelee);
     }
 }

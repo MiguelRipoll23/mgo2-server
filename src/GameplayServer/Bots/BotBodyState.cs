@@ -363,6 +363,12 @@ public sealed class BotBodyState
     /// <summary>Whether a client's killing blow is waiting for its echo.</summary>
     public bool DeathPending => PendingDeathAtMilliseconds != 0;
 
+    /// <summary>
+    /// Whether it died with its throat cut, whose corpse keeps the cut's own motion
+    /// (<see cref="ThroatCutUtils"/>).
+    /// </summary>
+    public bool DiedInHold { get; set; }
+
     /// <summary>Whether it is dead, which is health at zero.</summary>
     public bool IsDead => Health <= 0;
 }

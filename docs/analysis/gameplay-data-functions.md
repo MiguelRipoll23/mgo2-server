@@ -418,6 +418,15 @@ mode families such as `PRP_TEAM_DEATHMATCH_*`, `PRP_RESCUE_*`, `PRP_BOMB_*` and
 chooses another gate at random or by mode is still open**; the current server does
 not randomize it, and no capture used for the entry shows a random gate.
 
+### Snake and Mk. II have points of their own
+
+A stage's Sneaking resource (`-sne_init`) names `PRP_SNEAKING_SNA_01`…`16` for Snake and
+`PRP_SNEAKING_OTA_01`…`16` for Mk. II, on every stage. The binary picks one of the role's
+sixteen at random (`SpawnPoints_ChooseInitial`, `0x759F18`), and so does this server
+(`SpawnPointService`, `SneakingSpawnUtils`; rows from `tools/extract_sneaking_spawns.py`).
+The two teams still enter at their home gates here; the stages list
+`PRP_TEAM_DEATHMATCH_A/B` for them in this mode.
+
 ### The recorded opening boxes are fixed points
 
 `ItemBoxRecordBodiesUtils` writes the two boxes the measured round opens with:
