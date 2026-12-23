@@ -224,13 +224,8 @@ public sealed class MatchService(
         LobbySubtype = (short)lobby.SubtypeIdentifier;
 
         // The lobby decides what the client is told: a Survival or Tournament host states one map
-        // twice and keeps its rotation, so its settings row is restated before the
-        // room row below names the same rotation.
+        // twice in the room row below, while its settings row keeps the whole rotation.
         rotations.UseLobby(lobby.SubtypeIdentifier);
-        if (rotations.PlaysOneMapPerMatch)
-        {
-            await rotations.PublishHostSettingsAsync(cancellationToken);
-        }
         logger.LogDebug(
             "Found gameplay lobby {LobbyIdentifier} ({LobbyName}, subtype {SubtypeIdentifier})",
             lobby.Identifier,

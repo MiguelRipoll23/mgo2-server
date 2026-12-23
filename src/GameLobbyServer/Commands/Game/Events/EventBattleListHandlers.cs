@@ -16,6 +16,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 public sealed class GetSurvivalBattleListHandler(
     EventMatchService matchService,
     EventTeamService teamService,
+    EventHostRoomPoolService roomPool,
     IOptions<EventOptions> options,
     SessionHelper sessionHelper) : ICommandHandler
 {
@@ -60,7 +61,7 @@ public sealed class GetSurvivalBattleListHandler(
             startWriter,
             EventConstants.TransientEventIdentifier,
             battles.Count * 2,
-            EventHostEnvironment.CreateDefault(),
+            await roomPool.FindEnvironmentAsync(EventConstants.SurvivalSelector, cancellationToken),
             options.Value.WinRewardTable(),
             options.Value.ParticipationReward);
         await sessionHelper.SendPacketAsync(

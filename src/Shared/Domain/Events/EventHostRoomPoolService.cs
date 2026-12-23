@@ -1,7 +1,6 @@
-using Microsoft.Extensions.Options;
+using System.Text.Json;
 using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Domain.Games;
-using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Persistence.Entities;
 
 namespace Mgo2Server.Shared.Domain.Events;
@@ -21,31 +20,13 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// rented for a role, and the role sets the room's mode when it is created, so a
 /// host opened in another lobby is still the host the match needs.
 /// </para>
-/// <para>
-/// The one rule that is the deployment's to state is whether a host has to be
-/// running the event's own settings. It is <see cref="EventOptions.RequireHostSettingsMatch"/>
-/// and it is off unless it is asked for, so the setting is read once here and
-/// every reader of the choice applies it rather than each deciding for itself.
-/// </para>
 /// </summary>
 /// <param name="gameService">Service that owns the rooms.</param>
 /// <param name="characterService">Service that owns the characters' host settings.</param>
-/// <param name="options">Event configuration, for the rule about the room's own settings.</param>
 public sealed class EventHostRoomPoolService(
     GameService gameService,
-    CharacterService characterService,
-    IOptions<EventOptions> options)
+    CharacterService characterService)
 {
-    /// <summary>
-    /// Environment a room must be running, or null when any room may host. The
-    /// environment is the shipping preset the event screens advertise, so what a
-    /// room has to match is what the client was told the event runs. One preset
-    /// serves both roles: the Survival and Tournament hosts are told the same
-    /// settings, so the same environment is asked of either.
-    /// </summary>
-    private readonly EventHostEnvironment? requiredSettings =
-        options.Value.RequireHostSettingsMatch ? EventHostEnvironment.CreateDefault() : null;
-
     /// <summary>Every room a match could be hosted in.</summary>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>The rooms, each with the roster the idle rule reads.</returns>
@@ -53,8 +34,7 @@ public sealed class EventHostRoomPoolService(
         await gameService.FindHostRoomCandidatesAsync(cancellationToken);
 
     /// <summary>
-    /// Picks the room that hosts a match out of a candidate list, applying the
-    /// rule about the room's own settings that the deployment stated.
+    /// Picks the room that hosts a match out of a candidate list.
     /// <para>
     /// What a room is running is its host's saved settings, so the hosts of the
     /// candidates are read once here rather than one room at a time inside the
@@ -83,12 +63,95 @@ public sealed class EventHostRoomPoolService(
         // eligibility rules read, so no separate claim state is passed in: the
         // lock is written before the match names the room, and a room that
         // carries one is refused until its match gives it back.
-        return SelectHost(
-            rooms,
-            matchType,
-            participantCount,
-            hostSettings,
-            requiredSettings);
+        return SelectHost(rooms, matchType, participantCount, hostSettings);
+    }
+
+    /// <summary>
+    /// The settings the event screens state for a mode: those of the dedicated host
+    /// that would take its next match, with its whole rotation. While every host is
+    /// busy it is the first one of the mode. With none publishing a room there is
+    /// nothing to state, and the settings are empty.
+    /// </summary>
+    /// <param name="selector">Event mode. The registration lobby's entrants play in the Tournament one.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The settings to state.</returns>
+    public async Task<EventHostEnvironment> FindEnvironmentAsync(
+        int selector,
+        CancellationToken cancellationToken = default)
+    {
+        var mode = selector == EventConstants.TournamentRegistrationSelector
+            ? EventConstants.TournamentSelector
+            : selector;
+        var rooms = (await ListAsync(cancellationToken)).Where(room => room.LobbySubtype == mode).ToList();
+        var hostSettings = await characterService.FindHostSettingsAsync(
+            rooms.Select(room => room.HostIdentifier),
+            cancellationToken);
+
+        var host = SelectHost(rooms, mode, participantCount: 0, hostSettings)
+            ?? rooms.FirstOrDefault(room => EventHostEligibilityUtils.IsDedicatedEventHost(
+                hostSettings.GetValueOrDefault(room.HostIdentifier)));
+        return EnvironmentOf(host, hostSettings);
+    }
+
+    /// <summary>The settings of one room's host, with its whole rotation.</summary>
+    /// <param name="gameIdentifier">Room to read.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The settings, empty when the room is gone.</returns>
+    public async Task<EventHostEnvironment> FindRoomEnvironmentAsync(
+        int gameIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        var room = await gameService.FindByIdAsync(gameIdentifier, cancellationToken);
+        return await ReadEnvironmentAsync(room, cancellationToken);
+    }
+
+    /// <summary>
+    /// The settings a match is played with: its room's, with the one map the room
+    /// states for the match instead of the host's whole rotation.
+    /// </summary>
+    /// <param name="gameIdentifier">Room the match holds.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The settings, empty when the room is gone.</returns>
+    public async Task<EventHostEnvironment> FindMatchEnvironmentAsync(
+        int gameIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        var room = await gameService.FindByIdAsync(gameIdentifier, cancellationToken);
+        var environment = await ReadEnvironmentAsync(room, cancellationToken);
+        var rounds = room is null ? [] : JsonSerializer.Deserialize<List<int[]>>(room.Games) ?? [];
+        for (var slot = 0; slot < EventHostEnvironment.RotationSlots; slot++)
+        {
+            var round = slot < rounds.Count ? rounds[slot] : [0, 0, 0];
+            environment.SetRotation(slot, round[0], round[1], round[2]);
+        }
+
+        return environment;
+    }
+
+    private async Task<EventHostEnvironment> ReadEnvironmentAsync(Game? room, CancellationToken cancellationToken) =>
+        EnvironmentOf(
+            room,
+            room is null
+                ? []
+                : await characterService.FindHostSettingsAsync([room.HostIdentifier], cancellationToken));
+
+    /// <summary>A room's settings, read from its host's row.</summary>
+    private static EventHostEnvironment EnvironmentOf(
+        Game? room,
+        Dictionary<int, CharacterHostSettings> hostSettings)
+    {
+        // The event screens count the host's own seat: the client takes one off this
+        // figure before it opens the rules (0xA91964), so it is added here.
+        if (room is null || !hostSettings.TryGetValue(room.HostIdentifier, out var settings))
+        {
+            return new EventHostEnvironment { MaximumPlayers = EventHostEligibilityUtils.DedicatedHostPlayerSlots };
+        }
+
+        var environment = EventHostSettingsEnvironmentUtils.ToEnvironment(settings);
+        environment.MaximumPlayers =
+            Math.Min(room.MaximumPlayers, EventHostEligibilityUtils.MatchPlayerCapacity)
+            + EventHostEligibilityUtils.DedicatedHostPlayerSlots;
+        return environment;
     }
 
     /// <summary>
@@ -98,18 +161,12 @@ public sealed class EventHostRoomPoolService(
     /// <param name="matchType">Mode of the match.</param>
     /// <param name="participantCount">Players the match brings.</param>
     /// <param name="hostSettings">Saved settings of each candidate's host, keyed by character.</param>
-    /// <param name="requiredSettings">
-    /// Environment the room's own settings must match, or null when any room may host.
-    /// Passed in rather than read from the service so the rule can be exercised
-    /// without one, and so a reader can see which answer it is asking for.
-    /// </param>
     /// <returns>The first room that may take the match, or null when none may.</returns>
     public static Game? SelectHost(
         List<Game> rooms,
         int matchType,
         int participantCount,
-        IReadOnlyDictionary<int, CharacterHostSettings> hostSettings,
-        EventHostEnvironment? requiredSettings)
+        IReadOnlyDictionary<int, CharacterHostSettings> hostSettings)
     {
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(hostSettings);
@@ -119,7 +176,6 @@ public sealed class EventHostRoomPoolService(
                 room,
                 matchType,
                 participantCount,
-                hostSettings.GetValueOrDefault(room.HostIdentifier),
-                requiredSettings));
+                hostSettings.GetValueOrDefault(room.HostIdentifier)));
     }
 }

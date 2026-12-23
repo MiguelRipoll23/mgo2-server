@@ -128,23 +128,11 @@ public static class MatchSettingsUtils
     /// </remarks>
     /// <param name="options">Options of this instance, which state the room.</param>
     /// <returns>The row to store.</returns>
-    public static CharacterHostSettings HostSettings(ServerOptions options) =>
-        HostSettings(options, Rotation(options));
-
-    /// <summary>
-    /// The host's settings row, stating a rotation other than the configured one: the
-    /// one a Survival host tells the client (<see cref="MatchRotationService.Exposed"/>).
-    /// </summary>
-    /// <param name="options">Options of this instance, which state the room.</param>
-    /// <param name="rotation">The rotation the row states.</param>
-    /// <returns>The row to store.</returns>
-    public static CharacterHostSettings HostSettings(
-        ServerOptions options,
-        IReadOnlyList<MatchRotationEntry> rotation)
+    public static CharacterHostSettings HostSettings(ServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(rotation);
 
+        var rotation = Rotation(options);
         return new CharacterHostSettings
         {
             // The room's own identity, which is what a browser reads the name off.
@@ -191,6 +179,7 @@ public static class MatchSettingsUtils
             RotationMaps = [.. rotation.Select(entry => (short)entry.Map)],
             RotationFlags = [.. rotation.Select(entry => (short)entry.RoundOptions)],
             RuleTimers = RuleTimers(options),
+            UnreadTail = HostSettingsTailUtils.Build(options),
             SneakingSnakeKills = (short)options.GameplayServerSnakeDefeats,
             Dedicated = true,
             UniquesEnabled = options.GameplayServerUniqueCharacters,

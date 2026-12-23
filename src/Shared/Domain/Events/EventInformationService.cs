@@ -22,15 +22,16 @@ public sealed class EventInformationService(IOptions<EventOptions> options)
 
     /// <summary>Builds the record for one selector.</summary>
     /// <param name="selector">Lobby selector the record describes.</param>
+    /// <param name="environment">Host environment to embed.</param>
     /// <returns>The 905-byte record.</returns>
-    public byte[] BuildRecord(int selector)
+    public byte[] BuildRecord(int selector, EventHostEnvironment environment)
     {
         var now = DateTimeOffset.UtcNow;
         return BuildRecord(
             EventConstants.TransientEventIdentifier,
             selector,
             now,
-            EventHostEnvironment.CreateDefault());
+            environment);
     }
 
     /// <summary>Builds the record with an explicit environment and time.</summary>

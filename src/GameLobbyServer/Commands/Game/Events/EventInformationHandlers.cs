@@ -11,10 +11,12 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 /// <summary>Serves the event information record for the connected lobby's selector.</summary>
 /// <param name="informationService">Service that builds the record.</param>
 /// <param name="lobbyService">Service that owns the lobby metadata.</param>
+/// <param name="roomPool">Service that owns the settings the hosts play with.</param>
 /// <param name="sessionHelper">Helper used to write the reply.</param>
 public sealed class GetEventInformationHandler(
     EventInformationService informationService,
     LobbyService lobbyService,
+    EventHostRoomPoolService roomPool,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -54,7 +56,9 @@ public sealed class GetEventInformationHandler(
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetEventInformationResult,
-            informationService.BuildRecord(selector),
+            informationService.BuildRecord(
+                selector,
+                await roomPool.FindEnvironmentAsync(selector, cancellationToken)),
             cancellationToken);
     }
 
@@ -75,10 +79,12 @@ public sealed class GetEventInformationHandler(
 /// </summary>
 /// <param name="informationService">Service that builds the record.</param>
 /// <param name="scheduleService">Service that owns the listed events.</param>
+/// <param name="roomPool">Service that owns the settings the hosts play with.</param>
 /// <param name="sessionHelper">Helper used to write the reply.</param>
 public sealed class GetEventInformationByIdHandler(
     EventInformationService informationService,
     EventScheduleService scheduleService,
+    EventHostRoomPoolService roomPool,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -106,7 +112,11 @@ public sealed class GetEventInformationByIdHandler(
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetEventInformationByIdResult,
-            informationService.BuildRecord(eventIdentifier, selector.Value, DateTimeOffset.UtcNow, EventHostEnvironment.CreateDefault()),
+            informationService.BuildRecord(
+                eventIdentifier,
+                selector.Value,
+                DateTimeOffset.UtcNow,
+                await roomPool.FindEnvironmentAsync(selector.Value, cancellationToken)),
             cancellationToken);
     }
 }

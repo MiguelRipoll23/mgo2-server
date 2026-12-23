@@ -263,25 +263,16 @@ public static class EventHostEligibilityUtils
     /// The mode that has to agree is the room's own: a dedicated host runs the
     /// mode of the lobby it was published in, which is the event's own mode.
     /// </para>
-    /// <para>
-    /// A further rule joins these when an environment is passed: the room's
-    /// host has to have the settings it was asked for saved, read out of the
-    /// host's own settings row. It is asked only when the event requires the room
-    /// to be running that environment, so a deployment that does not ask it is
-    /// not narrowed by a rule it never stated.
-    /// </para>
     /// </summary>
     /// <param name="room">Room being asked about.</param>
     /// <param name="matchType">Mode of the match.</param>
     /// <param name="participantCount">Players the match brings.</param>
     /// <param name="hostSettings">Settings of the character hosting it, or null when it has none.</param>
-    /// <param name="requiredSettings">Environment the room has to be running, or null when any will do.</param>
     public static bool IsEligibleHost(
         Game room,
         int matchType,
         int participantCount,
-        CharacterHostSettings? hostSettings,
-        EventHostEnvironment? requiredSettings = null)
+        CharacterHostSettings? hostSettings)
     {
         ArgumentNullException.ThrowIfNull(room);
 
@@ -291,11 +282,6 @@ public static class EventHostEligibilityUtils
             && IsIdle(
                 room.HostIdentifier,
                 room.Players.Select(player => player.CharacterIdentifier))
-            && AcceptsMatch(room.LobbySubtype, matchType, room.MaximumPlayers, participantCount)
-            && (requiredSettings is null
-                || (hostSettings is not null
-                    && EventHostSettingsEnvironmentUtils.HasSameStaticSettings(
-                        EventHostSettingsEnvironmentUtils.ToEnvironment(hostSettings),
-                        requiredSettings)));
+            && AcceptsMatch(room.LobbySubtype, matchType, room.MaximumPlayers, participantCount);
     }
 }
