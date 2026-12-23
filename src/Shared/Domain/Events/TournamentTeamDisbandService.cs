@@ -7,8 +7,9 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// <para>
 /// Once the entry is complete the client shows "Your Tournament entry is complete.
 /// Team will be temporarily disbanded in a few moments." and waits, without a
-/// timeout, for the team-submitted push (<c>0x491D</c>, <c>0xF1C3B0</c>). On it the
-/// screen says where the event is played and closes.
+/// timeout, for the team-cleared push (<c>0x491A</c>, <c>0xF1C4A8</c>). On it the
+/// screen says that the team has been disbanded and where the event is played, and
+/// closes. <c>0x491D</c> does the same but blames an absent leader.
 /// </para>
 /// <para>
 /// Only the connections leave the team. The team keeps its roster and its place,
@@ -87,7 +88,7 @@ public sealed class TournamentTeamDisbandService(
 
         foreach (var team in due)
         {
-            await pushService.PushTeamSubmittedAsync(team, cancellationToken);
+            await pushService.PushTeamClearedAsync(team, excludedSession: null, cancellationToken);
             foreach (var session in sessionDirectory.TeamSessions(team.SnapshotIdentifier, excludedSession: null))
             {
                 session.EventTeamIdentifier = null;

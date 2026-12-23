@@ -156,8 +156,8 @@ public static partial class CommandConstants
     /// <summary>Carries the result of an assignment confirmation.</summary>
     public const ushort ConfirmActiveGameAssignmentResult = 0x491C;
 
-    /// <summary>Tells the members of an entered team that it is disbanded until it is played.</summary>
-    public const ushort ActiveTeamSubmitted = 0x491D;
+    /// <summary>Clears the active team because its leader is no longer present.</summary>
+    public const ushort EventTeamLeaderAbsent = 0x491D;
 
     /// <summary>Removes an event game entry or reservation.</summary>
     public const ushort RemoveEventGameEntry = 0x4992;
