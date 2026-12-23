@@ -38,7 +38,7 @@ public static class BotPositionBodiesUtils
     {
         ArgumentNullException.ThrowIfNull(body);
 
-        if (body.IsDead && !body.DiedInHold)
+        if (body.IsDead && body.CutMotion is null)
         {
             return BuildDown(body, DownMarker(body));
         }
@@ -78,10 +78,11 @@ public static class BotPositionBodiesUtils
     {
         ArgumentNullException.ThrowIfNull(body);
 
-        // A cut throat leaves the sixteen-byte body, dead in the hold's motion: `42 35`.
-        if (body.DiedInHold)
+        // A cut throat leaves the sixteen-byte body, dead in the cut's motion: `42 35`,
+        // or `22 37` crouched.
+        if (body.CutMotion is { } cut)
         {
-            return new(ActorMotion.FinishedInHold, Life: ActorLifeState.Dead);
+            return new(cut, Life: ActorLifeState.Dead);
         }
 
         if (body.Sleeping)

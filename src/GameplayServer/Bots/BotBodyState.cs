@@ -364,10 +364,10 @@ public sealed class BotBodyState
     public bool DeathPending => PendingDeathAtMilliseconds != 0;
 
     /// <summary>
-    /// Whether it died with its throat cut, whose corpse keeps the cut's own motion
+    /// The motion it died in with its throat cut, which its corpse keeps, or <c>null</c>
     /// (<see cref="ThroatCutUtils"/>).
     /// </summary>
-    public bool DiedInHold { get; set; }
+    public ActorMotion? CutMotion { get; set; }
 
     /// <summary>Whether it is dead, which is health at zero.</summary>
     public bool IsDead => Health <= 0;

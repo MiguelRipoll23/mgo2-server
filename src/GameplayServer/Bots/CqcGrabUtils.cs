@@ -223,7 +223,8 @@ public static class CqcGrabUtils
         return grab.Motion switch
         {
             ActorMotion.CqcChoke or ActorMotion.CqcChokePause => (ActorMotion.Choked, false),
-            ActorMotion.CqcFinish => (ThroatCutUtils.VictimMotionAt(sinceStep, previous), false),
+            ActorMotion.CqcFinish or ActorMotion.CqcCrouchedFinish
+                => (ThroatCutUtils.VictimMotionAt(grab.Motion, sinceStep, previous), false),
             ActorMotion.CqcCrouchedChoke or ActorMotion.CqcCrouchedRelease when lagging
                 => (ActorMotion.CrouchedHeld, false),
             ActorMotion.CqcCrouchedRelease => (ActorMotion.CrouchedReleased, false),
