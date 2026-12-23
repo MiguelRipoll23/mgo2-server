@@ -1865,7 +1865,7 @@ no-duplicates rule, "matched X" means exact correlation in N/N observed rounds, 
 | B22 ↔ B23 | dealt/received **pair** (exact both sides, twice); slams/knockdowns incl. practice (8 received) — ticks without a faint, unlike A `0x0d` | slam/knockdown-flavoured |
 | B24 | TDM only (0 across every DM round incl. wins); the event is exactly `0x21` (survive-but-lose and win-but-die both proven inert); resets on rotation; quit-teardown snapshots the pre-round value. **Settled by a 6-round stage (2026-07-24)**: pattern F,F,F,death,F,F wired 1,2,3,3,3,3 — a count would read 4,5 at the end; the best-run record holds at 3 | **TDM Consecutive Survivals** (the screen's name; ksy field `tdm_consecutive_survivals`): the **longest run of back-to-back survivals this stage** — the most survival rounds in a row, NOT a count of survival rounds (F,F,death,F,F,F has five survivals but wires 3). Survival = won + zero deaths. Absolute snapshot; resets on rotation so runs cannot span stages; career slot 25 = max(career, B24). Predictively confirmed: a second 6-round stage's 1,2,2,2,2,3 was called in advance |
 | B35 | **= wakes (waking a stunned teammate), screen-confirmed ×2** (2026-07-24): a 3-wake round wired B35=3 and score 2 = wake·2·3 − deaths·2·2 exactly — wake pays into the wire score | **wakes** |
-| B36 | **combo points: Σ streak·(streak−1)/2 over each unbroken kill run** — settled 2026-07-24 when streaks 2,2,1 wired 2 (not the round-total triangular 10) with the score exact. Deaths DO reset it; the earlier "pure function of round kills" read survived only because every test round was one unbroken streak (the 4-kill/5-death row was a genuine 4-run). Plain per-round value (repeats, unlike max-family). Screen-confirmed as the OTHER row's kill component — but OTHER is a superset; a much-stunned player showed OTHER=5 with B36=0 (see the formula notes) | **feeds the OTHER score category** — kill-combo bonus, ·1 |
+| B36 | **combo points: Σ streak·(streak−1)/2 over each unbroken kill run** — settled 2026-07-24 when streaks 2,2,1 wired 2 (not the round-total triangular 10) with the score exact. Each kill's step is capped by column 9 of the rule's score row (5 in DM and TDM, 2 in SNE, 0 elsewhere). Deaths DO reset it; the earlier "pure function of round kills" read survived only because every test round was one unbroken streak (the 4-kill/5-death row was a genuine 4-run). Plain per-round value (repeats, unlike max-family). Screen-confirmed as the OTHER row's kill component — but OTHER is a superset; a much-stunned player showed OTHER=5 with B36=0 (see the formula notes) | **feeds the OTHER score category** — kill-combo bonus, ·1 |
 | B37 | **= assists, screen-confirmed ·3** (2026-07-24): screen ASSIST row 3×3 with B37=3 on the wire, total exact; previous round's B37=2 (two tranq setups before teammate kills) decomposes its score exactly at ·3 too. Stun-setups earn it; two pure health-damage setups earned nothing (B37=0, score 0) — damage alone may not qualify | **assists** |
 | B39 | matched the KILL 1ST PC screen line 4/4 (incl. a 0) | **kill-1st-place count** |
 
@@ -1911,8 +1911,8 @@ each mode retunes multipliers over shared categories. **Sneaking's table is name
 fully decomposed** (screens + partial wire confirmation): `DOGTAG SCORE×1 (per-tag values
 vary — no direct slot), HOLDUP(B50)×2, KILL×3, DEATH×−2, HEADSHOT(0x11+0x15)×2,
 SNAKE KILL(B51) 6/kill, TEAM WIN×5, HACKING×5, MK.II KILL×4 (never exercised), OTHER×1` —
-the early-round scores 94/27 remain undecomposed pending dogtag values, and B36 feeds
-something beyond the kill-combo there (5 from 4 kills is unreachable). **Rescue's table is mapped from a
+the early-round scores 94/27 remain undecomposed pending dogtag values. B36 is the
+kill-combo there too, with a step cap of 2 (5 from 4 kills). **Rescue's table is mapped from a
 live screen + one exact decomposition** (18 = kill·7 + headshot·3 + target-defence(B28)·3 +
 team-win·5): `KILL×7, HEADSHOT×3, STUN×7, TEAM WIN×5, ASSIST×5, GOAL(B27)×3,
 TARGET DEFENCE(B28)×3, OTHER×1` — note Rescue HAS a team-win bonus where TDM has none, and
@@ -1990,8 +1990,10 @@ the wire) and the reader's own row summed to the wire score exactly (1·3 + 6·2
 > ```
 >
 > `*` Columns 9 and 36 are special: the loader clamps their coefficient to 0/1 and stores the raw
-> value into a side array. Column 9's raw is the *step size* for B36 (`0x6EEE4C`), which then
-> scores ×1 — which is why DM/TDM show 5 in the row above but pay 1 per combo point.
+> value into a side array. Column 9's raw is the *step cap* for B36 (`0x6EEE4C`; `0x74D680` in
+> the 1.36 image): each kill adds `min(streak − 1, cap)`, and the total then scores ×1 — which is
+> why DM/TDM show 5 in the row above but pay 1 per combo point. Sneaking's cap of 2 gives the 5
+> from 4 kills and the 7 from 5 kills seen on the wire; a rule with 0 there has no combo.
 >
 > Worked example, live DM round 2026-07-27 (game 226, chara 1): 5 kills, 2 lethal headshots,
 > B36 = 10, B39 = 1, no deaths or knockouts → `5·3 + 2·2 + 10·1 + 1·5 = 34`, wire score **34**.
