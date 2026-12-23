@@ -22,11 +22,13 @@ public static class ActorMotionUtils
             or ActorMotion.CqcCrouchedCatchFront or ActorMotion.CqcCrouchedCatchBehind
             or ActorMotion.CqcCrouchedHold or ActorMotion.CqcCrouchedRelease
             or ActorMotion.CqcCrouchedChoke or ActorMotion.CqcCrouchedChokePause
+            or ActorMotion.CqcCrouchedFinish
             or ActorMotion.BoxStill or ActorMotion.BoxMove or ActorMotion.BoxStop
             or ActorMotion.MagazineRead
             or ActorMotion.CrouchedCaughtFront or ActorMotion.CrouchedCaughtBehind
             or ActorMotion.CrouchedHeld or ActorMotion.CrouchedReleased
             or ActorMotion.CrouchedChoked or ActorMotion.CrouchedChokedPause
+            or ActorMotion.CrouchedFinishedInHold
             => ActorPosture.Crouched,
         ActorMotion.Prone or ActorMotion.ProneHold or ActorMotion.CrouchToProne
             or ActorMotion.Crawl or ActorMotion.ForwardRollEndProne

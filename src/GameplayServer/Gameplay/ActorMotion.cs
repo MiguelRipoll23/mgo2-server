@@ -268,6 +268,8 @@ public enum ActorMotion : ushort
     CqcCrouchedHold = 0x11f,
     /// <summary>Letting go of the target crouched: <c>01 24</c>.</summary>
     CqcCrouchedRelease = 0x120,
+    /// <summary>Finishing the target in the crouched hold: <c>61 24</c>.</summary>
+    CqcCrouchedFinish = 0x123,
     /// <summary>Choking the target crouched: <c>E1 24</c>.</summary>
     CqcCrouchedChoke = 0x127,
     /// <summary>The pause between crouched chokes: <c>01 25</c>.</summary>
@@ -347,6 +349,8 @@ public enum ActorMotion : ushort
     CrouchedChoked = 0x1b7,
     /// <summary>The pause between crouched chokes: <c>01 37</c>.</summary>
     CrouchedChokedPause = 0x1b8,
+    /// <summary>Finished in the hold by <see cref="CqcCrouchedFinish"/>: <c>21 37</c>. Read from the client.</summary>
+    CrouchedFinishedInHold = 0x1b9,
     /// <summary>Caught and pulled into a hold: <c>41 37</c>.</summary>
     Caught = 0x1ba,
     /// <summary>Shaken by a CQC blow.</summary>

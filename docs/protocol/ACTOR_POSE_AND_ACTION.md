@@ -205,6 +205,7 @@ capture plays is not listed.
 | `0x11E` | `C1 23` | `CqcCrouchedCatchBehind` | Catching a target that faces away, crouched. |
 | `0x11F` | `E1 23` | `CqcCrouchedHold` | Holding the target crouched. |
 | `0x120` | `01 24` | `CqcCrouchedRelease` | Letting go of the target crouched. |
+| `0x123` | `61 24` | `CqcCrouchedFinish` | Cutting the target's throat crouched (`ThroatCutUtils`): it dies about 0.65 s later. |
 | `0x127` | `E1 24` | `CqcCrouchedChoke` | Choking the target crouched. |
 | `0x128` | `01 25` | `CqcCrouchedChokePause` | The pause between crouched chokes. |
 | `0x133` | `61 26` | `ButtStrike` | A blow with the weapon's butt. |
@@ -252,6 +253,7 @@ capture plays is not listed.
 | `0x1B4` | `81 36` | `CrouchedReleased` | Let go from a crouched hold. |
 | `0x1B7` | `E1 36` | `CrouchedChoked` | Choked crouched. |
 | `0x1B8` | `01 37` | `CrouchedChokedPause` | The pause between crouched chokes. |
+| `0x1B9` | `21 37` | `CrouchedFinishedInHold` | Throat cut by motion `0x123`; the corpse keeps it as `22 37`. Read from the client. |
 | `0x1BA` | `41 37` | `Caught` | Caught and pulled into a hold. |
 | `0x1C4` | `81 38` | `CqcStruck` | Shaken by a CQC blow. |
 | `0x1D0` | `01 3A` | `CarriedLift` | Lifted by a carrier. |

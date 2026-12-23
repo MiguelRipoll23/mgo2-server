@@ -53,7 +53,16 @@ public sealed partial class GameplayServerService
     /// <param name="message">Message to hand to its handler.</param>
     /// <param name="remote">Endpoint the message arrived from.</param>
     /// <param name="session">Session the frame was decoded against.</param>
-    private async Task DispatchMessageAsync(UdpMessage message, IPEndPoint remote, PeerSession session)
+    /// <param name="isCopy">
+    /// Whether the peer sent the message before. Every relay takes a number of its own from
+    /// each recipient's stream, so relaying a copy would apply it twice; its handler still
+    /// sees it.
+    /// </param>
+    private async Task DispatchMessageAsync(
+        UdpMessage message,
+        IPEndPoint remote,
+        PeerSession session,
+        bool isCopy = false)
     {
         // A peer that says it is leaving takes its session with it, and the rest of
         // the frame with it: nothing follows a departure. The session is this
@@ -65,10 +74,6 @@ public sealed partial class GameplayServerService
         }
 
         var remoteAddress = $"{remote.Address}:{remote.Port}";
-
-        // Every relay takes a number of its own from each recipient's stream, so a copy the
-        // peer sent again would be applied twice. Its handler still sees it.
-        var isCopy = receivedRecords.Note(session, message, MatchSequences.RelayEpochOf(message.Type));
         var handlerType = registry.ResolveHandlerType(message.Type);
         if (handlerType is null)
         {

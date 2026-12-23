@@ -106,7 +106,7 @@ public sealed class BotLocomotionService(
         body.Health = BotBodyState.MaximumVitals;
         body.Stamina = BotBodyState.MaximumVitals;
         body.PendingDeathAtMilliseconds = 0;
-        body.DiedInHold = false;
+        body.CutMotion = null;
         body.TargetSlot = BotBodyState.NoTarget;
         body.ClearRoute();
         body.Hop = null;

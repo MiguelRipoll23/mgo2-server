@@ -115,7 +115,9 @@ Readings that matter to a host:
 - **A throat cut is the victim's host's record.** The grabber's client writes only its motion
   `0x10A`; in `pcapng3` slot 16 dies 1.07 s after slot 8 starts, with `10 04 08 7d 01 …` under
   its own damage id, its stamina untouched and `09 08 10` behind it. Counted as a choke, it put
-  a bot to sleep instead (`ThroatCutUtils`).
+  a bot to sleep instead (`ThroatCutUtils`). The crouched cut is motion `0x123`, answered with
+  `0x1B9`: `PlayerCaptured_StateThroatCutCrouched` (`0x871918`) lands it at frame 120, where
+  `PlayerCaptured_StateThroatCut` (`0x869970`) waits for frame 265.
 - **The knife's marker byte decides.** `91 00` is a knockdown: two of them in the working
   capture, neither in any feed, neither victim's vitals at zero.
 

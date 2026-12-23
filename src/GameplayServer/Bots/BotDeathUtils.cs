@@ -39,7 +39,7 @@ public static class BotDeathUtils
         body.TargetSlot = BotBodyState.NoTarget;
 
         // Only a throat cut leaves its motion on the corpse; no other hold outlives the body.
-        body.DiedInHold = body.HeldPose?.Motion is ActorMotion.FinishedInHold;
+        body.CutMotion = body.HeldPose is { } held && ThroatCutUtils.IsCutMotion(held.Motion) ? held.Motion : null;
         body.HeldPose = null;
     }
 }

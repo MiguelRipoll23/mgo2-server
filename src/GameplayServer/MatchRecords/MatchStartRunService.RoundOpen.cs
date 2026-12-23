@@ -142,6 +142,9 @@ public sealed partial class MatchStartRunService
             tickets,
             matchSettings.SidesSwapped(roundState.RoundNumber),
             uniqueCharacters);
+
+        // Field 51 moves the client to the round's channel set.
+        context.Session.SetChangeAnnounced = true;
         for (var index = 0; index < transfers.Count; index++)
         {
             var body = transfers[index];
