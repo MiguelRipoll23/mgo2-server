@@ -15,6 +15,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// <param name="teamStateService">Service that records a team's state.</param>
 /// <param name="submissionService">Service that gives a team its place in the event.</param>
 /// <param name="pushService">Service that tells the members.</param>
+/// <param name="disbandService">Service that sends the members on to the Tournament lobby.</param>
 /// <param name="sweepSignal">Signal that wakes the sweeps that draw the field.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class TournamentTeamEntryService(
@@ -22,6 +23,7 @@ public sealed class TournamentTeamEntryService(
     EventTeamStateService teamStateService,
     TournamentSubmissionService submissionService,
     EventTeamPushService pushService,
+    TournamentTeamDisbandService disbandService,
     EventSweepSignalService sweepSignal,
     ILogger<TournamentTeamEntryService> logger)
 {
@@ -78,10 +80,12 @@ public sealed class TournamentTeamEntryService(
             return;
         }
 
+        var snapshot = EventTeamService.BuildSnapshot(team);
         await pushService.PushActiveEventStateAsync(
-            EventTeamService.BuildSnapshot(team),
+            snapshot,
             EventTeamRegistrationUtils.EnteredState,
             cancellationToken);
+        await disbandService.ScheduleAsync(snapshot, cancellationToken);
         sweepSignal.Raise();
     }
 }

@@ -34,6 +34,11 @@ prints all six languages. How the lookup works, and the in-game HUD notices, are
 | Packet | Parser | UI event | Meaning |
 | --- | --- | --- | --- |
 | `0x4A00` | `Parse_4A00_ActiveEventStart` 0xF21A5C | 25 | opens the event; stores the event id at `session+0x22CF8`, zeroes `rec+0x88..0x98` |
+| `0x491A` | `Parse_491A_EventTeamCleared` 0xF1C4A8 | 3 | team cleared |
+| `0x491D` | `Parse_491D_EventTeamSubmitted` 0xF1C3B0 | 4 | entered team disbanded until it is played; ends the wait after `0x36B` |
+| `0x4961` | `parse_team_game_assigned` 0xF1B718 | 12 | room assigned; a Tournament client takes both team names from its entrant table here (0x9F0550) |
+| `0x4A01` | `Parse_4A01_ActiveEventUpdate` 0xF20BFC | 27 | entrant count, rounds and current round |
+| `0x4A12` | end of the entrant table | 30 | table filled |
 | `0x4A13` | `Parse_4A13_EventNextMatchCard` 0xF11D58 | 33 | pairing card (both teams, their streaks at `rec+0x0C/+0x10`); ignored by the screen |
 | `0x4E20` | `Parse_4E20_EventNextOpponent` 0xF2C144 | 45 | "Your next opponent has been determined … vs. %s" |
 | `0x491C` | `Parse_491C_ConfirmAssignmentResult` 0xF1CA2C | — (slot 0x49) | confirmation reply; the **only** writer of the reward (`rec+0x8C`) and, when its first word names a team of the record, that team's streak |
@@ -56,7 +61,7 @@ prints all six languages. How the lookup works, and the in-game HUD notices, are
   `u1 ×8` (19 B).
 - `0x4A20`: team header, `u4` event id, `u1` team state, `u1` phase, `u2`, `u2` round,
   `u4 ×8` bitmap, then one status byte per entrant.
-- `0x4A21`: `u4` event id, `u2` row, `u4 ×8` bitmap, then the status bytes. One row per record.
+- `0x4A21`: `u4` event id, `u2` row counted from 0 (the round of `0x4A20` counts from 1), `u4 ×8` bitmap, then the status bytes. One row per record.
 - `0x4A28`: team header, `u4` event id, `u4 ×8` standings, `u4` reward, `u4 ×3` (58 B).
 
 The client's own end of a game goes the other way: `Match_TickGameEndState` 0x7811D8 →

@@ -39,12 +39,7 @@ public sealed partial class MatchRoundStateService
 
         var closedAt = GameClockUtils.Now.ToUnixTimeMilliseconds();
         stageEndVersion++;
-        var clockAtClose = roundSettings is { } settings
-            ? RoundClockUtils.RemainingUnits(
-                settings,
-                clockStartsAt,
-                clockFrozenAt ?? closedAt)
-            : 0;
+        var clockAtClose = RemainingUnits;
 
         isOpen = false;
         hasRoundEnded = true;
@@ -56,6 +51,7 @@ public sealed partial class MatchRoundStateService
         openedAt = null;
         clockStartsAt = 0;
         clockFrozenAt = null;
+        clockRefillsAt = null;
 
         // A round inside a stage writes its clock as zero and holds it there
         // until the next round opens: `joined-when-red-team` writes `01 00 00`

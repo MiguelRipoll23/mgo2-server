@@ -172,10 +172,24 @@ public sealed class EventTeamPushService(
     /// <param name="team">Team that ended.</param>
     /// <param name="excludedSession">Session that is already being answered, when there is one.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    public async Task PushTeamClearedAsync(
+    public Task PushTeamClearedAsync(
         EventSnapshot team,
         TcpSession? excludedSession,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        PushHeaderAsync(team, excludedSession, CommandConstants.EventTeamCleared, cancellationToken);
+
+    /// <summary>Tells every member that the entered team is disbanded until it is played.</summary>
+    /// <param name="team">Team that entered.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public Task PushTeamSubmittedAsync(EventSnapshot team, CancellationToken cancellationToken = default) =>
+        PushHeaderAsync(team, excludedSession: null, CommandConstants.ActiveTeamSubmitted, cancellationToken);
+
+    /// <summary>Writes a notification that is the team's identity and serial alone.</summary>
+    private async Task PushHeaderAsync(
+        EventSnapshot team,
+        TcpSession? excludedSession,
+        ushort command,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(team);
 
@@ -186,7 +200,7 @@ public sealed class EventTeamPushService(
         await BroadcastAsync(
             team.SnapshotIdentifier,
             excludedSession,
-            CommandConstants.EventTeamCleared,
+            command,
             writer.Build(),
             cancellationToken);
     }

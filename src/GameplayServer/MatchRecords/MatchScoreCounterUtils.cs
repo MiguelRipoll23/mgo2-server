@@ -34,6 +34,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="BasesConquered">Bases the player stood on as its side took them: column 14.</param>
 /// <param name="BaseCaptureTime">Four-second spells on a base its side does not own: column 13.</param>
 /// <param name="Scans">Enemies whose SOP the player hacked: column 7.</param>
+/// <param name="EnemiesSpotted">Enemies the player discovered in Team Sneaking: column 21.</param>
 public readonly record struct MatchScoreCounters(
     int Kills = 0,
     int Deaths = 0,
@@ -49,7 +50,8 @@ public readonly record struct MatchScoreCounters(
     int DestabilizerUses = 0,
     int BasesConquered = 0,
     int BaseCaptureTime = 0,
-    int Scans = 0);
+    int Scans = 0,
+    int EnemiesSpotted = 0);
 
 /// <summary>
 /// The client's 37-column coefficient table, for the rules the stage scripts
@@ -127,6 +129,9 @@ public static class MatchScoreCounterUtils
 
     /// <summary>Column of the hacks, which TDM and SNE pay at 5 and CAP at 3.</summary>
     private const int ScansColumn = 7;
+
+    /// <summary>Column of the enemies discovered, which TSNE pays at 3 (live counter <c>+0x66</c>).</summary>
+    private const int EnemiesSpottedColumn = 21;
 
     /// <summary>Column of the dog tags collected.</summary>
     private const int DogTagsColumn = 29;
@@ -224,7 +229,8 @@ public static class MatchScoreCounterUtils
             + (long)row[DestabilizerUsesColumn] * counters.DestabilizerUses
             + (long)row[BasesConqueredColumn] * counters.BasesConquered
             + (long)row[BaseCaptureTimeColumn] * counters.BaseCaptureTime
-            + (long)row[ScansColumn] * counters.Scans;
+            + (long)row[ScansColumn] * counters.Scans
+            + (long)row[EnemiesSpottedColumn] * counters.EnemiesSpotted;
 
         return (int)Math.Clamp(total, 0, MatchScoreRulesUtils.ScoreCeiling);
     }

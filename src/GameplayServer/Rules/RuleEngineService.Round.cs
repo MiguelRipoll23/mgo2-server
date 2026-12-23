@@ -35,6 +35,8 @@ public sealed partial class RuleEngineService
         sopLinks.Begin(roundRule);
         sopHacks.Reset();
         hudNotices.Reset();
+        discoveries.Reset();
+        endings.Begin(round);
         BeginDogTags();
         bases.Begin(now);
         clockVerdicts.Note(round, null);
@@ -150,6 +152,12 @@ public sealed partial class RuleEngineService
             return [];
         }
 
+        if (roundState.IsEndingScenePlaying)
+        {
+            nextSecondAt = now + 1_000;
+            return [];
+        }
+
         nextSecondAt += 1_000;
         var held = 0;
         var net = 0;
@@ -216,6 +224,7 @@ public sealed partial class RuleEngineService
         }
 
         records.AddRange(RestateModes());
+        records.AddRange(MusicRecord(snakeMusic.Restate()));
         return records;
     }
 
@@ -228,6 +237,11 @@ public sealed partial class RuleEngineService
     /// <returns>The notice the round's extra time opens with, when it opens on this beat.</returns>
     private List<RuleRecord> Judge(IReadOnlyList<RuleParticipant> players, long now)
     {
+        if (roundState.IsEndingScenePlaying)
+        {
+            return [];
+        }
+
         var owned = bases.Owned();
         var input = new RuleJudgeInput(
             rule,

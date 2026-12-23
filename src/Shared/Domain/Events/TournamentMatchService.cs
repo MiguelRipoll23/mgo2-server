@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Domain;
 using Mgo2Server.Shared.Persistence;
+using Mgo2Server.Shared.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mgo2Server.Shared.Domain.Events;
@@ -25,6 +26,7 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// <param name="bracketService">Service that owns the seeds and the bracket.</param>
 /// <param name="matchService">Service that persists the pairings.</param>
 /// <param name="scheduleService">Service that states each event's field size.</param>
+/// <param name="arrivalService">Service that says which teams have come to play.</param>
 /// <param name="formationService">Service that forms teams from the players who entered alone.</param>
 /// <param name="sweepSignal">Signal that wakes this process's sweeps when a fixture becomes a match.</param>
 public sealed class TournamentMatchService(
@@ -32,6 +34,7 @@ public sealed class TournamentMatchService(
     TournamentBracketService bracketService,
     EventMatchService matchService,
     EventScheduleService scheduleService,
+    TournamentArrivalService arrivalService,
     TournamentFormationService formationService,
     EventSweepSignalService sweepSignal)
     : DomainService(contextFactory)
@@ -63,23 +66,41 @@ public sealed class TournamentMatchService(
         int eventIdentifier,
         CancellationToken cancellationToken = default)
     {
-        if (eventIdentifier <= 0
-            || !await AreEntriesClosedAsync(eventIdentifier, cancellationToken))
-        {
-            // An open field is still taking teams, and seeding it now would draw
-            // a bracket around a field that is not finished.
-            return 0;
-        }
-
-        var seeds = await bracketService.LoadSeedOrderAsync(eventIdentifier, cancellationToken);
-        if (!TournamentSeedingUtils.IsSeedable(seeds))
+        if (eventIdentifier <= 0)
         {
             return 0;
         }
 
-        // Freezing refuses a second freeze itself, so a bracket already being
-        // played keeps the seed order it was drawn with.
-        await bracketService.FreezeAsync(eventIdentifier, seeds, cancellationToken);
+        // The field size is the event's own, read from the same schedule the
+        // submission admitted teams against. An event nobody may enter has no
+        // field to close, so there is nothing here to draw.
+        var schedule = await scheduleService.FindOpenAsync(
+            eventIdentifier,
+            EventConstants.TournamentRegistrationSelector,
+            cancellationToken);
+        if (schedule is null)
+        {
+            return 0;
+        }
+
+        // A drawn bracket keeps the seed order it was drawn with.
+        if (await bracketService.FindAsync(eventIdentifier, cancellationToken) is null)
+        {
+            if (!await AreEntriesClosedAsync(eventIdentifier, schedule, cancellationToken))
+            {
+                // An open field is still taking teams, and seeding it now would draw
+                // a bracket around a field that is not finished.
+                return 0;
+            }
+
+            var seeds = await LoadArrivedSeedsAsync(eventIdentifier, cancellationToken);
+            if (seeds.Count < EventConstants.MinimumFieldSize || !TournamentSeedingUtils.IsSeedable(seeds))
+            {
+                return 0;
+            }
+
+            await bracketService.FreezeAsync(eventIdentifier, seeds, cancellationToken);
+        }
 
         var tree = await bracketService.RebuildAsync(eventIdentifier, cancellationToken);
         if (tree is null)
@@ -138,24 +159,9 @@ public sealed class TournamentMatchService(
 
     private async Task<bool> AreEntriesClosedAsync(
         int eventIdentifier,
+        EventSchedule schedule,
         CancellationToken cancellationToken)
     {
-        // The field size is the event's own, read from the same schedule the
-        // submission admitted teams against. A field the submissions would have
-        // filled is a full field, and a full field is closed; reading the size
-        // from anywhere else would let a draw wait on an entrant the event
-        // itself has no place for.
-        var schedule = await scheduleService.FindOpenAsync(
-            eventIdentifier,
-            EventConstants.TournamentRegistrationSelector,
-            cancellationToken);
-        if (schedule is null)
-        {
-            // An event nobody may enter has no field to close, so there is
-            // nothing here to draw.
-            return false;
-        }
-
         // The players who entered alone are grouped before the field closes, because a
         // drawn field takes no more teams.
         var teamCapacity = EventScheduleService.TeamCapacityOf(schedule);
@@ -166,32 +172,38 @@ public sealed class TournamentMatchService(
             : isClosed;
     }
 
+    /// <summary>
+    /// Whether the teams that came to play make a finished field. A team still on its way
+    /// from the registration lobby holds the draw; one that never came does not.
+    /// </summary>
     private async Task<bool> IsFieldClosedAsync(
         int eventIdentifier,
         int teamCapacity,
         CancellationToken cancellationToken)
     {
-        await using var context = await CreateContextAsync(cancellationToken);
-        var teamIdentifiers = await context.TournamentRegistrations
-            .Where(registration => registration.EventIdentifier == eventIdentifier
-                && registration.TeamIdentifier != null)
-            .Select(registration => registration.TeamIdentifier!.Value)
-            .Distinct()
-            .ToListAsync(cancellationToken);
+        var teams = await arrivalService.ListAsync(eventIdentifier, cancellationToken);
+        if (teams.Any(entry => entry.Arrival == TournamentArrival.Expected))
+        {
+            return false;
+        }
 
-        var teams = await context.EventTeams
-            .Include(team => team.Members)
-            .Where(team => teamIdentifiers.Contains(team.Identifier))
-            .ToListAsync(cancellationToken);
+        List<bool> readiness = [.. teams
+            .Where(entry => entry.Arrival == TournamentArrival.Arrived)
+            .Select(_ => true)];
+        return TournamentSeedingUtils.EntriesClosed(readiness.Count, teamCapacity, readiness);
+    }
 
-        var readiness = teams
-            .Select(team => EventTeamRegistrationUtils.IsReady(team.Members))
-            .ToList();
-
-        return TournamentSeedingUtils.EntriesClosed(
-            teams.Count,
-            teamCapacity,
-            readiness);
+    /// <summary>The seed order of the teams that came to play.</summary>
+    private async Task<IReadOnlyList<int>> LoadArrivedSeedsAsync(
+        int eventIdentifier,
+        CancellationToken cancellationToken)
+    {
+        var arrived = (await arrivalService.ListAsync(eventIdentifier, cancellationToken))
+            .Where(entry => entry.Arrival == TournamentArrival.Arrived)
+            .Select(entry => entry.Team.Identifier)
+            .ToHashSet();
+        return [.. (await bracketService.LoadSeedOrderAsync(eventIdentifier, cancellationToken))
+            .Where(arrived.Contains)];
     }
 
     private async Task<bool> HasLiveMatchAsync(int teamIdentifier, CancellationToken cancellationToken) =>

@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Mgo2Server.Shared.Domain.Events;
 
 /// <summary>
-/// Owns the one field matchmaking writes outside the team itself: the state that
-/// says whether a team is up for grabs or already waiting for an opponent.
+/// Owns what entering an event changes on a team: the state that says whether it is
+/// up for grabs or already waiting for an opponent, and the lobby it is played in.
 /// <para>
 /// It is a service of its own rather than another method on
 /// <see cref="EventTeamService"/> because that file is already at the project's
@@ -55,5 +55,22 @@ public sealed class EventTeamStateService(
         team.UpdatedAt = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>Moves an entered team to the lobby its event is played in.</summary>
+    /// <param name="teamIdentifier">Team to move.</param>
+    /// <param name="lobbyIdentifier">Lobby the event is played in.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task MoveToLobbyAsync(
+        int teamIdentifier,
+        int lobbyIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await context.EventTeams
+            .Where(team => team.Identifier == teamIdentifier)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(team => team.LobbyIdentifier, lobbyIdentifier),
+                cancellationToken);
     }
 }

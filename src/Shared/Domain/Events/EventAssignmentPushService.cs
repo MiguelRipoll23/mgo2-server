@@ -23,9 +23,11 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </para>
 /// </summary>
 /// <param name="sessionDirectory">Lookup of the sessions this lobby is serving.</param>
+/// <param name="entrantTableService">Service that fills the table a Tournament client reads its team names from.</param>
 /// <param name="sessionHelper">Helper used to write the pushes.</param>
 public sealed partial class EventAssignmentPushService(
     EventSessionDirectoryService sessionDirectory,
+    EventEntrantTableService entrantTableService,
     SessionHelper sessionHelper)
 {
     /// <summary>
@@ -51,15 +53,18 @@ public sealed partial class EventAssignmentPushService(
     {
         ArgumentNullException.ThrowIfNull(assignment);
 
+        var entrants = await entrantTableService.BuildAsync(assignment, cancellationToken);
         var delivered = await PushToTeamAsync(
             assignment,
             assignment.FirstTeam,
             assignment.SecondTeam,
+            entrants,
             cancellationToken);
         delivered += await PushToTeamAsync(
             assignment,
             assignment.SecondTeam,
             assignment.FirstTeam,
+            entrants,
             cancellationToken);
 
         // The dedicated host is a player sitting in the room to host, not a
@@ -236,6 +241,7 @@ public sealed partial class EventAssignmentPushService(
         EventAssignment assignment,
         EventSnapshot team,
         EventSnapshot opponent,
+        EventEntrantTable? entrants,
         CancellationToken cancellationToken)
     {
         var sessions = sessionDirectory.TeamSessions(team.SnapshotIdentifier, excludedSession: null);
@@ -316,21 +322,14 @@ public sealed partial class EventAssignmentPushService(
             // The burst's own 0x4A00 above clears all 356 bytes of that record
             // (0xD51280) and re-seeds only the lobby triple, so the two team
             // names the client renders are gone and have to be written again.
-            // Both 0x4A13 and 0x4E20 write them — the same rec+0x14/+0x18 and
-            // rec+0x4C/+0x50 slots — but only 0x4E20 raises the "your next
-            // opponent has been determined" modal (1.36: UI event 45, via
-            // Parse_4E20_EventNextOpponent 0xF2C144; release-day: event 36), so
-            // refilling with it announced the opponent a second time, once per
-            // sweep. The card raises UI event 33 in 1.36 (0xF11D58; release-day
-            // 27, 0xD45174), which the event team screen ignores.
+            // Both 0x4A13 and 0x4E20 write them, but only 0x4E20 raises the "your
+            // next opponent has been determined" modal (UI event 45, 0xF2C144), so
+            // refilling with it announced the opponent a second time. The card
+            // raises UI event 33 (0xF11D58), which the event team screen ignores.
             //
-            // It routes to Survival correctly: no 0x4Axx parser branches on
-            // subtype — the split is consumer-side on rec+0x08, and this record
-            // writes the team's own match type there, so subtype 4 goes to the
-            // Survival screen family (0x8CB8FC-0x8CFF40) rather than the
-            // in-game round manager. The earlier comment here claimed the card
-            // would "hand a Survival client a Tournament pairing"; the routing
-            // evidence says otherwise.
+            // No 0x4Axx parser branches on subtype: a Survival client renders
+            // these names, and a Tournament one reads its own from the entrant
+            // table below.
             //
             // The card echoes the identity the active-event record above was
             // opened with, because the client compares card_id against the
@@ -353,6 +352,11 @@ public sealed partial class EventAssignmentPushService(
                 CommandConstants.EventNextMatchCard,
                 cardWriter.Build(),
                 cancellationToken);
+
+            if (entrants is not null)
+            {
+                await entrantTableService.PushAsync(session, assignment, team, entrants, cancellationToken);
+            }
 
             // The match-found notification is what raises the opponent-found
             // modal, and a queued pair already had it from the sweep that paired

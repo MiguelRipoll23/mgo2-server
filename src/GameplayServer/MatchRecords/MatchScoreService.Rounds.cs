@@ -171,6 +171,11 @@ public sealed partial class MatchScoreService
         Restate(MatchScoreboardFramesUtils.BasesConqueredBit, shown.BasesConquered, restored.BasesConquered);
         Restate(MatchScoreboardFramesUtils.BaseCaptureTimeBit, shown.BaseCaptureTime, restored.BaseCaptureTime);
         Restate(MatchScoreboardFramesUtils.ScansBit, shown.Scans, restored.Scans);
+        Restate(MatchScoreboardFramesUtils.EnemiesSpottedBit, shown.EnemiesSpotted, restored.EnemiesSpotted);
+        Restate(MatchScoreboardFramesUtils.TimesSpottedBit, shown.TimesSpotted, restored.TimesSpotted);
+        Restate(MatchScoreboardFramesUtils.SnakeSpottedBit, shown.SnakeSpotted, restored.SnakeSpotted);
+        Restate(MatchScoreboardFramesUtils.TimesSpottedAsSnakeBit, shown.TimesSpottedAsSnake, restored.TimesSpottedAsSnake);
+        Restate(MatchScoreboardFramesUtils.SnakeFirstSpotsBit, shown.SnakeFirstSpots, restored.SnakeFirstSpots);
 
         void Restate(int bit, int before, int after)
         {

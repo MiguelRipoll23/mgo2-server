@@ -33,6 +33,11 @@ public sealed partial class MatchScoreService
         public int BasesConquered;
         public int BaseCaptureTime;
         public int Scans;
+        public int EnemiesSpotted;
+        public int TimesSpotted;
+        public int SnakeSpotted;
+        public int TimesSpottedAsSnake;
+        public int SnakeFirstSpots;
         public int KillStreak;
         public int BestKillStreak;
         public int ConsecutiveDeaths;

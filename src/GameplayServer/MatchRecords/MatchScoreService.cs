@@ -285,7 +285,8 @@ public sealed partial class MatchScoreService(
             DestabilizerUses: row.DestabilizerUses,
             BasesConquered: row.BasesConquered,
             BaseCaptureTime: row.BaseCaptureTime,
-            Scans: row.Scans);
+            Scans: row.Scans,
+            EnemiesSpotted: row.EnemiesSpotted);
         var score = MatchScoreRulesUtils.Score(rule, counters);
         if (!force && (row.ScoreKnown ? row.Score == score : score == 0))
         {

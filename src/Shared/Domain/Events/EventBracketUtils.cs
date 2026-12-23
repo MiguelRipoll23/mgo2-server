@@ -82,24 +82,27 @@ public static class EventBracketUtils
     /// </summary>
     /// <param name="writer">Writer to append to.</param>
     /// <param name="eventIdentifier">Event identifier <c>0x4A00</c> opened the event with.</param>
-    /// <param name="round">Row the bitmap belongs to, counted from one as in <see cref="WriteRoundResult"/>.</param>
+    /// <param name="row">
+    /// Row the bitmap belongs to, counted from zero: row 0 holds the winners of the
+    /// first round, which <see cref="WriteRoundResult"/> numbers one.
+    /// </param>
     /// <param name="bitmapWords">That round's eight-word entrant bitmap.</param>
     /// <param name="entrantStatuses">One status byte per entrant of the field.</param>
     public static void WriteBracketRow(
         PacketWriter writer,
         int eventIdentifier,
-        int round,
+        int row,
         int[] bitmapWords,
         byte[] entrantStatuses)
     {
         ArgumentNullException.ThrowIfNull(writer);
         RequireLength(bitmapWords, EventConstants.BracketBitmapWordCount, "bracket row");
         ArgumentNullException.ThrowIfNull(entrantStatuses);
-        RequireRound(round);
+        RequireRound(row + 1);
 
         var start = writer.Size;
         writer.WriteInt32(eventIdentifier);
-        writer.WriteUInt16(round);
+        writer.WriteUInt16(row);
         WriteBitmap(writer, bitmapWords);
         writer.WriteBytes(entrantStatuses);
 

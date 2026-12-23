@@ -246,6 +246,13 @@ public static class RuleRecordBodiesUtils
     /// <returns>The body.</returns>
     public static byte[] ObjectiveFeed(byte kind, byte slot) => [(byte)OperationsOpcode.ObjectiveFeed, kind, slot];
 
+    /// <summary>Liquid Ocelot's comeback: <c>11 &lt;slot&gt; &lt;result&gt;</c>.</summary>
+    /// <param name="slot">Liquid's slot.</param>
+    /// <param name="result">The result the round would have ended on.</param>
+    /// <returns>The body.</returns>
+    public static byte[] UniqueCharacterEnding(byte slot, byte result) =>
+        [(byte)OperationsOpcode.UniqueCharacterEnding, slot, result];
+
     /// <summary>The holder record: <c>00 &lt;holder&gt;</c>.</summary>
     /// <param name="holder">The holder's slot, <see cref="TargetNoHolder"/> or <see cref="TargetSentHome"/>.</param>
     /// <returns>The body.</returns>

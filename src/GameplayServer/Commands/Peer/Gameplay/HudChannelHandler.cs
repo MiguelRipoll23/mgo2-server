@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.Hud;
 using Mgo2Server.GameplayServer.MatchRecords;
+using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Interfaces;
 using Mgo2Server.Shared.Types;
 using Microsoft.Extensions.Logging;
@@ -46,10 +47,14 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// </remarks>
 /// <param name="audience">Chooser of the peers a confirmed macro is for.</param>
 /// <param name="score">The round's counters, which count the message.</param>
+/// <param name="snakeMusic">The music Snake plays for the room.</param>
+/// <param name="roster">The room's players, which name the sender's slot.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class HudChannelHandler(
     ChatMacroAudienceService audience,
     MatchScoreService score,
+    SnakeMusicService snakeMusic,
+    RoomRosterService roster,
     ILogger<HudChannelHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
@@ -68,6 +73,19 @@ public sealed class HudChannelHandler(
             if (body.Length == 2 && body[0] == (byte)HudRecordType.TextMessageSent)
             {
                 score.NoteTextMessage(body[1]);
+                return;
+            }
+
+            // The rule's next beat sends Snake's song to the room under the host's own count.
+            if (body.Length == 2 && body[0] == (byte)HudRecordType.SnakeMusic)
+            {
+                var slot = roster.Find(context.Remote.ToString())?.SessionSlot;
+                var accepted = slot is { } picker && snakeMusic.Note(picker, body[1]);
+                logger.LogInformation(
+                    "Slot {Slot} picked track 0x{Track:x2} for the room: {Outcome}",
+                    slot,
+                    body[1],
+                    accepted ? "played" : "refused, because the player is not Snake");
                 return;
             }
 

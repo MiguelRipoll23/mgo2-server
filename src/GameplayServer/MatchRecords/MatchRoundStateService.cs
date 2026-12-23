@@ -240,6 +240,7 @@ public sealed partial class MatchRoundStateService(GameTickService ticks, ILogge
         // held: the first player is the only player, and the timer does not
         // move until somebody else is in the room with them.
         clockFrozenAt = isSolo ? now : null;
+        clockRefillsAt = null;
         writtenRuns.Clear();
         logger.LogInformation(
             "Round {RoundNumber} opened under identifier set 0x{Identifier:x4} "

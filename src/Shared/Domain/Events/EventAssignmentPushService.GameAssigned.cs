@@ -16,11 +16,9 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// was given, rather than being left to press a Join Game row for it.
 /// </para>
 /// <para>
-/// The team record is what the client reads, not the event the parser raises:
-/// the 1.36 image registers handlers for events <c>0x20</c>, <c>0x3C</c>-
-/// <c>0x3F</c>, <c>0x41</c>, <c>0x43</c>-<c>0x45</c>, <c>0x4D</c> and
-/// <c>0x51</c>, and none for <c>0x0C</c>. The room in the record is what the
-/// Survival screen copies and fetches.
+/// The room in the team record is what the event team screen copies and fetches.
+/// The parser also raises UI event 12, on which a Tournament client takes the two
+/// team names of the match from its entrant table (<c>0x9F04D0</c>).
 /// </para>
 /// <para>
 /// It is written per recipient, like every other team notification, and quotes

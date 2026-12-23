@@ -22,12 +22,14 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="presenceService">Service that says which players are connected, and where.</param>
+/// <param name="soloPlayerService">Service that places players in the teams that take them.</param>
 /// <param name="sessionDirectory">Lookup of the sessions this process is serving.</param>
 /// <param name="options">Event configuration, which sets how long a player waits.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class TournamentFormationService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     CharacterPresenceService presenceService,
+    TournamentSoloPlayerService soloPlayerService,
     EventSessionDirectoryService sessionDirectory,
     IOptions<EventOptions> options,
     ILogger<TournamentFormationService> logger)
@@ -102,6 +104,16 @@ public sealed class TournamentFormationService(
         }
 
         var players = lobby.ToList();
+        if (fieldIsClosing)
+        {
+            // "Just before the match starts" is now: the empty slots go first.
+            players = await soloPlayerService.FillAsync(lobby.Key, teams, players, cancellationToken);
+            if (players.Count == 0)
+            {
+                return 0;
+            }
+        }
+
         var waited = DateTimeOffset.UtcNow - players[0].ReservedAt;
         var sizes = TournamentFormationUtils.TeamSizes(
             players.Count,

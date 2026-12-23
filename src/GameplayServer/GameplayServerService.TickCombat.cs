@@ -83,6 +83,7 @@ public sealed partial class GameplayServerService
             if (applied && shooter is { } attacker)
             {
                 rules.NoteHit(attacker, hit.VictimSlot, hit.Weapon, hit.IsHeadshot);
+                NoteDiscovery(attacker, hit.VictimSlot);
             }
 
             // A knock-out is a score event: the client's ComputeScore counts the
@@ -258,6 +259,11 @@ public sealed partial class GameplayServerService
             return;
         }
 
+        if (rules.NoteHold(holder, grab.HeldSlot))
+        {
+            botActors.NoteScoreChanged();
+        }
+
         var outcome = botSimulation.GrabSlot(grab, holder, GameClockUtils.NowMilliseconds);
         if (outcome == Bots.BotGrabOutcome.KnockedOut && score.NoteKnockout(holder, grab.HeldSlot))
         {
@@ -269,6 +275,16 @@ public sealed partial class GameplayServerService
         {
             botActors.NoteThroatCut(grab, holder);
             rules.NoteHit(holder, grab.HeldSlot, Bots.ThroatCutUtils.Weapon, headshot: false);
+            NoteDiscovery(holder, grab.HeldSlot);
+        }
+    }
+
+    /// <summary>A player's hit may discover the sneaker it landed on.</summary>
+    private void NoteDiscovery(byte attacker, byte victim)
+    {
+        if (rules.NoteDiscovery(attacker, victim))
+        {
+            botActors.NoteScoreChanged();
         }
     }
 }

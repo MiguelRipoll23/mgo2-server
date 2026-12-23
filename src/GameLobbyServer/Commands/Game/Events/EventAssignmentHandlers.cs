@@ -159,6 +159,7 @@ public sealed class RemoveEventGameEntryHandler(
     EventAssignmentService assignmentService,
     EventGameEntryService gameEntryService,
     TournamentRegistrationService registrationService,
+    TournamentWithdrawalService withdrawalService,
     SessionHelper sessionHelper) : ICommandHandler
 {
     /// <inheritdoc />
@@ -225,7 +226,7 @@ public sealed class RemoveEventGameEntryHandler(
             // A place in a field that has been drawn is not released, and saying it
             // was would tell the client its entry is gone while the bracket is
             // still waiting for it.
-            return await registrationService.CancelAsync(characterIdentifier, cancellationToken)
+            return await withdrawalService.WithdrawAsync(characterIdentifier, cancellationToken)
                 == TournamentCancelOutcome.Released;
         }
 
