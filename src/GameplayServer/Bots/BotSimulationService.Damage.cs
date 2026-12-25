@@ -213,9 +213,8 @@ public sealed partial class BotSimulationService
         body.NextVitalsMilliseconds = 0;
         BotLocomotionService.NoteHit(body, now);
 
-        // The stun holds the `c1 81` head for as long as it lasts, rather than the
-        // two hundred milliseconds a wound does: a stunned body is the one the client
-        // draws falling.
+        // A stun takes the body up for as long as it lasts, rather than the two
+        // hundred milliseconds a wound does.
         body.BurstRemaining = 0;
         body.HitReacting = true;
         body.HitReactUntilMilliseconds = body.StunnedUntilMilliseconds;
@@ -380,9 +379,8 @@ public sealed partial class BotSimulationService
             shooter.AimZ = body.Z;
         }
         logger.LogDebug(
-            "Bot in slot {BotSlot} went down and stands up in {RespawnMilliseconds} ms",
-            body.SessionSlot,
-            RespawnMilliseconds);
+            "Bot in slot {BotSlot} went down",
+            body.SessionSlot);
         return true;
     }
 

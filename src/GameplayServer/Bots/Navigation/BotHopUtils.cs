@@ -50,6 +50,7 @@ public static class BotHopUtils
 
         body.Hop = new BotHop(new BotPosition(body.X, body.Y, body.Z), waypoint, MathF.Max(crest, body.Y), now);
         body.Yaw = BotLocomotionService.YawTowards(waypoint.X - body.X, waypoint.Z - body.Z);
+        body.TravelYaw = body.Yaw;
     }
 
     /// <summary>Carries a body on along the hop it is in.</summary>

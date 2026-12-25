@@ -51,7 +51,7 @@ the body is 15). Measured on every class-`0x00` record the working host's client
 | `+1` | 1 | marker: `01` on every blow but the stun stab, `00` there |
 | `+2` | 2 | damage word, `u16` LE: **points in bits 7–15, shooter slot in bits 0–4** — `points = word >> 7`, `shooter = word & 0x1F` (one point is 1/128 health). `0x4710` = 142 points, shooter 16 |
 | `+4` | 1 | weapon id (item table, `rpdt.js` `ITEM_NAMES`) |
-| `+5` | 2 | impact `x`, `i16` LE, wire tenths |
+| `+5` | 2 | impact `x`, `i16` LE, wire tenths from the stage's origin (`StageOriginUtils`) |
 | `+7` | 2 | impact `y`, `i16` LE |
 | `+9` | 2 | impact `z`, `i16` LE |
 | `+11` | 2 | shot pitch, `i16` LE |

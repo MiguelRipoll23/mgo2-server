@@ -14,12 +14,11 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>A Survival client leaves the room at the end of its match.</b> After the second
-/// round's result screens, <c>Match_TickGameEndState</c> (<c>0x7811D8</c>) calls
-/// <c>P2P_EndSessionReportingEventTeams</c> (<c>0x274188</c>): the client reports the
-/// result over TCP (<c>0x43B0</c>) and tears its peer session down. The report is
-/// what decides the match and unlocks the room (<c>ReportEventGameResultHandler</c>);
-/// this is the half only the host sees, that nobody is left in it.
+/// <b>An event match's clients leave when this host ends it.</b> After the final round's
+/// result screens the host records the winner and writes the end-of-event value on the
+/// leave record (<see cref="EventMatchEndingService"/>). The recorded winner is what the
+/// lobby decides the match and unlocks the room from; this is the half that follows the
+/// last client out.
 /// </para>
 /// <para>
 /// <b>Only a Survival or Tournament host room is released.</b> A Free Battle room
@@ -33,8 +32,8 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// wrote one for each of them when it seated them (<c>MatchPersistenceService</c>),
 /// and a room whose rows still name its last match's players is not idle, so the
 /// pool would never lease it again (<c>EventHostEligibilityUtils.IsIdle</c>). Last,
-/// a match nobody decided — its players dropped out mid-round, or no report reached
-/// the lobby — is cancelled once the reports have had time to arrive, which returns
+/// a match nobody decided — its players dropped out mid-round, or it ended level —
+/// is cancelled once the lobby has had time to decide it, which returns
 /// the room to the pool and stops the lobby offering the teams a game that is over.
 /// </para>
 /// </remarks>

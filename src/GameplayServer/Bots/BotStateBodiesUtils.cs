@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.GameplayServer.Match;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -8,12 +9,15 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Measured over <c>.pcapngs/actions/</c>.</b> A body with no target writes
-/// <c>00 FF 00</c>. One that aims writes <c>42 FF 00</c> and its nine-byte form
-/// carries the point looked at; a held trigger writes <c>44 &lt;target&gt; 01</c>,
-/// the round that opens a burst <c>46</c> and the rounds behind it <c>47</c>.
-/// The actions are <see cref="ActorAction"/> and the bit above them
-/// <see cref="ActorActionUtils.ActingBit"/>.
+/// <b>Measured on the replays of real players.</b> A body with no target writes
+/// <c>00 FF 00</c>. One that takes aim writes <c>42</c> for a tenth of a second and
+/// <c>44</c> from there on, and each round is one beat of <c>46</c> and two of
+/// <c>47</c>. The actions are <see cref="ActorAction"/>.
+/// </para>
+/// <para>
+/// <b>The target names a hit, not an aim.</b> The client writes the slot and <c>1</c> on
+/// a beat whose round struck somebody (<c>Player_SendStateRecord</c>, <c>0x811540</c>),
+/// and <c>FF 00</c> on most others. What points the gun is the aim point.
 /// </para>
 /// <para>
 /// <b>The acting form is written only while an enemy is held.</b> The capture
@@ -30,15 +34,21 @@ public static class BotStateBodiesUtils
     /// <summary>Length of the acting state body.</summary>
     public const int ActingBodyLength = 9;
 
+    /// <summary>How long the weapon takes to come up, in milliseconds.</summary>
+    private const int RaiseMilliseconds = 100;
+
+    /// <summary>How long the weapon kicks behind a round, in milliseconds.</summary>
+    private const int KickMilliseconds = 90;
+
     /// <summary>
     /// Builds one actor's state body for this beat.
     /// </summary>
     /// <param name="body">The bot's body.</param>
-    /// <param name="firing">Whether it holds its trigger this tick.</param>
-    /// <param name="fireBeat">Whether this tick is one a shot animation rides on.</param>
+    /// <param name="fireBeat">Whether a round leaves its weapon this tick.</param>
     /// <param name="now">Monotonic milliseconds.</param>
+    /// <param name="origin">Origin of the stage, which the aim point is written from.</param>
     /// <returns>The three- or nine-byte body.</returns>
-    public static byte[] Build(BotBodyState body, bool firing, bool fireBeat, long now)
+    public static byte[] Build(BotBodyState body, bool fireBeat, long now, StageOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(body);
 
@@ -46,7 +56,7 @@ public static class BotStateBodiesUtils
         // the three-byte `0x48 FF 00` recovery.
         if (body.ReloadUntilMilliseconds > now)
         {
-            return BuildReloading(body);
+            return BuildReloading(body, origin);
         }
 
         if (body.RecoverUntilMilliseconds > now)
@@ -82,22 +92,33 @@ public static class BotStateBodiesUtils
         // a zero trigger — the capture's `42 ff 00 63 08 8c 00 d8 07` for the
         // whole of its grab, after the one standing `00 ff 00` beat that opens it.
         var held = body.HeldBySlot != BotBodyState.NoTarget;
-        var opening = fireBeat && body.BurstSize > 0 && body.BurstRemaining >= body.BurstSize;
-        var action = held
-            ? ActorAction.Aim
-            : opening
-                ? ActorAction.Fire
-                : fireBeat
-                    ? ActorAction.FireBeat
-                    : firing
-                        ? ActorAction.TriggerHeld
-                        : ActorAction.Aim;
+        var action = ActorAction.Aim;
+        if (held)
+        {
+            action = ActorAction.RaiseWeapon;
+        }
+        else if (fireBeat)
+        {
+            action = ActorAction.Fire;
+        }
+        else if (now - body.LastShotMilliseconds < KickMilliseconds)
+        {
+            action = ActorAction.FireBeat;
+        }
+        else if (now - body.Tactics.OnTargetSinceMilliseconds < RaiseMilliseconds)
+        {
+            action = ActorAction.RaiseWeapon;
+        }
 
+        // A killer goes on naming the body it put down until the feed has gone out
+        // (`BotBodyState.KillAimSlot`).
+        var struck = !held && (body.StruckThisBeat
+            || (now < body.KillAimUntilMilliseconds && body.KillAimSlot == body.TargetSlot));
         var state = new byte[ActingBodyLength];
         state[0] = ActorActionUtils.FirstByteOf(action, acting: true);
-        state[1] = held ? BotBodyState.NoTarget : body.TargetSlot;
-        state[2] = (byte)(!held && firing ? 1 : 0);
-        WriteAim(state, body);
+        state[1] = struck ? body.TargetSlot : BotBodyState.NoTarget;
+        state[2] = (byte)(struck ? 1 : 0);
+        BotActorRecordUtils.WritePoint(state, 3, body.AimX, body.AimY, body.AimZ, origin);
         return state;
     }
 
@@ -106,24 +127,15 @@ public static class BotStateBodiesUtils
     /// the body is looking at while it reloads.
     /// </summary>
     /// <param name="body">The reloading body.</param>
+    /// <param name="origin">Origin of the stage.</param>
     /// <returns>The nine-byte body.</returns>
-    private static byte[] BuildReloading(BotBodyState body)
+    private static byte[] BuildReloading(BotBodyState body, StageOrigin origin)
     {
         var state = new byte[ActingBodyLength];
         state[0] = ActorActionUtils.FirstByteOf(ActorAction.Reload);
         state[1] = BotBodyState.NoTarget;
         state[2] = 0x00;
-        WriteAim(state, body);
+        BotActorRecordUtils.WritePoint(state, 3, body.AimX, body.AimY, body.AimZ, origin);
         return state;
-    }
-
-    /// <summary>Writes the aim point an acting state body closes with.</summary>
-    /// <param name="state">Body to write into.</param>
-    /// <param name="body">The body it belongs to.</param>
-    private static void WriteAim(byte[] state, BotBodyState body)
-    {
-        BotActorRecordUtils.WriteInt16(state, 3, BotActorRecordUtils.ToTenths(body.AimX));
-        BotActorRecordUtils.WriteInt16(state, 5, BotActorRecordUtils.ToTenths(body.AimY));
-        BotActorRecordUtils.WriteInt16(state, 7, BotActorRecordUtils.ToTenths(body.AimZ));
     }
 }

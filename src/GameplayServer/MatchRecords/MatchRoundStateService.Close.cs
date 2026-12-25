@@ -52,6 +52,7 @@ public sealed partial class MatchRoundStateService
         clockStartsAt = 0;
         clockFrozenAt = null;
         clockRefillsAt = null;
+        objectiveClockEndsAt = null;
 
         // A round inside a stage writes its clock as zero and holds it there
         // until the next round opens: `joined-when-red-team` writes `01 00 00`

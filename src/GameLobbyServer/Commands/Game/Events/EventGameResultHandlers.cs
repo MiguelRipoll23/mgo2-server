@@ -78,10 +78,10 @@ public sealed class ReportEventGameResultHandler(
         var matchIdentifier = await outcomeService.FindMatchForGameAsync(gameIdentifier, cancellationToken);
         if (matchIdentifier <= 0)
         {
-            // Every player of a dedicated host's match reports, so all but the first
-            // arrive after the match was decided and gave its room back. Each of them
-            // is waiting on wait slot 0x3B for this answer, so a room that hosts event
-            // matches answers it as taken; any other room never played one.
+            // Only the player who hosts a game reports it, and a report can arrive after
+            // the match was decided and gave its room back. The client waits on wait
+            // slot 0x3B for this answer, so a room that hosts event matches answers it
+            // as taken; any other room never played one.
             var hostsEvents = EventHostEligibilityUtils.IsHostRoleMode(game.LobbySubtype);
             if (hostsEvents)
             {

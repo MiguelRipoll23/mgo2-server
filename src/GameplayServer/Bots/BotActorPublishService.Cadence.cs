@@ -22,6 +22,13 @@ public sealed partial class BotActorPublishService
     private const int StateIntervalMilliseconds = 1_000;
 
     /// <summary>
+    /// Standing records written on consecutive beats when a body stops acting. Real
+    /// players write four before the once-a-second cadence; without them the client held
+    /// the gun on the last aim point for up to a second after the bot had turned away.
+    /// </summary>
+    private const int StandingStatesAfterActing = 4;
+
+    /// <summary>
     /// Whether this beat writes the actor's state record, advancing the deadline it
     /// stores.
     /// </summary>
@@ -55,7 +62,15 @@ public sealed partial class BotActorPublishService
                 || (BotSimulationService.IsLinking(body, now)
                     && body.Tactics.LinkUntilMilliseconds - now
                         > BotSimulationService.LinkMilliseconds - BotSimulationService.LinkPublishMilliseconds));
-        if (!acting && now < body.NextStateMilliseconds)
+        if (acting)
+        {
+            body.StandingStatesOwed = StandingStatesAfterActing;
+        }
+        else if (body.StandingStatesOwed > 0)
+        {
+            body.StandingStatesOwed--;
+        }
+        else if (now < body.NextStateMilliseconds)
         {
             return false;
         }

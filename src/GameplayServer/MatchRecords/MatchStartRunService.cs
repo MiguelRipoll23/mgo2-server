@@ -115,6 +115,7 @@ public sealed partial class MatchStartRunService(
     Rooms.RoomRosterService roster,
     Rooms.TeamArrayService teamArrays,
     Rooms.LobbySlotService lobbySlots,
+    Rooms.EventMatchEndingService eventEnding,
     MatchScoreService score,
     MatchPersistenceService persistence,
     MatchResultService results,

@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
-/// The per-rule half of the rule engine: Race's goals, Sneaking Capture's timers and
-/// Bomb's bombs, and the peer requests that reach them. Base's are in
-/// <c>RuleEngineService.Base.cs</c>.
+/// The per-rule half of the rule engine: Race's goals, Sneaking Capture's timers
+/// and the peer requests that reach them. Base's are in <c>RuleEngineService.Base.cs</c>,
+/// Bomb's and the placed devices' in <c>RuleEngineService.Bomb.cs</c>.
 /// </summary>
 /// <remarks>Split from <c>RuleEngineService.cs</c> for the size rule.</remarks>
 public sealed partial class RuleEngineService
@@ -27,7 +27,7 @@ public sealed partial class RuleEngineService
             MatchRuleUtils.Base => [destabilizers.Begin(IsDrebinRound, now)],
             MatchRuleUtils.Bomb => [bomb.Begin()],
             MatchRuleUtils.SneakingCapture => [sneakingCapture.Begin(now)],
-            MatchRuleUtils.Sneaking => sneaking.Restate(),
+            MatchRuleUtils.Sneaking => sneaking.Begin(),
             MatchRuleUtils.Race => race.Begin(
                 map,
                 matchSettings.Checkpoints,
@@ -48,6 +48,10 @@ public sealed partial class RuleEngineService
         {
             case MatchRuleUtils.Base when points is { } stage:
                 records.AddRange(AdvanceBase(stage, players, now, ref scoreChanged));
+                break;
+
+            case MatchRuleUtils.Bomb:
+                records.AddRange(AdvanceBomb(now));
                 break;
 
             case MatchRuleUtils.Race:
@@ -108,48 +112,33 @@ public sealed partial class RuleEngineService
             rule == MatchRuleUtils.Sneaking && sneaking.Snake is { } snake
                 && HasSnakeEveryDogTag()
                 ? snake
-                : null);
-
-    /// <summary>
-    /// A peer set the bomb down as a device: the plant. The time bomb's
-    /// constructor (ELF <c>0x7E7A10</c>) runs on every peer that learns of the
-    /// device and ends in <c>Bomb_MarkPlantedIfBombRule</c> (<c>0x7639E0</c>), which sets the
-    /// rule's planted flag, keeps the planter and starts the fuse; the host then
-    /// holds the target in its goal (<c>0x748978</c>), which feeds <c>04 0e</c>.
-    /// </summary>
-    /// <param name="slot">The planter's slot.</param>
-    /// <param name="at">Where the bomb was set down, when the event carried it.</param>
-    public async Task NoteBombSetDownAsync(byte slot, RuleStagePoint? at)
-    {
-        if (!roundState.IsOpen || rule != MatchRuleUtils.Bomb)
-        {
-            return;
-        }
-
-        await tickGate.WaitAsync();
-        try
-        {
-            if (targets.PlaceAsDevice(0, slot, at))
-            {
-                logger.LogInformation("Slot {Slot} planted the bomb", slot);
-            }
-        }
-        finally
-        {
-            tickGate.Release();
-        }
-    }
+                : null,
+            rule == MatchRuleUtils.Sneaking ? sneaking.DefeatedBy : null);
 
     /// <summary>
     /// A kill the room counted. Sneaking Capture lowers the timer of a victim who did
     /// not hold the frog (<see cref="SneakingCaptureRuleService.NoteDefeat"/>), and a
     /// team mate's death counts towards the killer's kick
-    /// (<see cref="FriendlyFireService.NoteKill"/>).
+    /// (<see cref="FriendlyFireService.NoteKill"/>). Sneaking counts Snake's own deaths
+    /// (<see cref="SneakingRuleService.NoteDefeat"/>).
     /// </summary>
     /// <param name="killer">The killer's slot.</param>
     /// <param name="victim">The victim's slot.</param>
-    public void NoteKill(byte killer, byte victim)
+    /// <param name="headshot">Whether the kill was a headshot.</param>
+    public void NoteKill(byte killer, byte victim, bool headshot = false)
     {
+        if (roundState.IsOpen
+            && rule == MatchRuleUtils.Sneaking
+            && (headshot || (matchSettings.CurrentRoundOptions & RoundOption.HeadshotsOnly) == 0)
+            && sneaking.NoteDefeat(killer, TeamOf(killer), victim, matchSettings.RoomBody.SnakeDefeats))
+        {
+            logger.LogInformation(
+                "Slot {Killer} of team {Team} defeated Snake (slot {Victim})",
+                killer,
+                TeamOf(killer),
+                victim);
+        }
+
         if (roundState.IsOpen && rule == MatchRuleUtils.SneakingCapture)
         {
             sneakingCapture.NoteDefeat(killer, victim);
@@ -238,67 +227,4 @@ public sealed partial class RuleEngineService
         roundState.IsOpen && matchSettings.RoomBody.FriendlyFire && MatchRuleUtils.HasTeams(rule)
             && attacker != 0 && attacker != victim
             && TeamOf(attacker) is { } team && team == TeamOf(victim);
-
-    /// <summary>
-    /// A peer wrote the bomb device's update: a defender cooling the planted bomb.
-    /// </summary>
-    /// <param name="slot">The writer's slot.</param>
-    public async Task NoteBombCoolingAsync(byte slot)
-    {
-        if (!roundState.IsOpen || rule != MatchRuleUtils.Bomb)
-        {
-            return;
-        }
-
-        bool defusedNow;
-        await tickGate.WaitAsync();
-        try
-        {
-            var defender = RuleObjectiveUtils.OpponentOf(RuleObjectiveUtils.AttackerOf(sidesSwapped));
-            defusedNow = TeamOf(slot) == defender && bomb.NoteCooling(slot, GameClockUtils.NowMilliseconds);
-        }
-        finally
-        {
-            tickGate.Release();
-        }
-
-        if (defusedNow)
-        {
-            await NoteBombDefusedAsync(slot);
-        }
-    }
-
-    /// <summary>
-    /// A peer's bomb device record says the planted bomb was defused by a slot:
-    /// the defuse is counted and the bomb goes back for the next one.
-    /// </summary>
-    /// <param name="defuser">The defuser's slot.</param>
-    public async Task NoteBombDefusedAsync(byte defuser)
-    {
-        if (!roundState.IsOpen || rule != MatchRuleUtils.Bomb)
-        {
-            return;
-        }
-
-        await tickGate.WaitAsync();
-        try
-        {
-            var team = TeamOf(defuser) ?? RuleObjectiveUtils.OpponentOf(RuleObjectiveUtils.AttackerOf(sidesSwapped));
-            if (bomb.NoteDefused(team) is { } record)
-            {
-                pendingModeRecords.Add(record);
-
-                // Bomb_OnDefused (ELF 0x764D30) raises "A %i was removed!" (kind
-                // 0x0f) on the host's own HUD only; the room's readers need it fed.
-                pendingModeRecords.Add(Notice(RuleRecordBodiesUtils.FeedBombRemoved, defuser));
-                bombDefusePending = true;
-                targets.SendHome(0);
-                logger.LogInformation("Slot {Slot} defused the planted bomb", defuser);
-            }
-        }
-        finally
-        {
-            tickGate.Release();
-        }
-    }
 }

@@ -216,6 +216,7 @@ public sealed partial class MatchRoundStateService
         isSolo = false;
         clockFrozenAt = null;
         clockRefillsAt = null;
+        objectiveClockEndsAt = null;
         // Back to the rotation's first entry: a room nobody is in has no round
         // of its own, so the next client into it arrives at the first one.
         roundNumber = 0;

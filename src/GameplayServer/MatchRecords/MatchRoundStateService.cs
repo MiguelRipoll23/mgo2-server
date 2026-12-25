@@ -241,6 +241,7 @@ public sealed partial class MatchRoundStateService(GameTickService ticks, ILogge
         // move until somebody else is in the room with them.
         clockFrozenAt = isSolo ? now : null;
         clockRefillsAt = null;
+        objectiveClockEndsAt = null;
         writtenRuns.Clear();
         logger.LogInformation(
             "Round {RoundNumber} opened under identifier set 0x{Identifier:x4} "

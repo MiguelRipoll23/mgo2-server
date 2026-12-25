@@ -40,7 +40,7 @@ public sealed partial class GameplayServerService
         // byte is a count and not a subtype, so the record is decoded here and a rule
         // body is never read as damage.
         if (message.Flags == Bots.BotActorRecordUtils.DamageAttributeClass &&
-            DamageRecordUtils.Decode(message.Type, message.Body) is { } hit)
+            DamageRecordUtils.Decode(message.Type, message.Body, botActors.Origin) is { } hit)
         {
             // A blow on a player who has only just come into play is dropped whole, as
             // the game's own host drops it: not applied, not echoed and not relayed.
@@ -124,7 +124,7 @@ public sealed partial class GameplayServerService
         // crouch (`Bots.BotSimulationService.NoteIncomingFire`); the record is
         // still relayed.
         if (message.Flags == Bots.BotActorRecordUtils.StateAttributeClass
-            && Bots.BotIncomingFireUtils.AimOf(message.Body) is { } aim)
+            && Bots.BotIncomingFireUtils.AimOf(message.Body, botActors.Origin) is { } aim)
         {
             var eye = positions.TryGet(session.CharacterId, out var shooter)
                 ? Bots.BotIncomingFireUtils.EyeOf(shooter)

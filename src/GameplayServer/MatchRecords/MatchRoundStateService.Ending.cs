@@ -22,6 +22,26 @@ public sealed partial class MatchRoundStateService
     public bool IsEndingScenePlaying =>
         isOpen && clockRefillsAt is { } refillsAt && ClockNow < refillsAt + RoundClockUtils.RefillMilliseconds;
 
+    /// <summary>When the objective's clock runs out, or <c>null</c> while the round's own is shown.</summary>
+    private long? objectiveClockEndsAt;
+
+    /// <summary>
+    /// Shows an objective's clock in the round clock's place: a planted bomb's fuse.
+    /// </summary>
+    /// <param name="milliseconds">How long the objective's clock runs.</param>
+    public void StartObjectiveClock(int milliseconds) => objectiveClockEndsAt = ClockNow + milliseconds;
+
+    /// <summary>
+    /// Shows the round's own clock again. It ran on underneath: a real host's reads
+    /// <c>01 40 08</c> before a plant and <c>01 a0 07</c> 20 s later, after the defuse.
+    /// </summary>
+    public void StopObjectiveClock() => objectiveClockEndsAt = null;
+
+    private int? ObjectiveRemainingUnits =>
+        isOpen && objectiveClockEndsAt is { } endsAt
+            ? (int)Math.Max(0, (endsAt - ClockNow) / MatchRecordBodiesUtils.ClockUnitMilliseconds)
+            : null;
+
     private long ClockNow => clockFrozenAt ?? GameClockUtils.Now.ToUnixTimeMilliseconds();
 
     /// <summary>Gives a round whose clock ran out the scene's extra time.</summary>

@@ -45,4 +45,26 @@ public static class ActorMotionUtils
             => ActorPosture.Lying,
         _ => ActorPosture.Standing,
     };
+
+    /// <summary>
+    /// Whether a living body playing a motion is out of the fight: stunned, asleep,
+    /// carried off in either state, or with its hands up.
+    /// </summary>
+    /// <remarks>
+    /// These are the motions whose code in the client raises the state bits
+    /// <c>0xa1</c> (stunned), <c>0xa2</c> (asleep) and <c>0x94</c> (hands up), the ones
+    /// <c>TeamSneaking_TickAndJudge</c> (ELF <c>0x76B6B8</c>) leaves out of a side's
+    /// count. Coming round (<see cref="ActorMotion.StunRecoverProne"/>,
+    /// <see cref="ActorMotion.WakeUp"/>) raises none of them, so that body counts again.
+    /// </remarks>
+    /// <param name="motion">The motion.</param>
+    /// <returns><c>true</c> while the body cannot fight.</returns>
+    public static bool IsOutOfAction(ActorMotion motion) => (int)motion switch
+    {
+        // Stunned, asleep and carried, each a run of motions some of which have no name.
+        >= 0x0d3 and <= 0x0d8 => true,
+        >= 0x0dc and <= 0x0e1 => true,
+        >= 0x1cd and <= 0x1d3 => true,
+        _ => motion is ActorMotion.HandsUp or ActorMotion.HandsUpLow,
+    };
 }

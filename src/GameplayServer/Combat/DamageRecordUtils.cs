@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Bots;
+using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.Shared.Types;
 
 namespace Mgo2Server.GameplayServer.Combat;
@@ -151,8 +152,9 @@ public static class DamageRecordUtils
     /// </summary>
     /// <param name="identifier">Identifier the record arrived under, which names the victim's slot.</param>
     /// <param name="body">The record's body.</param>
+    /// <param name="origin">Origin of the stage, which the impact is written from.</param>
     /// <returns>The hit, or <c>null</c> when the record is not a hit at all.</returns>
-    public static DamageHit? Decode(ushort identifier, ReadOnlySpan<byte> body)
+    public static DamageHit? Decode(ushort identifier, ReadOnlySpan<byte> body, StageOrigin origin)
     {
         if (body.Length is not (ShortBodyLength or BodyLength or BlastBodyLength))
         {
@@ -177,7 +179,7 @@ public static class DamageRecordUtils
             body[0])
         {
             Impact = body.Length >= BodyLength
-                ? (Tenths(body, 5), Tenths(body, 7), Tenths(body, 9))
+                ? (Tenths(body, 5) + origin.X, Tenths(body, 7) + origin.Y, Tenths(body, 9) + origin.Z)
                 : null,
             IgnoresProtection = (body[1] & IgnoresProtectionBit) != 0,
         };

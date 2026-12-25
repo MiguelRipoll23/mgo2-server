@@ -74,7 +74,7 @@ script event `0x15000b` (`P2P_HandleQueuedOpcode04`), the HUD notice. **[V]**
 | rule | class / entry | ends early | clock's end |
 | --- | --- | --- | --- |
 | CAP | `SRCap_Judge` `0x101F5070` | a side's capture clock reaches 0 → that side | lower clock wins, equal draws (`1`); with the room's Capture extra time (body `0x97`), equal clocks play on until they part **[I]** |
-| RES | `SRRes_Judge` `0x101F54F0` | GA-KO put in goal → attackers; a side with nobody standing loses | GA-KO held → attackers, else defenders |
+| RES | `SRRes_Judge` `0x101F54F0` | GA-KO put in goal → attackers; a side whose players are all dead, stunned, asleep or surrendered loses, both sides at once → attackers (ELF `Rescue_ResolveRoundOver` `0x767340`) **[V]** | GA-KO held → attackers, else defenders |
 | TSNE | `SRTSne_Judge` `0x101F3F90` | a target put in goal → attackers; elimination as RES | defenders **[I]** (tail of the judge unread) |
 | BASE | ELF `P2P_ResolveBaseRoundOverVerdict` `0x7A58D0` | one side owns every base → it wins | more bases wins, equal draws |
 | RACE | ELF `Race_TickAndJudge` `0x7719C8` | a side's counter reaches 0, or any goal in extra time | fewer goals left wins; equal counters with block `0x9d` set → extra time (`04 14`), else a draw |
@@ -445,8 +445,9 @@ timings come from `Gcl_BombSetTimings` (`0x7E3EF8`) into one global block, all i
 `-defuse_keep_time 1500` and `-defuse_clear_time 2250`. **[V]** In the tick, progress is
 held for the keep time (5 s) after the last cooling, then drains at
 `time_to_defuse / clear_time` per unit of time — a full defuse empties in 7.5 s. The
-host does the same. **[U]** what `-put_time` paces: it is read into the block but the
-fuse tick does not use it.
+host does the same. **[V]** `-put_time` paces the plant on the planter's own client
+(`TrapItem_HandleSetDownEvent`, `0x3ABCE0`): the gauge runs down only while the button is
+held, and letting go early plays the animation without placing a bomb or sending anything.
 
 ### 7.8 SOP hacks (`SopLink_HackLinkOf` `0x819D90`)
 

@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.GameplayServer.Match;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -16,7 +17,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <b>A client's shot is read by its action alone.</b> On the 1 076 firing beats
 /// of <c>shooting-and-reloading</c> and
 /// <c>switching-standing-crouching-prone-while-aiming-and-shooting</c> the client
-/// writes the trigger <c>04</c>, the fire <c>06</c> and the rounds <c>07</c>
+/// writes the fire <c>06</c> and its kick <c>07</c>, with the held aim <c>04</c> between,
 /// without the <c>0x40</c> acting bit, with the target byte <c>ff</c> and the
 /// firing byte at zero — the bits a host bot's record carries are not a client's.
 /// Its aim point is where the shot's ray met the stage, at the height of an eye
@@ -37,16 +38,20 @@ public static class BotIncomingFireUtils
 
     /// <summary>Where a firing beat's ray met the stage, in stage units, or <c>null</c> when it is not one.</summary>
     /// <param name="body">The state body a client wrote.</param>
+    /// <param name="origin">Origin of the stage, which the aim point is written from.</param>
     /// <returns>The aim point.</returns>
-    public static BotPosition? AimOf(ReadOnlySpan<byte> body)
+    public static BotPosition? AimOf(ReadOnlySpan<byte> body, StageOrigin origin)
     {
         if (body.Length != AimedBodyLength
-            || ActorActionUtils.Of(body[0]) is not (ActorAction.Fire or ActorAction.FireBeat or ActorAction.TriggerHeld))
+            || ActorActionUtils.Of(body[0]) is not (ActorAction.Fire or ActorAction.FireBeat))
         {
             return null;
         }
 
-        return new BotPosition(Tenths(body, 3), Tenths(body, 5), Tenths(body, 7));
+        return new BotPosition(
+            Tenths(body, 3) + origin.X,
+            Tenths(body, 5) + origin.Y,
+            Tenths(body, 7) + origin.Z);
     }
 
     /// <summary>The eye a client shoots from, from its own last position record.</summary>

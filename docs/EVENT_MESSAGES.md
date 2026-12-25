@@ -65,8 +65,10 @@ prints all six languages. How the lookup works, and the in-game HUD notices, are
 - `0x4A28`: team header, `u4` event id, `u4 ×8` standings, `u4` reward, `u4 ×3` (58 B).
 
 The client's own end of a game goes the other way: `Match_TickGameEndState` 0x7811D8 →
-`P2P_EndSessionReportingEventTeams` 0x274188 → `Tcp_Send_43B0_EventMatchResult` 0xF11BB0, sent by
-**every** member (not only the host), which then waits on slot 0x3B for `0x43B1`.
+`P2P_EndSessionReportingEventTeams` 0x274188 → `Tcp_Send_43B0_EventMatchResult` 0xF11BB0, sent
+only by the player who **hosts** the game, which then waits on slot 0x3B for `0x43B1`. On a dedicated
+host nobody sends it: the gameplay server states the match's winner and ends the game on every
+client with record `0x0001`, value `0x09`.
 
 ## End-of-match modals (`EventTeamScreen_ShowMatchEndModals` 0x9EF388)
 

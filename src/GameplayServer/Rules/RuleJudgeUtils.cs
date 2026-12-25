@@ -41,6 +41,7 @@ public readonly record struct RuleExtraTime(bool Capture, bool Race, bool Playin
 /// <param name="RaceRemaining">Goals each side still needs.</param>
 /// <param name="SneakingCaptureWinner">The slot that ran its Sneaking Capture timer out, or <c>null</c>.</param>
 /// <param name="SnakeCompleted">Sneaking's Snake, once he holds the room's count of dog tags, or <c>null</c>.</param>
+/// <param name="SnakeDefeatedBy">The side that defeated Snake as often as the room asks, or <c>null</c>.</param>
 public sealed record RuleModeState(
     int BombsLeft,
     bool BombPlanted,
@@ -48,7 +49,8 @@ public sealed record RuleModeState(
     short? RaceFinished,
     (int TeamZero, int TeamOne) RaceRemaining,
     byte? SneakingCaptureWinner,
-    byte? SnakeCompleted);
+    byte? SnakeCompleted,
+    short? SnakeDefeatedBy);
 
 /// <summary>
 /// The rules' judges: what ends a round before its clock does, and what its
@@ -79,7 +81,7 @@ public static class RuleJudgeUtils
 
             // SRRes_Judge (0x101f54f0) and SRTSne_Judge (0x101f3f90): a target set
             // down in the goal gives the round to the attackers, and a side with
-            // nobody left standing loses it.
+            // nobody left to fight loses it.
             MatchRuleUtils.Rescue or MatchRuleUtils.TeamSneaking => TargetHome(input) ?? Elimination(input),
 
             // P2P_ResolveBaseRoundOverVerdict (ELF 0x7A58D0): a side owning every
@@ -105,6 +107,8 @@ public static class RuleJudgeUtils
                 (byte)RoundResultCode.TeamTwo,
                 RoundOverReason.SideWin,
                 $"Snake (slot {snake}) collected the room's dog tags"),
+            MatchRuleUtils.Sneaking when input.Modes.SnakeDefeatedBy is { } hunters =>
+                Side(hunters, RoundOverReason.SideWin, $"team {hunters} defeated Snake as often as the room asks"),
 
             // SneakingCapture_TickAndJudge (0x76EFB0): a carrier whose timer runs
             // out ends the round with the free-for-all code.
@@ -112,8 +116,26 @@ public static class RuleJudgeUtils
                 (byte)RoundResultCode.Drawn,
                 RoundOverReason.SideWin,
                 $"slot {winner} ran its timer out carrying the frog"),
+
+            // StealthDeathmatch_TickAndJudge (0x769C00): code 1 once no more than one
+            // player is left standing.
+            MatchRuleUtils.StealthDeathmatch => LastStanding(input),
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// The free-for-all's end: one player left alive out of several, or none. Unlike the
+    /// side rules, <c>Match_RecountSides</c> (ELF <c>0x7767A8</c>) leaves out the dead
+    /// alone, so a stunned or sleeping player still counts here.
+    /// </summary>
+    private static RuleVerdict? LastStanding(RuleJudgeInput input)
+    {
+        var seated = input.Participants.Where(participant => participant.Team is not null).ToList();
+        var standing = seated.Count(participant => participant.Alive);
+        return input.EliminationArmed && seated.Count > 0 && (standing == 0 || (standing == 1 && seated.Count > 1))
+            ? new RuleVerdict((byte)RoundResultCode.Drawn, RoundOverReason.SideWin, $"{standing} player(s) left standing")
+            : null;
     }
 
     /// <summary>
@@ -234,6 +256,18 @@ public static class RuleJudgeUtils
             ? Side(input.Attacker, RoundOverReason.SideWin, "the attackers brought a target to the goal")
             : null;
 
+    /// <summary>
+    /// The side with nobody left to fight loses, whether its players are dead, stunned,
+    /// asleep or surrendered, in any mix.
+    /// </summary>
+    /// <remarks>
+    /// <c>Rescue_ResolveRoundOver</c> (ELF <c>0x767340</c>) and
+    /// <c>TeamSneaking_TickAndJudge</c> (<c>0x76B6B8</c>) count each side again on every
+    /// tick, without the players that hold state bit <c>0xa0</c> (dead), <c>0xa1</c>
+    /// (stunned), <c>0xa2</c> (asleep) or <c>0x94</c> (hands up): one that wakes first
+    /// counts again. With both sides at nought the round is the attackers'
+    /// (<c>Rule_GetAttackingTeam</c>, <c>0x7503E0</c>).
+    /// </remarks>
     private static RuleVerdict? Elimination(RuleJudgeInput input)
     {
         if (!input.EliminationArmed)
@@ -244,7 +278,7 @@ public static class RuleJudgeUtils
         var sides = input.Participants
             .Where(participant => participant.Team is 0 or 1)
             .GroupBy(participant => participant.Team!.Value)
-            .ToDictionary(group => group.Key, group => group.Count(participant => participant.Alive));
+            .ToDictionary(group => group.Key, group => group.Count(participant => participant.CanFight));
 
         // Both sides need players for one of them to have been wiped out.
         if (sides.Count < 2)
@@ -254,9 +288,9 @@ public static class RuleJudgeUtils
 
         return (sides[0], sides[1]) switch
         {
-            (0, 0) => Side(RuleObjectiveUtils.OpponentOf(input.Attacker), RoundOverReason.SideWin, "both sides fell"),
-            (0, _) => Side(1, RoundOverReason.SideWin, "team 0 has nobody left standing"),
-            (_, 0) => Side(0, RoundOverReason.SideWin, "team 1 has nobody left standing"),
+            (0, 0) => Side(input.Attacker, RoundOverReason.SideWin, "neither side has anybody left to fight"),
+            (0, _) => Side(1, RoundOverReason.SideWin, "team 0 has nobody left to fight"),
+            (_, 0) => Side(0, RoundOverReason.SideWin, "team 1 has nobody left to fight"),
             _ => null,
         };
     }

@@ -46,7 +46,7 @@ public sealed class PlayerSpawnProtectionService(ILogger<PlayerSpawnProtectionSe
 
     /// <summary>
     /// The state record's actions that end the protection, one bit each: the client's
-    /// own mask, which holds <c>0x01</c>–<c>0x03</c> (aiming), <c>0x14</c> (a grenade
+    /// own mask, which holds <c>0x01</c>–<c>0x03</c> (raising a weapon), <c>0x14</c> (a grenade
     /// readied), <c>0x17</c> (a CQC hold), <c>0x1B</c>, <c>0x1D</c>, <c>0x2D</c>,
     /// <c>0x34</c> and <c>0x39</c>.
     /// </summary>

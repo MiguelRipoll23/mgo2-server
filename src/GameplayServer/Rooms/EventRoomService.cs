@@ -70,6 +70,9 @@ public sealed class EventRoomService(
     private long cachedAt = long.MinValue;
     private int hostedMatchIdentifier;
 
+    /// <summary>The event match the room has hosted since it was last emptied, or zero.</summary>
+    public int HostedMatchIdentifier => hostedMatchIdentifier;
+
     /// <summary>
     /// Takes the event match the room has hosted since it was last emptied, and forgets
     /// it: zero when the room hosted none.
@@ -77,7 +80,7 @@ public sealed class EventRoomService(
     /// <remarks>
     /// It is what tells an emptied room that it was emptied by a match ending rather
     /// than by a lone visitor leaving, and it outlives the match's own row: a match
-    /// decided by its players' <c>0x43B0</c> reports gives the room back before the
+    /// decided from this host's result gives the room back before the
     /// last of them has left (<see cref="EventRoomReleaseService"/>).
     /// </remarks>
     /// <returns>The match, or zero.</returns>

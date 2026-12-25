@@ -20,6 +20,12 @@ public static class BotPositionBodiesUtils
     private const byte CorpseFlags = 0x0b;
 
     /// <summary>
+    /// Offset of the way a body last moved against its heading with the weapon ready. A
+    /// player keeps writing it after stopping.
+    /// </summary>
+    private const int DirectionOffset = 2;
+
+    /// <summary>
     /// The position body: the state word, then <c>x</c>, height and
     /// <c>z</c> at a tenth of a unit, then the heading.
     /// </summary>
@@ -46,6 +52,7 @@ public static class BotPositionBodiesUtils
         var pose = PoseOf(body);
         var position = new byte[BotActorRecordUtils.PositionBodyLength];
         ActorPoseUtils.Write(position, pose);
+        position[DirectionOffset] = body.ReadyDirection;
         WriteCoordinates(position, body, pose.Motion);
         return position;
     }
@@ -61,12 +68,13 @@ public static class BotPositionBodiesUtils
     /// <item><b>Stunned, <c>C1 1A</c></b> for a CQC or knife knock-out, and
     /// <c>01 1B</c> for the whole of a knock-out by a throw
     /// (<c>stun-by-throwing-to-ground</c> t+60.07).</item>
-    /// <item><b>Reacting to a hit, <c>C1 81</c>.</b></item>
     /// <item><b>Crouched, <c>41 00</c>.</b> A bot keeps its head down after a near miss
     /// (<c>BotTacticsState.Crouched</c>) and does not walk while it does. <c>61 00</c> is
     /// flat on the stomach: a bot that wrote it to take cover was drawn lying down.</item>
-    /// <item><b>Running, <c>41 81</c>, or standing, <c>21 00</c>, even while it aims and
-    /// fires.</b> The console reads the motion to choose its CQC: every hold in the CQC
+    /// <item><b>Walking with an enemy held, <c>C1 81</c></b>: the weapon-ready walk
+    /// (<see cref="BotWeaponReadyUtils"/>).</item>
+    /// <item><b>Running, <c>41 81</c>, with no enemy, or standing, <c>21 00</c>, even while
+    /// it aims and fires.</b> The console reads the motion to choose its CQC: every hold in the CQC
     /// captures is on a victim that stands, and every throw on one that crouches or
     /// runs. A bot that wrote the run for as long as it held an enemy could only be
     /// thrown.</item>
@@ -100,7 +108,7 @@ public static class BotPositionBodiesUtils
             return new(body.ThrownDown ? ActorMotion.StunnedOnBack : ActorMotion.StunThrown);
         }
 
-        if (body.HitReacting)
+        if (BotWeaponReadyUtils.IsWalkingReady(body))
         {
             return new(ActorMotion.AimWalk, Running: true);
         }
@@ -125,14 +133,19 @@ public static class BotPositionBodiesUtils
     /// ground throw and its landing. The console resolves a CQC grab against that
     /// body; every hold it made was on a bot written this way, and a bot written at
     /// the floor's own <c>80</c> was only ever thrown.
+    /// <para>
+    /// <b>A weapon-ready walk is written ahead of the body</b>
+    /// (<see cref="BotWeaponReadyUtils.LeadDistance"/>).
+    /// </para>
     /// </remarks>
     private static void WriteCoordinates(byte[] position, BotBodyState body, ActorMotion motion)
     {
         var centre = BotActorRecordUtils.ToTenths(body.Y)
             + (IsOnFloor(motion) ? -BodyCentreTenths : BodyCentreTenths);
-        BotActorRecordUtils.WriteInt16(position, 6, BotActorRecordUtils.ToTenths(body.X));
+        var (leadX, leadZ) = motion == ActorMotion.AimWalk ? BotWeaponReadyUtils.LeadOf(body) : (0f, 0f);
+        BotActorRecordUtils.WriteInt16(position, 6, BotActorRecordUtils.ToTenths(body.X + leadX));
         BotActorRecordUtils.WriteInt16(position, 8, (short)centre);
-        BotActorRecordUtils.WriteInt16(position, 10, BotActorRecordUtils.ToTenths(body.Z));
+        BotActorRecordUtils.WriteInt16(position, 10, BotActorRecordUtils.ToTenths(body.Z + leadZ));
         BotActorRecordUtils.WriteInt16(position, 12, (short)body.Yaw);
     }
 

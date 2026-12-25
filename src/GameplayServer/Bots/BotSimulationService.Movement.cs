@@ -42,7 +42,6 @@ public sealed partial class BotSimulationService
     /// <param name="rule">Round's rule, which picks the placement family.</param>
     /// <param name="target">The enemy it holds, or <c>null</c>.</param>
     /// <param name="shot">The shot this beat fired, when it fired one.</param>
-    /// <param name="firing">Whether it held its trigger this beat.</param>
     /// <param name="botsPaused">Whether the room's bots are held in place.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     private void MoveOrHold(
@@ -52,7 +51,6 @@ public sealed partial class BotSimulationService
         int rule,
         BotActorView? target,
         BotShot? shot,
-        bool firing,
         bool botsPaused,
         long now)
     {
@@ -74,10 +72,10 @@ public sealed partial class BotSimulationService
             locomotion.Step(body, map, now);
         }
 
-        // A bot that holds its trigger faces its enemy, whichever way it walks: the
-        // heading its position record carries is the one its hits name (BotShotUtils).
-        // A paused or crouched bot still turns towards the enemy it sees.
-        if (target is not null && (firing || botsPaused || tactics.Crouched || !body.Moving))
+        // A bot that holds an enemy faces it, whichever way it walks: the client poses
+        // the gun against this heading, and the hits name it (BotShotUtils). Only a hop
+        // keeps the heading it left the ground with.
+        if (target is not null && body.Hop is null)
         {
             body.Yaw = shot?.Bearing ?? BotEngagementUtils.Bearing(body, target);
         }
@@ -85,6 +83,11 @@ public sealed partial class BotSimulationService
             && tactics.LastSeenPosition is { } seen)
         {
             body.Yaw = BotLocomotionService.YawTowards(seen.X - body.X, seen.Z - body.Z);
+        }
+
+        if (BotWeaponReadyUtils.IsWalkingReady(body))
+        {
+            body.ReadyDirection = BotWeaponReadyUtils.DirectionOf(body);
         }
     }
 

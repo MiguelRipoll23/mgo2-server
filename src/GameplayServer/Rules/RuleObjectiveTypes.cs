@@ -50,6 +50,15 @@ public sealed record RuleParticipant(byte Slot, short? Team, bool Alive, RuleSta
     /// <summary>The way the player faces, in 65536ths of a turn.</summary>
     public ushort Heading { get; init; }
 
+    /// <summary>
+    /// Whether the player lives but is out of the fight for now: stunned, asleep,
+    /// carried off or with the hands up (<see cref="Gameplay.ActorMotionUtils.IsOutOfAction"/>).
+    /// </summary>
+    public bool KnockedOut { get; init; }
+
+    /// <summary>Whether the player still counts for a side that falls when nobody is left.</summary>
+    public bool CanFight => Alive && !KnockedOut;
+
     /// <summary>The unique character the player is (<see cref="Rooms.LobbyTeamSlot.Role"/>), or <c>null</c>.</summary>
     public byte? Role { get; init; }
 }
@@ -87,6 +96,9 @@ public enum RuleRecordStream
     /// event's head travels.
     /// </summary>
     WorldObject,
+
+    /// <summary>The placed-devices stream (<see cref="PlacedDeviceService"/>).</summary>
+    PlacedDevice,
 
     /// <summary>The dog tags' stream (<see cref="DogTagService"/>).</summary>
     DogTags,

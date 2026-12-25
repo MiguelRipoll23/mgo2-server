@@ -107,12 +107,23 @@ public sealed class BotBodyState
     /// <summary>Whether the body is walking this tick, which the position head shows.</summary>
     public bool Moving { get; set; }
 
-    /// <summary>
-    /// Whether this beat is one a shot leaves the weapon on, which the state
-    /// record writes as action <c>0x47</c> rather than the held trigger's
-    /// <c>0x44</c>.
-    /// </summary>
+    /// <summary>Heading of the last step, which a weapon-ready walk keeps apart from <see cref="Yaw"/>.</summary>
+    public ushort TravelYaw { get; set; }
+
+    /// <summary>Direction byte of its last weapon-ready walk, <c>0</c> before the first of a life.</summary>
+    public byte ReadyDirection { get; set; }
+
+    /// <summary>Whether a round leaves the weapon this beat, which the state record writes as <c>0x46</c>.</summary>
     public bool ShotThisBeat { get; set; }
+
+    /// <summary>Whether this beat's round struck the target, the only beats that name it.</summary>
+    public bool StruckThisBeat { get; set; }
+
+    /// <summary>When the last round left the weapon, in monotonic milliseconds.</summary>
+    public long LastShotMilliseconds { get; set; }
+
+    /// <summary>Standing state records still owed at once after the last acting one.</summary>
+    public int StandingStatesOwed { get; set; }
 
     /// <summary>
     /// Whether the bot held its trigger on the previous tick. The beat it stops
@@ -122,8 +133,8 @@ public sealed class BotBodyState
     public bool WasFiring { get; set; }
 
     /// <summary>
-    /// Whether the body is in the hit reaction the capture's <c>c1 81</c> position
-    /// head marks, which lasts <see cref="BotLocomotionService.HitReactionMilliseconds"/>.
+    /// Whether the body is taken up by a hit and holds its fire, which lasts
+    /// <see cref="BotLocomotionService.HitReactionMilliseconds"/>.
     /// </summary>
     public bool HitReacting { get; set; }
 
@@ -132,7 +143,7 @@ public sealed class BotBodyState
 
     /// <summary>
     /// Whether the knock-out draws the stun animation <c>C1 1A</c> rather than
-    /// the ordinary hit reaction <c>C1 81</c> or the sleep pose <c>01 1C</c>.
+    /// the sleep pose <c>01 1C</c>.
     /// </summary>
     public bool StunAnimation { get; set; }
 
