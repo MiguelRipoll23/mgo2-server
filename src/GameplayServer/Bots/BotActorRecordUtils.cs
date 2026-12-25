@@ -258,11 +258,11 @@ public static class BotActorRecordUtils
     /// <returns>The pair's five bytes.</returns>
     private static byte[] BuildWeaponPair(BotBodyState body) =>
     [
-        WeaponPairUtils.NoFlag,
-        (byte)body.Weapon,
+        body.Tactics.WearsStealth ? WeaponPairUtils.StealthCamouflageItem : WeaponPairUtils.NoFlag,
+        BotObjectiveBodiesUtils.HeldItemOf(body),
         0x00,
         0x00,
-        (byte)Math.Clamp(body.MagazineRounds, 0, CarriedAmmo),
+        BotObjectiveBodiesUtils.RoundsOf(body),
     ];
 
     /// <summary>

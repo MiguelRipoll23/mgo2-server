@@ -56,6 +56,12 @@ public sealed record RuleParticipant(byte Slot, short? Team, bool Alive, RuleSta
     /// </summary>
     public bool KnockedOut { get; init; }
 
+    /// <summary>What a bot does with its hands for the rule; a player's client asks instead.</summary>
+    public RuleBotAction Action { get; init; }
+
+    /// <summary>How long it has been at <see cref="Action"/>, in milliseconds.</summary>
+    public long ActionMilliseconds { get; init; }
+
     /// <summary>Whether the player still counts for a side that falls when nobody is left.</summary>
     public bool CanFight => Alive && !KnockedOut;
 

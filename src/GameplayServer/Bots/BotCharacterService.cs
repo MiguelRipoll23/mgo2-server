@@ -34,9 +34,11 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </para>
 /// </remarks>
 /// <param name="characters">The characters domain's service.</param>
+/// <param name="difficulty">The bots' difficulty, which their level shows.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BotCharacterService(
     CharacterService characters,
+    BotDifficultyService difficulty,
     ILogger<BotCharacterService> logger)
 {
     private readonly Dictionary<string, int> ensured = [];
@@ -106,6 +108,7 @@ public sealed class BotCharacterService(
         }
 
         await EnsureAppearanceAsync(characterIdentifier, identity.Number, cancellationToken);
+        await characters.SetBotExperienceAsync(characterIdentifier, difficulty.Experience, cancellationToken);
         ensured[identity.Name] = characterIdentifier;
         return characterIdentifier;
     }

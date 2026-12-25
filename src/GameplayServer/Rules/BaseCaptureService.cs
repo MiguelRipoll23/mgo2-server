@@ -94,6 +94,12 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
         return (owners.Count(owner => owner == 0), owners.Count(owner => owner == 1));
     }
 
+    /// <summary>The team that holds a base, or <c>null</c> while nobody does.</summary>
+    /// <param name="index">Index of the base.</param>
+    /// <returns>The team.</returns>
+    public short? OwnerOf(int index) =>
+        index >= 0 && index < owners.Length && owners[index] != Neutral ? owners[index] : null;
+
     /// <summary>
     /// A peer's step request on a base's object: <c>01 &lt;slot&gt;</c>,
     /// <c>02 &lt;slot&gt;</c> or <c>00 &lt;slot&gt; &lt;delta&gt;</c>.

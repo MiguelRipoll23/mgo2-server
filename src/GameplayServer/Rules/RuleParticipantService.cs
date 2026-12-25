@@ -94,6 +94,8 @@ public sealed class RuleParticipantService(
             {
                 Heading = body.Yaw,
                 KnockedOut = body.Sleeping || body.StunnedUntilMilliseconds > now,
+                Action = body.Tactics.Action,
+                ActionMilliseconds = now - body.Tactics.ActionStartedMilliseconds,
             });
         }
 

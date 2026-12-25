@@ -92,6 +92,20 @@ public sealed class SneakingDiscoveryService
     public void RevealPlayer(byte attacker, byte victim, long now) =>
         Start(PlayerTimersOffset + victim, attacker, RevealMilliseconds, now);
 
+    /// <summary>Whether the alert of Sneaking or Team Sneaking runs.</summary>
+    /// <param name="now">Monotonic milliseconds.</param>
+    /// <returns><c>true</c> while it does.</returns>
+    public bool IsAlert(long now) =>
+        countdowns.TryGetValue(AlertSecondsOffset, out var alert) && alert.EndsAt > now;
+
+    /// <summary>The players Stealth Deathmatch's countdowns give away.</summary>
+    /// <param name="now">Monotonic milliseconds.</param>
+    /// <returns>Their slots.</returns>
+    public IReadOnlySet<byte> RevealedSlots(long now) => countdowns
+        .Where(entry => entry.Key is >= PlayerTimersOffset and < AlertSecondsOffset && entry.Value.EndsAt > now)
+        .Select(entry => (byte)(entry.Key - PlayerTimersOffset))
+        .ToHashSet();
+
     /// <summary>Counts the discoveries down.</summary>
     /// <param name="now">The time, in monotonic milliseconds.</param>
     /// <returns>The state writes owed: every second that passed, down to the zero.</returns>

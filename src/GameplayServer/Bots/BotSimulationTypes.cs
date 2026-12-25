@@ -25,6 +25,12 @@ public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y
     /// bot does not aim at it (<see cref="PlayerSpawnProtectionService"/>).
     /// </summary>
     public bool IsProtected { get; init; }
+
+    /// <summary>What its body plays, which says whether it stands, walks or runs.</summary>
+    public ActorMotion Motion { get; init; } = ActorMotion.Stand;
+
+    /// <summary>Whether it is hard to see: stealth camouflage, or Snake's OctoCamo.</summary>
+    public bool IsCamouflaged { get; init; }
 }
 
 /// <summary>

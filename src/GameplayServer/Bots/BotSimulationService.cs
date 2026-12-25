@@ -95,13 +95,16 @@ public sealed partial class BotSimulationService(
         int rule,
         long now,
         IReadOnlyList<BotActorView> actors,
-        bool allowShooting = true)
+        bool allowShooting = true,
+        Rules.RuleObjectiveBriefing? briefing = null)
     {
         var body = locomotion.BodyOf(bot, map);
         body.StruckThisBeat = false;
+        body.Tactics.WearsStealth = WearsStealth(bot, briefing);
         var botsPaused = pause.IsPaused;
         var canShoot = !botsPaused && allowShooting;
         RecoverStamina(body, now);
+        DropActionWhenOut(body, now);
 
         // A body over a ledge or a drop lands, dead or stunned as it may be by then.
         var isHopping = BotHopUtils.Continue(body, now);
@@ -224,9 +227,15 @@ public sealed partial class BotSimulationService(
 
         // The enemy is one the bot can see (`BotSimulationService.Targeting`), and the
         // rounds it fires land on a chance (`BotSimulationService.Firing`).
-        var target = ChooseTarget(bot, body, map, actors, now);
+        var target = ChooseTarget(bot, body, map, rule, actors, now);
+        var order = OrderOf(bot, body, briefing, actors, now);
+        if (AdvanceAction(body, order, target, canShoot, now))
+        {
+            return new BotAdvance(body, false, null);
+        }
+
         var isFree = target is null && canShoot && !body.HitReacting && !body.Tactics.Crouched
-            && now >= body.Tactics.ThreatUntilMilliseconds;
+            && now >= body.Tactics.ThreatUntilMilliseconds && order is not { IsUrgent: true };
         if (AdvanceLink(bot, body, actors, isFree, now))
         {
             body.TargetSlot = BotBodyState.NoTarget;
@@ -243,13 +252,13 @@ public sealed partial class BotSimulationService(
         }
         else
         {
-            (firing, shot) = Engage(body, target, canShoot, now);
+            (firing, shot) = Engage(body, bot.Configuration.Profile, target, canShoot, now);
         }
 
         // A fire beat spends a round of the magazine the weapon pair reports.
         BotReloadService.SpendRound(body);
 
-        MoveOrHold(bot, body, map, rule, target, shot, botsPaused, now);
+        MoveOrHold(bot, body, map, rule, target, order, shot, botsPaused, now);
 
         // An engagement's last beat is followed by the capture's `0x48` recovery.
         // `stun-by-throwing-to-ground` slot 6 holds `44` on target 8 from t+45.07 to

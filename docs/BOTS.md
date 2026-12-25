@@ -60,6 +60,7 @@ opponent — a bot perceives, decides and changes state, and sends nothing.
 | --- | --- | --- |
 | `BOT_TEAM` | `ENEMY` | `NONE`; `BOTH` fills both teams; `ENEMY` fills only the team the players are not on (players versus bots) |
 | `BOT_COUNT` | `0` | bots the room holds beside its players under either policy, free seats permitting; `0` fills — every free seat under `BOTH`, half the room (one team) under `ENEMY` |
+| `BOT_DIFFICULTY` | `MEDIUM` | `EASY`, `MEDIUM` or `HARD`; shown as the bots' level, 1, 12 or 22 |
 | `BOT_POPULATION_INTERVAL_SECONDS` | `5` | interval between population passes |
 
 The bot navigation data is built, not configured: `tools/stage-navigation`
@@ -67,6 +68,13 @@ writes one `src/GameplayServer/Bots/Data/<stage>.botnav` per stage, which the
 server embeds (`botnav/<stage>`). `scripts/run-gameplay-local.sh` turns the
 room into a bot room — `BOT_TEAM=BOTH` and no `BOT_COUNT`, so the fill is the room's own size — and needs no stage directory at
 all.
+
+Players change the difficulty from the website's settings page as `botDifficulty` (1 easy,
+2 medium, 3 hard). It scales the measured marksmanship (`BotDifficultyUtils`: reaction, hit
+and headshot chances, aim spread) and how far a camouflaged enemy is made out. The factors
+are design figures. The level is written to the bots' character rows, which every
+dedicated server shares, so where two run different difficulties the website shows the one
+that seated its bots last; the room itself always announces its own.
 
 A joining player is never refused for a bot: in a full room one bot leaves before
 the roster and the count are written to that player. An empty room holds no bots.
@@ -112,6 +120,40 @@ A bot with no enemy in sight salutes a team mate it is not linked with (SOP link
 state `25 FF 00`, players before bots, from 8 000 units, with a wait between tries
 (`BotSimulationService.SopLink`). `Rules/SopLinkService` decides whom a salute links,
 the same for a bot's and a player's, and writes the list as `0x0a61` class `0x00`.
+
+### What a bot does for the round's rule
+
+`RuleEngineService.BriefBots` tells the bots who attacks, where the targets, goals and bases
+are and whether an alert runs. `BotOrderUtils` shares that out over each team once a second and
+whenever a target changes hands; `BotSimulationService.Objectives` walks it. The nearest free
+bot gets each part, a bot without one patrols, and one no way leads to is left alone for 8 s.
+
+| rule | attackers, or both sides | defenders |
+| --- | --- | --- |
+| Capture | take a target, bring it to the own goal and stay; escort; go after an enemy carrier | the same |
+| Rescue, Team Sneaking | take the target, bring it to the goal, escort | guard the targets and the goal, go after the carrier |
+| Bomb | take the bomb, escort, plant it in an area, guard it | guard the areas, go after the carrier, defuse |
+| Base | stand on the bases the team does not hold, one bot on each it does | the same |
+| Race | take a target, bring it to the team's current goal, escort, go after the enemy's | the same |
+| Sneaking Capture | take the target and keep moving with it, escort, go after an enemy carrier | the same |
+| Sneaking | | go after Snake while the alert gives him away |
+| Deathmatch, Stealth Deathmatch | everybody else is an enemy, whatever side a row states | |
+
+A client asks the host for a target, a plant or the cooling of a bomb; the host does it for a
+bot (`BotObjectiveActionService`) and writes the records a player's request is answered with.
+A plant takes 3.7 s and a defuse 4 s. A bot writes the motions, the item in hand and the
+state a player's client writes for both (`BotObjectiveBodiesUtils`, measured on the Bomb
+replays), and stops when it sees an enemy or is hit.
+
+### Camouflage
+
+The attackers of Team Sneaking (until the alert) and the players of Stealth Deathmatch (until
+given away) wear stealth camouflage: bots write worn item `0x10` as the Team Sneaking replays'
+players do, and a player's is read off its own weapon record (`PlayerEquipmentService`). Snake's
+OctoCamo is not on the wire, so he counts as camouflaged until the alert. A bot makes such an
+enemy out only from near — less when it is still, more when it runs, is already held or has
+just shot at the bot — and then reacts later and hits less (`BotSkillUtils`). That Stealth
+Deathmatch uses the same worn item is inferred: no replay of it was read.
 
 Bots belong to the server account (`ServerAccountService`), the one that also owns the hosts.
 
@@ -201,9 +243,10 @@ what a bot leans towards and never becomes a second implementation.
   vitals never move, and no record carries "up".
   `ActorStunUtils.StunMilliseconds` is three seconds, and it is the one number
   in this path a capture here does not state.
-* **Mode asymmetry.** TSNE's attacker/defender side is not on the rotation's
-  triple and no capture read here names it, so both behaviours are offered and
-  neither is chosen by the bot's side.
+* **The Base destabilizer.** Bots neither buy it nor set it down.
+* **Spawns by rule.** `MapSpawnUtils` has one pair of spawns per stage. In Rescue and Team
+  Sneaking several stages' goal lies by the other pair (Forest Firefight: the attackers start
+  2 000 units from the target and 69 000 from their goal). Players start there as well.
 * **A bot's body is published every beat.** The block carries the simulated
   pose: the walking head `41 81 00 00` or the standing `21 00 00 00`, the three
   coordinates at a tenth of a stage unit, the heading, the aim point, and the

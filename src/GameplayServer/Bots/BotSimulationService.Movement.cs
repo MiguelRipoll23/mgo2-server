@@ -50,6 +50,7 @@ public sealed partial class BotSimulationService
         int map,
         int rule,
         BotActorView? target,
+        BotOrder? order,
         BotShot? shot,
         bool botsPaused,
         long now)
@@ -64,9 +65,13 @@ public sealed partial class BotSimulationService
         }
         else
         {
-            var destination = target is null
-                ? Wander(bot, body, map, rule, now)
-                : Fight(body, map, target, now);
+            var destination = Ordered(body, map, order, target, now, out var stands);
+            if (destination is null && !stands)
+            {
+                destination = target is null
+                    ? Wander(bot, body, map, rule, now)
+                    : Fight(body, map, target, now);
+            }
 
             locomotion.PlanRoute(bot, body, map, rule, destination, now);
             locomotion.Step(body, map, now);
@@ -89,6 +94,25 @@ public sealed partial class BotSimulationService
         {
             body.ReadyDirection = BotWeaponReadyUtils.DirectionOf(body);
         }
+    }
+
+    /// <summary>
+    /// Where the bot's order sends it. An urgent one is kept to while an enemy is held;
+    /// any other waits for the fight, and for the enemy it just lost sight of.
+    /// </summary>
+    private BotPosition? Ordered(
+        BotBodyState body,
+        int map,
+        BotOrder? order,
+        BotActorView? target,
+        long now,
+        out bool stands)
+    {
+        stands = false;
+        var tactics = body.Tactics;
+        var isFighting = target is not null
+            || (tactics.LastSeenPosition is not null && now - tactics.LastSeenMilliseconds < ChaseMilliseconds);
+        return order is null || (!order.IsUrgent && isFighting) ? null : DestinationOf(body, map, order, now, out stands);
     }
 
     /// <summary>

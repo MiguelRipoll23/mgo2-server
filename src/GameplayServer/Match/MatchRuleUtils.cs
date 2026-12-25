@@ -159,6 +159,11 @@ public static class MatchRuleUtils
         rule is TeamDeathmatch or Rescue or Capture or Base or Bomb or TeamSneaking
             or SneakingCapture;
 
+    /// <summary>Whether every player fights alone, whatever side its row states.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <returns><c>true</c> for Deathmatch and Stealth Deathmatch.</returns>
+    public static bool IsFreeForAll(int rule) => rule is Deathmatch or StealthDeathmatch;
+
     /// <summary>
     /// Whether a player who dies under a rule stands up again before the round ends.
     /// </summary>

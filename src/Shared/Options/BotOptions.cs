@@ -12,6 +12,15 @@ namespace Mgo2Server.Shared.Options;
 /// </remarks>
 public sealed class BotOptions
 {
+    /// <summary>Difficulty whose bots are shown at level 1.</summary>
+    public const string EasyDifficulty = "EASY";
+
+    /// <summary>Difficulty whose bots are shown at level 12.</summary>
+    public const string MediumDifficulty = "MEDIUM";
+
+    /// <summary>Difficulty whose bots are shown at level 22.</summary>
+    public const string HardDifficulty = "HARD";
+
     /// <summary>
     /// Teams bots fill: <c>NONE</c>, <c>BOTH</c> or <c>ENEMY</c> (players versus bots). Parsed by
     /// <c>Mgo2Server.GameplayServer.Bots.BotOptionsUtils</c>.
@@ -24,6 +33,12 @@ public sealed class BotOptions
     /// fills: every free seat under <c>BOTH</c>, one whole team under <c>ENEMY</c>.
     /// </summary>
     public int Count { get; set; }
+
+    /// <summary>
+    /// How hard the bots play: <c>EASY</c>, <c>MEDIUM</c> or <c>HARD</c>. Parsed by
+    /// <c>Mgo2Server.GameplayServer.Bots.BotDifficultyUtils</c>.
+    /// </summary>
+    public string Difficulty { get; set; } = MediumDifficulty;
 
     /// <summary>
     /// Interval between two population passes, in seconds. It is short because a

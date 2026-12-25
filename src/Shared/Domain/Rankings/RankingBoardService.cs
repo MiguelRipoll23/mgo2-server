@@ -108,14 +108,17 @@ public sealed class RankingBoardService(IDbContextFactory<Mgo2DatabaseContext> c
         return [.. rows.Select(row => new RankingBoardRow(row.Identifier, row.Name, row.Score))];
     }
 
-    /// <summary>Grade points, the character's accumulated experience.</summary>
+    /// <summary>
+    /// Grade points, the character's accumulated experience. A bot's experience only
+    /// shows its difficulty, so bots are left out.
+    /// </summary>
     private static async Task<List<RankingBoardRow>> PlayerGradePointBoardAsync(
         Mgo2DatabaseContext context,
         CancellationToken cancellationToken)
     {
         var rows = await context.Characters
             .AsNoTracking()
-            .Where(character => character.Active)
+            .Where(character => character.Active && !character.Name.StartsWith(CharacterService.BotNamePrefix))
             .Select(character => new { character.Identifier, character.Name, character.Experience })
             .ToListAsync(cancellationToken);
 

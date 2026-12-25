@@ -73,6 +73,7 @@ builder.Services.AddSingleton<MatchResultService>();
 builder.Services.AddSingleton<BriefingStateService>();
 builder.Services.AddSingleton<PlayerVitalsService>();
 builder.Services.AddSingleton<PlayerPositionService>();
+builder.Services.AddSingleton<PlayerEquipmentService>();
 builder.Services.AddSingleton<PlayerSpawnProtectionService>();
 builder.Services.AddSingleton<SyncedTableSnapshotService>();
 builder.Services.AddSingleton<SyncedValueService>();
@@ -83,6 +84,7 @@ builder.Services.AddSingleton<TeamArrayService>();
 // calls in order. Every one of them is a singleton, because a room and its bots
 // are one room for the life of the process.
 builder.Services.AddSingleton<BotIdentityService>();
+builder.Services.AddSingleton<BotDifficultyService>();
 builder.Services.AddSingleton<BotCharacterService>();
 builder.Services.AddSingleton<BotRosterPublishService>();
 builder.Services.AddSingleton<BotSeatAnnouncementService>();
@@ -118,6 +120,7 @@ builder.Services.AddSingleton<BotActorPublishService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleClockVerdictService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleParticipantService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.ObjectiveTargetService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BotObjectiveActionService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.CarriedItemService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.PlacedDeviceService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseCaptureService>();
@@ -183,9 +186,10 @@ if (botFaults.Count > 0)
 }
 
 logger.LogInformation(
-    "Bots: {TeamPolicy} sides, {BotCount} configured (0 fills)",
+    "Bots: {TeamPolicy} sides, {BotCount} configured (0 fills), {Difficulty} difficulty",
     BotOptionsUtils.Team(botSettings),
-    botSettings.Count);
+    botSettings.Count,
+    BotDifficultyUtils.Of(botSettings));
 
 var rotation = MatchSettingsUtils.Rotation(options);
 logger.LogInformation(

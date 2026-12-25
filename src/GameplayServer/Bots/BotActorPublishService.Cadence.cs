@@ -57,6 +57,7 @@ public sealed partial class BotActorPublishService
         var acting = roundPlaying
             && (body.TargetSlot != BotBodyState.NoTarget
                 || body.HeldBySlot != BotBodyState.NoTarget
+                || body.Tactics.Action == Rules.RuleBotAction.Defusing
                 || body.ReloadUntilMilliseconds > now
                 || body.RecoverUntilMilliseconds > now
                 || (BotSimulationService.IsLinking(body, now)

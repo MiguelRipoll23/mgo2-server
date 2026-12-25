@@ -69,6 +69,11 @@ public static class BotStateBodiesUtils
             ];
         }
 
+        if (body.Tactics.Action == Rules.RuleBotAction.Defusing && !body.IsDead)
+        {
+            return BotObjectiveBodiesUtils.SprayState(body, now, origin);
+        }
+
         if (BotSimulationService.IsLinking(body, now))
         {
             return Rules.SopLinkBodiesUtils.ActionBody;

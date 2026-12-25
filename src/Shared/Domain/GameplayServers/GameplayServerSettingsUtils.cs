@@ -41,6 +41,10 @@ public static class GameplayServerSettingsUtils
     /// <summary>The longest room password: the lobby's password field is sixteen bytes.</summary>
     private const int MaximumPasswordLength = 16;
 
+    /// <summary>The bot difficulties in the order the web numbers them, from one.</summary>
+    private static readonly string[] BotDifficulties =
+        [BotOptions.EasyDifficulty, BotOptions.MediumDifficulty, BotOptions.HardDifficulty];
+
     private static readonly Setting[] Settings =
     [
         Text("gameName", options => options.GameplayServerRoomName, (options, value) => options.GameplayServerGameName = value, 16),
@@ -66,6 +70,7 @@ public static class GameplayServerSettingsUtils
         BotsEnabled(),
         BotsEnemyTeamOnly(),
         BotNumber("botCount", 0, 16, bots => bots.Count, (bots, value) => bots.Count = value),
+        BotDifficulty(),
         Flag("friendlyFire", options => options.GameplayServerFriendlyFire, (options, value) => options.GameplayServerFriendlyFire = value),
         Flag("autoAim", options => options.GameplayServerAutoAim, (options, value) => options.GameplayServerAutoAim = value),
         Flag("ghosts", options => options.GameplayServerGhosts, (options, value) => options.GameplayServerGhosts = value),
@@ -274,6 +279,19 @@ public static class GameplayServerSettingsUtils
                         : GameplayServerSettingsTarget.BothTeams;
                 }
             });
+
+    /// <summary>How hard the bots play: 1 easy, 2 medium, 3 hard.</summary>
+    private static Setting BotDifficulty() =>
+        BotNumber(
+            "botDifficulty",
+            1,
+            BotDifficulties.Length,
+            bots => Array.FindIndex(
+                BotDifficulties,
+                name => string.Equals(name, bots.Difficulty.Trim(), StringComparison.OrdinalIgnoreCase)) is var index and >= 0
+                    ? index + 1
+                    : Array.IndexOf(BotDifficulties, BotOptions.MediumDifficulty) + 1,
+            (bots, value) => bots.Difficulty = BotDifficulties[value - 1]);
 
     private static bool IsEnemyTeam(string team) =>
         string.Equals(team.Trim(), GameplayServerSettingsTarget.EnemyTeam, StringComparison.OrdinalIgnoreCase);

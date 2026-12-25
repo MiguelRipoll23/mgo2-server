@@ -114,6 +114,7 @@ public sealed partial class GameplayServerService
         if (message.Flags == Bots.BotActorRecordUtils.WeaponPairAttributeClass
             && roster.Find(remoteAddress)?.SessionSlot is { } placer and > 0)
         {
+            equipment.Note(session.CharacterId, message.Body);
             var standing = positions.TryGet(session.CharacterId, out var position) ? position : null;
             botSimulation.NoteWeaponPair(placer, message.Body, standing);
         }

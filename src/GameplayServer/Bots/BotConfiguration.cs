@@ -50,6 +50,12 @@ public sealed record BotConfiguration(
     BotEngagementRange PreferredRange,
     int Aggression)
 {
+    /// <summary>How hard the bot plays.</summary>
+    public BotDifficulty Difficulty { get; init; } = BotDifficulty.Medium;
+
+    /// <summary>What <see cref="Difficulty"/> changes in how it sees, aims and fires.</summary>
+    public BotDifficultyProfile Profile => BotDifficultyUtils.ProfileOf(Difficulty);
+
     /// <summary>The configuration a bot is created with when nothing else is stated.</summary>
     public static BotConfiguration Default { get; } = new(
         BotRole.Assault,

@@ -44,6 +44,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="hostIdentity">Identity of the character this host plays as.</param>
 /// <param name="lobbySlots">The room's slots and sides, the read the lobby-slot arrays are written from.</param>
 /// <param name="profiles">The characters' saved appearances, skills and experience, kept in memory.</param>
+/// <param name="botDifficulty">The bots' difficulty, which their announced level shows.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyLoadoutService(
     RoomRosterService roster,
@@ -52,19 +53,9 @@ public sealed class LobbyLoadoutService(
     HostIdentityService hostIdentity,
     LobbySlotService lobbySlots,
     CharacterProfileCacheService profiles,
+    Bots.BotDifficultyService botDifficulty,
     ILogger<LobbyLoadoutService> logger)
 {
-    /// <summary>
-    /// Level this host announces its bots at, whatever their character rows state.
-    /// </summary>
-    /// <remarks>
-    /// <b>A bot is the host's, not a player's, so its figures are the host's choice and
-    /// not a reader.</b> Its row exists because it plays as a character, but a bot is
-    /// not a peer with an account and a progression to show, so it is announced at the
-    /// first level. A real player's level is always read from its own row.
-    /// </remarks>
-    public const int BotLevel = 1;
-
     /// <summary>
     /// The room's players as loadouts, the host first.
     /// </summary>
@@ -188,7 +179,7 @@ public sealed class LobbyLoadoutService(
     /// </param>
     /// <param name="isBot">
     /// Whether the player is a bot this host added, which is announced at
-    /// <see cref="BotLevel"/> instead of a level read from a row.
+    /// the level of its difficulty instead of one read from a row.
     /// </param>
     /// <param name="cancellationToken">Token that cancels the reads.</param>
     /// <returns>The player's loadout.</returns>
@@ -260,10 +251,10 @@ public sealed class LobbyLoadoutService(
         // settings body carries (`PlayerGearBodiesUtils.ExperienceOffsetFromEnd`). The
         // recorded host writes the figure the player's own join request states, as it
         // does its appearance; the character row is the fallback, for the host's own
-        // character and a peer that stated none. A bot has no progression to show and
-        // is announced at `BotLevel`.
+        // character and a peer that stated none. A bot has no progression to show:
+        // its level is its difficulty.
         var experience = isBot
-            ? LevelUtils.ExperienceAtLevel(BotLevel)
+            ? botDifficulty.Experience
             : announcedExperience ?? profile.Experience;
 
         var loadout = new LobbyLoadout(slot, side, block, experience, skills);

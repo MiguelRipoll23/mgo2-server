@@ -55,6 +55,7 @@ public sealed partial class RuleEngineService(
     SnakeMusicService snakeMusic,
     SopLinkService sopLinks,
     SopHackService sopHacks,
+    BotObjectiveActionService botActions,
     DogTagService dogTags,
     StageObjects.StageObjectService stageObjects,
     MatchRecordSequenceService sequences,
@@ -124,6 +125,7 @@ public sealed partial class RuleEngineService(
                 .GroupBy(player => player.Slot)
                 .ToDictionary(group => group.Key, group => group.First().Team);
             sopLinks.Advance(players, now);
+            AdvanceBots(players, now);
             targets.Advance(players, GoalOf, now);
             LogCaptureCarriers(players, now);
             owed.AddRange(DropCarriedItems(players));
@@ -253,14 +255,15 @@ public sealed partial class RuleEngineService(
         new(RuleRecordStream.Operations, 0, RuleRecordBodiesUtils.ObjectiveFeed(kind, slot));
 
     /// <summary>
-    /// The goal in reach of a carrier, by rule. Bomb's areas count only for this
-    /// host's bots: a player plants by setting the bomb down as a device
-    /// (<see cref="NotePlacedDeviceAsync"/>), which a bot cannot write.
+    /// The goal in reach of a carrier, by rule. Bomb's areas are none: the bomb is
+    /// planted by setting it down as a device, which a player's client asks for
+    /// (<see cref="NotePlacedDeviceAsync"/>) and this host does for a bot
+    /// (<see cref="AdvanceBots"/>).
     /// </summary>
     /// <param name="carrier">The carrier, with a side and a position.</param>
     /// <returns>The goal, or <c>null</c> when none is in reach.</returns>
     private RuleStagePoint? GoalOf(RuleParticipant carrier) =>
-        carrier is { Team: { } team, Position: { } at } && (rule != MatchRuleUtils.Bomb || carrier.IsBot)
+        carrier is { Team: { } team, Position: { } at } && rule != MatchRuleUtils.Bomb
             ? GoalsOf(team).Cast<RuleStagePoint?>().FirstOrDefault(goal => RuleObjectiveUtils.IsAt(at, goal!.Value))
             : null;
 

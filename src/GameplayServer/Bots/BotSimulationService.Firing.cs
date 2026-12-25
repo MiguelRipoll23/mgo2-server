@@ -32,18 +32,24 @@ public sealed partial class BotSimulationService
     /// </para>
     /// </remarks>
     /// <param name="body">The bot's body.</param>
+    /// <param name="profile">The bot's difficulty.</param>
     /// <param name="target">The enemy it holds.</param>
     /// <param name="canShoot">Whether the room lets it fire this beat.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns>Whether it holds its trigger, and the hit it landed.</returns>
-    private (bool Firing, BotShot? Shot) Engage(BotBodyState body, BotActorView target, bool canShoot, long now)
+    private (bool Firing, BotShot? Shot) Engage(
+        BotBodyState body,
+        BotDifficultyProfile profile,
+        BotActorView target,
+        bool canShoot,
+        long now)
     {
         var tactics = body.Tactics;
         body.TargetSlot = target.SessionSlot;
-        Track(tactics, target, now);
+        Track(tactics, profile, target, now);
 
         var settle = BotMarksmanshipUtils.Settle(now - tactics.OnTargetSinceMilliseconds);
-        var spread = BotMarksmanshipUtils.AimSpread(settle);
+        var spread = BotSkillUtils.AimSpread(profile, target, BotMarksmanshipUtils.AimSpread(settle));
         var distance = BotEngagementUtils.Distance(body, target);
 
         // The point wanders less as the aim settles (BotAimJitterUtils).
@@ -75,13 +81,16 @@ public sealed partial class BotSimulationService
 
         // A blade reaches or it does not; a bullet or a dart lands on a chance.
         var lands = weaponKind is BotWeaponKind.StunKnife or BotWeaponKind.LethalKnife
-            || Random.Shared.NextDouble() < BotMarksmanshipUtils.HitChance(
-                distance,
-                settle,
-                body.Moving,
-                tactics.Crouched,
-                tactics.TargetSpeed,
-                target.Posture);
+            || Random.Shared.NextDouble() < BotSkillUtils.HitChance(
+                profile,
+                target,
+                BotMarksmanshipUtils.HitChance(
+                    distance,
+                    settle,
+                    body.Moving,
+                    tactics.Crouched,
+                    tactics.TargetSpeed,
+                    target.Posture));
         if (!lands)
         {
             if (victim is not null && Random.Shared.NextDouble() < HighMissShare)
@@ -101,7 +110,10 @@ public sealed partial class BotSimulationService
         // The weapon's kind decides the record and the effect: a bullet or a dart
         // can be a headshot, while a blade writes its own subtype.
         var headshot = BotWeaponUseUtils.CanHeadshot(weaponKind)
-            && Random.Shared.NextDouble() < BotMarksmanshipUtils.HeadshotChance(settle, tactics.TargetSpeed);
+            && Random.Shared.NextDouble() < BotSkillUtils.HeadshotChance(
+                profile,
+                target,
+                BotMarksmanshipUtils.HeadshotChance(settle, tactics.TargetSpeed));
         var damage = BotWeaponUseUtils.DamageOf(weaponKind, headshot);
 
         // A blow a body can take, or a shot at one already down. The second is not a

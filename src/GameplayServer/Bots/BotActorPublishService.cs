@@ -45,6 +45,7 @@ public sealed partial class BotActorPublishService(
     BotPopulationService bots,
     BotSimulationService simulation,
     Gameplay.PlayerPositionService positions,
+    Gameplay.PlayerEquipmentService equipment,
     Gameplay.PlayerVitalsService vitals,
     Gameplay.PlayerSpawnProtectionService spawnProtection,
     Rooms.LobbySlotService lobbySlots,
