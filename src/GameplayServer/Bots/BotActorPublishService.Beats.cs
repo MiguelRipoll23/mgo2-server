@@ -164,5 +164,10 @@ public sealed partial class BotActorPublishService
         lastFeedReset = (roundNumber, combat);
 
         ResetRoundFeeds();
+        if (combat)
+        {
+            // Everyone opens a round alive, the dead of a rule without respawn too.
+            ResetPlayerBodies();
+        }
     }
 }

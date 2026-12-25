@@ -161,19 +161,7 @@ public sealed partial class BotActorPublishService
 
         return
         [
-            BotActorRecordUtils.BuildShot(
-                shot.VictimSlot,
-                killerSlot,
-                generation,
-                shot.Damage,
-                shot.Weapon,
-                shot.ImpactX,
-                shot.ImpactY,
-                shot.ImpactZ,
-                shot.Bearing,
-                shot.Headshot,
-                shot.Pitch,
-                shot.Kind),
+            ShotRecord(shot, killerSlot, generation),
         ];
     }
 
@@ -262,6 +250,20 @@ public sealed partial class BotActorPublishService
         }
 
         return records;
+    }
+
+    /// <summary>Forgets what this host's hits did to every player: a round opens with everyone whole.</summary>
+    private void ResetPlayerBodies()
+    {
+        humanHealth.Clear();
+        humanRespawn.Clear();
+        humanStunnedUntil.Clear();
+        humanStunnedBy.Clear();
+        humanStamina.Clear();
+        humanStaminaTickedAt.Clear();
+        humanStaminaCredit.Clear();
+        humanStaminaDue.Clear();
+        humanSleepUntil.Clear();
     }
 
     /// <summary>Ends a player's knock-out, because the player died or stood up.</summary>

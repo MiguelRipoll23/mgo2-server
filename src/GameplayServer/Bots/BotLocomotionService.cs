@@ -50,13 +50,13 @@ public sealed class BotLocomotionService(
     public const int RouteRefreshMilliseconds = 1500;
 
     /// <summary>
-    /// How long the <c>c1 81</c> position head lasts after a hit, in milliseconds.
+    /// How long a hit takes a bot up, in milliseconds.
     /// </summary>
     /// <remarks>
-    /// The working host writes it in runs of six or seven beats — about 200 ms —
-    /// after a hit that does not kill (t+258.745 to 258.910 on slot 6, and every
-    /// bot at t+289.0), and again as a corpse's fall. This host writes the run and
-    /// not the fall, which the corpse body carries.
+    /// The working host writes <c>c1 81</c> for about 200 ms after a hit that does not kill
+    /// (t+258.745 to 258.910 on slot 6, and every bot at t+289.0). This host keeps the time
+    /// and not the motion: it is the weapon-ready walk, and the client turns a body that
+    /// plays it standing still. Recorded players keep standing.
     /// </remarks>
     public const int HitReactionMilliseconds = 200;
 
@@ -108,6 +108,7 @@ public sealed class BotLocomotionService(
         body.PendingDeathAtMilliseconds = 0;
         body.CutMotion = null;
         body.TargetSlot = BotBodyState.NoTarget;
+        body.ReadyDirection = 0;
         body.ClearRoute();
         body.Hop = null;
         body.LastAdvanceMilliseconds = 0;
@@ -128,8 +129,7 @@ public sealed class BotLocomotionService(
     }
 
     /// <summary>
-    /// Marks a body as taking a hit, which is the <c>c1 81</c> head the capture
-    /// writes over the beats after one.
+    /// Marks a body as taking a hit, which holds its fire for a moment.
     /// </summary>
     /// <param name="body">The body that was hit.</param>
     /// <param name="now">Monotonic milliseconds.</param>
@@ -263,7 +263,9 @@ public sealed class BotLocomotionService(
         body.LastAdvanceMilliseconds = now;
         body.Moving = false;
 
-        var remaining = WalkUnitsPerSecond * elapsed;
+        // A bot that holds an enemy walks at the pace of a raised weapon.
+        var speed = body.TargetSlot == BotBodyState.NoTarget ? WalkUnitsPerSecond : BotWeaponReadyUtils.UnitsPerSecond;
+        var remaining = speed * elapsed;
         while (remaining > 0f && body.RouteIndex < body.Route.Count)
         {
             var (waypoint, crest) = body.Route[body.RouteIndex];
@@ -298,6 +300,7 @@ public sealed class BotLocomotionService(
             body.Y = destinations.BodyHeightAt(map, body.X, body.Z, body.Y)
                 ?? body.Y + ((waypoint.Y - body.Y) * fraction);
             body.Yaw = YawTowards(deltaX, deltaZ);
+            body.TravelYaw = body.Yaw;
             body.Moving = true;
             remaining -= step;
 

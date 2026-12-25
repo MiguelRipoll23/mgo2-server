@@ -32,6 +32,7 @@ public sealed partial class RuleEngineService
         lastBombCarrier = null;
         targets.Begin(roundRule, points);
         carriedItems.Begin();
+        devices.Begin();
         sopLinks.Begin(roundRule);
         sopHacks.Reset();
         hudNotices.Reset();
@@ -115,7 +116,7 @@ public sealed partial class RuleEngineService
         {
             if (rule == MatchRuleUtils.Bomb)
             {
-                bomb.NotePlanted(now);
+                owed.AddRange(BeginFuse(change.Slot, now));
                 continue;
             }
 
@@ -187,7 +188,7 @@ public sealed partial class RuleEngineService
         if (net == 0)
         {
             // Contested: both clocks back to -time, but not once the round clock is out.
-            if (roundState.RemainingUnits <= 0)
+            if (roundState.RoundRemainingUnits <= 0)
             {
                 return [];
             }
@@ -282,7 +283,7 @@ public sealed partial class RuleEngineService
     /// <returns>The notice owed: Race's <c>04 14</c>, or nothing.</returns>
     private List<RuleRecord> OpenExtraTime(IReadOnlyList<RuleParticipant> players, bool holds)
     {
-        if (!holds || extraTime.Playing || roundState.RemainingUnits > 0
+        if (!holds || extraTime.Playing || roundState.RoundRemainingUnits > 0
             || rule is not (MatchRuleUtils.Race or MatchRuleUtils.Capture))
         {
             return [];

@@ -25,6 +25,13 @@ public static class UdpCommandConstants
     public const ushort LeaveGame = 0x0001;
 
     /// <summary>
+    /// The value a host writes in the ordinal's place of <see cref="LeaveGame"/> when an
+    /// event game is over. A client that reads it returns to the lobby with no error;
+    /// <c>0x01</c> from the host raises error <c>0x2005</c> instead.
+    /// </summary>
+    public const byte EventGameEndedValue = 0x09;
+
+    /// <summary>
     /// The same leave notice with the <c>0x8000</c> class bit set, which is how a client
     /// leaving mid-round writes it.
     /// </summary>

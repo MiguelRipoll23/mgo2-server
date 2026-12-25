@@ -74,6 +74,10 @@ public sealed class RuleParticipantService(
                 IsBot: false)
             {
                 Heading = unchecked((ushort)(reported?.Heading ?? 0)),
+
+                // The player's own client plays the stun or the sleep and the waking
+                // up, so its motion covers a knock-out by anybody, for as long as it lasts.
+                KnockedOut = reported is not null && ActorMotionUtils.IsOutOfAction(reported.Motion),
                 Role = roles.GetValueOrDefault(member.SessionSlot),
             });
         }
@@ -89,6 +93,7 @@ public sealed class RuleParticipantService(
                 IsBot: true)
             {
                 Heading = body.Yaw,
+                KnockedOut = body.Sleeping || body.StunnedUntilMilliseconds > now,
             });
         }
 

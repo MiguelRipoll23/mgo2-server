@@ -38,12 +38,6 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     public const int DefusedOffset = 42;
 
     /// <summary>
-    /// Milliseconds of cooling that defuse a bomb: the stages' <c>-time_to_defuse 1200</c>
-    /// in the bomb's 1/300 s unit (<c>-time_to_blast 18000</c> is the measured 60 s).
-    /// </summary>
-    public const int DefuseMilliseconds = 4_000;
-
-    /// <summary>
     /// Milliseconds a bomb keeps its cooling progress once the spraying stops: the
     /// stages' <c>-defuse_keep_time 1500</c>. <c>TimeBomb_TickFuseAndDefuse</c>
     /// (ELF <c>0x7E6270</c>) drains nothing until this long after the last cooling.
@@ -57,12 +51,8 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
     /// </summary>
     public const int DefuseClearMilliseconds = 7_500;
 
-    /// <summary>Longest gap between two cooling records that still counts as one spray.</summary>
-    public const int CoolingGapMilliseconds = 500;
-
     private readonly int[] defused = new int[2];
-    private readonly Dictionary<byte, long> lastCooling = [];
-    private int cooledMilliseconds;
+    private double cooled;
     private long lastCooledAt;
     private int lost;
     private long? plantedAt;
@@ -115,43 +105,32 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
         }
     }
 
-    /// <summary>
-    /// A defender's cooling record reached the planted bomb: adds the time since that
-    /// defender's last one, up to a spray's gap, to the bomb's cooling.
-    /// </summary>
+    /// <summary>A defender's client reported cooling on the planted bomb.</summary>
     /// <remarks>
-    /// <b>The host decides the defuse.</b> <c>0x7E6270</c>, the time bomb's tick, sums
-    /// the cooling the peers report through the bomb device's update record
-    /// (<c>0x735828</c>, the defender's slot and level) against
-    /// <c>-time_to_defuse</c>, and the defuse is the host's own record and its own
-    /// count (<c>0x764D30</c>). **[I]** the rate: each peer's records are taken as
-    /// continuous spraying while they arrive within half a second of each other.
+    /// <b>The host decides the defuse.</b> <c>TimeBomb_TickFuseAndDefuse</c> (ELF
+    /// <c>0x7E6270</c>) runs on every peer: a client writes what it sprayed since its last
+    /// report, as a share of <c>-time_to_defuse</c> in 255ths, and the host adds the
+    /// shares up. The defuse is the host's own record and count (<c>0x764D30</c>).
     /// </remarks>
-    /// <param name="slot">The defender's slot.</param>
+    /// <param name="level">The share sprayed, in 255ths of a defuse.</param>
     /// <param name="now">The record's time.</param>
-    /// <returns><c>true</c> once the cooling is enough to defuse the bomb.</returns>
-    public bool NoteCooling(byte slot, long now)
+    /// <returns>The bomb's cooling in 255ths, or <c>null</c> when nothing is planted.</returns>
+    public int? NoteCooling(int level, long now)
     {
         if (plantedAt is null)
         {
-            return false;
+            return null;
         }
 
         var idle = now - lastCooledAt - DefuseKeepMilliseconds;
         if (idle > 0)
         {
-            var drained = idle * DefuseMilliseconds / DefuseClearMilliseconds;
-            cooledMilliseconds = (int)Math.Max(0, cooledMilliseconds - drained);
+            cooled = Math.Max(0, cooled - (idle * (double)PlacedDeviceBodiesUtils.FullLevel / DefuseClearMilliseconds));
         }
 
-        if (lastCooling.TryGetValue(slot, out var previous))
-        {
-            cooledMilliseconds += (int)Math.Clamp(now - previous, 0, CoolingGapMilliseconds);
-        }
-
-        lastCooling[slot] = now;
+        cooled = Math.Min(PlacedDeviceBodiesUtils.FullLevel, cooled + Math.Max(0, level));
         lastCooledAt = now;
-        return cooledMilliseconds >= DefuseMilliseconds;
+        return (int)cooled;
     }
 
     /// <summary>A bomb lay long enough to be taken back: one bomb fewer.</summary>
@@ -186,8 +165,7 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
 
     private void ResetCooling()
     {
-        lastCooling.Clear();
-        cooledMilliseconds = 0;
+        cooled = 0;
         lastCooledAt = 0;
     }
 

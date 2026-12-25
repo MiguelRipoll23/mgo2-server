@@ -37,7 +37,7 @@ Every one of the 866,000 position bodies in the captures reads with this layout.
 | Part | Type | Present | Meaning |
 | ---- | ---- | ------- | ------- |
 | state word | `uint16` | always | above |
-| direction | `uint8` | always | the last direction moved with the weapon ready, or of an evasion: `1` forward, `2` left, `3` back, `4` right |
+| direction | `uint8` | always | the last direction moved with the weapon ready, or of an evasion: `1` forward, `2` left, `3` back, `4` right. It keeps its value after the player stops; `0` until the first such move |
 | start | 22 bytes | motions `0x013` and `0x018`, 38-byte body | where the move began: point `float32[3]`, heading `uint16`, 8 bytes not named |
 | flags | `uint8` | always | `0x02`: a point and a heading follow the counter; `0x04`: a second point too |
 | life counter | `uint16` | always | goes up by one when the body goes down and by one when it comes back: even on a living body, odd on a dead or thrown one |
@@ -325,17 +325,25 @@ down. No capture here records another condition.
 ## State record, action byte
 
 The state record is class `0x01`, three bytes while standing and nine while
-acting. The first byte is `0x40 | action` on an acting body. The second is the
-target slot or `0xFF`; the third is one on the firing beats; the last six are
-the aim point at a tenth of a unit.
+acting. The first byte is the action; players write it with and without `0x40`.
+The second is the slot this beat's round struck, with a one in the third, and
+`FF 00` on most other beats; the last six are the aim point at a tenth of a unit,
+which is what the client points the gun at.
+
+**The aim point is written from the stage's origin, not from zero** (`StageOriginUtils`):
+`world = value × 10 + origin`. The class-`0x05` aim point and a damage record's impact are
+too; positions are not. The origin is the marker `0x07B6AA` of the stage's GEOM file. Blood
+Bath's is `(1000, 0, 1000)`, Gronznyj Grad's `(20500, 0, -63000)`: written without it, every
+bot on that map was drawn aiming at a point 66 000 units from its target. With it, the aim
+points of 24 real matches lie 2 to 7 degrees (median) off the shooters' headings.
 
 | Action | First byte | Meaning |
 | ------ | ---------- | ------- |
 | `Idle` | `00` | the three-byte `00 FF 00` |
-| `Aim` | `02`, `42` | aiming: `02 FF 00`, then the nine-byte form with its aim point |
-| `TriggerHeld` | `04`, `44` | the trigger held, on every automatic-fire beat |
-| `Fire` | `06`, `46` | the round that opens a burst |
-| `FireBeat` | `07`, `47` | the rounds behind it, alternating with `Fire` |
+| `RaiseWeapon` | `02`, `42` | the weapon coming up, for about 100 ms |
+| `Aim` | `04`, `44` | the weapon held on its aim point, between rounds too |
+| `Fire` | `06`, `46` | a round leaving the weapon, one beat for each |
+| `FireBeat` | `07`, `47` | the kick behind it, two beats at automatic rate |
 | `Recover` | `08`, `48` | the three-byte beat as the body leaves an attack |
 | `PlaceDevice` | `0A`, `4A` | a mine or C4 set down: one aim point held |
 | `Reload` | `0B`, `4B` | a reload's run of beats |
@@ -384,8 +392,22 @@ eye the reference's pitch states. `BotIncomingFireUtils` reads it.
 **A client fires on the move from `C1 81`.** In `pcapng1` and `pcapng2` about two in
 three of the capturing player's rounds are fired from motion `0x00E`, moving with the
 weapon ready, and the rest from `21 00`. The reference host's bots also write it for the
-200 ms after a hit, and the bots here do the same (`BotPositionBodiesUtils.PoseOf`); a
-client's own reaction to a hit is `0x0BC` to `0x0C1`.
+200 ms after a hit; the bots here do not, because the client then turns a body that stands
+still (below). A client's own reaction to a hit is `0x0BC` to `0x0C1`.
+
+**A body moving with the weapon ready is written ahead of itself.** In `0x00E` the receiving
+client does not use the record's heading. It turns the body by the line from where it draws
+the body to the received position, less the quarter turn of the direction
+(`RemoteBody_SteerToReceivedPosition`, `0x8353F8`, and the walk's own handler at `0x41CE70`).
+`Player_SendPositionRecord` (`0x811AB0`) therefore writes a point 150 units ahead along the
+walk, and the body's own place in `0x001`. In the recorded matches a player's position steps
+by 155 units on the beat the walk starts and back when it ends. A position written at the
+body itself leaves that line without a direction, and the body aims anywhere.
+
+The same function decides how a remote body catches up, by the ground distance between the
+drawn and the received place: over 3 000 units it is put there, over 250 it runs there facing
+its way even when the record says it stands, and below that a standing body takes the
+record's heading.
 
 ### Heights against the floor
 

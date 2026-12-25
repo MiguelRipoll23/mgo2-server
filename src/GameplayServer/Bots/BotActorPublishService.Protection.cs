@@ -75,7 +75,7 @@ public sealed partial class BotActorPublishService
 
         if (fired)
         {
-            spawnProtection.NoteState(character, [(byte)Gameplay.ActorAction.Aim]);
+            spawnProtection.NoteState(character, [(byte)Gameplay.ActorAction.RaiseWeapon]);
         }
     }
 

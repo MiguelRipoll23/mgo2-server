@@ -104,11 +104,11 @@ public static class PeerCommandHandlerRegistration
             registry.Register<WorldObjectPickupHandler>(identifier);
         }
 
-        // The placed-devices object, where a peer's record of Bomb's defuse travels;
-        // every record on it is still relayed as before.
-        foreach (var identifier in BombDeviceHandler.Identifiers)
+        // The placed-devices object: mines, C4 and the time bomb, which the host publishes
+        // back to the player who set them down.
+        foreach (var identifier in PlacedDeviceHandler.Identifiers)
         {
-            registry.Register<BombDeviceHandler>(identifier);
+            registry.Register<PlacedDeviceHandler>(identifier);
         }
 
         // The turrets, mortars, catapults and held objects, whose user the host decides.
@@ -156,7 +156,7 @@ public static class PeerCommandHandlerRegistration
         services.AddSingleton<WorldObjectPickupHandler>();
         services.AddSingleton<OperationsStreamHandler>();
         services.AddSingleton<TargetObjectHandler>();
-        services.AddSingleton<BombDeviceHandler>();
+        services.AddSingleton<PlacedDeviceHandler>();
         services.AddSingleton<BaseGaugeHandler>();
         services.AddSingleton<StageObjectHandler>();
         services.AddSingleton<DogTagHandler>();

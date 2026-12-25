@@ -46,16 +46,18 @@ public sealed partial class BotSimulationService
         var spread = BotMarksmanshipUtils.AimSpread(settle);
         var distance = BotEngagementUtils.Distance(body, target);
 
-        // The state record names the point the hit lands on (BotShotUtils), and the
-        // point wanders less as the aim settles (BotAimJitterUtils).
-        var (impactX, impactZ) = BotShotUtils.ImpactPoint(body.X, body.Z, target.X, target.Z);
-        body.AimX = impactX + (BotAimJitterUtils.Horizontal() * spread);
-        body.AimY = target.Y + BotShotUtils.ImpactHeightOf(target.Posture, false) + (BotAimJitterUtils.Vertical() * spread);
-        body.AimZ = impactZ + (BotAimJitterUtils.Horizontal() * spread);
+        // The point wanders less as the aim settles (BotAimJitterUtils).
+        if (now >= tactics.AimWanderUntilMilliseconds)
+        {
+            tactics.AimWander = (BotAimJitterUtils.Horizontal(), BotAimJitterUtils.Vertical(), BotAimJitterUtils.Horizontal());
+            tactics.AimWanderUntilMilliseconds = now + BotAimJitterUtils.HoldMilliseconds;
+        }
+
+        AimAt(body, target, spread * BotAimJitterUtils.ShareAt(distance));
 
         // The trigger, not the hit: it is held once the reaction has passed and
         // the enemy is in reach, and the rounds land on a chance below.
-        // Every round writes its own `0x47` fire beat below; a beat with no round
+        // Every round writes its own `0x46` fire beat below; a beat with no round
         // behind it would spend the magazine on a shot nobody fired.
         var firing = canShoot && distance <= ShotRange && now >= tactics.ReactionUntilMilliseconds;
 
@@ -64,9 +66,8 @@ public sealed partial class BotSimulationService
             return (firing, null);
         }
 
-        // Every round of a burst rides its own fire beat, which is what the
-        // recorded `0x47` records beside a run of hits are.
         body.ShotThisBeat = true;
+        body.LastShotMilliseconds = now;
         var weaponKind = BotWeaponUseUtils.KindOf(body.Weapon);
         var victim = target.IsBot
             ? Bodies().FirstOrDefault(other => other.SessionSlot == target.SessionSlot)
@@ -91,6 +92,12 @@ public sealed partial class BotSimulationService
             return (firing, null);
         }
 
+        // A round that lands was aimed at what it hit, and the gun stays there until
+        // the aim wanders again.
+        tactics.AimWander = default;
+        tactics.AimWanderUntilMilliseconds = now + BotAimJitterUtils.HoldMilliseconds;
+        AimAt(body, target, 0f);
+
         // The weapon's kind decides the record and the effect: a bullet or a dart
         // can be a headshot, while a blade writes its own subtype.
         var headshot = BotWeaponUseUtils.CanHeadshot(weaponKind)
@@ -108,11 +115,51 @@ public sealed partial class BotSimulationService
             NoteThreat(victim, body.SessionSlot, now);
         }
 
+        body.StruckThisBeat = landed;
         var shot = BotShotUtils.Build(body, target, damage, (byte)body.Weapon, headshot) with
         {
             Kind = weaponKind,
             Landed = landed,
         };
         return (firing, shot);
+    }
+    /// <summary>
+    /// Puts a bot's aim point on an enemy's body, off by a share of the wander it holds.
+    /// </summary>
+    /// <remarks>
+    /// The point is the body and not where the hit lands short of it
+    /// (<see cref="BotShotUtils.ImpactPoint"/>): the client draws the gun from the
+    /// shoulder through this point, so a nearer one crosses the line to the enemy.
+    /// Real players' points lie within a few tenths of the body they hit.
+    /// </remarks>
+    /// <param name="body">The aiming body.</param>
+    /// <param name="target">The enemy.</param>
+    /// <param name="share">Share of the wander that applies.</param>
+    private static void AimAt(BotBodyState body, BotActorView target, float share)
+    {
+        var wander = body.Tactics.AimWander;
+        body.AimX = target.X + (wander.X * share);
+        body.AimY = target.Y + BotShotUtils.ImpactHeightOf(target.Posture, false) + (wander.Y * share);
+        body.AimZ = target.Z + (wander.Z * share);
+    }
+
+    /// <summary>
+    /// Keeps a reloading or recovering bot turned to the enemy it was fighting for as
+    /// long as it sees it, so its next round does not start from a stale heading.
+    /// </summary>
+    /// <param name="body">The bot's body.</param>
+    /// <param name="map">The round's map.</param>
+    /// <param name="actors">Every actor in the room.</param>
+    private void FaceHeldEnemy(BotBodyState body, int map, IReadOnlyList<BotActorView> actors)
+    {
+        var enemy = actors.FirstOrDefault(actor => actor.SessionSlot == body.Tactics.AcquiredSlot);
+        var eye = new BotPosition(body.X, body.Y + BotShotUtils.EyeHeightOf(body), body.Z);
+        if (enemy is null || !Sees(map, eye, enemy))
+        {
+            return;
+        }
+
+        AimAt(body, enemy, 0f);
+        body.Yaw = BotEngagementUtils.Bearing(body, enemy);
     }
 }

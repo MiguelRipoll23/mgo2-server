@@ -2,7 +2,8 @@ namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
 /// Sneaking: one player is Snake, on the third side, and takes the round by
-/// collecting the room's count of dog tags; the two teams hunt him.
+/// collecting the stage's count of dog tags; the two teams hunt him, and take it by
+/// defeating him as often as the room asks (<c>SneakingRuleService.Defeats.cs</c>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -46,7 +47,7 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// already be standing in the map as a soldier.
 /// </para>
 /// </remarks>
-public sealed class SneakingRuleService
+public sealed partial class SneakingRuleService
 {
     /// <summary>Write offset of the Snake's slot.</summary>
     public const int SnakeOffset = 46;
@@ -170,6 +171,7 @@ public sealed class SneakingRuleService
         published = 0xff;
         publishedMarkTwo = 0xff;
         namedForRound = null;
+        ClearDefeats();
     }
 
     /// <summary>Whether a slot is Snake's or Mk. II's, who enter at points of their own.</summary>
@@ -184,11 +186,11 @@ public sealed class SneakingRuleService
     public static bool IsMarkTwo(Rooms.LobbyTeamSlot? slot) =>
         slot is { Team: SnakeTeam, Role: MarkTwoRole };
 
-    /// <summary>The Snake's and Mk. II's bytes that changed since the last call, for the room.</summary>
+    /// <summary>The rule's state bytes that changed since the last call, for the room.</summary>
     /// <returns>The state writes, empty when nothing changed.</returns>
     public List<RuleRecord> DrainChanges()
     {
-        var records = new List<RuleRecord>(2);
+        var records = new List<RuleRecord>();
         if (published != snake)
         {
             published = snake;
@@ -201,16 +203,22 @@ public sealed class SneakingRuleService
             records.Add(Record(MarkTwoOffset, markTwo));
         }
 
+        if (defeatsChanged)
+        {
+            defeatsChanged = false;
+            records.AddRange(DefeatRecords());
+        }
+
         return records;
     }
 
-    /// <summary>The Snake's and Mk. II's bytes as they stand, for a peer that came into the round late.</summary>
+    /// <summary>The rule's state bytes as they stand, for a peer that came into the round late.</summary>
     /// <returns>The records.</returns>
     public List<RuleRecord> Restate()
     {
         published = snake;
         publishedMarkTwo = markTwo;
-        return [Record(SnakeOffset, snake), Record(MarkTwoOffset, markTwo)];
+        return [Record(SnakeOffset, snake), Record(MarkTwoOffset, markTwo), .. DefeatRecords()];
     }
 
     private static RuleRecord Record(int offset, byte? slot) =>

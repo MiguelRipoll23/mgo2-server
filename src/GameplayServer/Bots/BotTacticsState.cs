@@ -13,6 +13,12 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </remarks>
 public sealed class BotTacticsState
 {
+    /// <summary>How far the aim is off its point, held until <see cref="AimWanderUntilMilliseconds"/>.</summary>
+    public (float X, float Y, float Z) AimWander { get; set; }
+
+    /// <summary>When the aim next wanders.</summary>
+    public long AimWanderUntilMilliseconds { get; set; }
+
     /// <summary>When the crouch a near miss put the bot in ends.</summary>
     public long CrouchUntilMilliseconds { get; set; }
 
@@ -70,6 +76,8 @@ public sealed class BotTacticsState
     /// <summary>Forgets the fight and the walk, because the body has respawned.</summary>
     public void Reset()
     {
+        AimWander = default;
+        AimWanderUntilMilliseconds = 0;
         CrouchUntilMilliseconds = 0;
         Crouched = false;
         AcquiredSlot = BotBodyState.NoTarget;

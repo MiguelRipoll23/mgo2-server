@@ -111,6 +111,25 @@ public sealed partial class GameplayServerService
     }
 
     /// <summary>
+    /// Tells every client in the room that the event game is over, which sends it back to
+    /// the lobby without an error (<see cref="Rooms.EventMatchEndingService"/>).
+    /// </summary>
+    private void NotifyEventGameEnded()
+    {
+        var message = FrameBuilderUtility.MessageOf(
+            UdpCommandConstants.LeaveGame,
+            [],
+            UdpCommandConstants.EventGameEndedValue);
+        foreach (var session in sessions.Snapshot())
+        {
+            if (session.Established && IsInRoom(session))
+            {
+                WriteMessage(session, message);
+            }
+        }
+    }
+
+    /// <summary>
     /// The round trip measured to the peer a roster endpoint names, or -1 while this
     /// host has no session for it or has not timed one.
     /// </summary>

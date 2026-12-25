@@ -131,6 +131,9 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         hostIdentity = serviceProvider.GetRequiredService<HostIdentityService>();
         registry = serviceProvider.GetRequiredService<PeerCommandRegistry>();
 
+        serviceProvider.GetRequiredService<Rooms.EventMatchEndingService>()
+            .UseNoticeWriter(NotifyEventGameEnded);
+
         // Every tick ends by writing what it queued for each peer (Outbox).
         // The spectators are queued first, so the same flush carries their records.
         var tickEnd = serviceProvider.GetRequiredService<GameTickService>();

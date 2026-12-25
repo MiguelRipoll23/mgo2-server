@@ -49,7 +49,7 @@ public sealed class UniqueCharacterEndingService(ILogger<UniqueCharacterEndingSe
     public void Note(int rule, IReadOnlyList<RuleParticipant> players)
     {
         ArgumentNullException.ThrowIfNull(players);
-        fallen = Respawns(rule)
+        fallen = MatchRuleUtils.Respawns(rule)
             ? [.. players.Where(player => player is { Role: LiquidOcelot, Team: 0 or 1, Alive: false, IsBot: false })]
             : [];
     }
@@ -93,8 +93,4 @@ public sealed class UniqueCharacterEndingService(ILogger<UniqueCharacterEndingSe
     private static bool IsLost(short? team, byte result) =>
         result == (byte)RoundResultCode.Drawn
         || result == (byte)(team == 0 ? RoundResultCode.TeamOne : RoundResultCode.TeamZero);
-
-    /// <summary>The rules whose object clears its respawn flag play no scene.</summary>
-    private static bool Respawns(int rule) =>
-        rule is not (MatchRuleUtils.Rescue or MatchRuleUtils.TeamSneaking or MatchRuleUtils.StealthDeathmatch);
 }

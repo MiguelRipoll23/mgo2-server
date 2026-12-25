@@ -12,11 +12,11 @@ public sealed partial class EventOutcomeService
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Every player of an event match reports, not only the host.</b> The 1.36
-    /// client sends <c>0x43B0</c> from <c>P2P_EndSessionReportingEventTeams</c>
-    /// (<c>0x274188</c>) whenever its session carries the event bit <c>0x400</c>, and
-    /// a dedicated host is no client, so the players' reports are the only terminal
-    /// result such a match has. The first one that resolves decides it.
+    /// <b>A stock client in a dedicated host's room does not send this.</b> Only the
+    /// supervisor class of the client that hosts reaches
+    /// <c>P2P_EndSessionReportingEventTeams</c> (<c>0x274188</c>). A dedicated host's
+    /// match is decided by <see cref="EventMatchService.RecordResultAsync"/>; a report
+    /// that does arrive from a player is still read, and the first one decides.
     /// </para>
     /// <para>
     /// <b>A report names the sides by the reporter's own record.</b> The client picks

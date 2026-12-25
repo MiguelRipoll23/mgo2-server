@@ -13,12 +13,11 @@ namespace Mgo2Server.GameplayServer.Match;
 /// <remarks>
 /// <para>
 /// <b>An event match is one stage: one map's briefing, first round and final
-/// round.</b> The client ends its Survival or Tournament session at the end of a
-/// game, not of a round: <c>Match_TickGameEndState</c>
-/// (<c>0x7811D8</c> in 1.36) runs once the game's result screens are over and calls
-/// <c>P2P_EndSessionReportingEventTeams</c> (<c>0x274188</c>), which reports the
-/// result over TCP (<c>0x43B0</c>, <c>Tcp_SendEventMatchResult</c> at
-/// <c>0xF11BB0</c>) and leaves the room. A game is a run of identical rotation
+/// round.</b> A Survival or Tournament session ends with the game, not with a round:
+/// the host's <c>Match_TickGameEndState</c> (<c>0x7811D8</c> in 1.36) runs once the
+/// game's result screens are over, states the result and closes the session. This host
+/// does the same (<see cref="Rooms.EventMatchEndingService"/>), because a joined client
+/// never ends the game by itself. A game is a run of identical rotation
 /// entries (<see cref="MatchSettings.IsLastRoundOfGame"/>), so a room that tells the
 /// client a rotation of distinct maps ends its event match after one round.
 /// </para>

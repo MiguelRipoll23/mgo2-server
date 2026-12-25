@@ -364,6 +364,13 @@ public enum ActorMotion : ushort
     /// <summary>Put down by a carrier.</summary>
     CarriedPutDown = 0x1d3,
 
+    // Surrendering at gunpoint.
+
+    /// <summary>Standing with the hands up. Read from the client.</summary>
+    HandsUp = 0x1ec,
+    /// <summary>Hands up, the other pose. Read from the client.</summary>
+    HandsUpLow = 0x1f1,
+
     // Scanning a stunned enemy.
 
     /// <summary>Getting down to a stunned enemy to scan it. Read from the client.</summary>

@@ -40,6 +40,7 @@ public sealed partial class RuleEngineService(
     RuleParticipantService participants,
     ObjectiveTargetService targets,
     CarriedItemService carriedItems,
+    PlacedDeviceService devices,
     BaseCaptureService bases,
     BaseDestabilizerService destabilizers,
     RaceRuleService race,
@@ -254,7 +255,7 @@ public sealed partial class RuleEngineService(
     /// <summary>
     /// The goal in reach of a carrier, by rule. Bomb's areas count only for this
     /// host's bots: a player plants by setting the bomb down as a device
-    /// (<see cref="NoteBombSetDownAsync"/>), which a bot cannot write.
+    /// (<see cref="NotePlacedDeviceAsync"/>), which a bot cannot write.
     /// </summary>
     /// <param name="carrier">The carrier, with a side and a position.</param>
     /// <returns>The goal, or <c>null</c> when none is in reach.</returns>
@@ -353,6 +354,7 @@ public sealed partial class RuleEngineService(
                 RuleRecordStream.HomeBase => RuleRecordBodiesUtils.HomeBaseIdentifier(generation, record.Index),
                 RuleRecordStream.HudAnnouncement => generation.HudChannel,
                 RuleRecordStream.WorldObject => (ushort)(generation.ItemBox | (record.Index == 1 ? RuleRecordBodiesUtils.PayloadClassBit : 0)),
+                RuleRecordStream.PlacedDevice => generation.ItemBoxState,
                 RuleRecordStream.DogTags => StageObjects.StageObjectIdentifiersUtils.DogTagsOf(generation.Operations),
                 _ => generation.Operations,
             };

@@ -102,6 +102,7 @@ public sealed partial class MatchRoundStateService
         {
             clockStartsAt += now - frozenAt;
             clockRefillsAt += now - frozenAt;
+            objectiveClockEndsAt += now - frozenAt;
             clockFrozenAt = null;
         }
 
@@ -145,7 +146,13 @@ public sealed partial class MatchRoundStateService
     /// (<see cref="BriefingClockUnits"/>).
     /// </para>
     /// </remarks>
-    public int RemainingUnits
+    public int RemainingUnits => ObjectiveRemainingUnits ?? RoundRemainingUnits;
+
+    /// <summary>
+    /// Units of the round's own time still to run, which goes on under an objective's
+    /// clock (<see cref="StartObjectiveClock"/>).
+    /// </summary>
+    public int RoundRemainingUnits
     {
         get
         {

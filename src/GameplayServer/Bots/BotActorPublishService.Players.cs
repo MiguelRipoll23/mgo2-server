@@ -1,5 +1,6 @@
 using Mgo2Server.GameplayServer.Combat;
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Types;
@@ -76,19 +77,7 @@ public sealed partial class BotActorPublishService
 
         return
         [
-            BotActorRecordUtils.BuildShot(
-                shot.VictimSlot,
-                killerSlot,
-                generation,
-                shot.Damage,
-                shot.Weapon,
-                shot.ImpactX,
-                shot.ImpactY,
-                shot.ImpactZ,
-                shot.Bearing,
-                shot.Headshot,
-                shot.Pitch,
-                shot.Kind),
+            ShotRecord(shot, killerSlot, generation),
             vitalsRecord,
         ];
     }
@@ -312,13 +301,21 @@ public sealed partial class BotActorPublishService
     }
 
     /// <summary>
-    /// The vitals of every player whose health has come back after a death.
+    /// The vitals of every player whose health has come back after a death: none
+    /// under a rule that gives nobody a second life, whose dead are spectators or
+    /// ghosts on their own client.
     /// </summary>
     /// <param name="generation">Identifier set of the round being played.</param>
+    /// <param name="rule">The round's rule.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns>One vitals record per player standing up.</returns>
-    private IReadOnlyList<UdpMessage> PlayerRespawns(MatchRecordGenerationUtils generation, long now)
+    private IReadOnlyList<UdpMessage> PlayerRespawns(MatchRecordGenerationUtils generation, int rule, long now)
     {
+        if (!MatchRuleUtils.Respawns(rule))
+        {
+            return [];
+        }
+
         var records = new List<UdpMessage>();
         foreach (var slot in humanRespawn.Keys.ToList())
         {

@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Match;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.Bots;
@@ -97,6 +98,7 @@ public sealed partial class BotSimulationService(
         bool allowShooting = true)
     {
         var body = locomotion.BodyOf(bot, map);
+        body.StruckThisBeat = false;
         var botsPaused = pause.IsPaused;
         var canShoot = !botsPaused && allowShooting;
         RecoverStamina(body, now);
@@ -114,7 +116,9 @@ public sealed partial class BotSimulationService(
 
         if (body.IsDead)
         {
-            if (now < body.RespawnMilliseconds)
+            // Rescue, Team Sneaking and Stealth Deathmatch give nobody a second life:
+            // the body lies there until the next round drops it (`BeginRound`).
+            if (now < body.RespawnMilliseconds || !MatchRuleUtils.Respawns(rule))
             {
                 body.Moving = false;
 
@@ -189,6 +193,7 @@ public sealed partial class BotSimulationService(
             && Bodies().FirstOrDefault(other => other.SessionSlot == body.KillAimSlot) is { } killed)
         {
             body.TargetSlot = body.KillAimSlot;
+            body.Moving = false;
             body.AimX = killed.X;
             body.AimY = killed.Y + BotLocomotionService.AimHeight;
             body.AimZ = killed.Z;
@@ -202,6 +207,7 @@ public sealed partial class BotSimulationService(
         // behind it hold the trigger (`BotReloadService`, `BotStateBodiesUtils`).
         if (BotReloadService.ShouldHoldFire(body, now))
         {
+            FaceHeldEnemy(body, map, actors);
             return new BotAdvance(body, false, null);
         }
 
@@ -243,7 +249,7 @@ public sealed partial class BotSimulationService(
         // A fire beat spends a round of the magazine the weapon pair reports.
         BotReloadService.SpendRound(body);
 
-        MoveOrHold(bot, body, map, rule, target, shot, firing, botsPaused, now);
+        MoveOrHold(bot, body, map, rule, target, shot, botsPaused, now);
 
         // An engagement's last beat is followed by the capture's `0x48` recovery.
         // `stun-by-throwing-to-ground` slot 6 holds `44` on target 8 from t+45.07 to

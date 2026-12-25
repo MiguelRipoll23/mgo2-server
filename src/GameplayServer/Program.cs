@@ -43,6 +43,7 @@ builder.Services.AddSingleton<RoomSideCacheService>();
 builder.Services.AddSingleton<LobbySlotService>();
 builder.Services.AddSingleton<EventRoomService>();
 builder.Services.AddSingleton<EventRoomReleaseService>();
+builder.Services.AddSingleton<EventMatchEndingService>();
 
 // A character's profile (its clan id, appearance, skills and experience) is read
 // when its handshake arrives and kept, so the join and the loadout bursts read no
@@ -118,6 +119,7 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleClockVerdictSe
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RuleParticipantService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.ObjectiveTargetService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.CarriedItemService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.PlacedDeviceService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseCaptureService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BaseDestabilizerService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.RaceRuleService>();

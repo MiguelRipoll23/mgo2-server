@@ -67,15 +67,7 @@ public sealed partial class BotActorPublishService
         // too, and writing it into the next one is damage nobody dealt.
         damageEchoes.Clear();
         humanSides.Clear();
-        humanHealth.Clear();
-        humanRespawn.Clear();
-        humanStunnedUntil.Clear();
-        humanStunnedBy.Clear();
-        humanStamina.Clear();
-        humanStaminaTickedAt.Clear();
-        humanStaminaCredit.Clear();
-        humanStaminaDue.Clear();
-        humanSleepUntil.Clear();
+        ResetPlayerBodies();
         nextSideRead = 0;
         nextStateBlobMilliseconds = 0;
     }
@@ -139,6 +131,7 @@ public sealed partial class BotActorPublishService
                 advance.Body,
                 advance.Fired,
                 advance.Body.ShotThisBeat,
+                StageOriginUtils.For(map),
                 publishVitals,
                 PublishesState(advance.Body, now, allowCombat),
                 now);
@@ -156,19 +149,7 @@ public sealed partial class BotActorPublishService
                 // writes them for a bot's hits on another bot as well.
                 if (IsBotSlot(shot.VictimSlot))
                 {
-                    records.Add(BotActorRecordUtils.BuildShot(
-                        shot.VictimSlot,
-                        bot.SessionSlot,
-                        generation,
-                        shot.Damage,
-                        shot.Weapon,
-                        shot.ImpactX,
-                        shot.ImpactY,
-                        shot.ImpactZ,
-                        shot.Bearing,
-                        shot.Headshot,
-                        shot.Pitch,
-                        shot.Kind));
+                    records.Add(ShotRecord(shot, bot.SessionSlot, generation));
                 }
                 else
                 {
@@ -224,7 +205,7 @@ public sealed partial class BotActorPublishService
                     SlotLinkQualityBodiesUtils.LinkQualityFor(context.Session.RoundTripMilliseconds))));
         }
 
-        records.AddRange(PlayerRespawns(generation, now));
+        records.AddRange(PlayerRespawns(generation, rule, now));
         records.AddRange(RecoverPlayerStamina(generation, now));
 
         // The copies that follow a player's changed health, which the working host
@@ -276,7 +257,9 @@ public sealed partial class BotActorPublishService
             // that is not there, which the feed cannot resolve.
             if (!sides.TryGetValue(member.SessionSlot, out var side)
                 || !positions.TryGet(member.CharacterId, out var reported)
-                || IsVictimDown(member.SessionSlot))
+                || IsVictimDown(member.SessionSlot)
+                // Down by its own report: killed by a player, or a ghost since.
+                || (vitals.TryGet(member.CharacterId, out var held) && held.IsDead))
             {
                 continue;
             }

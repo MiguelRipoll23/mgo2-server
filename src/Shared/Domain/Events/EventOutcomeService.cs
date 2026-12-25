@@ -169,7 +169,9 @@ public sealed partial class EventOutcomeService(
     }
 
     /// <summary>
-    /// Completes a match whose reports are complete and have settled. Called
+    /// Completes a match whose dedicated host has stated the winner
+    /// (<see cref="EventMatchService.RecordResultAsync"/>), or whose reports are
+    /// complete and have settled. Called
     /// whenever a report arrives and by the sweep, so a match finishes without
     /// anyone having to hold a timer for it.
     /// </summary>
@@ -188,6 +190,15 @@ public sealed partial class EventOutcomeService(
             // Only an assigned match is in play; a decided or cancelled one has
             // nothing to infer.
             return null;
+        }
+
+        // A dedicated host states who won on the match itself, and that is final.
+        if (match.WinnerTeamIdentifier is { } statedWinner)
+        {
+            var statedLoser = statedWinner == match.FirstTeamIdentifier
+                ? match.SecondTeamIdentifier
+                : match.FirstTeamIdentifier;
+            return await FinishAsync(matchIdentifier, statedWinner, statedLoser, cancellationToken);
         }
 
         var reports = await context.EventStatReports

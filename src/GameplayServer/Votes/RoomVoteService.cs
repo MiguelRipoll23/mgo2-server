@@ -186,7 +186,9 @@ public sealed class RoomVoteService(
         else if (passed && vote.Kind == VoteKind.TeamChange
                  && roster.Snapshot().FirstOrDefault(member => member.SessionSlot == vote.Slot) is { IsBot: false } asker)
         {
-            // The clients have moved the asking slot already; the host's own tables follow.
+            // The arrays are held before the table changes, so that no beat between the two
+            // tells the asker its new side ahead of the vote's own end.
+            teamArrays.RefreshSides(vote.Context);
             lobbySlots.NoteVotedTeam(asker.CharacterId, vote.Value);
             await PublishTeamChangeAsync(vote, asker);
         }
@@ -204,17 +206,26 @@ public sealed class RoomVoteService(
     /// repeating the pair written before the vote, and each repeat puts the old side
     /// back on the player whose spawn already moved.
     /// <para>
+    /// <b>The asker is not told its new side by the state write.</b> Its client acts on the
+    /// vote's end itself (<c>Vote_ApplyOwnTeamChange</c>, <c>0x77AD00</c>), which respawns the
+    /// player at the new base only if its own entry still names another side. The state write
+    /// is read before the queued end record, so sent together it changes the side and
+    /// cancels the respawn. The side pair confirms the side one interval later.
+    /// </para>
+    /// <para>
     /// A player voted to the spectators also loses its body: <c>Vote_End</c> destroys the
     /// slot's actor on the host only, so the room is sent the spawn entry's removal.
     /// </para>
     /// </remarks>
     private async Task PublishTeamChangeAsync(ActiveVote vote, RosterMember asker)
     {
-        teamArrays.RefreshSides();
-
         var body = SettingsHeaderBodiesUtils.BuildTeam((byte)(vote.Slot + 1), vote.Value);
         var ordinal = sequences.Take(UdpCommandConstants.RoomRecord);
-        await vote.Context.Send(UdpCommandConstants.RoomRecord, body, ordinal);
+        if (vote.Value == LobbySlotService.SpectatorTeam)
+        {
+            await vote.Context.Send(UdpCommandConstants.RoomRecord, body, ordinal);
+        }
+
         await vote.Context.Broadcast(UdpCommandConstants.RoomRecord, body, ordinal);
         if (vote.Value == LobbySlotService.SpectatorTeam && asker.SpawnIndex is { } spawnIndex && roundState.IsOpen)
         {

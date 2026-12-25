@@ -154,11 +154,18 @@ public sealed partial class TeamArrayService
     /// a passed team-change vote — would otherwise be told to every peer as the old side
     /// for the rest of the round. The rebuilt pair keeps the sequence the peer holds, as
     /// an echo's answer does (<see cref="AnswerEchoAsync"/>).
+    /// <para>
+    /// The player who changed side waits one interval for it: its client moves itself to the
+    /// new side, and only while its own table still names the old one.
+    /// </para>
     /// </remarks>
-    public void RefreshSides()
+    /// <param name="mover">Context of the player who changed side.</param>
+    public void RefreshSides(PeerContext mover)
     {
+        ArgumentNullException.ThrowIfNull(mover);
         republished.Clear();
         nextRepublish.Clear();
+        nextRepublish[mover.Remote.ToString()] = GameClockUtils.NowMilliseconds + RepublishIntervalMilliseconds;
     }
 
     /// <summary>Drops every pair held for a peer, because the room has emptied.</summary>

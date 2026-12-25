@@ -181,6 +181,7 @@ public static class BotActorRecordUtils
     /// <param name="body">The bot's body: pose, aim, health and target.</param>
     /// <param name="firing">Whether the bot holds its trigger this tick.</param>
     /// <param name="fireBeat">Whether this tick is one a shot animation rides on.</param>
+    /// <param name="origin">Origin of the stage, which the aim points are written from.</param>
     /// <param name="vitals">
     /// Whether the vitals record rides in this frame. The capture writes it about
     /// once a second and on a change, not on every beat.
@@ -198,6 +199,7 @@ public static class BotActorRecordUtils
         BotBodyState body,
         bool firing,
         bool fireBeat,
+        StageOrigin origin,
         bool vitals,
         bool publishState = true,
         long now = 0)
@@ -215,7 +217,7 @@ public static class BotActorRecordUtils
         var records = new List<UdpMessage>(6);
         if (publishState)
         {
-            records.Add(new(state, 4, StateAttributeClass, BuildStateBody(body, firing, fireBeat, now)));
+            records.Add(new(state, 4, StateAttributeClass, BotStateBodiesUtils.Build(body, fireBeat, now, origin)));
         }
 
         records.Add(new(
@@ -225,7 +227,7 @@ public static class BotActorRecordUtils
             position));
         records.Add(new((ushort)(state + 4), 6, WeaponPairAttributeClass, BuildWeaponPair(body)));
         records.Add(new((ushort)(state + 4), 2, ConditionAttributeClass, [ActorConditionUtils.Of(body.Sleeping, body.StunAnimation)]));
-        records.Add(new((ushort)(state + 6), 7, AimAttributeClass, BuildAimBody(body)));
+        records.Add(new((ushort)(state + 6), 7, AimAttributeClass, BuildAimBody(body, origin)));
 
         if (vitals)
         {
@@ -274,6 +276,7 @@ public static class BotActorRecordUtils
     /// <param name="impactY">Impact height, in stage units.</param>
     /// <param name="impactZ">Impact <c>z</c>, in stage units.</param>
     /// <param name="bearing">Bearing the shot came from, as the recorded word.</param>
+    /// <param name="origin">Origin of the stage, which the impact is written from.</param>
     /// <param name="headshot">
     /// Whether the hit is a headshot, which writes <see cref="HeadshotDamageSubtype"/>
     /// and a blow the size of a whole health bar as the damage word. A hit that only
@@ -292,6 +295,7 @@ public static class BotActorRecordUtils
         float impactY,
         float impactZ,
         ushort bearing,
+        StageOrigin origin,
         bool headshot = false,
         short pitch = 0,
         BotWeaponKind kind = BotWeaponKind.Firearm)
@@ -321,9 +325,7 @@ public static class BotActorRecordUtils
         WriteUInt16(body, 2, (ushort)damageWord);
 
         body[4] = weapon;
-        WriteInt16(body, 5, ToTenths(impactX));
-        WriteInt16(body, 7, ToTenths(impactY));
-        WriteInt16(body, 9, ToTenths(impactZ));
+        WritePoint(body, 5, impactX, impactY, impactZ, origin);
         WriteInt16(body, 11, pitch);
         WriteUInt16(body, 13, bearing);
 
@@ -334,23 +336,6 @@ public static class BotActorRecordUtils
             body);
     }
 
-    /// <summary>
-    /// The state body: the capture's three-byte standing form, or the nine-byte
-    /// acting form when the actor aims, fires or is held.
-    /// </summary>
-    /// <remarks>
-    /// The bytes and the <c>ActorAction</c> values they carry are measured in
-    /// <see cref="BotStateBodiesUtils"/>; the body is built there so this file keeps
-    /// to the repository's size limit.
-    /// </remarks>
-    /// <param name="body">The bot's body.</param>
-    /// <param name="firing">Whether it holds its trigger this tick.</param>
-    /// <param name="fireBeat">Whether this tick is one a shot animation rides on.</param>
-    /// <param name="now">Monotonic milliseconds, which decides a reload or recovery beat.</param>
-    /// <returns>The three- or nine-byte body.</returns>
-    private static byte[] BuildStateBody(BotBodyState body, bool firing, bool fireBeat, long now) =>
-        BotStateBodiesUtils.Build(body, firing, fireBeat, now);
-
     /// <summary>Writes one float little-endian.</summary>
     /// <param name="body">Body to write into.</param>
     /// <param name="offset">Offset of its first byte.</param>
@@ -360,17 +345,24 @@ public static class BotActorRecordUtils
 
     /// <summary>
     /// The aim body: the point the bot looks at, three words at a tenth of a
-    /// unit. The capture's are absolute points near the actor, at its own height.
+    /// unit from the stage's origin.
     /// </summary>
     /// <param name="body">The bot's body.</param>
+    /// <param name="origin">Origin of the stage.</param>
     /// <returns>The six-byte body.</returns>
-    private static byte[] BuildAimBody(BotBodyState body)
+    private static byte[] BuildAimBody(BotBodyState body, StageOrigin origin)
     {
         var aim = new byte[AimBodyLength];
-        WriteInt16(aim, 0, ToTenths(body.AimX));
-        WriteInt16(aim, 2, ToTenths(body.AimY));
-        WriteInt16(aim, 4, ToTenths(body.AimZ));
+        WritePoint(aim, 0, body.AimX, body.AimY, body.AimZ, origin);
         return aim;
+    }
+
+    /// <summary>Writes an aim or impact point from the stage's origin (<see cref="StageOriginUtils"/>).</summary>
+    internal static void WritePoint(byte[] body, int offset, float x, float y, float z, StageOrigin origin)
+    {
+        WriteInt16(body, offset, ToTenths(x - origin.X));
+        WriteInt16(body, offset + 2, ToTenths(y - origin.Y));
+        WriteInt16(body, offset + 4, ToTenths(z - origin.Z));
     }
 
     /// <summary>Rounds a stage coordinate to the wire's tenth of a unit.</summary>

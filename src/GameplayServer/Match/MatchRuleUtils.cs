@@ -160,6 +160,21 @@ public static class MatchRuleUtils
             or SneakingCapture;
 
     /// <summary>
+    /// Whether a player who dies under a rule stands up again before the round ends.
+    /// </summary>
+    /// <remarks>
+    /// The rule objects of Rescue, Team Sneaking and Stealth Deathmatch clear the
+    /// respawn flag (bit 29 of the word at <c>+0x1c</c>; <c>StealthDeathmatch_Construct</c>,
+    /// ELF <c>0x769418</c>). Under a clear flag the client's own <c>PlayerLifecycle_Tick</c>
+    /// (<c>0x75B6E8</c>) makes its dead player a spectator, or a ghost when the room's
+    /// settings carry the ghost flag <c>0x200</c>. A host only has to leave the dead down.
+    /// </remarks>
+    /// <param name="rule">Rule id from a rotation triple.</param>
+    /// <returns><c>true</c> when the dead come back within the round.</returns>
+    public static bool Respawns(int rule) =>
+        rule is not (Rescue or TeamSneaking or StealthDeathmatch);
+
+    /// <summary>
     /// Whether a round played under a rule counts toward a player's statistics.
     /// </summary>
     /// <remarks>

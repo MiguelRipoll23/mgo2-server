@@ -249,6 +249,12 @@ public sealed partial class MatchStartRunService
         try
         {
             await ticks.DelayAsync(MatchScreenTimingsUtils.StageEndMilliseconds);
+            if (eventEnding.EndsWithStage)
+            {
+                await EndEventMatchAsync(version, roundNumber);
+                return;
+            }
+
             if (!roundState.EndStageEnd(version))
             {
                 return;

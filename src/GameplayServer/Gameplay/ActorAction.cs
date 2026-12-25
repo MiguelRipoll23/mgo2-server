@@ -28,16 +28,16 @@ public enum ActorAction : byte
     /// <summary>Nothing: the three-byte <c>00 FF 00</c> a standing actor writes.</summary>
     Idle = 0x00,
 
-    /// <summary>Aiming, from <c>02 FF 00</c> to the nine-byte form with its aim point.</summary>
-    Aim = 0x02,
+    /// <summary>The weapon coming up: <c>02</c>, for the first tenth of a second of an aim.</summary>
+    RaiseWeapon = 0x02,
 
-    /// <summary>The trigger held: <c>04</c>, which rides every automatic-fire beat.</summary>
-    TriggerHeld = 0x04,
+    /// <summary>The weapon held on its aim point: <c>04</c>, between rounds too.</summary>
+    Aim = 0x04,
 
-    /// <summary>The round that opens a burst: <c>06</c>.</summary>
+    /// <summary>A round leaving the weapon: <c>06</c>, on one beat of every round.</summary>
     Fire = 0x06,
 
-    /// <summary>The rounds behind it: <c>07</c>, alternating with <see cref="Fire"/>.</summary>
+    /// <summary>The weapon kicking behind a round: <c>07</c>, the two beats after <see cref="Fire"/>.</summary>
     FireBeat = 0x07,
 
     /// <summary>
