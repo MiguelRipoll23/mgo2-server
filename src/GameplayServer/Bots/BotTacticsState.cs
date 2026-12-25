@@ -73,9 +73,44 @@ public sealed class BotTacticsState
     /// <summary>When the bot next looks for a team mate to link with; zero until it has spawned.</summary>
     public long NextLinkMilliseconds { get; set; }
 
+    /// <summary>What the round's rule asks of the bot, or <c>null</c> to patrol.</summary>
+    public BotOrder? Order { get; set; }
+
+    /// <summary>What the rule looked like when <see cref="Order"/> was worked out.</summary>
+    public int OrderStamp { get; set; }
+
+    /// <summary>When the order is worked out again.</summary>
+    public long NextOrderMilliseconds { get; set; }
+
+    /// <summary>Until when an order no way leads to is left alone.</summary>
+    public long OrderBlockedUntilMilliseconds { get; set; }
+
+    /// <summary>The spot the bot holds around what it guards.</summary>
+    public BotPosition? Post { get; set; }
+
+    /// <summary>When it moves to another spot.</summary>
+    public long PostUntilMilliseconds { get; set; }
+
+    /// <summary>What its hands do for the rule.</summary>
+    public Rules.RuleBotAction Action { get; set; }
+
+    /// <summary>When it began <see cref="Action"/>.</summary>
+    public long ActionStartedMilliseconds { get; set; }
+
+    /// <summary>Whether the bot wears the stealth camouflage.</summary>
+    public bool WearsStealth { get; set; }
+
     /// <summary>Forgets the fight and the walk, because the body has respawned.</summary>
     public void Reset()
     {
+        Order = null;
+        OrderStamp = 0;
+        NextOrderMilliseconds = 0;
+        OrderBlockedUntilMilliseconds = 0;
+        Post = null;
+        PostUntilMilliseconds = 0;
+        Action = Rules.RuleBotAction.None;
+        ActionStartedMilliseconds = 0;
         AimWander = default;
         AimWanderUntilMilliseconds = 0;
         CrouchUntilMilliseconds = 0;

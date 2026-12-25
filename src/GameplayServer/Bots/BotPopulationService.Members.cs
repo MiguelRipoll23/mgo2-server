@@ -290,7 +290,7 @@ public sealed partial class BotPopulationService
                 side,
                 role,
                 weapon,
-                BotConfiguration.Default.WithRole(role));
+                BotConfiguration.Default.WithRole(role) with { Difficulty = BotDifficultyUtils.Of(botOptions) });
 
             bots[identity.Name] = participant;
 

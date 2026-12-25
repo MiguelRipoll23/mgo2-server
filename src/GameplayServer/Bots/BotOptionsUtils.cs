@@ -82,6 +82,11 @@ public static class BotOptionsUtils
             faults.Add($"BOT_COUNT is {options.Count}; a bot count cannot be negative.");
         }
 
+        if (!BotDifficultyUtils.TryParse(options.Difficulty, out _))
+        {
+            faults.Add(BotDifficultyUtils.Fault(options.Difficulty));
+        }
+
         if (options.PopulationIntervalSeconds <= 0)
         {
             faults.Add(

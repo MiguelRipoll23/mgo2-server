@@ -91,6 +91,12 @@ public sealed class RaceRuleService(ILogger<RaceRuleService> logger)
         return (remaining[0], remaining[1]);
     }
 
+    /// <summary>Where a team brings a target next, or <c>null</c> without a course.</summary>
+    /// <param name="team">The team.</param>
+    /// <returns>The goal's point.</returns>
+    public RuleStagePoint? GoalOf(short team) =>
+        points is { } course && Finished is null && team is 0 or 1 ? course.Points[goals[team]] : null;
+
     /// <summary>Opens a round's race and returns the records it opens with.</summary>
     /// <param name="map">The round's map.</param>
     /// <param name="goalsToWin">Goals a side needs.</param>

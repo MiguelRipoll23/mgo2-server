@@ -5,6 +5,7 @@ using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.GameplayServer.Rooms;
+using Mgo2Server.GameplayServer.Rules;
 using Mgo2Server.Shared.Types;
 
 namespace Mgo2Server.GameplayServer.Bots;
@@ -92,7 +93,8 @@ public sealed partial class BotActorPublishService
         bool allowCombat)
     {
         var records = new List<UdpMessage>();
-        var views = await ActorViewsAsync(context, map, now);
+        var briefing = rules.BriefBots(rule);
+        var views = await ActorViewsAsync(map, briefing, now);
         PublishSidesToScore(rule);
 
         // The feeds due this beat. Each one is written inside its victim's turn — the
@@ -106,7 +108,7 @@ public sealed partial class BotActorPublishService
 
         foreach (var bot in bots.Bots.OrderBy(participant => participant.SessionSlot))
         {
-            var advance = simulation.Advance(bot, map, rule, now, views, allowShooting: allowCombat);
+            var advance = simulation.Advance(bot, map, rule, now, views, allowShooting: allowCombat, briefing);
 
             // The vitals record rides on a change and once a second, except while
             // the body is knocked out: then the reference writes it continuously as
@@ -218,11 +220,11 @@ public sealed partial class BotActorPublishService
     /// Every actor the bots can place against: the room's bots at their simulated
     /// positions, and the players at the positions their clients reported.
     /// </summary>
-    /// <param name="context">Context the peer is filed under.</param>
     /// <param name="map">Map the round plays.</param>
+    /// <param name="briefing">The round's rule, which says whether Snake is given away.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns>The actors, with players whose position is unknown left out.</returns>
-    private async Task<List<BotActorView>> ActorViewsAsync(PeerContext context, int map, long now)
+    private async Task<List<BotActorView>> ActorViewsAsync(int map, RuleObjectiveBriefing? briefing, long now)
     {
         var views = new List<BotActorView>();
         foreach (var bot in bots.Bots)
@@ -240,9 +242,12 @@ public sealed partial class BotActorPublishService
 
             // At its written height, the scale a player's own record carries.
             var y = body.Y + BotPositionBodiesUtils.WireHeightOffset;
+            var motion = BotPositionBodiesUtils.PoseOf(body).Motion;
             views.Add(new BotActorView(bot.SessionSlot, bot.Team ?? 0, body.X, y, body.Z, IsBot: true)
             {
-                Posture = ActorMotionUtils.PostureOf(BotPositionBodiesUtils.PoseOf(body).Motion),
+                Posture = ActorMotionUtils.PostureOf(motion),
+                Motion = motion,
+                IsCamouflaged = body.Tactics.WearsStealth,
                 IsProtected = IsPlayerProtected(bot.SessionSlot, now),
             });
         }
@@ -275,6 +280,11 @@ public sealed partial class BotActorPublishService
                 IsBot: false)
             {
                 Posture = ActorMotionUtils.PostureOf(reported.Motion),
+                Motion = reported.Motion,
+
+                // Snake's OctoCamo is not on the wire: each client works it out itself.
+                IsCamouflaged = equipment.WearsStealth(member.CharacterId)
+                    || (briefing is { IsAlert: false } && briefing.Snake == member.SessionSlot),
                 IsProtected = spawnProtection.IsProtected(member.CharacterId, now),
             });
         }

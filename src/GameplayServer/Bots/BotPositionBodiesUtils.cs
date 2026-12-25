@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -50,7 +51,8 @@ public static class BotPositionBodiesUtils
         }
 
         var pose = PoseOf(body);
-        var position = new byte[BotActorRecordUtils.PositionBodyLength];
+        var position = new byte[BotActorRecordUtils.PositionBodyLength
+            + BotObjectiveBodiesUtils.ExtraBytesOf(pose.Motion)];
         ActorPoseUtils.Write(position, pose);
         position[DirectionOffset] = body.ReadyDirection;
         WriteCoordinates(position, body, pose.Motion);
@@ -106,6 +108,11 @@ public static class BotPositionBodiesUtils
         if (body.StunAnimation)
         {
             return new(body.ThrownDown ? ActorMotion.StunnedOnBack : ActorMotion.StunThrown);
+        }
+
+        if (BotObjectiveBodiesUtils.MotionOf(body, GameClockUtils.NowMilliseconds) is { } action)
+        {
+            return new(action);
         }
 
         if (BotWeaponReadyUtils.IsWalkingReady(body))

@@ -104,4 +104,10 @@ public enum ActorAction : byte
     /// which is why the captures hold it at a round's open and after a respawn.
     /// </summary>
     SopLink = 0x25,
+
+    /// <summary>Coolant about to be sprayed: <c>70 FF 00</c> and the point aimed at (Bomb replays).</summary>
+    SprayStart = 0x30,
+
+    /// <summary>Coolant being sprayed: <c>72 FF 00</c> and the point aimed at.</summary>
+    Spray = 0x32,
 }

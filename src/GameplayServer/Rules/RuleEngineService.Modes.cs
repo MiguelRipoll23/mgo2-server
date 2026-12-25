@@ -215,9 +215,10 @@ public sealed partial class RuleEngineService
     /// </summary>
     private bool AreEnemies(byte slot, byte other) =>
         slot != 0 && other != 0 && slot != other
-        && (TeamOf(slot) is { } team && TeamOf(other) is { } otherTeam
-            ? team != otherTeam
-            : !MatchRuleUtils.HasTeams(rule));
+        && (MatchRuleUtils.IsFreeForAll(rule)
+            || (TeamOf(slot) is { } team && TeamOf(other) is { } otherTeam
+                ? team != otherTeam
+                : !MatchRuleUtils.HasTeams(rule)));
 
     /// <summary>
     /// Whether one slot of an open team round's side struck another of it. The host's

@@ -129,6 +129,7 @@ public static class ServerServiceCollectionExtensions
         {
             options.Team = configuration.ReadText("BOT_TEAM") ?? options.Team;
             options.Count = configuration.ReadNumber("BOT_COUNT", options.Count);
+            options.Difficulty = configuration.ReadText("BOT_DIFFICULTY") ?? options.Difficulty;
             options.PopulationIntervalSeconds = configuration.ReadNumber(
                 "BOT_POPULATION_INTERVAL_SECONDS",
                 options.PopulationIntervalSeconds);

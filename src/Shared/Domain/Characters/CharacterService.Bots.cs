@@ -60,4 +60,24 @@ public sealed partial class CharacterService
             .Select(candidate => candidate.Identifier)
             .FirstAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Writes the experience a bot's row holds, which the lobby and the website read
+    /// its level from. A row that is not a bot's is left alone.
+    /// </summary>
+    /// <param name="characterIdentifier">The bot's character.</param>
+    /// <param name="experience">The experience.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task SetBotExperienceAsync(
+        int characterIdentifier,
+        int experience,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        await context.Characters
+            .Where(row => row.Identifier == characterIdentifier
+                && row.Name.StartsWith(BotNamePrefix)
+                && row.Experience != experience)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Experience, experience), cancellationToken);
+    }
 }

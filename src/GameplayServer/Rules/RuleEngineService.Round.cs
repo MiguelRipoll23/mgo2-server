@@ -31,6 +31,7 @@ public sealed partial class RuleEngineService
         Array.Fill(captureClocks, RuleObjectiveUtils.CaptureClockSeconds);
         lastBombCarrier = null;
         targets.Begin(roundRule, points);
+        BeginBots(map);
         carriedItems.Begin();
         devices.Begin();
         sopLinks.Begin(roundRule);

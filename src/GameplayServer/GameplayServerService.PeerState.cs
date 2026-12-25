@@ -117,6 +117,7 @@ public sealed partial class GameplayServerService
         {
             var hadVitals = vitals.Forget(session.CharacterId);
             positions.Forget(session.CharacterId);
+            equipment.Forget(session.CharacterId);
             spawnProtection.Forget(session.CharacterId);
             if (hadVitals)
             {

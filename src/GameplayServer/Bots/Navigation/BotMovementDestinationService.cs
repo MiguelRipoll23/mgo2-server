@@ -111,6 +111,41 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
         return new BotMovementDestination(null, $"No patrol point of stage {data.Stage} lies on the bot's ground.");
     }
 
+    /// <summary>A walkable point around a place, on the same ground as the place itself.</summary>
+    /// <param name="map">The map.</param>
+    /// <param name="place">The place, at a standing body's height.</param>
+    /// <param name="radius">How far from it the point may lie, in stage units.</param>
+    /// <returns>The point, or <c>null</c> when none was found.</returns>
+    public BotPosition? ChooseNear(int map, BotPosition place, float radius)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        if (!catalog.TryRead(map, out var data, out _))
+        {
+            return null;
+        }
+
+        var grid = data.Walk;
+        var centre = BotPathfindingService.NodeAt(grid, place);
+        for (var attempt = 0; centre >= 0 && attempt < 12; attempt++)
+        {
+            var angle = Random.Shared.NextSingle() * 2f * MathF.PI;
+            var reach = MathF.Sqrt(Random.Shared.NextSingle()) * radius;
+            var candidate = BotPathfindingService.NodeAt(
+                grid,
+                place with { X = place.X + (MathF.Sin(angle) * reach), Z = place.Z + (MathF.Cos(angle) * reach) },
+                radius: 1);
+            if (candidate >= 0
+                && (grid.Flags[candidate] & (BotWalkGrid.EdgeFlag | BotWalkGrid.PlacedFlag)) == 0
+                && CanPatrol(grid.Ground, centre, candidate)
+                && Distance(grid.PositionOf(candidate), place) <= radius)
+            {
+                return Lift(grid.PositionOf(candidate));
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// The point on the floor under a spawn, at body height, or the point itself when the
     /// map has no data.

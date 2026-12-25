@@ -40,6 +40,11 @@ happens unless the server plays this part. **[V]**
 | --- | --- | --- |
 | `0x798EE8` | `TgtObj_TickOwnership` | a client near a free target writes `00 <own slot>` every 2250 ms while `TgtObj_CanSlotTake` passes; a **carrier's own client that can no longer hold it writes `01 <own slot> <x/10> <y> <z/10> <yaw>`** (not `00 ff`); the host counts a lying target's return down and sends it home (`-3`) |
 | `0x7903F8` | `TgtObj_CanSlotTake` | phase 3–5, a live actor, the rule's per-slot check and a 4.5 s cooldown since the last holder change |
+| `0x7907F8` | `TgtObj_IsSlotOnAttackingSide` | the rule's per-slot check of Rescue and Team Sneaking: only the attackers take. The defenders never can |
+| `0x791510` / `0x762390` | `TgtObj_CanSlotTakeBomb` / `Bomb_GetBombsLeft` | Bomb's: the attackers, while they have bombs left |
+| `0x78F3E0` | `TgtObj_IsSlotOnPlayingTeam` | the other rules': either side |
+| `0x78F780` | `TgtObj_IsPlayerFreeToCarry` | the actor's own half of the check |
+| `0x7902D0` / `0x790200` | `TgtObj_HolderMustRelease` / `TgtObj_NoteHolderChange` | the carrier lost it; the change that starts the 4.5 s cooldown |
 | `0x7972F8` | `TgtObj_OnHolderRecord` | host: a slot ≥ 0 is a request (`CanSlotTake`), a negative byte is applied as is; client: applied as is |
 | `0x797DA0` | `TgtObj_OnLyingRecord` | host: taken only from the target's holder, then holder −1 at the given place |
 | `0x796B68` | `TgtObj_SetHolder` | holder −1 → the host writes `01 <host slot> x y z yaw`; anything else → `00 <holder>`. **An unchanged holder still runs the lose and gain hooks on the carrier's client** |
@@ -54,6 +59,12 @@ What the SaveMGO replays add (24 survival matches, `.gametools/replays/survival`
 * A Team Sneaking put and a Bomb plant write `00 fe` (holder −2, set down as an object).
 * A Rescue put ends the round with no feed and no holder write.
 * The holder record is written only on a change (132 takes, 132 records).
+* Carrying changes neither the pose nor the weapon record: a carrier shoots as usual.
+* A dead carrier's target is written about 1700 units above its feet and falls from there.
+* A plant holds the bomb (`00 2e 00 00 01`) through the motions `0x046` (0.4 s), `0x047`
+  (2.8 s) and `0x048` (0.5 s) on the idle state; the bomb stands about 3.7 s after it began.
+* A defuse holds the coolant (`00 0c 00 00 00`) on the acting state `70`, after 70 ms `72`,
+  with target `ff` and the point sprayed at.
 
 ## 3. The rule's state and feed (ELF)
 

@@ -39,6 +39,24 @@ public static class WeaponPairUtils
     public const byte CardboardBoxFlag = 0x09;
 
     /// <summary>
+    /// Worn item of the stealth camouflage: every sneaking player of the Team Sneaking
+    /// replays carries it until the alert takes it off, and nobody in another rule.
+    /// </summary>
+    public const byte StealthCamouflageItem = 0x10;
+
+    /// <summary>Bits of the carried-item flag that hold the worn item.</summary>
+    private const byte WornItemMask = 0x1f;
+
+    /// <summary>Bit that draws the body see-through whatever it wears (<c>Player_TickStealthEffect</c>).</summary>
+    private const byte SeeThroughBit = 0x20;
+
+    /// <summary>Whether a carried-item flag says its actor is in stealth camouflage.</summary>
+    /// <param name="flag">The pair's first byte.</param>
+    /// <returns><c>true</c> when it is.</returns>
+    public static bool WearsStealth(byte flag) =>
+        (flag & WornItemMask) == StealthCamouflageItem || (flag & SeeThroughBit) != 0;
+
+    /// <summary>
     /// Whether a weapon pair says its actor is wearing the cardboard box.
     /// </summary>
     /// <param name="pair">The five-byte pair.</param>

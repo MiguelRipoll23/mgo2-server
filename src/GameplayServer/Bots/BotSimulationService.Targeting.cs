@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.GameplayServer.Match;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -41,6 +42,7 @@ public sealed partial class BotSimulationService
     /// <param name="bot">The bot choosing.</param>
     /// <param name="body">Its body.</param>
     /// <param name="map">The round's map.</param>
+    /// <param name="rule">The round's rule.</param>
     /// <param name="actors">Every actor in the room.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns>The actor it holds, or <c>null</c>.</returns>
@@ -48,10 +50,13 @@ public sealed partial class BotSimulationService
         BotParticipant bot,
         BotBodyState body,
         int map,
+        int rule,
         IReadOnlyList<BotActorView> actors,
         long now)
     {
-        if (bot.Team is not { } side)
+        // Deathmatch and Stealth Deathmatch have no team mates, whatever side a row states.
+        var isAlone = MatchRuleUtils.IsFreeForAll(rule);
+        if (bot.Team is null && !isAlone)
         {
             return null;
         }
@@ -65,7 +70,7 @@ public sealed partial class BotSimulationService
         var eye = new BotPosition(body.X, body.Y + BotShotUtils.EyeHeightOf(body), body.Z);
 
         var target = actors
-            .Where(actor => actor.SessionSlot != bot.SessionSlot && actor.Side != side
+            .Where(actor => actor.SessionSlot != bot.SessionSlot && (isAlone || actor.Side != bot.Team)
                 && !actor.IsProtected
                 && BotEngagementUtils.Distance(body, actor) <= ShotRange
                 && (actor.SessionSlot == threat
@@ -75,6 +80,12 @@ public sealed partial class BotSimulationService
                         actor.SessionSlot == body.TargetSlot
                             ? BotEngagementUtils.TrackHalfAngle
                             : BotEngagementUtils.NoticeHalfAngle))
+                && BotSkillUtils.Notices(
+                    bot.Configuration.Profile,
+                    actor,
+                    BotEngagementUtils.Distance(body, actor),
+                    isHeld: actor.SessionSlot == body.TargetSlot,
+                    isThreat: actor.SessionSlot == threat)
                 && Sees(map, eye, actor))
             .OrderBy(actor => actor.SessionSlot == body.TargetSlot ? 0 : 1)
             .ThenBy(actor => claims.Count(claim => claim == actor.SessionSlot))
@@ -110,14 +121,15 @@ public sealed partial class BotSimulationService
     /// current for the enemy it holds this beat.
     /// </summary>
     /// <param name="tactics">The bot's tactical state.</param>
+    /// <param name="profile">The bot's difficulty.</param>
     /// <param name="target">The enemy it holds.</param>
     /// <param name="now">Monotonic milliseconds.</param>
-    private static void Track(BotTacticsState tactics, BotActorView target, long now)
+    private static void Track(BotTacticsState tactics, BotDifficultyProfile profile, BotActorView target, long now)
     {
         if (tactics.AcquiredSlot != target.SessionSlot)
         {
             tactics.AcquiredSlot = target.SessionSlot;
-            tactics.ReactionUntilMilliseconds = now + BotMarksmanshipUtils.ReactionMilliseconds();
+            tactics.ReactionUntilMilliseconds = now + BotSkillUtils.ReactionMilliseconds(profile, target);
             tactics.OnTargetSinceMilliseconds = now;
             tactics.TargetTrack = null;
             tactics.TargetSpeed = 0f;
