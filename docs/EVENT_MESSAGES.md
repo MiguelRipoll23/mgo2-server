@@ -140,6 +140,10 @@ match is decided:
    - **Survival loser:** `0x4E21`, with the streak it carried into the match.
    - **Tournament loser and champion:** `0x4A29`. A winner still in the bracket gets nothing
      here, because the bracket push covers it.
+   The standing is also kept on the session. A client coming back from the room sends `0x491B`
+   (`EventReturnScreen_Tick`, `0xA25644`), which clears the reward it holds, and opens the team
+   screen that raises the modal only on a success. The match is closed by then, so the reply is
+   that kept standing. A refusal is shown as "Unable to update team information. (1484:…)".
 4. **Survival only:**
    - A winner whose run goes on is put back in the matchmaking queue without another "entered"
      push. The pairing sweep then sends it `0x4E20` for its next opponent.

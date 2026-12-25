@@ -64,6 +64,13 @@ public sealed class TcpSession
     public int? EventTeamIdentifier { get; set; }
 
     /// <summary>
+    /// Standing of the event match that was just decided, until the client has come back
+    /// from its room and confirmed. The match is closed by then and the team's run may
+    /// have been reset, so neither can answer the confirmation.
+    /// </summary>
+    public EventReturnStanding? EventReturnStanding { get; set; }
+
+    /// <summary>
     /// Event whose detail the connection last opened. It is routing context for
     /// the commands that follow a detail screen and carry no event of their own,
     /// such as entering the event: the client states which screen it is on by the

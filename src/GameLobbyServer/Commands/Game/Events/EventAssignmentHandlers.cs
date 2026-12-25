@@ -3,6 +3,7 @@ using Mgo2Server.Shared.Domain.Events;
 using Mgo2Server.Shared.Interfaces;
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Utils;
+using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 
@@ -15,11 +16,17 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 /// A Tournament team that has arrived and is still waiting for the draw confirms with
 /// the same request, and is answered with its own standing.
 /// </para>
+/// <para>
+/// A client coming back from a decided match confirms too (<c>0xA260A0</c>), after the
+/// match has closed. It is answered with the standing the result paid; a refusal there is
+/// shown as "Unable to update team information. (1484:…)" and drops the result modal.
+/// </para>
 /// </summary>
 public sealed class ConfirmEventAssignmentHandler(
     EventAssignmentService assignmentService,
     TournamentTeamReturnService returnService,
-    SessionHelper sessionHelper) : ICommandHandler
+    SessionHelper sessionHelper,
+    ILogger<ConfirmEventAssignmentHandler> logger) : ICommandHandler
 {
     /// <inheritdoc />
     public async Task HandleAsync(TcpSession session, Packet packet, CancellationToken cancellationToken)
@@ -40,22 +47,40 @@ public sealed class ConfirmEventAssignmentHandler(
             return;
         }
 
+        var requestedTeam = new PacketReader(packet.Payload).ReadInt32();
+        var decided = session.EventReturnStanding;
+        session.EventReturnStanding = null;
+
         var entered = await returnService.ReturnAsync(session, cancellationToken);
         var assignment = await EventAssignmentSupport.FindForSessionAsync(
             session,
             characterIdentifier,
             assignmentService,
             cancellationToken);
-        var team = assignment?.TeamOfCharacter(characterIdentifier)
-            ?? (entered is null ? null : EventTeamService.BuildSnapshot(entered));
-        if (team is null)
+        var assignedTeam = assignment?.TeamOfCharacter(characterIdentifier);
+        var writer = new PacketWriter();
+        if (assignedTeam is null && decided is { } standing && standing.TeamIdentifier == requestedTeam)
         {
+            EventAssignedGameUtils.WriteStanding(
+                writer,
+                standing.TeamIdentifier,
+                standing.Reward,
+                standing.Wins);
+        }
+        else if ((assignedTeam ?? (entered is null ? null : EventTeamService.BuildSnapshot(entered))) is { } team)
+        {
+            EventAssignedGameUtils.WriteConfirmationResponse(writer, characterIdentifier, team);
+        }
+        else
+        {
+            logger.LogWarning(
+                "Character {CharacterIdentifier} confirmed event team {TeamIdentifier}, which is in no match",
+                characterIdentifier,
+                requestedTeam);
             await RefuseAsync(session, cancellationToken);
             return;
         }
 
-        var writer = new PacketWriter();
-        EventAssignedGameUtils.WriteConfirmationResponse(writer, characterIdentifier, team);
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.ConfirmActiveGameAssignmentResult,
