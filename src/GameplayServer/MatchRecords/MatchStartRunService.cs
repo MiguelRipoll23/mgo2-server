@@ -98,6 +98,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// burst's, which is what keeps the pair consecutive and every record of that
 /// identifier in one ascending sequence.
 /// </param>
+/// <param name="spawnPoints">The points players start on, dealt again when a round opens.</param>
 /// <param name="botSimulation">
 /// The bots' simulation, whose bodies are returned to their spawns when a round
 /// opens.
@@ -124,6 +125,7 @@ public sealed partial class MatchStartRunService(
     MatchRecordSequenceService sequences,
     Gameplay.PlayerVitalsService vitals,
     Gameplay.PlayerSpawnProtectionService spawnProtection,
+    Rooms.SpawnPointService spawnPoints,
     Bots.BotSimulationService botSimulation,
     Rules.RaceRuleService race,
     GameTickService ticks,
@@ -288,6 +290,7 @@ public sealed partial class MatchStartRunService(
         // not come back.
         vitals.BeginRound();
         spawnProtection.BeginRound();
+        spawnPoints.BeginRound();
 
         // A round inside a game goes on from the score the last one ended on, and a
         // game's first round starts from nothing (MatchScoreService.BeginRound).

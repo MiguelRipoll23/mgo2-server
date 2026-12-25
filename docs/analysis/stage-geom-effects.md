@@ -81,9 +81,8 @@ do not move a marker.
 * **The wire's units are the stage's own world units. [V]** Blood Bath's recorded
   entry is `HOMEGATE_A01 (-23750, 0, 20750)` and its `x` is written as `-23750`,
   so the entry carries stage units and not tenths. The earlier tenths reading came
-  from the replay decoder's `SCALE = 10` and is corrected here. `MapSpawnUtils`
-  now reads each row from the same `A01`/`B01` placement in the stage's GEOM, and
-  every row sits inside Haven's `PRP_STAGE_SIZE` box for its stage.
+  from the replay decoder's `SCALE = 10` and is corrected here. The marker family
+  depends on the rule (`gameplay-data-functions.md` §4).
 * **A stage has no "checkpoint" object.** Haven's format has no checkpoint type;
   what a stage carries is its spawn and site set, and choosing which one a
   player returns to is the supervisor's (`sv_respawn.cc`, `SV_GetInitialPosDir`

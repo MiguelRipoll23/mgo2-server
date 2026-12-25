@@ -28,4 +28,9 @@
                       LogicalName="botnav/%(Filename)" />
   </ItemGroup>
 
+  <!-- Each rule's spawn points on each stage, written by tools/extract_spawn_points.py. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Match\Data\spawn-points.txt" LogicalName="match/spawn-points" />
+  </ItemGroup>
+
 </Project>
