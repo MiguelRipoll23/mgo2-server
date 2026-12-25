@@ -124,7 +124,8 @@ reach it: that handler (`Operations_OnStateWriteRecord`, `0x753A18`) writes the 
 object's own block, so the client kept round 1's goals while the host judged them
 swapped. **[V]**
 
-The teams stay as they are on a swapped round; what moves is each team's spawn. The host
+The teams stay as they are on a swapped round; what moves is each team's spawn, to the other
+side's markers of the same rule. The host
 writes it itself in the `0x1001` kind `04` entries: the same capture has team 0 at
 (-23750, 20750) in round 1 and at (20750, -23750) in round 2 (t+72.422), beside the team
 areas that swap owners. **[V]**

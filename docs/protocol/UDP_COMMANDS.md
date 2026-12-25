@@ -524,14 +524,15 @@ eight of them, never two naming the same slot), and the payload reads:
 spawn lines a round apart, the height tracking the ground under each of the three points.
 How many units a count is, the captures do not say; the three are read as a point **[I]**,
 and that they are three signed thirty-twos, that the fourth byte is the slot and that each
-slot appears once are **[V]**. **That point is the respawn point, and `0x09`/`0x0a` its team
-and direction — [V].** The client's setter in the native port, `PL_NetSetRespawn`
+slot appears once are **[V]**. **That point is the respawn point and `0x0a` its
+direction — [V].** The client's setter in the native port, `PL_NetSetRespawn`
 (`0x1026eaa0`), stores exactly this pair: it copies the 16 bytes at its position pointer
 into `player+0x830` (`movups`/`movaps`) and its `u16` argument into `player+0x840`, then
 sets a presence byte at `+0x842`. Called without a position it asks the supervisor for one
 with the team at `player+0x1` (`0x101abab0(team, &u16, &position)`), which is the sibling of
 the routine `SV_GetInitialPosDir` calls — and that one adds **800.0** to the `y` before it
-publishes (`addsd` of `0x10a53f0`). So the `u16` here is the direction, the three integers
+publishes (`addsd` of `0x10a53f0`). A client uses this point for its first spawn only and
+draws its later ones itself (`SpawnPoints_ChooseRespawn`, `0x759BD0`). So the `u16` here is the direction, the three integers
 the position, and `y` carries the floor plus that lift
 (`docs/analysis/roster-record-kinds.md` §7).
 
@@ -540,7 +541,8 @@ of one is told only the side it spawns on: `working-server-4-sessions` t+8.643 i
 eight entries on one Blood Bath room, four at heading `0000` with `x` 20750, `y`
 800, `z` -23750 and four at heading `5fff`–`7ffe` with `x` -23750, `y` 800, `z`
 20750, while `briefing-then-solo-game` t+148.490 carries one of the second kind.
-`MapSpawnUtils` holds both sides measured, and §76 of
+Which markers a rule and side use is in `docs/analysis/gameplay-data-functions.md` §4
+(`MapSpawnUtils`), and §76 of
 `docs/analysis/join-stall-after-mode2.md` is the correction to an earlier reading
 that took the high halves of `x` and `z` for a side's flag.
 

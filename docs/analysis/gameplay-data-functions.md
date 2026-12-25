@@ -409,19 +409,44 @@ of the per-stage numbers in §3 (`ItemMng_SetItemList` 733 ≈ 35 × 21).
 
 ## 4. Spawns and item boxes
 
-### Player spawns are stage points, one pair per side
+### Player spawns are stage points, chosen by the rule
 
-The room's 25-byte player entry carries **the stage's own `HOMEGATE_A01` and
-`HOMEGATE_B01`**, not a random coordinate. `MapSpawnUtils` holds the pair for each
-map; Blood Bath is `(-23750, 20750)` and `(20750, -23750)`, exactly the two
-`HOMEGATE` placements in its GEOM. The heading is the side across, `0x5FFF` on
-the smaller-`x` side and `0x0000` on the other.
+Every stage's script hands `ComNetPlayerSetArgs` (`SpawnPoints_LoadFromScript`, `0x759558`)
+one marker list per rule and side: `-off_init`/`-def_init` for a round's first spawn,
+`-off_resp`/`-def_resp` for a respawn. `off` is side A, which team 0 holds until the sides
+swap (`P2P_GetSideOfTeam`, `0x7502D8`). All 21 stages name the same families. **[V]**
 
-A stage has more than one gate: `PRP_HOMEGATE_A01`…`A16` and `B01`…`B16`, plus
-mode families such as `PRP_TEAM_DEATHMATCH_*`, `PRP_RESCUE_*`, `PRP_BOMB_*` and
-`PRP_SCAP_*`. The room entry uses the `01` pair. **Whether a live supervisor
-chooses another gate at random or by mode is still open**; the current server does
-not randomize it, and no capture used for the entry shows a random gate.
+| Rule | First spawn | Respawn |
+| --- | --- | --- |
+| 0 Deathmatch | `PRP_DEATHMATCH_01`–`32`, both sides | the same |
+| 12 Stealth Deathmatch | `PRP_SDM_01`–`32`, both sides | the same |
+| 15 Sneaking Capture | `PRP_SCAP_01`–`32`, both sides | the same |
+| 1 Team Deathmatch, 4 Sneaking's two teams, any other | `PRP_TEAM_DEATHMATCH_A/B01`–`16` | `PRP_RES_TEAM_DEATHMATCH_*` |
+| 2 Rescue | `PRP_RESCUE_A/B01`–`16` | the same |
+| 3 Capture | `PRP_KEROTAN_RUGBY_A/B01`–`16` | `PRP_RES_KEROTAN_RUGBY_*` |
+| 5 Base | `PRP_HOMEBASE_A/B01`–`16` | `PRP_RES_HOMEBASE_*`, four points |
+| 6 Bomb | `PRP_BOMB_A/B01`–`16` | `PRP_RES_BOMB_*` |
+| 7 Team Sneaking | `PRP_TEAM_SNEAKING_A/B01`–`16` | the same |
+| 13 Interval | `PRP_COMBAT_TRAINING_A/B01`–`16` | `PRP_RES_COMBAT_TRAINING_*` |
+| 16 Race | `PRP_HOMEGATE_A/B01`–`16` | `PRP_RES_HOMEGATE_*`, four points |
+
+* **The host deals the first spawn, the client picks the respawn. [V]**
+  `SpawnPoints_ChooseInitial` (`0x759F18`) gives each player of a side the next marker of
+  its list, and shuffles the list first for the rules in mask `0x9001` (0, 12, 15). The
+  point travels in the `0x1001` kind `04` entry. After a death the client draws one itself
+  (`PlayerLifecycle_TickRespawn`, `0x75A970`, to `SpawnPoints_ChooseRespawn`, `0x759BD0`).
+* **The entry carries the marker's heading as it is and its height plus 800. [V]**
+* **Thirty recorded matches start on these markers**, team 0 on side A: Base, Bomb, Capture,
+  Race, Rescue and Team Sneaking. No recording covers the other rules, whose rows rest on
+  the scripts and the ELF.
+* **A side's place is the stage's own, so it can look odd.** Urban Ultimatum's Rescue starts
+  the attackers further from the goal than the defenders. Quaint Quarrel stacks most of a
+  side's sixteen markers on one spot.
+* A room of eight players or fewer takes `PRP_MINI_*` twins (`Gcl_ComHostingSmallRoom`,
+  `0x749858`). This server always states a larger cap, so they are not used.
+
+`MapSpawnUtils` holds the lists, from `Match/Data/spawn-points.txt`
+(`tools/extract_spawn_points.py`), and `SpawnPointService` deals them.
 
 ### Snake and Mk. II have points of their own
 
@@ -429,8 +454,7 @@ A stage's Sneaking resource (`-sne_init`) names `PRP_SNEAKING_SNA_01`…`16` for
 `PRP_SNEAKING_OTA_01`…`16` for Mk. II, on every stage. The binary picks one of the role's
 sixteen at random (`SpawnPoints_ChooseInitial`, `0x759F18`), and so does this server
 (`SpawnPointService`, `SneakingSpawnUtils`; rows from `tools/extract_sneaking_spawns.py`).
-The two teams still enter at their home gates here; the stages list
-`PRP_TEAM_DEATHMATCH_A/B` for them in this mode.
+The two teams enter on `PRP_TEAM_DEATHMATCH_A/B`, which the stages list for them in this mode.
 
 ### The recorded opening boxes are fixed points
 
@@ -690,10 +714,8 @@ not assign meanings to them.
   `offset − 2` convention, and the only `offset 2` writes in the network module
   are the 24-byte settings header (`P2P_PublishPlayerRecord`), so the shared
   block's result write is still unlocated.
-* **Random spawn selection** is not proven either way. The room entry uses the
-  `A01`/`B01` pair; a stage has up to sixteen gates per side, and the supervisor or
-  mode class may choose among them. This needs a `GetInitialPosDir`-style function
-  trace, not a script read.
+* **The rule objects' spawn overrides** are not traced: a rule object may answer a first
+  spawn (`+0x40` vtable `+0x14`) or a respawn (`+0x18`) before the script's lists do (§4).
 * **Item-box position selection** is likewise open for live rounds. The opening
   pair is fixed; later positions are play events. The `PRP_CBOX` stage effects are
   the input to whatever chooses them.

@@ -35,9 +35,6 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
     /// <summary>Longest distance to a new patrol point, in stage units.</summary>
     public const float MaximumPatrolLeg = 30000f;
 
-    /// <summary>How far from a spawn the stage's placement for it may be.</summary>
-    private const float SpawnReach = 1000f;
-
     /// <summary>Where a bot in a slot would move to on a map: its mode's placement.</summary>
     /// <param name="map">The round's map, in the replay decoder's numbering.</param>
     /// <param name="sessionSlot">The slot the bot holds, which picks its placement.</param>
@@ -151,12 +148,12 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
     /// map has no data.
     /// </summary>
     /// <remarks>
-    /// A spawn's record states no height, only the lift over a floor at zero, and eleven
-    /// stages have none there: Silo Sunset's floor is at -6 000. The stage's own placement
-    /// at the spawn states the floor.
+    /// A spawn stands at its marker's own height, so the level nearest it is its storey.
+    /// Some stages hang their markers over the ground: Desert Duel's are 100 to 200 above
+    /// the floor its recorded players start on, Eastern Europe's over 1 000.
     /// </remarks>
     /// <param name="map">The round's map.</param>
-    /// <param name="spawn">The spawn, at the height its record gives.</param>
+    /// <param name="spawn">The spawn, at body height over its marker.</param>
     /// <returns>The point a body stands on there.</returns>
     public BotPosition StandOn(int map, BotPosition spawn)
     {
@@ -167,20 +164,14 @@ public sealed class BotMovementDestinationService(BotNavigationCatalogService ca
             return spawn;
         }
 
-        var placement = data.Spawns.SelectMany(set => set.Placements).MinBy(point => Distance(point, spawn));
-        var near = placement is not null && Distance(placement, spawn) <= SpawnReach ? Lift(placement) with
-        {
-            X = spawn.X,
-            Z = spawn.Z,
-        } : spawn;
-        var node = BotPathfindingService.NodeAt(data.Walk, near);
+        var node = BotPathfindingService.NodeAt(data.Walk, spawn);
         if (node < 0)
         {
-            return near;
+            return spawn;
         }
 
         var floor = Lift(data.Walk.PositionOf(node));
-        return data.Walk.ColumnAt(spawn.X, spawn.Z) == data.Walk.ColumnOf(node) ? near with { Y = floor.Y } : floor;
+        return data.Walk.ColumnAt(spawn.X, spawn.Z) == data.Walk.ColumnOf(node) ? spawn with { Y = floor.Y } : floor;
     }
 
     /// <summary>

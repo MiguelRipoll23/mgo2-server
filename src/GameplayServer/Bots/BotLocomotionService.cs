@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.GameplayServer.Rooms;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -33,11 +34,11 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </remarks>
 /// <param name="destinations">Chooses the placement a bot walks to.</param>
 /// <param name="navigation">Routes a bot across the stage.</param>
-/// <param name="matchSettings">The room's settings, which say whether the round swaps its sides.</param>
+/// <param name="spawnPoints">Says where a bot starts the round and where it comes back.</param>
 public sealed class BotLocomotionService(
     BotMovementDestinationService destinations,
     BotNavigationAgent navigation,
-    MatchSettingsService matchSettings)
+    SpawnPointService spawnPoints)
 {
     /// <summary>
     /// Walking speed, in stage units per second: fifteen wire units — a hundred and
@@ -88,21 +89,21 @@ public sealed class BotLocomotionService(
             SessionSlot = bot.SessionSlot,
             Weapon = bot.Weapon,
         };
-        Place(body, bot, map);
+        Place(body, spawnPoints.InitialPointOf(bot.SessionSlot, SideOf(bot)), map);
         bodies[bot.Name] = body;
         return body;
     }
 
     /// <summary>
-    /// Puts a body on its side's spawn with its vitals whole, which is where a
-    /// bot starts the round and where it comes back after a death.
+    /// Puts a body on one of its side's respawn points with its vitals whole, which is
+    /// where a bot comes back after a death.
     /// </summary>
     /// <param name="bot">The bot.</param>
     /// <param name="body">Its body.</param>
     /// <param name="map">The round's map.</param>
     public void Respawn(BotParticipant bot, BotBodyState body, int map)
     {
-        Place(body, bot, map);
+        Place(body, spawnPoints.DrawRespawnPoint(SideOf(bot)), map);
         body.Health = BotBodyState.MaximumVitals;
         body.Stamina = BotBodyState.MaximumVitals;
         body.PendingDeathAtMilliseconds = 0;
@@ -170,26 +171,15 @@ public sealed class BotLocomotionService(
             return placement;
         }
 
-        return SpawnOf(bot, map);
+        return StandingAt(spawnPoints.InitialPointOf(bot.SessionSlot, SideOf(bot)), map);
     }
 
-    /// <summary>The point a bot's side spawns at, on the stage's floor at body height.</summary>
-    /// <remarks>
-    /// The height a spawn's record states is one a client puts 800 over a floor at zero, so
-    /// it is the stage and not the record that says where the floor is.
-    /// </remarks>
-    private BotPosition SpawnOf(BotParticipant bot, int map)
-    {
-        var spawns = MapSpawnUtils.For(map, matchSettings.ActiveSidesSwapped);
-        var side = SideOf(bot);
-        var facing = spawns.FacingOf(side);
-        return destinations.StandOn(
+    /// <summary>Where a body stands on a spawn point: on the stage's floor there.</summary>
+    /// <remarks>A spawn states its marker's height, which can be off the floor's.</remarks>
+    private BotPosition StandingAt(MapEntryPoint point, int map) =>
+        destinations.StandOn(
             map,
-            new BotPosition(
-                spawns.SpawnOf(side).Along,
-                facing.First - BotPositionBodiesUtils.WireHeightOffset,
-                facing.Along));
-    }
+            new BotPosition(point.X, point.Y - BotPositionBodiesUtils.WireHeightOffset, point.Z));
 
     private static byte SideOf(BotParticipant bot) => (byte)(bot.Team == 1 ? 1 : 0);
 
@@ -336,17 +326,17 @@ public sealed class BotLocomotionService(
         bodies.Remove(botName);
     }
 
-    /// <summary>Puts a body on its side's spawn, facing that spawn's heading.</summary>
+    /// <summary>Puts a body on a spawn point, facing that point's heading.</summary>
     /// <param name="body">Its body.</param>
-    /// <param name="bot">The bot.</param>
+    /// <param name="point">The point.</param>
     /// <param name="map">The round's map.</param>
-    private void Place(BotBodyState body, BotParticipant bot, int map)
+    private void Place(BotBodyState body, MapEntryPoint point, int map)
     {
-        var stand = SpawnOf(bot, map);
+        var stand = StandingAt(point, map);
         body.X = stand.X;
         body.Y = stand.Y;
         body.Z = stand.Z;
-        body.Yaw = (ushort)MapSpawnUtils.For(map, matchSettings.ActiveSidesSwapped).SpawnOf(SideOf(bot)).First;
+        body.Yaw = (ushort)point.Heading;
         AimForward(body);
     }
 

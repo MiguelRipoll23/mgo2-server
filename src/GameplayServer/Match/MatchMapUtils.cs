@@ -115,8 +115,7 @@ public static class MatchMapUtils
     /// is the table's own placeholder, so a rotation that landed on it would publish
     /// a room nobody can ask for and a spawn nothing measured. Id <c>19</c> is the
     /// other one: Perilous Palace has a name and no stage, which is a stage this
-    /// server can neither state in a record nor place a spawn on — the pair it
-    /// writes for it is Blood Bath's. A room rotated onto it therefore hands its
+    /// server cannot state in a record. A room rotated onto it therefore hands its
     /// client a stage nothing here measured, and the join of 30 October 14:27 is
     /// what that costs: the client loaded <c>n024a</c> and the stage failed every
     /// asset check it printed (`dg_texture.cpp:3025` null, thirty-nine texture
@@ -126,16 +125,16 @@ public static class MatchMapUtils
     /// (`docs/analysis/join-stall-after-mode2.md` §71).
     /// </para>
     /// <para>
-    /// <b>Id <c>20</c> is skipped for the same reason and not for a missing stage.</b>
+    /// <b>Id <c>20</c> was skipped for its spawn, not for a missing stage.</b>
     /// Quaint Quarrel has a stage name, <c>n022a</c>, and no completed match in the
-    /// Survival list, so <see cref="MapSpawnUtils"/> places it with Blood Bath's pair.
+    /// Survival list, so its spawn was Blood Bath's then; its own markers are read now.
     /// The join of 30 October 13:46 landed on it: the client loaded <c>n022a</c>, the
     /// stage script ran, and the collision unit then reported a <c>NAN ERROR</c> for
     /// every trace it took — five `unknown chara-class 0` checks and seventeen
     /// thousand collision failures before the window closed — which is the same black
     /// screen in a stage this server states but cannot place a player in. So the
-    /// rotation now requires a measured spawn rather than a name alone, and 19 and 20
-    /// are both out of it until a replay of each is read
+    /// rotation requires a measured spawn rather than a name alone. 20 has one and is in
+    /// it again; 19 stays out for want of a stage name
     /// (`docs/analysis/join-stall-after-mode2.md` §75).
     /// </para>
     /// <para>
