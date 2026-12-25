@@ -40,6 +40,12 @@ public readonly record struct EventOutcomeNotice(
 /// so it is restated with the one the result just paid before the outcome lands.
 /// A loser is shown the streak it carried in, since that is the streak that ended.
 /// </para>
+/// <para>
+/// <b>It is asked for again.</b> A client coming back from the room confirms with
+/// <c>0x491B</c>, which clears the reward it holds, and opens the screen that raises the
+/// modal only after a success. The standing is therefore kept on the session
+/// (<see cref="TcpSession.EventReturnStanding"/>) for that reply.
+/// </para>
 /// </summary>
 /// <param name="teamService">Service that owns the teams, read for their final standing.</param>
 /// <param name="sessionDirectory">Lookup of the sessions this lobby is serving.</param>
@@ -95,18 +101,24 @@ public sealed class EventOutcomePushService(
             return 0;
         }
 
-        var standingWriter = new PacketWriter();
-        EventAssignedGameUtils.WriteStanding(
-            standingWriter,
+        var returnStanding = new EventReturnStanding(
             snapshot.SnapshotIdentifier,
             snapshot.PaidReward,
             won ? snapshot.ConsecutiveWins : notice.LoserPreviousStreak);
+        var standingWriter = new PacketWriter();
+        EventAssignedGameUtils.WriteStanding(
+            standingWriter,
+            returnStanding.TeamIdentifier,
+            returnStanding.Reward,
+            returnStanding.Wins);
         var standing = standingWriter.Build();
         var payload = BuildOutcomePayload(outcomeCommand, snapshot);
 
         var delivered = 0;
         foreach (TcpSession session in sessions)
         {
+            // Kept before the push: the client confirms as soon as it leaves the room.
+            session.EventReturnStanding = returnStanding;
             await sessionHelper.SendPacketAsync(
                 session,
                 CommandConstants.ConfirmActiveGameAssignmentResult,
