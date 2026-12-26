@@ -29,9 +29,6 @@ public static class BotWeaponUseUtils
     /// </summary>
     public const int MosinNagantBodyPoints = 200;
 
-    /// <summary>Health a D. EAGLE L's body hit takes: 350 of the game's 1000.</summary>
-    private const int DesertEagleLongPoints = 87;
-
     /// <summary>Health a THOR's body hit takes: 800 of the game's 1000.</summary>
     private const int ThorPoints = 200;
 
@@ -113,10 +110,7 @@ public static class BotWeaponUseUtils
         _ when headshot => BotBodyState.MaximumVitals,
         _ => weapon switch
         {
-            // Twice a whole bar in the game's table.
-            WeaponIdentifier.M82A2 => BotBodyState.MaximumVitals,
             WeaponIdentifier.Thor => ThorPoints,
-            WeaponIdentifier.DEagleL => DesertEagleLongPoints,
             _ => BotShotUtils.RollDamage(),
         },
     };
