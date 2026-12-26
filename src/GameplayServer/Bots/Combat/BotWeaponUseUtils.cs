@@ -11,9 +11,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <see cref="WeaponIdentifier.Mk2"/>, the Mk.2, and a bot with nothing else open
 /// <see cref="WeaponIdentifier.Knife"/>, the ST KNIFE. The two knife ids use the recorded <c>0x91</c> record; the
 /// tranquilliser uses the recorded <c>0x41</c>/<c>0x42</c> pair. The item table's
-/// ids are not used here: its knife rows do not name the models the client loads. The
-/// points of the weapons no capture shows are the game's own table's
-/// (<c>WeaponDamage_GetBase</c>, ELF <c>0xd3a3b8</c>), a quarter of its thousandths.
+/// ids are not used here: its knife rows do not name the models the client loads.
 /// </remarks>
 public static class BotWeaponUseUtils
 {
@@ -28,9 +26,6 @@ public static class BotWeaponUseUtils
     /// <c>41 01 0e 64 2b</c> five times in <c>pcapng1</c>.
     /// </summary>
     public const int MosinNagantBodyPoints = 200;
-
-    /// <summary>Health a THOR's body hit takes: 800 of the game's 1000.</summary>
-    private const int ThorPoints = 200;
 
     /// <summary>How far a blade reaches, in stage units.</summary>
     public const float BladeReach = 1500f;
@@ -108,10 +103,6 @@ public static class BotWeaponUseUtils
             : weapon == WeaponIdentifier.MosinNagant ? MosinNagantBodyPoints : Mk2BodyPoints,
         BotWeaponKind.StunKnife or BotWeaponKind.LethalKnife or BotWeaponKind.Launcher => BotBodyState.MaximumVitals,
         _ when headshot => BotBodyState.MaximumVitals,
-        _ => weapon switch
-        {
-            WeaponIdentifier.Thor => ThorPoints,
-            _ => BotShotUtils.RollDamage(),
-        },
+        _ => BotShotUtils.RollDamage(),
     };
 }
