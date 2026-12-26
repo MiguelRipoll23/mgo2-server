@@ -143,16 +143,10 @@ public sealed partial class MatchStartRunService
             matchSettings.SidesSwapped(roundState.RoundNumber),
             uniqueCharacters);
 
-        var ownRotation = await FindOwnRotationAsync(context);
-
         // Field 51 moves the client to the round's channel set.
         context.Session.SetChangeAnnounced = true;
         for (var index = 0; index < transfers.Count; index++)
         {
-            var body = index == 0 && ownRotation is not null
-                ? Rooms.SnakeRotationUtils.AddRotation(transfers[index], ownRotation)
-                : transfers[index];
-
             // The hold and the release are 0.37 s apart in the reference (t+96.112 and
             // t+96.482 of `rounded-ended-by-reaching-tickets-limit`), the release riding
             // in the frame with the room's state.
@@ -165,7 +159,7 @@ public sealed partial class MatchStartRunService
             {
                 await context.Send(
                     UdpCommandConstants.RoomRecord,
-                    body,
+                    transfers[index],
                     roster.TakeRunOrdinal());
             }
             catch (Exception exception)
@@ -178,26 +172,5 @@ public sealed partial class MatchStartRunService
                 return;
             }
         }
-    }
-
-    /// <summary>
-    /// The rotation a peer's hold states, in a room whose Sneaking rounds are played for
-    /// Drebin Points: the Snake's own for him, the room's for everyone else, so that a
-    /// player who is no longer Snake is put back on it.
-    /// </summary>
-    /// <param name="context">The peer.</param>
-    /// <returns>The rotation, or <c>null</c> in a room whose hold states none.</returns>
-    private async Task<IReadOnlyList<MatchRotationEntry>?> FindOwnRotationAsync(PeerContext context)
-    {
-        if (matchSettings.FindPublished()?.Rotation is not { } rotation
-            || !Rooms.SnakeRotationUtils.IsNeeded(rotation))
-        {
-            return null;
-        }
-
-        var slots = await lobbySlots.ReadAsync();
-        var member = roster.Find(context.Session.RemoteAddress);
-        var own = slots.FirstOrDefault(slot => slot.Slot == member?.SessionSlot);
-        return Rules.SneakingRuleService.IsSnake(own) ? Rooms.SnakeRotationUtils.ForSnake(rotation) : rotation;
     }
 }

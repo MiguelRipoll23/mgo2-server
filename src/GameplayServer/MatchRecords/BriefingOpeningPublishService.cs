@@ -95,15 +95,10 @@ public sealed class BriefingOpeningPublishService(
             var nextRound = roundState.RoundNumber + (roundState.IsOpen ? 0 : 1);
             var transfers = StageEndTransferBodiesUtils.Build(next, rotations.RotationSlotOf(nextRound));
 
-            // A Snake was told his Sneaking rounds without Drebin Points: he is no Snake
-            // of the next game yet, so everybody goes back to the room's own rotation.
-            var hold = SnakeRotationUtils.IsNeeded(rotations.Exposed)
-                ? SnakeRotationUtils.AddRotation(transfers[0], rotations.Exposed)
-                : transfers[0];
             await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
             // The hold's field 51 moves the client to the briefing's channel set.
             context.Session.SetChangeAnnounced = true;
-            await context.Send(UdpCommandConstants.RoomRecord, hold, roster.TakeRunOrdinal());
+            await context.Send(UdpCommandConstants.RoomRecord, transfers[0], roster.TakeRunOrdinal());
 
             // **Every player's stage is reset beside the hold.** The reference writes
             // each player's kills, score, rounds-closed counters, last result and

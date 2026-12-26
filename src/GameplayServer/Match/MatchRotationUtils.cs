@@ -123,7 +123,8 @@ public static class MatchRotationUtils
     /// <exception cref="InvalidOperationException">
     /// Thrown when the setting names fewer than <see cref="MinimumRoundCount"/>
     /// rounds, when a name is no rule or no map, when an option is neither
-    /// <c>DREBIN</c> nor <c>HEADSHOTS</c>, or when a round would play for no time
+    /// <c>DREBIN</c> nor <c>HEADSHOTS</c>, when the game does not allow the option
+    /// for the rule (<see cref="MatchRuleUtils.AllowsOption"/>), or when a round would play for no time
     /// at all.
     /// </exception>
     public static IReadOnlyList<MatchRotationEntry> Parse(
@@ -158,8 +159,14 @@ public static class MatchRotationUtils
 
             var rule = MatchRuleUtils.Parse(round[..separator]);
             var map = MatchMapUtils.Parse(round[(separator + 1)..mapEnd]);
-            var minutes = TimeLimitMinutes(ruleTimers, rule);
+            if (!MatchRuleUtils.AllowsOption(rule, option))
+            {
+                throw new InvalidOperationException(
+                    $"'{round}' is not a round the game allows: {MatchRuleUtils.Name(rule)} is not played "
+                    + $"under {round[(optionSeparator + 1)..].Trim()}.");
+            }
 
+            var minutes = TimeLimitMinutes(ruleTimers, rule);
             if (minutes <= 0)
             {
                 throw new InvalidOperationException(

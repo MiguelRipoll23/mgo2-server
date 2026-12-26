@@ -295,7 +295,9 @@ client the first entry's lists on every later map.
 `-ruleopt_bit 6 6 6 6 4 6 6 6 0 6 6 6`, bit 2 for Drebin Points and bit 4 for Headshots
 Only. `Gcl_SetSelectableRules` (`0xA0C51C`) stores the values for rules 0, 1, 2, 3, 4, 5,
 7, 12, 13, 6, 15 and 16 in that order. Team Sneaking has both options, Sneaking Headshots
-Only alone, and Interval neither. The mask limits the create-game menu, not a host.
+Only alone, and Interval neither. The mask limits the
+create-game menu alone, so this host refuses such a round itself
+(`MatchRuleUtils.AllowsOption`).
 
 **The sneaking side's firearms there carry stun rounds.** The same script branch calls
 `WpMng_AddBullet -team 2`: 30 (`WP_BulShotAir`, the V-Ring) alone for SAIGA12 (38) and
@@ -313,9 +315,7 @@ does not hold it, so the table stays empty. No record from the host reaches it.
 **Drebin Points breaks Snake's set.** `Gcl_WpMng_SetWeaponList` (`0xB25840`) then puts a
 0 ("none") first in every group of every row, and the Snake branch of
 `WeaponMenu_Accept` (`0xB2CE10`) grants a group up to its first 0. He keeps only the one
-weapon per group he already held. This host therefore states a Sneaking round's options
-without Drebin Points to the Snake alone (`SnakeRotationUtils`). **[I]** no capture shows
-what the retail host did with such a room.
+weapon per group he already held. The game offers no such round, and this host refuses it.
 
 Two further places name a side, and both of them are numeric and both stop at
 `2`: a `chara` spawn (`proc 62` writes `-team 0 -prp PRP_HOMEBASE_A` and

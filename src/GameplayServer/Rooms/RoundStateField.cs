@@ -18,8 +18,7 @@ public enum RoundStateField : byte
 
     /// <summary>
     /// Object <c>+0x15</c>, 48 bytes, flags <c>0x0125</c>: the rotation's sixteen triples
-    /// of map, rule and options. The room body states them at a join; a round's open
-    /// states them again only for <see cref="SnakeRotationUtils"/>.
+    /// of map, rule and options. The room body states them at a join.
     /// </summary>
     Rotation = 2,
 
