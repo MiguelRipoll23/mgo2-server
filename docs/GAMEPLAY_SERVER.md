@@ -27,7 +27,9 @@ round, written the way the client's own room screen writes it — each half name
 the way the replay console names it (`TDM`, `BASE`, `Blood Bath`, `n007a`) and
 mapped to the id a rotation carries by `MatchRuleUtils` and `MatchMapUtils`
 (`GAME_SETTINGS_WIRE.md`). A round may name its option with a `:DREBIN` or
-`:HEADSHOTS` suffix, the triple's measured three-way radio. A name neither table
+`:HEADSHOTS` suffix, the triple's measured three-way radio. An option the game does not
+offer for the rule is refused (`MatchRuleUtils.AllowsOption`): Sneaking has no Drebin
+Points, and Interval has no option. A name neither table
 holds stops the process at startup rather than opening a round no client can play,
 and so does a rotation of fewer than two rounds: a game is at least two rounds, so
 a single-entry rotation is refused instead of played as a one-round game

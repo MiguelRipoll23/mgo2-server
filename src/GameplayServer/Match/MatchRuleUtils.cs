@@ -1,3 +1,5 @@
+using Mgo2Server.Shared.Types;
+
 namespace Mgo2Server.GameplayServer.Match;
 
 /// <summary>
@@ -194,6 +196,22 @@ public static class MatchRuleUtils
     /// <returns><c>true</c> when the round's counters are kept.</returns>
     public static bool CountsStatistics(int rule) =>
         rule is not (9 or 10 or 11 or Interval);
+
+    /// <summary>Whether the game lets a round of a rule be played under an option.</summary>
+    /// <remarks>
+    /// The lobby script's create-game mask (<c>-ruleopt_bit</c>, stored by
+    /// <c>Gcl_SetSelectableRules</c>, <c>0xA0C51C</c>) gives Sneaking no Drebin Points and
+    /// Interval no option at all; every other rule has both.
+    /// </remarks>
+    /// <param name="rule">Rule id from a rotation triple.</param>
+    /// <param name="option">The round's option.</param>
+    /// <returns><c>true</c> when the game offers the option for the rule.</returns>
+    public static bool AllowsOption(int rule, RoundOption option) => rule switch
+    {
+        Sneaking => !option.HasFlag(RoundOption.DrebinPoints),
+        Interval => option == RoundOption.Normal,
+        _ => true,
+    };
 
     /// <summary>Every rule name, for an error message that tells a reader what to write.</summary>
     private static string Names => string.Join(", ", Rules.Select(entry => entry.Name));
