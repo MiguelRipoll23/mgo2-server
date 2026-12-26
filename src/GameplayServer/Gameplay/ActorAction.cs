@@ -110,4 +110,10 @@ public enum ActorAction : byte
 
     /// <summary>Coolant being sprayed: <c>72 FF 00</c> and the point aimed at.</summary>
     Spray = 0x32,
+
+    /// <summary>
+    /// A swing of Raiden's blade: <c>36</c>. The five actions around it are his guard
+    /// (<see cref="PlayerEquipmentService"/>).
+    /// </summary>
+    BladeAttack = 0x36,
 }

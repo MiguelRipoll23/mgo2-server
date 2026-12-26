@@ -155,12 +155,16 @@ public sealed class LobbySlotService(
             matchSettings.CurrentRotationIndex,
             matchSettings.UniqueCharacters,
             generation);
-        slots = uniqueHolders.Apply(slots, playerSlots, pair, generation, matchSettings.UniqueCharacters);
-
         var rule = roundState.RoundSettings?.Rule ?? matchSettings.CurrentRule;
+        slots = uniqueHolders.Apply(
+            slots,
+            playerSlots,
+            pair,
+            generation,
+            matchSettings.UniqueCharacters && MatchRuleUtils.AllowsUniqueCharacters(rule));
         slots = sneaking.Apply(
             slots,
-            rule == Match.MatchRuleUtils.Sneaking,
+            rule == MatchRuleUtils.Sneaking,
             playerSlots,
             roundState.IsOpen ? roundState.RoundNumber : null);
 

@@ -37,13 +37,19 @@ public static class BotWeaponClassifierUtils
             or WeaponIdentifier.Operator
             or WeaponIdentifier.Mk23
             or WeaponIdentifier.GSR
-            or WeaponIdentifier.DesertEagle => BotWeaponCategory.Handgun,
+            or WeaponIdentifier.DesertEagle
+            or WeaponIdentifier.DEagleL
+            or WeaponIdentifier.Thor => BotWeaponCategory.Handgun,
         WeaponIdentifier.M870Custom or WeaponIdentifier.Saiga12 => BotWeaponCategory.Shotgun,
-        WeaponIdentifier.AK102 => BotWeaponCategory.AssaultRifle,
+        WeaponIdentifier.AK102 or WeaponIdentifier.AN94 => BotWeaponCategory.AssaultRifle,
         WeaponIdentifier.MosinNagant
             or WeaponIdentifier.SVD
             or WeaponIdentifier.DSR1
-            or WeaponIdentifier.M14EBR => BotWeaponCategory.SniperRifle,
+            or WeaponIdentifier.M14EBR
+            or WeaponIdentifier.M82A2 => BotWeaponCategory.SniperRifle,
+        WeaponIdentifier.RPG7 => BotWeaponCategory.Launcher,
+        WeaponIdentifier.Shield => BotWeaponCategory.Shield,
+        WeaponIdentifier.Doll => BotWeaponCategory.SupportEquipment,
         WeaponIdentifier.None or WeaponIdentifier.Unreported => BotWeaponCategory.Unknown,
         _ => BotWeaponCategory.Unknown,
     };

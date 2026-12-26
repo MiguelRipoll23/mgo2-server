@@ -138,6 +138,12 @@ public static class WeaponRestrictionUtils
             && (field[index] & (1 << ((int)weapon % 8))) != 0;
     }
 
+    /// <summary>Whether a room can lock a weapon at all: the client has no setting for a few of them.</summary>
+    /// <param name="weapon">The weapon.</param>
+    /// <returns><c>true</c> when an entry's bit is the weapon's own.</returns>
+    public static bool IsLockable(WeaponIdentifier weapon) =>
+        Weapons.Any(entry => entry.Offset == (int)weapon / 8 && entry.Bit == 1 << ((int)weapon % 8));
+
     /// <summary>The keys a setting names that are entries, lower case, once each.</summary>
     /// <param name="text">The setting.</param>
     /// <returns>The keys.</returns>

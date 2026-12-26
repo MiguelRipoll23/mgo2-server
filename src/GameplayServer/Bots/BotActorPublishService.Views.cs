@@ -8,6 +8,9 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 public sealed partial class BotActorPublishService
 {
+    /// <summary>Role byte of the player who plays Liquid Ocelot.</summary>
+    private const byte LiquidOcelotRole = 4;
+
     /// <summary>
     /// Every actor the bots can place against: the room's bots at their simulated
     /// positions, and the players at the positions their clients reported.
@@ -81,6 +84,8 @@ public sealed partial class BotActorPublishService
                 IsCamouflaged = equipment.WearsStealth(member.CharacterId)
                     || (briefing is { IsAlert: false } && briefing.Snake == member.SessionSlot),
                 IsProtected = spawnProtection.IsProtected(member.CharacterId, now),
+                IsGuarding = equipment.IsGuardingWithBlade(member.CharacterId),
+                ShrugsOffHeadshots = humanRoles.GetValueOrDefault(member.SessionSlot) == LiquidOcelotRole,
             });
         }
 
@@ -88,7 +93,7 @@ public sealed partial class BotActorPublishService
     }
 
     /// <summary>
-    /// The side each player in the room holds, re-read once a second so the beat
+    /// The side and role each player in the room holds, re-read once a second so the beat
     /// does not read the roster's arrays on every tick.
     /// </summary>
     /// <param name="now">Monotonic milliseconds.</param>
@@ -101,8 +106,14 @@ public sealed partial class BotActorPublishService
         }
 
         nextSideRead = now + 1000;
+        humanRoles.Clear();
         foreach (var slot in await lobbySlots.ReadAsync())
         {
+            if (slot.Role is { } role)
+            {
+                humanRoles[slot.Slot] = role;
+            }
+
             if (slot.Team is { } team)
             {
                 humanSides[slot.Slot] = team;

@@ -311,6 +311,7 @@ public static class BotActorRecordUtils
                 : DamageRecordUtils.BodyStunSubtype,
             BotWeaponKind.StunKnife or BotWeaponKind.LethalKnife =>
                 DamageRecordUtils.MeleeSubtype,
+            BotWeaponKind.Launcher => DamageRecordUtils.ExplosiveSubtype,
             _ => headshot ? HeadshotDamageSubtype : DamageSubtype,
         };
 

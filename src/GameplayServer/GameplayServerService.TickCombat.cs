@@ -202,6 +202,7 @@ public sealed partial class GameplayServerService
             if (IsOwnChannel(type, state))
             {
                 spawnProtection.NoteState(session.CharacterId, message.Body);
+                equipment.NoteState(session.CharacterId, message.Body);
                 score.NoteAction(slot, message.Body);
             }
         }
