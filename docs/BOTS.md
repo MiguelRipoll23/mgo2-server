@@ -143,31 +143,28 @@ changes side; an infiltrator chooses again each life. The choice is limited to w
   otherwise, with Team Sneaking's own list for each side.
 * `WeaponRestrictionUtils.IsLocked`: the room's restrictions, by weapon id.
 
-Every weapon those leave open is a killing one or a stunning one. A killing role takes its
-own weapons first, in the order below, then any other lethal primary, a lethal secondary, and
-only then the Mk. 2, the MOSIN-NAGANT or the ST KNIFE:
+Every weapon a bot can use belongs to one profile. A bot takes a random one of its own
+profile's that is open, and never another profile's; with none open it is unarmed and does not
+shoot. Each bot's profile is drawn at random when it is seated, one in five each.
 
 | role | weapons |
 | --- | --- |
-| Assault | M4 CUSTOM, AK102, G3A3, MK.17, XM8, AN94; then submachine guns |
-| Support | M60E4; then M870 CUSTOM, SAIGA12; then rifles |
-| Sniper | SVD, M14EBR, DSR-1, VSS, M82A2; then rifles |
-| Recon | P90, MP5SD2, VZ.83, PATRIOT; then handguns |
+| Assault | M4 CUSTOM, AK102, G3A3, MK.17, XM8, AN94 |
+| Support | M60E4, M870 CUSTOM, SAIGA12, RPG-7 |
+| Sniper | SVD, M14EBR, DSR-1, VSS, M82A2 |
+| Recon | P90, MP5SD2, VZ.83, PATRIOT, OPERATOR, MK.23, GSR, DESERT EAGLE, G18C, D. EAGLE L, THOR |
 | Infiltrator | one stun weapon a life, in turn: Mk. 2, MOSIN-NAGANT, ST KNIFE. Nothing else |
 
-On Team Sneaking's sneaking side every other role takes the Mk. 2 or the MOSIN-NAGANT, then the
-knife, and never a weapon that kills: with those locked it is unarmed. Its shotguns and VSS are
-left to the players, whose stun rounds no bot loads. So are the shield, the doll and grenades on
-any side.
+On Team Sneaking's sneaking side every profile uses the infiltrator's weapons, and never one
+that kills. That side's shotguns and VSS are left to the players, whose stun rounds no bot loads.
+So are the shield, the doll and grenades on any side.
 
 The RPG-7 is on the menu in Drebin Points and Interval rounds alone. Its rocket is one round and
 a reload; a hit writes `13 00` with the whole bar at the ordinary fifteen bytes, which is all the
 client reads of a blast (`Player_ReadDamageRecord`, `0x810800`). A near miss hurts nobody here.
 
-AN94, D. EAGLE L, THOR, M82A2 and the doll have no restriction of their own. Once a room locks
-anything, a bot takes them only when every weapon that could be locked is, so a room left with
-the RPG-7 is fought with the RPG-7. In such a room without Drebin Points, where nobody has
-the RPG-7, the bots carry those weapons.
+AN94, D. EAGLE L, THOR and M82A2 have no restriction of their own, so no bot carries them in a
+room that locks weapons.
 
 Drebin Points are not spent. No bot plays a unique character,
 Snake included, so none gets their weapons.

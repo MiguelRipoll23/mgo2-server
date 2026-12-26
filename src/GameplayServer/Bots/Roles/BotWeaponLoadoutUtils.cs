@@ -5,8 +5,8 @@ using Mgo2Server.Shared.Types;
 namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
-/// Which of the weapons open to a bot it carries: its role's own when the round offers
-/// one, and otherwise another the round does offer.
+/// Which of the weapons open to a bot it carries: one of its own profile's, and nothing
+/// where none of them is open.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,27 +21,24 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <para>
 /// <b>A weapon outside the round's menu is never carried.</b> The menu states the rule's,
 /// the side's and the Drebin Points' limits (<see cref="WeaponMenuUtils"/>) and the room's
-/// field its own locks. A bot with nothing left takes the stun knife every player has, and
-/// goes unarmed where the room locks that too.
+/// field its own locks.
 /// </para>
 /// <para>
-/// <b>Every weapon left open is a killing one or a stunning one.</b> A killing role takes
-/// its own family first, then any other lethal weapon that is open, the RPG-7 included, and
-/// a stun weapon only where nothing lethal is. An infiltrator and a sneaking side take stun
-/// weapons and nothing else, so they go unarmed rather than kill. The shield and the doll
-/// are neither and stay with the players, and so do grenades.
+/// <b>Every weapon a bot can use belongs to one profile, and no profile borrows another's.</b>
+/// Four profiles kill and share out the guns and the RPG-7. The infiltrator stuns, and so
+/// does everybody on a side that sneaks. A bot whose profile has nothing open goes unarmed.
+/// The shield, the doll and the grenades are in no profile: a bot has no use for them.
 /// </para>
 /// <para>
 /// <b>Five weapons have no lock of their own</b>
 /// (<see cref="WeaponRestrictionUtils.IsLockable"/>): AN94, D. EAGLE L, THOR, M82A2 and the
-/// doll are open in every room. In a room that locks weapons a bot takes them only when
-/// every weapon the room could have locked is locked, so a room left with one weapon plays
-/// with that one.
+/// doll. No bot carries them in a room that locks weapons, since such a room has no way to
+/// say it does not want them.
 /// </para>
 /// </remarks>
 public static class BotWeaponLoadoutUtils
 {
-    private static readonly WeaponIdentifier[] Rifles =
+    private static readonly WeaponIdentifier[] AssaultWeapons =
     [
         WeaponIdentifier.M4Custom,
         WeaponIdentifier.AK102,
@@ -51,15 +48,15 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.AN94,
     ];
 
-    private static readonly WeaponIdentifier[] SubmachineGuns =
+    private static readonly WeaponIdentifier[] SupportWeapons =
     [
-        WeaponIdentifier.P90,
-        WeaponIdentifier.MP5SD2,
-        WeaponIdentifier.Vz83,
-        WeaponIdentifier.Patriot,
+        WeaponIdentifier.M60E4,
+        WeaponIdentifier.M870Custom,
+        WeaponIdentifier.Saiga12,
+        WeaponIdentifier.RPG7,
     ];
 
-    private static readonly WeaponIdentifier[] SniperRifles =
+    private static readonly WeaponIdentifier[] SniperWeapons =
     [
         WeaponIdentifier.SVD,
         WeaponIdentifier.M14EBR,
@@ -68,8 +65,12 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.M82A2,
     ];
 
-    private static readonly WeaponIdentifier[] Handguns =
+    private static readonly WeaponIdentifier[] ReconWeapons =
     [
+        WeaponIdentifier.P90,
+        WeaponIdentifier.MP5SD2,
+        WeaponIdentifier.Vz83,
+        WeaponIdentifier.Patriot,
         WeaponIdentifier.Operator,
         WeaponIdentifier.Mk23,
         WeaponIdentifier.GSR,
@@ -78,8 +79,6 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.DEagleL,
         WeaponIdentifier.Thor,
     ];
-
-    private static readonly WeaponIdentifier[] Shotguns = [WeaponIdentifier.M870Custom, WeaponIdentifier.Saiga12];
 
     /// <summary>
     /// The stun weapons: all a sneaking side fights with, and an infiltrator's, one of each
@@ -92,16 +91,16 @@ public static class BotWeaponLoadoutUtils
     private static readonly WeaponIdentifier[] Traps =
         [WeaponIdentifier.SleepingGasMine, WeaponIdentifier.Book, WeaponIdentifier.SleepingGasSatchel];
 
-    /// <summary>A role's own weapons, the family it asks for first in front.</summary>
+    /// <summary>A role's own weapons, which are all it ever carries on a side that does not sneak.</summary>
     /// <param name="role">The role.</param>
-    /// <returns>The families, in the order the role falls back through them.</returns>
-    public static IReadOnlyList<IReadOnlyList<WeaponIdentifier>> WeaponsFor(BotRole role) => role switch
+    /// <returns>The weapons.</returns>
+    public static IReadOnlyList<WeaponIdentifier> WeaponsFor(BotRole role) => role switch
     {
-        BotRole.Assault => [Rifles, SubmachineGuns],
-        BotRole.Support => [[WeaponIdentifier.M60E4], Shotguns, Rifles],
-        BotRole.Sniper => [SniperRifles, Rifles],
-        BotRole.Recon => [SubmachineGuns, Handguns],
-        _ => [StunWeapons],
+        BotRole.Assault => AssaultWeapons,
+        BotRole.Support => SupportWeapons,
+        BotRole.Sniper => SniperWeapons,
+        BotRole.Recon => ReconWeapons,
+        _ => StunWeapons,
     };
 
     /// <summary>Chooses what a bot carries for a life, from what the round and the room leave open.</summary>
@@ -109,7 +108,7 @@ public static class BotWeaponLoadoutUtils
     /// <param name="menu">The menu its side has in the round.</param>
     /// <param name="restrictions">The room's restriction field.</param>
     /// <param name="life">Which life of the bot this is, which an infiltrator's change of weapon and trap counts.</param>
-    /// <returns>The loadout; its weapon is <see cref="WeaponIdentifier.None"/> where nothing is open.</returns>
+    /// <returns>The loadout; its weapon is <see cref="WeaponIdentifier.None"/> where none of its role's is open.</returns>
     public static BotLoadout Choose(BotRole role, WeaponMenu menu, byte[]? restrictions, int life)
     {
         ArgumentNullException.ThrowIfNull(menu);
@@ -124,39 +123,16 @@ public static class BotWeaponLoadoutUtils
             return new(TurnOf(StunWeapons, offered, life), TurnOf(Traps, offered, life), carriesKnife);
         }
 
-        // A weapon nobody could lock does not stand in for the ones the room left open.
-        if (offered.Count < carried.Count
-            && menu.Primary.Concat(menu.Secondary).Append(WeaponIdentifier.Knife).Any(weapon =>
-                offered.Contains(weapon)
-                && WeaponRestrictionUtils.IsLockable(weapon)
-                && (IsLethal(weapon) || StunWeapons.Contains(weapon))))
+        // A room that locks weapons cannot lock these, so nobody can say they are not wanted.
+        if (offered.Count < carried.Count)
         {
             offered.RemoveWhere(weapon => !WeaponRestrictionUtils.IsLockable(weapon));
         }
 
-        List<WeaponIdentifier> stunGuns =
-            [.. StunWeapons.Where(weapon => weapon != WeaponIdentifier.Knife && offered.Contains(weapon))];
-        List<WeaponIdentifier> knife = carriesKnife ? [WeaponIdentifier.Knife] : [];
-        IEnumerable<List<WeaponIdentifier>> order = menu.IsStunOnly
-            ? [stunGuns, knife]
-            :
-            [
-                .. WeaponsFor(role).Select(family => family.Where(offered.Contains).ToList()),
-                [.. menu.Primary.Where(weapon => IsLethal(weapon) && offered.Contains(weapon))],
-                [.. menu.Secondary.Where(weapon => IsLethal(weapon) && offered.Contains(weapon))],
-                stunGuns,
-                knife,
-            ];
-        var weapon = order.FirstOrDefault(weapons => weapons.Count > 0) is { } open
-            ? open[Random.Shared.Next(open.Count)]
-            : WeaponIdentifier.None;
+        var open = (menu.IsStunOnly ? StunWeapons : WeaponsFor(role)).Where(offered.Contains).ToList();
+        var weapon = open.Count == 0 ? WeaponIdentifier.None : open[Random.Shared.Next(open.Count)];
         return new(weapon, WeaponIdentifier.None, carriesKnife);
     }
-
-    /// <summary>Whether a primary or secondary weapon kills: any gun or launcher that is not a stun weapon.</summary>
-    private static bool IsLethal(WeaponIdentifier weapon) =>
-        BotWeaponUseUtils.KindOf(weapon) is BotWeaponKind.Firearm or BotWeaponKind.Launcher
-        && weapon is not (WeaponIdentifier.Shield or WeaponIdentifier.Doll);
 
     private static WeaponIdentifier TurnOf(IEnumerable<WeaponIdentifier> weapons, HashSet<WeaponIdentifier> offered, int life)
     {
