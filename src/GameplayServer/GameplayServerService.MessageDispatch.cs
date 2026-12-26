@@ -145,7 +145,7 @@ public sealed partial class GameplayServerService
             },
             records =>
             {
-                SendMessages(session, records);
+                WriteMessages(session, records);
                 return Task.CompletedTask;
             },
             (type, body, ordinal) =>

@@ -30,11 +30,6 @@ public sealed partial class GameplayServerService
             first is not null &&
             first.Type == UdpCommandConstants.Handshake &&
             HandshakeShapeUtils.IsHandshakeBody(first.Body);
-        if (isHandshake && TryOpenSpectator(first!, remote, remoteAddress))
-        {
-            return;
-        }
-
         var session = sessions.Get(remoteAddress);
         if (isHandshake && first is not null)
         {

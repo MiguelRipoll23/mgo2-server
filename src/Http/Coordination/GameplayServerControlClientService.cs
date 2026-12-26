@@ -102,33 +102,4 @@ public sealed class GameplayServerControlClientService(
 
         return new SetBotsPausedResponse { Detail = "The room is not hosted by a connected gameplay server." };
     }
-
-    /// <summary>Hands a typed chat line to the gameplay server that hosts its room.</summary>
-    /// <param name="request">The line and the room it was written in.</param>
-    /// <param name="cancellationToken">Token that cancels the wait.</param>
-    /// <returns>Whether a connected gameplay server hosts the room.</returns>
-    public async Task<RelayChatLineResponse> RelayChatLineAsync(
-        RelayChatLineRequest request,
-        CancellationToken cancellationToken)
-    {
-        var answers = registry.All
-            .Select(connection => connection.Send(new GameplayCommand { RelayChatLine = request })
-                .WaitAsync(Deadline, cancellationToken))
-            .ToList();
-
-        var applied = false;
-        foreach (var answer in answers)
-        {
-            try
-            {
-                applied |= (await answer).ChatLineRelayed?.Applied ?? false;
-            }
-            catch (Exception exception) when (exception is TimeoutException or TaskCanceledException)
-            {
-                logger.LogDebug(exception, "A gameplay server did not answer the chat line");
-            }
-        }
-
-        return new RelayChatLineResponse { Applied = applied };
-    }
 }

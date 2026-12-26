@@ -61,12 +61,6 @@ public sealed partial class GameplayServerService
         // record of the frame that no later stage can alter.
         TrafficLogger.LogUdpTraffic(logger, LogPrefix, remoteAddress, "IN", work);
 
-        // A spectator's datagram never reaches the players' pipeline.
-        if (TryHandleSpectator(work, remoteAddress))
-        {
-            return;
-        }
-
         // The digest key classifies the frame before the chain is removed:
         // pre-keyed frames verify with the bare constant, keyed frames with the
         // session key combined with it.
@@ -184,7 +178,7 @@ public sealed partial class GameplayServerService
         var unanswered = retransmit.NoteReceived(session, frame.Messages);
         if (unanswered.Count > 0)
         {
-            SendMessages(session, unanswered);
+            WriteMessages(session, unanswered);
         }
 
         // **The frame's records go into the channel's queue, and are read back out of it.**

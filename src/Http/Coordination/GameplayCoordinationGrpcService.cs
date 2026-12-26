@@ -24,15 +24,6 @@ public sealed class GameplayCoordinationGrpcService(
         ServerCallContext context) =>
         control.SetBotsPausedAsync(request, context.CancellationToken);
 
-    /// <summary>Hands a chat line a lobby reports to the gameplay server that hosts its room.</summary>
-    /// <param name="request">The line and the room it was written in.</param>
-    /// <param name="context">Call context, whose token cancels the wait.</param>
-    /// <returns>Whether a connected gameplay server hosts the room.</returns>
-    public override Task<RelayChatLineResponse> RelayChatLine(
-        RelayChatLineRequest request,
-        ServerCallContext context) =>
-        control.RelayChatLineAsync(request, context.CancellationToken);
-
     /// <inheritdoc />
     public override async Task Connect(
         IAsyncStreamReader<GameplayEvent> requestStream,

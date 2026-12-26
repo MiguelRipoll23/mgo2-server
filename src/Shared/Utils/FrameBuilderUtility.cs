@@ -76,8 +76,4 @@ public static class FrameBuilderUtility
     /// <param name="flags">Per-message flags byte.</param>
     public static UdpMessage MessageOf(ushort type, ReadOnlySpan<byte> body, byte flags = 0) =>
         UdpMessage.Create(type, body, flags);
-
-    /// <summary>Creates the empty keep-alive message.</summary>
-    public static UdpMessage KeepAliveMessage() =>
-        UdpMessage.Create(UdpCommandConstants.KeepAlive, ReadOnlySpan<byte>.Empty);
 }

@@ -1,7 +1,6 @@
 # How the client draws its 2D map
 
-Read from MGO2.ELF and the stage scripts for the website's live view, which draws
-the same sheets and markers.
+Read from MGO2.ELF and the stage scripts.
 
 | Function | Address | What it does |
 | --- | --- | --- |

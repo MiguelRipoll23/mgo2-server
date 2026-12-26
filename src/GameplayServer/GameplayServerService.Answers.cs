@@ -163,7 +163,7 @@ public sealed partial class GameplayServerService
                         string.Join(", ", answeredNow.Select(message => $"0x{message.Type:x4}/{message.Flags:x2}")));
                 }
 
-                SendMessages(session, answeredNow);
+                WriteMessages(session, answeredNow);
             }
         }
 
@@ -203,7 +203,7 @@ public sealed partial class GameplayServerService
         // Written in this pass, not scheduled off it: the answers carry the same
         // fourth byte as the records they answer, so a peer matches them against
         // the bookkeeping of the frame it has just sent.
-        SendMessages(session, answers);
+        WriteMessages(session, answers);
     }
 
 }

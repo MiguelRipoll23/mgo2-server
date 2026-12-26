@@ -68,7 +68,6 @@ public sealed partial class GameplayServerService
         serviceProvider.GetRequiredService<Rooms.SyncedValueService>().Reset();
         serviceProvider.GetRequiredService<Rules.DogTagService>().Begin();
         serviceProvider.GetRequiredService<StageObjects.StageObjectService>().Reset();
-        ExternalSpectators.ResetRoom();
 
         // The record streams start over only when no session is left to read them:
         // the client that left takes its reader with it, and the next one opens
