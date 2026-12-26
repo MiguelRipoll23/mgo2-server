@@ -30,10 +30,14 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// The shield, the doll and the grenades are in no profile: a bot has no use for them.
 /// </para>
 /// <para>
-/// <b>Five weapons have no lock of their own</b>
-/// (<see cref="WeaponRestrictionUtils.IsLockable"/>): AN94, D. EAGLE L, THOR, M82A2 and the
-/// doll. No bot carries them in a room that locks weapons, since such a room has no way to
-/// say it does not want them.
+/// <b>AN94, D. EAGLE L and M82A2 are on the menus but in no profile.</b> The game's files
+/// hold no model for them, and a client shown one in a player's hands crashes
+/// (<c>docs/WEAPONS.md</c>, "Weapons with no model").
+/// </para>
+/// <para>
+/// <b>The THOR has no lock of its own</b> (<see cref="WeaponRestrictionUtils.IsLockable"/>).
+/// No bot carries it in a room that locks weapons, since such a room has no way to say it
+/// does not want it.
 /// </para>
 /// </remarks>
 public static class BotWeaponLoadoutUtils
@@ -45,7 +49,6 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.G3A3,
         WeaponIdentifier.Mk17,
         WeaponIdentifier.XM8,
-        WeaponIdentifier.AN94,
     ];
 
     private static readonly WeaponIdentifier[] SupportWeapons =
@@ -62,7 +65,6 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.M14EBR,
         WeaponIdentifier.DSR1,
         WeaponIdentifier.VSS,
-        WeaponIdentifier.M82A2,
     ];
 
     private static readonly WeaponIdentifier[] ReconWeapons =
@@ -76,7 +78,6 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.GSR,
         WeaponIdentifier.DesertEagle,
         WeaponIdentifier.G18C,
-        WeaponIdentifier.DEagleL,
         WeaponIdentifier.Thor,
     ];
 
@@ -123,7 +124,7 @@ public static class BotWeaponLoadoutUtils
             return new(TurnOf(StunWeapons, offered, life), TurnOf(Traps, offered, life), carriesKnife);
         }
 
-        // A room that locks weapons cannot lock these, so nobody can say they are not wanted.
+        // A room that locks weapons cannot lock the THOR, so nobody can say it is not wanted.
         if (offered.Count < carried.Count)
         {
             offered.RemoveWhere(weapon => !WeaponRestrictionUtils.IsLockable(weapon));
