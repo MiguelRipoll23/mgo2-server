@@ -77,12 +77,12 @@ public sealed partial class BotSimulationService
             locomotion.Step(body, map, now);
         }
 
-        // A bot that holds an enemy faces it, whichever way it walks: the client poses
+        // A bot that holds an enemy faces where it aims, whichever way it walks: the client poses
         // the gun against this heading, and the hits name it (BotShotUtils). Only a hop
         // keeps the heading it left the ground with.
         if (target is not null && body.Hop is null)
         {
-            body.Yaw = shot?.Bearing ?? BotEngagementUtils.Bearing(body, target);
+            body.Yaw = shot?.Bearing ?? BotLocomotionService.YawTowards(body.AimX - body.X, body.AimZ - body.Z);
         }
         else if (target is null && !body.Moving && now < tactics.ThreatUntilMilliseconds
             && tactics.LastSeenPosition is { } seen)

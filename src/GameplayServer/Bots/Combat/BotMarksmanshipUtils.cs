@@ -75,8 +75,8 @@ public static class BotMarksmanshipUtils
         Math.Clamp(heldMilliseconds / (float)SettleMilliseconds, 0f, 1f);
 
     /// <summary>
-    /// How wide the aim point wanders, as a share of <see cref="BotAimJitterUtils"/>'s
-    /// full offsets: the whole of it on a fresh target, a third once settled.
+    /// How far the aim drifts up and down, as a share of <see cref="BotAimJitterUtils"/>'s
+    /// full drift: the whole of it on a fresh target, a third once settled.
     /// </summary>
     /// <param name="settle">The aim's settle.</param>
     /// <returns>The share.</returns>

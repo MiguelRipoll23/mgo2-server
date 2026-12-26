@@ -71,7 +71,9 @@ all.
 
 Players change the difficulty from the website's settings page as `botDifficulty` (1 easy,
 2 medium, 3 hard, 4 adaptive). It scales the measured marksmanship (`BotDifficultyUtils`: reaction, hit
-and headshot chances, aim spread) and how far a camouflaged enemy is made out. The factors
+and headshot chances, aim spread) and how far a camouflaged enemy is made out. The hit chance is
+not rolled apart from the aim: it sets how far to the side the gun strays, and a round lands only
+when the line of fire crosses the body, so a miss is seen to go wide (`BotAimJitterUtils`). The factors
 are design figures. The level is written to the bots' character rows, which every
 dedicated server shares, so where two run different difficulties the website shows the one
 that seated its bots last; the room itself always announces its own.

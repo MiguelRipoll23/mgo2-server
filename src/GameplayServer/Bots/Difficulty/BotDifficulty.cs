@@ -27,9 +27,9 @@ public enum BotDifficulty
 /// </remarks>
 /// <param name="Level">Level the bot is shown at.</param>
 /// <param name="ReactionFactor">Factor on the time before it fires on a new enemy.</param>
-/// <param name="HitFactor">Factor on the chance a round lands.</param>
+/// <param name="HitFactor">Factor on the chance a round lands, which sets how far to the side its aim strays.</param>
 /// <param name="HeadshotFactor">Factor on the chance a landed round is a headshot.</param>
-/// <param name="AimSpreadFactor">Factor on how far its aim point wanders.</param>
+/// <param name="AimSpreadFactor">Factor on how far its aim drifts up and down.</param>
 /// <param name="CamouflageSight">Distance at which it makes out a camouflaged enemy that walks, in stage units.</param>
 public sealed record BotDifficultyProfile(
     int Level,
