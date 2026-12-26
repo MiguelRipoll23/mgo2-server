@@ -20,6 +20,7 @@ public static class BotDifficultyUtils
             BotOptions.EasyDifficulty => BotDifficulty.Easy,
             BotOptions.MediumDifficulty => BotDifficulty.Medium,
             BotOptions.HardDifficulty => BotDifficulty.Hard,
+            BotOptions.AdaptiveDifficulty => BotDifficulty.Adaptive,
             _ => null,
         };
         difficulty = named ?? BotDifficulty.Medium;
@@ -41,7 +42,7 @@ public static class BotDifficultyUtils
     /// <param name="value">The value.</param>
     /// <returns>The sentence.</returns>
     public static string Fault(string value) =>
-        $"BOT_DIFFICULTY is '{value}'; it must be EASY, MEDIUM or HARD.";
+        $"BOT_DIFFICULTY is '{value}'; it must be EASY, MEDIUM, HARD or ADAPTIVE.";
 
     /// <summary>What a difficulty changes in how a bot plays.</summary>
     /// <param name="difficulty">The difficulty.</param>
@@ -52,4 +53,28 @@ public static class BotDifficultyUtils
         BotDifficulty.Hard => Hard,
         _ => Medium,
     };
+
+    /// <summary>What a difficulty changes for one bot, whose rating only the adaptive one reads.</summary>
+    /// <param name="difficulty">The difficulty.</param>
+    /// <param name="rating">The bot's rating, from 0 (easy) over 0.5 (medium) to 1 (hard).</param>
+    /// <returns>The profile, whose level runs from easy's to hard's.</returns>
+    public static BotDifficultyProfile ProfileAt(BotDifficulty difficulty, double rating)
+    {
+        if (difficulty != BotDifficulty.Adaptive)
+        {
+            return ProfileOf(difficulty);
+        }
+
+        var (from, to, share) = rating < 0.5
+            ? (Easy, Medium, Math.Max(0, rating) * 2)
+            : (Medium, Hard, (Math.Min(1, rating) - 0.5) * 2);
+        double Mix(double low, double high) => low + ((high - low) * share);
+        return new(
+            (int)Math.Round(Easy.Level + ((Hard.Level - Easy.Level) * Math.Clamp(rating, 0, 1)), MidpointRounding.AwayFromZero),
+            Mix(from.ReactionFactor, to.ReactionFactor),
+            Mix(from.HitFactor, to.HitFactor),
+            Mix(from.HeadshotFactor, to.HeadshotFactor),
+            (float)Mix(from.AimSpreadFactor, to.AimSpreadFactor),
+            (float)Mix(from.CamouflageSight, to.CamouflageSight));
+    }
 }

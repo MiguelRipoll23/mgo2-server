@@ -34,7 +34,7 @@ public static class HostSettingsTailUtils
         tail[4] = Minutes(ruleTimers, MatchRuleUtils.SneakingCapture);
         tail[5] = Byte(options.GameplayServerSneakingCaptureRounds);
         tail[6] = Minutes(ruleTimers, MatchRuleUtils.Race);
-        tail[7] = Byte(options.GameplayServerRaceRounds);
+        tail[7] = Byte(MatchRoundPlanUtils.SwappedRounds(options.GameplayServerRaceRounds));
 
         // The gameplay body states these two as "extra time on"; the block's bits are the inverse.
         tail[HostOptionsIndex] = (byte)(

@@ -252,9 +252,9 @@ public sealed class LobbyLoadoutService(
         // recorded host writes the figure the player's own join request states, as it
         // does its appearance; the character row is the fallback, for the host's own
         // character and a peer that stated none. A bot has no progression to show:
-        // its level is its difficulty.
+        // its level is its own difficulty.
         var experience = isBot
-            ? botDifficulty.Experience
+            ? botDifficulty.ExperienceOf(characterIdentifier)
             : announcedExperience ?? profile.Experience;
 
         var loadout = new LobbyLoadout(slot, side, block, experience, skills);

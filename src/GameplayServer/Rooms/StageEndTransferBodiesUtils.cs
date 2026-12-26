@@ -14,6 +14,13 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <c>2</c> (t+208.389).
 /// </para>
 /// <para>
+/// <b>Field 9 is the next game's rotation slot, not a cleared counter.</b> That capture's
+/// room has one entry, so its next slot is <c>0</c>; the three stage ends of
+/// <c>spawnpoints-maps</c>, whose rotation has several, write <c>01</c>, <c>02</c> and
+/// <c>03</c>. Written as a constant <c>0</c>, every stage after the first was played by
+/// the client with the first entry's rule and options: the wrong weapon lists.
+/// </para>
+/// <para>
 /// <b>Field 19 is team 0's tickets, so the release leaves it out.</b> The
 /// capture's <c>02 00</c> is that room's two-ticket limit; written as a constant
 /// it put team 0 on two tickets in every room. The next stage's tickets are
@@ -80,12 +87,13 @@ public static class StageEndTransferBodiesUtils
     /// Field 51's value, the sequence the confirmation names: <c>3</c> after the
     /// capture's two rounds, as the earlier confirmations named <c>1</c> and <c>2</c>.
     /// </param>
+    /// <param name="rotationSlot">The rotation slot of the game that follows.</param>
     /// <returns>The two record bodies.</returns>
-    public static IReadOnlyList<byte[]> Build(byte roundsPlayed) =>
+    public static IReadOnlyList<byte[]> Build(byte roundsPlayed, int rotationSlot) =>
     [
         RoundStateBodiesUtils.TransferBody(
             (RoundStateField.RoomState, RoundStateBodiesUtils.PlacementHoldValue),
-            (RoundStateField.RoundsPlayedCompanion, 0),
+            (RoundStateField.RotationSlot, rotationSlot),
             (RoundStateField.StageRoundIndex, 0),
             (RoundStateField.FirstTeamRoundsWon, 0),
             (RoundStateField.SecondTeamRoundsWon, 0),

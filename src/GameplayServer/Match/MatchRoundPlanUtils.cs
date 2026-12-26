@@ -31,6 +31,25 @@ public static class MatchRoundPlanUtils
     /// <summary>Fewest rounds a stage plays: a first round and a final one.</summary>
     public const int MinimumRoundsPerStage = 2;
 
+    /// <summary>
+    /// Most rounds a stage plays: the game's create-game screen puts anything above back to
+    /// its lowest (<c>CreateGame_ClampSettings</c>, ELF <c>0x99fb64</c>).
+    /// </summary>
+    public const int MaximumRoundsPerStage = 20;
+
+    /// <summary>
+    /// The round count nearest a stated one that the game takes for a rule whose sides swap:
+    /// between the two limits, and even, so each side plays both parts as often. The game
+    /// itself lowers an odd one by one.
+    /// </summary>
+    /// <param name="rounds">The stated count.</param>
+    /// <returns>The count played.</returns>
+    public static int SwappedRounds(int rounds)
+    {
+        var held = Math.Clamp(rounds, MinimumRoundsPerStage, MaximumRoundsPerStage);
+        return held - (held % 2);
+    }
+
     /// <summary>Builds the rounds a rotation plays.</summary>
     /// <param name="rotation">The rotation the client is told, entry zero first.</param>
     /// <param name="roundsPerStage">The round count an entry's rule is configured for.</param>

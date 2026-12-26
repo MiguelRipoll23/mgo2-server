@@ -346,6 +346,13 @@ t+96.112). The first round after a stage end is a stage's first again:
 (t+127.090), then releases plain. Field 51 counts the stage end's own
 confirmation (`81 02`, field 51 `03`), so it is not the room's round number.
 
+**A stage end's hold moves the rotation slot, field 9.** `spawnpoints-maps` writes
+`0b 00 01 22 12 00 00 00 28 07 01 00 00 00 03 00` at its first stage end, and `02` and
+`03` in field 9 at the next two. `rounded-ended-by-reaching-tickets-limit` writes `00`
+because its rotation has one entry. The host sets it in `P2P_HostAdvanceRoundState`
+(`0x7A8AD0`): the next entry, or `0` behind the last. The client's rule, Drebin Points
+flag and weapon lists all follow it.
+
 **The four fields are the unclaimed holders and clocks. [V]** A write's offset
 counts from the state base, two bytes before the block's own vector: the port's
 builder appends the `count` bytes at `[this+0x84] + offset`

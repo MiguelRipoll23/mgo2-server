@@ -42,7 +42,7 @@ public static class BotReloadService
             }
 
             body.ReloadUntilMilliseconds = 0;
-            body.MagazineRounds = BotBurstUtils.MagazineRounds;
+            body.MagazineRounds = BotWeaponUseUtils.MagazineOf(body.Weapon);
             body.RecoverUntilMilliseconds = now + BotBurstUtils.RecoverMilliseconds;
             body.NextShotMilliseconds = Math.Max(
                 body.NextShotMilliseconds,
@@ -69,7 +69,7 @@ public static class BotReloadService
     {
         ArgumentNullException.ThrowIfNull(body);
 
-        if (body.ShotThisBeat && body.MagazineRounds > 0)
+        if (body.ShotThisBeat && body.MagazineRounds > 0 && !BotWeaponUseUtils.IsBlade(body.Weapon))
         {
             body.MagazineRounds--;
         }

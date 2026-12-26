@@ -17,12 +17,21 @@ public enum RoundStateField : byte
     RoomState = 0,
 
     /// <summary>
-    /// Object <c>+0x52</c>, <c>u8</c>, flags <c>0x0064</c>: unnamed by the schema.
-    /// The client consumes it with fields 51 and 13 as one group
-    /// (<c>P2P_TickRoundsPlayedGroupStateMachine</c>, <c>P2P_TickJoinStateMachine</c>),
-    /// and the reference clears it to <c>0</c> at a stage end.
+    /// Object <c>+0x15</c>, 48 bytes, flags <c>0x0125</c>: the rotation's sixteen triples
+    /// of map, rule and options. The room body states them at a join; a round's open
+    /// states them again only for <see cref="SnakeRotationUtils"/>.
     /// </summary>
-    RoundsPlayedCompanion = 9,
+    Rotation = 2,
+
+    /// <summary>
+    /// Object <c>+0x52</c>, <c>u8</c>, flags <c>0x0064</c>: the rotation slot the room is
+    /// on, which picks the map, rule and options the client plays from
+    /// <see cref="Rotation"/>. The host moves it to the next entry as a new game starts and
+    /// back to <c>0</c> behind the last one (<c>P2P_HostAdvanceRoundState</c>,
+    /// <c>0x7A8AD0</c>). The client's rule and Drebin Points tests read it, so a wrong slot
+    /// gives a round another round's weapon lists.
+    /// </summary>
+    RotationSlot = 9,
 
     /// <summary>Object <c>+0x53</c>, <c>u8</c>, flags <c>0x0025</c>: the room's population.</summary>
     Population = 10,

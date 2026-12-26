@@ -29,16 +29,20 @@ public static class BotObjectiveBodiesUtils
     {
         RuleBotAction.Planting => (byte)ItemIdentifier.TimeBomb,
         RuleBotAction.Defusing => (byte)ItemIdentifier.Coolant,
+        _ when body.Infiltration.IsPlacingTrap => (byte)body.Infiltration.Loadout.Trap,
         _ => (byte)body.Weapon,
     };
 
     /// <summary>The rounds that go with <see cref="HeldItemOf"/>.</summary>
     /// <param name="body">The bot's body.</param>
-    /// <returns>The rounds: one bomb, no figure for coolant.</returns>
+    /// <returns>The rounds: one bomb, no figure for coolant, a blade or empty hands.</returns>
     public static byte RoundsOf(BotBodyState body) => ActionOf(body) switch
     {
         RuleBotAction.Planting => 1,
         RuleBotAction.Defusing => 0,
+        _ when body.Infiltration.IsPlacingTrap => (byte)body.Infiltration.TrapsLeft,
+        _ when body.Infiltration.WearsBox => 0,
+        _ when body.Weapon is WeaponIdentifier.None || BotWeaponUseUtils.IsBlade(body.Weapon) => 0,
         _ => (byte)Math.Clamp(body.MagazineRounds, 0, BotActorRecordUtils.CarriedAmmo),
     };
 

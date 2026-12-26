@@ -52,7 +52,7 @@ public sealed partial class MatchScoreService
     /// <param name="first">One slot.</param>
     /// <param name="second">The other.</param>
     /// <returns><c>true</c> when both sides are known and equal.</returns>
-    private bool AreTeammates(byte first, byte second) =>
+    public bool AreTeammates(byte first, byte second) =>
         first != second
             && sides.TryGetValue(first, out var firstSide)
             && sides.TryGetValue(second, out var secondSide)

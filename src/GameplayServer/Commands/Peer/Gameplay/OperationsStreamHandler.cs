@@ -61,6 +61,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// <param name="rules">The round's rule, which answers a destabilizer request.</param>
 /// <param name="votes">The room's votes, which a vote request and its ballots run.</param>
 /// <param name="reportedLoadouts">The skills and gear each client reports for the round.</param>
+/// <param name="adaptiveDifficulty">How well each bot does against the players, which a kill moves.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class OperationsStreamHandler(
     BriefingStateService briefingStates,
@@ -73,6 +74,7 @@ public sealed class OperationsStreamHandler(
     Rules.RuleEngineService rules,
     RoomVoteService votes,
     ReportedLoadoutService reportedLoadouts,
+    Bots.BotAdaptiveDifficultyService adaptiveDifficulty,
     ILogger<OperationsStreamHandler> logger) : IPeerCommandHandler
 {
     /// <summary>Opcode the operations stream uses for its kill feed.</summary>
@@ -132,6 +134,7 @@ public sealed class OperationsStreamHandler(
             }
 
             rules.NoteKill(killer, victim);
+            adaptiveDifficulty.NoteKill(killer, victim);
             await publisher.PublishAsync(context);
 
             // A kill is one of the things that can reach a rule's ticket limit,

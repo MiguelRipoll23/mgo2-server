@@ -12,14 +12,15 @@ namespace Mgo2Server.GameplayServer.Bots;
 public static class BotEngagementUtils
 {
     /// <summary>
-    /// Where a bot walks while it holds an enemy: the point that keeps it at
-    /// <see cref="BotSimulationService.EngagementDistance"/>, or where it already
+    /// Where a bot walks while it holds an enemy: the point that keeps it at the
+    /// distance its weapon is used from, or where it already
     /// stands when it is that close already.
     /// </summary>
     /// <param name="body">Its body.</param>
     /// <param name="target">The actor it holds.</param>
+    /// <param name="standoff">The distance it keeps, in stage units.</param>
     /// <returns>The point it walks to.</returns>
-    public static BotPosition Standoff(BotBodyState body, BotActorView target)
+    public static BotPosition Standoff(BotBodyState body, BotActorView target, float standoff)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(target);
@@ -27,12 +28,12 @@ public static class BotEngagementUtils
         var deltaX = target.X - body.X;
         var deltaZ = target.Z - body.Z;
         var distance = MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ));
-        if (distance <= BotSimulationService.EngagementDistance)
+        if (distance <= standoff)
         {
             return new BotPosition(body.X, body.Y, body.Z);
         }
 
-        var scale = (distance - BotSimulationService.EngagementDistance) / distance;
+        var scale = (distance - standoff) / distance;
         return new BotPosition(
             body.X + (deltaX * scale),
             target.Y,

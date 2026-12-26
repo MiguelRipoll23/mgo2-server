@@ -180,6 +180,5 @@ public sealed class BotFoundationTests
         (sbyte)(slot - 1),
         Team: 0,
         role,
-        BotWeaponLoadoutUtils.Choose(role),
         BotConfiguration.Default.WithRole(role));
 }

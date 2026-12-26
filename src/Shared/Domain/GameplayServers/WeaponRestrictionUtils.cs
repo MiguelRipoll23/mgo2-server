@@ -1,3 +1,5 @@
+using Mgo2Server.Shared.Types;
+
 namespace Mgo2Server.Shared.Domain.GameplayServers;
 
 /// <summary>
@@ -117,6 +119,23 @@ public static class WeaponRestrictionUtils
         }
 
         return field;
+    }
+
+    /// <summary>
+    /// Whether a field locks a weapon, as the client tests it (<c>Weapon_IsLockedByRoom</c>):
+    /// the enable bit is set and so is the bit the weapon's own id counts to.
+    /// </summary>
+    /// <param name="field">The field, or <c>null</c> for a room that locks nothing.</param>
+    /// <param name="weapon">The weapon.</param>
+    /// <returns><c>true</c> when nobody may carry it.</returns>
+    public static bool IsLocked(byte[]? field, WeaponIdentifier weapon)
+    {
+        var index = (int)weapon / 8;
+        return weapon != WeaponIdentifier.None
+            && field is not null
+            && index < field.Length
+            && (field[0] & EnableBit) != 0
+            && (field[index] & (1 << ((int)weapon % 8))) != 0;
     }
 
     /// <summary>The keys a setting names that are entries, lower case, once each.</summary>

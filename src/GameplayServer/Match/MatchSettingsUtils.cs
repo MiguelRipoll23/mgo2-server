@@ -80,7 +80,7 @@ public static class MatchSettingsUtils
                 MatchRuleUtils.Deathmatch => options.GameplayServerDeathmatchRounds,
                 MatchRuleUtils.StealthDeathmatch => options.GameplayServerStealthDeathmatchRounds,
                 MatchRuleUtils.SneakingCapture => options.GameplayServerSneakingCaptureRounds,
-                MatchRuleUtils.Race => options.GameplayServerRaceRounds,
+                MatchRuleUtils.Race => MatchRoundPlanUtils.SwappedRounds(options.GameplayServerRaceRounds),
                 _ => MatchRoundPlanUtils.MinimumRoundsPerStage,
             };
         return Math.Max(MatchRoundPlanUtils.MinimumRoundsPerStage, rounds);
@@ -95,7 +95,8 @@ public static class MatchSettingsUtils
     /// states none of them is a room whose round is zero minutes long as far as the
     /// joiner is told. The same words are written to the host's settings row
     /// (<see cref="HostSettings"/>), so the reply the lobby gives a browser and the
-    /// round this host opens are one setting.
+    /// round this host opens are one setting. The round counts are held to what the game
+    /// takes (<see cref="MatchRoundPlanUtils.SwappedRounds"/>).
     /// </remarks>
     /// <param name="options">Options of this instance, which state the bank.</param>
     /// <returns>The seventeen words.</returns>
@@ -104,7 +105,13 @@ public static class MatchSettingsUtils
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return MatchRotationUtils.ParseRuleTimers(options.GameplayServerRuleTimers);
+        var ruleTimers = MatchRotationUtils.ParseRuleTimers(options.GameplayServerRuleTimers);
+        foreach (var index in MatchRotationUtils.RoundsIndexes)
+        {
+            ruleTimers[index] = MatchRoundPlanUtils.SwappedRounds(ruleTimers[index]);
+        }
+
+        return ruleTimers;
     }
 
     /// <summary>
@@ -308,15 +315,16 @@ public static class MatchSettingsUtils
                 + $"body 0x96 to (got {options.GameplayServerSnakeDefeats}).");
         }
 
-        if (options.GameplayServerDeathmatchRounds is < 0 or > byte.MaxValue
-            || options.GameplayServerStealthDeathmatchRounds is < 0 or > byte.MaxValue
-            || options.GameplayServerSneakingCaptureRounds is < 0 or > byte.MaxValue
-            || options.GameplayServerRaceRounds is < 0 or > byte.MaxValue)
+        if (!IsRoundCount(options.GameplayServerDeathmatchRounds)
+            || !IsRoundCount(options.GameplayServerStealthDeathmatchRounds)
+            || !IsRoundCount(options.GameplayServerSneakingCaptureRounds)
+            || !IsRoundCount(options.GameplayServerRaceRounds))
         {
             throw new InvalidOperationException(
                 "GAMEPLAY_SERVER_DEATHMATCH_ROUNDS, _STEALTH_DEATHMATCH_ROUNDS, "
-                + "_SNEAKING_CAPTURE_ROUNDS and _RACE_ROUNDS must each fit body 0x8f-0x92's "
-                + "one-byte round count.");
+                + "_SNEAKING_CAPTURE_ROUNDS and _RACE_ROUNDS must each be between "
+                + $"{MatchRoundPlanUtils.MinimumRoundsPerStage} and {MatchRoundPlanUtils.MaximumRoundsPerStage}, "
+                + "the round counts the game takes.");
         }
 
         if (options.GameplayServerIdleKickMinutes is < 0 or > ushort.MaxValue / 60)
@@ -354,4 +362,7 @@ public static class MatchSettingsUtils
                 + $"(got {options.GameplayServerCheckpoints}).");
         }
     }
+
+    private static bool IsRoundCount(int rounds) =>
+        rounds is >= MatchRoundPlanUtils.MinimumRoundsPerStage and <= MatchRoundPlanUtils.MaximumRoundsPerStage;
 }

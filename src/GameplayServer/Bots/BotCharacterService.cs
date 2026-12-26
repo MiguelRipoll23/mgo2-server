@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Mgo2Server.Shared.Domain.Characters;
 using Microsoft.Extensions.Logging;
 
@@ -41,7 +42,8 @@ public sealed class BotCharacterService(
     BotDifficultyService difficulty,
     ILogger<BotCharacterService> logger)
 {
-    private readonly Dictionary<string, int> ensured = [];
+    private readonly ConcurrentDictionary<string, int> ensured = [];
+    private readonly ConcurrentDictionary<int, int> savedExperience = [];
 
     /// <summary>
     /// The identifier of the character a bot plays as, created when the name holds
@@ -108,9 +110,32 @@ public sealed class BotCharacterService(
         }
 
         await EnsureAppearanceAsync(characterIdentifier, identity.Number, cancellationToken);
-        await characters.SetBotExperienceAsync(characterIdentifier, difficulty.Experience, cancellationToken);
+        await SaveLevelAsync(characterIdentifier, cancellationToken);
         ensured[identity.Name] = characterIdentifier;
         return characterIdentifier;
+    }
+
+    /// <summary>Writes the level of every bot whose level has changed since it was last written.</summary>
+    /// <param name="cancellationToken">Token that cancels the writes.</param>
+    /// <returns>A task that ends once the rows hold the levels.</returns>
+    public async Task SaveLevelsAsync(CancellationToken cancellationToken)
+    {
+        foreach (var characterIdentifier in ensured.Values.ToList())
+        {
+            await SaveLevelAsync(characterIdentifier, cancellationToken);
+        }
+    }
+
+    private async Task SaveLevelAsync(int characterIdentifier, CancellationToken cancellationToken)
+    {
+        var experience = difficulty.ExperienceOf(characterIdentifier);
+        if (savedExperience.TryGetValue(characterIdentifier, out var saved) && saved == experience)
+        {
+            return;
+        }
+
+        await characters.SetBotExperienceAsync(characterIdentifier, experience, cancellationToken);
+        savedExperience[characterIdentifier] = experience;
     }
 
     /// <summary>

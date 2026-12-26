@@ -87,7 +87,8 @@ public static class BotMarksmanshipUtils
     /// <returns><c>true</c> for a submachine gun, an assault rifle or a machine gun.</returns>
     public static bool IsAutomatic(WeaponIdentifier weapon) =>
         BotWeaponClassifierUtils.CategoryOf(weapon) is not (
-            BotWeaponCategory.Handgun or BotWeaponCategory.Shotgun or BotWeaponCategory.SniperRifle);
+            BotWeaponCategory.Handgun or BotWeaponCategory.Shotgun or BotWeaponCategory.SniperRifle
+                or BotWeaponCategory.Melee);
 
     /// <summary>Rounds the next burst holds: a measured burst for an automatic weapon, one otherwise.</summary>
     /// <param name="weapon">The weapon.</param>
@@ -99,13 +100,16 @@ public static class BotMarksmanshipUtils
     /// <returns>Milliseconds.</returns>
     public static int RoundIntervalMilliseconds() => Random.Shared.Next(100, 141);
 
-    /// <summary>A pause between two bursts: a measured one, or a semi-automatic's 0.87–1.42 s.</summary>
+    /// <summary>A pause between two bursts: a measured one, or a semi-automatic's 0.87–1.42 s,
+    /// or the 1.4–2.9 s a player of <c>pcapng1</c> takes to work the MOSIN-NAGANT's bolt.</summary>
     /// <param name="weapon">The weapon.</param>
     /// <returns>Milliseconds.</returns>
     public static int BurstPauseMilliseconds(WeaponIdentifier weapon) =>
         IsAutomatic(weapon)
             ? AutomaticPauses[Random.Shared.Next(AutomaticPauses.Length)]
-            : Random.Shared.Next(870, 1421);
+            : weapon == WeaponIdentifier.MosinNagant
+                ? Random.Shared.Next(1_400, 2_901)
+                : Random.Shared.Next(870, 1_421);
 
     /// <summary>The chance one round lands.</summary>
     /// <remarks>

@@ -136,10 +136,14 @@ public sealed partial class BotSimulationService
             return null;
         }
 
-        if (BotEngagementUtils.Distance(body, target) > AdvanceDistance)
+        var isBlade = BotWeaponUseUtils.IsBlade(body.Weapon);
+        if (BotEngagementUtils.Distance(body, target) > (isBlade ? BotWeaponUseUtils.BladeStandoff : AdvanceDistance))
         {
             tactics.StrafeTarget = null;
-            return BotEngagementUtils.Standoff(body, target);
+            return BotEngagementUtils.Standoff(
+                body,
+                target,
+                isBlade ? BotWeaponUseUtils.BladeStandoff : EngagementDistance);
         }
 
         if (now >= tactics.NextStrafeMilliseconds)

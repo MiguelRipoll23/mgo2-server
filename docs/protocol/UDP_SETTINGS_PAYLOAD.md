@@ -122,7 +122,7 @@ Both captures have fifteen populated slots; slot 16 is zeroed.
 The body begins with the seven-byte state-`0x00` presence map
 `ff 27 fe ee ff ff 3f`. The descriptor has 55 fields; selected field values
 follow in field-index order, with the descriptor's declared widths. Standalone phase updates establish field 0 as the room's round-phase value; the
-native reader at `0x8EB0C0`/`0x8EB148` uses field 9 to select a triple, and
+native reader at `0x8EB0C0`/`0x8EB148` uses field 9 to select a triple (a stage end moves it to the next entry), and
 matched room-state captures identify field 10 as the room population. These
 three are written from the live room by this server. Other fields whose meanings
 are not established retain their values from

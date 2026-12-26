@@ -40,6 +40,8 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="results">The round's result, whose ticket check a bot's kill can reach.</param>
 /// <param name="matchStart">The round's opener, which closes a round a side's tickets end.</param>
 /// <param name="ticks">The room's tick clock its waits are counted on.</param>
+/// <param name="adaptiveDifficulty">How well each bot does against the players.</param>
+/// <param name="traps">The traps the bots set down.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class BotActorPublishService(
     BotPopulationService bots,
@@ -61,6 +63,8 @@ public sealed partial class BotActorPublishService(
     MatchRecordSequenceService sequences,
     Rules.RuleEngineService rules,
     GameTickService ticks,
+    BotAdaptiveDifficultyService adaptiveDifficulty,
+    BotTrapService traps,
     ILogger<BotActorPublishService> logger)
 {
     /// <summary>Milliseconds between bot actor frames on the match beat.</summary>
