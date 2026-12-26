@@ -33,4 +33,6 @@ public enum MapIdentifier : byte
     QuaintQuarrel = 20,
     JadeJunction = 21,
     EasternEurope = 22,
+    TurmoilTown = 23,
+    NuclearNival = 24,
 }

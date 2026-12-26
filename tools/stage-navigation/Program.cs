@@ -145,7 +145,9 @@ static List<StageSpawnSet> Families(
     IReadOnlyDictionary<uint, string> names)
 {
     var placements = new Dictionary<StageSpawnFamily, List<BotPosition>>();
-    var seen = new HashSet<(float X, float Y, float Z)>();
+    // A position is kept once per family: two modes may share a point, and each still
+    // needs it (Nuclear Nival places team deathmatch on other modes' points).
+    var seen = new HashSet<(StageSpawnFamily Family, float X, float Y, float Z)>();
 
     foreach (var effect in geometry.Effects)
     {
@@ -155,7 +157,7 @@ static List<StageSpawnSet> Families(
         }
 
         var family = FamilyOf(name);
-        if (family is null || !seen.Add((effect.X, effect.Y, effect.Z)))
+        if (family is null || !seen.Add((family.Value, effect.X, effect.Y, effect.Z)))
         {
             continue;
         }
