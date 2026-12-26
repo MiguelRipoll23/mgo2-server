@@ -9,7 +9,7 @@ namespace Mgo2Server.GameplayServer.Match;
 /// <para>
 /// <b>The points are the stage's own markers, and the rule chooses the family.</b> Every
 /// stage's script hands <c>ComNetPlayerSetArgs</c> (<c>SpawnPoints_LoadFromScript</c>, ELF
-/// <c>0x759558</c>) one list per rule and side. All 21 stages name the same families, which
+/// <c>0x759558</c>) one list per rule and side. Every stage names the same families, which
 /// <see cref="SetsOf"/> states; the points are embedded from <c>Match/Data/spawn-points.txt</c>,
 /// written by <c>tools/extract_spawn_points.py</c>. Thirty recorded matches of six rules
 /// start on these markers.

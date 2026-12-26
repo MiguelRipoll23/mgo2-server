@@ -2,7 +2,7 @@
 
 Every stage's script hands `ComNetPlayerSetArgs` (ELF 0x759558) one marker list per rule
 and side: `-off_init`/`-def_init` for a round's first spawn and `-off_resp`/`-def_resp`
-for a respawn. The lists name the same marker families on all 21 stages, so the families
+for a respawn. The lists name the same marker families on every stage, so the families
 are stated here and their points are read from each stage's GEOM.
 
 A line is `<map> <set> <heading,x,y,z> ...`: the set is the marker name without `PRP_`

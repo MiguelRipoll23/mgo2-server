@@ -71,6 +71,8 @@ public static class MatchMapUtils
         (20, "n022a", "Quaint Quarrel"),
         (21, "n023a", "Jade Junction"),
         (22, "n020a", "Eastern Europe"),
+        (23, "n025a", "Turmoil Town"),
+        (24, "n026a", "Nuclear Nival"),
     ];
 
     /// <summary>The name a map is known by, or <c>null</c> when the id is no map.</summary>

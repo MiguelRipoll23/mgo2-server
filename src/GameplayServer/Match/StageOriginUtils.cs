@@ -45,6 +45,8 @@ public static class StageOriginUtils
         [20] = new(-45566, 14844, 54539),
         [21] = new(-64149, 10000, -252659),
         [22] = new(-6750, 125, -7000),
+        [23] = new(55209, 250, -30549),
+        [24] = new(-3000, 1500, 1000),
     };
 
     /// <summary>The origin of a map, which is zero for an id with no stage.</summary>
