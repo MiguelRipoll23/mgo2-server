@@ -24,14 +24,14 @@ public static class BotRoleCatalogUtils
             BotRole.Assault,
             "Aggressive frontline combat and objective pressure.",
             BotEngagementRange.Medium,
-            [BotWeaponCategory.AssaultRifle, BotWeaponCategory.SubmachineGun],
+            [BotWeaponCategory.AssaultRifle],
             BotAction.Advance,
             BotAction.Engage),
         new(
             BotRole.Support,
             "Team assistance, covering fire and defensive support.",
             BotEngagementRange.Medium,
-            [BotWeaponCategory.MachineGun, BotWeaponCategory.AssaultRifle],
+            [BotWeaponCategory.MachineGun, BotWeaponCategory.Shotgun, BotWeaponCategory.Launcher],
             BotAction.Support,
             BotAction.Hold),
         new(
