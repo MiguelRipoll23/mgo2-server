@@ -180,6 +180,12 @@ public sealed partial class SneakingRuleService
     public static bool IsSneaker(Rooms.LobbyTeamSlot? slot) =>
         slot is { Team: SnakeTeam, Role: SnakeRole or MarkTwoRole };
 
+    /// <summary>Whether a slot is the Snake's.</summary>
+    /// <param name="slot">The slot as the rule placed it, or <c>null</c>.</param>
+    /// <returns><c>true</c> for the third side's role <c>0</c>.</returns>
+    public static bool IsSnake(Rooms.LobbyTeamSlot? slot) =>
+        slot is { Team: SnakeTeam, Role: SnakeRole };
+
     /// <summary>Whether a slot is Metal Gear Mk. II's, whose body is a robot.</summary>
     /// <param name="slot">The slot as the rule placed it, or <c>null</c>.</param>
     /// <returns><c>true</c> for the third side's role <c>1</c>.</returns>

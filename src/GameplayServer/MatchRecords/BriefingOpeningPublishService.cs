@@ -46,12 +46,16 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="teamArrays">The lobby-slot exchange, which confirms the peer's sequence.</param>
 /// <param name="roster">The room's roster, whose exchange numbers the records.</param>
 /// <param name="countdowns">The briefing's clock, which writes its held count.</param>
+/// <param name="rotations">The room's rotation, whose next slot the hold states.</param>
+/// <param name="roundState">The room's round, which says which round comes next.</param>
 /// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BriefingOpeningPublishService(
     TeamArrayService teamArrays,
     RoomRosterService roster,
     BriefingCountdownService countdowns,
+    Match.MatchRotationService rotations,
+    MatchRoundStateService roundState,
     GameTickService ticks,
     ILogger<BriefingOpeningPublishService> logger)
 {
@@ -82,16 +86,24 @@ public sealed class BriefingOpeningPublishService(
             roster.NotePairSequence(context.Remote.ToString(), next);
 
             // **The stage's hold and release, paced like the round open's.** The
-            // hold clears fields 9, 13 and 20, which the stage's last round left at
-            // "follows another round" and its own number; with field 13 still `1`
+            // hold moves field 9 to the next game's rotation slot and clears 13 and 20,
+            // which the stage's last round left at "follows another round" and its own
+            // number; with field 13 still `1`
             // the client treats the briefing as a round inside a stage and draws the
             // briefing camera without the briefing screen
             // (StageEndTransferBodiesUtils, live session of 2026-11-30 12:22).
-            var transfers = StageEndTransferBodiesUtils.Build(next);
+            var nextRound = roundState.RoundNumber + (roundState.IsOpen ? 0 : 1);
+            var transfers = StageEndTransferBodiesUtils.Build(next, rotations.RotationSlotOf(nextRound));
+
+            // A Snake was told his Sneaking rounds without Drebin Points: he is no Snake
+            // of the next game yet, so everybody goes back to the room's own rotation.
+            var hold = SnakeRotationUtils.IsNeeded(rotations.Exposed)
+                ? SnakeRotationUtils.AddRotation(transfers[0], rotations.Exposed)
+                : transfers[0];
             await ticks.DelayAsync(MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds);
             // The hold's field 51 moves the client to the briefing's channel set.
             context.Session.SetChangeAnnounced = true;
-            await context.Send(UdpCommandConstants.RoomRecord, transfers[0], roster.TakeRunOrdinal());
+            await context.Send(UdpCommandConstants.RoomRecord, hold, roster.TakeRunOrdinal());
 
             // **Every player's stage is reset beside the hold.** The reference writes
             // each player's kills, score, rounds-closed counters, last result and

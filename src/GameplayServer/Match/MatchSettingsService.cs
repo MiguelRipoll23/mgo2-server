@@ -140,9 +140,7 @@ public sealed class MatchSettingsService(
     /// count itself. Reading the count in both phases put the settings burst and
     /// the room's spawn records on different maps.
     /// </remarks>
-    private int ActiveRotationIndex =>
-        rotation.Count == 0 ? 0
-            : MatchRoundPlanUtils.At(rotations.Plan, rotations.PlanRoundOf(ActiveRoundNumber)).RotationIndex;
+    private int ActiveRotationIndex => rotations.RotationSlotOf(ActiveRoundNumber);
 
     /// <summary>The number of the round the room is on now, the upcoming one's while none is open.</summary>
     private int ActiveRoundNumber =>
@@ -170,7 +168,7 @@ public sealed class MatchSettingsService(
         options.GameplayServerDeathmatchRounds,
         options.GameplayServerStealthDeathmatchRounds,
         options.GameplayServerSneakingCaptureRounds,
-        options.GameplayServerRaceRounds,
+        MatchRoundPlanUtils.SwappedRounds(options.GameplayServerRaceRounds),
         options.GameplayServerIdleKickMinutes,
         (Rooms.RoomHostStance)options.GameplayServerHostStance,
         options.GameplayServerCaptureExtraTime,
@@ -284,11 +282,6 @@ public sealed class MatchSettingsService(
     public int Map => rotation[ActiveRotationIndex].Map;
 
     /// <summary>
-    /// The settings of the room this host publishes, which is the room every writer
-    /// of this host's channel is answering for.
-    /// </summary>
-    /// <returns>The room's settings, or <c>null</c> while it has none published.</returns>
-    /// <summary>
     /// Whether the round a number names is the final round of its stage, read off the
     /// rounds this instance plays.
     /// </summary>
@@ -361,6 +354,11 @@ public sealed class MatchSettingsService(
     public Task PublishNextGameAsync(CancellationToken cancellationToken = default) =>
         match.PublishNextGameAsync(cancellationToken);
 
+    /// <summary>
+    /// The settings of the room this host publishes, which is the room every writer
+    /// of this host's channel is answering for.
+    /// </summary>
+    /// <returns>The room's settings, or <c>null</c> while it has none published.</returns>
     public MatchSettings? FindPublished()
     {
         var matchIdentifier = match.MatchIdentifier;

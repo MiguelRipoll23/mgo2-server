@@ -7,14 +7,15 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Four ids are classified and everything else is unknown, deliberately.</b>
-/// The per-id category bitmask lives in the ELF's master table, which is not in
-/// this repository; what the documents do state is the table's category values
+/// <b>Few ids are classified and everything else is unknown.</b> The per-id category
+/// bitmask lives in the ELF's master table, which is not in this repository; what the documents do state is the table's category values
 /// (<c>docs/WEAPONS.md</c>) and three anchored weapons — the AK102 as an assault
 /// rifle and the RUGER as the Mark 2 tranquiliser pistol, both verified on the
 /// live UI, and the MOSIN N as the sniper rifle that fires tranq darts. The
 /// knife's row is the table's own <c>ST KNIFE</c>, which the non-lethal flag
-/// names. A fifth classification would be an inference, so there is none.
+/// names. The handguns are the stage scripts' secondary group, the two shotguns the
+/// weapons those scripts load shells into, and the other sniper rifles are known by name;
+/// they are here because a bot pulls their trigger once a round, unlike an automatic's.
 /// </para>
 /// <para>
 /// When the table is read — it is at vaddr <c>0x1035834</c>, stride <c>0x2c</c>,
@@ -32,9 +33,17 @@ public static class BotWeaponClassifierUtils
     public static BotWeaponCategory CategoryOf(WeaponIdentifier identifier) => identifier switch
     {
         WeaponIdentifier.Knife => BotWeaponCategory.Melee,
-        WeaponIdentifier.Mk2 => BotWeaponCategory.Handgun,
+        WeaponIdentifier.Mk2
+            or WeaponIdentifier.Operator
+            or WeaponIdentifier.Mk23
+            or WeaponIdentifier.GSR
+            or WeaponIdentifier.DesertEagle => BotWeaponCategory.Handgun,
+        WeaponIdentifier.M870Custom or WeaponIdentifier.Saiga12 => BotWeaponCategory.Shotgun,
         WeaponIdentifier.AK102 => BotWeaponCategory.AssaultRifle,
-        WeaponIdentifier.MosinNagant => BotWeaponCategory.SniperRifle,
+        WeaponIdentifier.MosinNagant
+            or WeaponIdentifier.SVD
+            or WeaponIdentifier.DSR1
+            or WeaponIdentifier.M14EBR => BotWeaponCategory.SniperRifle,
         WeaponIdentifier.None or WeaponIdentifier.Unreported => BotWeaponCategory.Unknown,
         _ => BotWeaponCategory.Unknown,
     };

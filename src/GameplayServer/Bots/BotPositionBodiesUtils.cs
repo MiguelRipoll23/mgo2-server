@@ -52,9 +52,14 @@ public static class BotPositionBodiesUtils
 
         var pose = PoseOf(body);
         var position = new byte[BotActorRecordUtils.PositionBodyLength
-            + BotObjectiveBodiesUtils.ExtraBytesOf(pose.Motion)];
+            + (body.Infiltration.HeldSlotOnWire is null ? BotObjectiveBodiesUtils.ExtraBytesOf(pose.Motion) : 1)];
         ActorPoseUtils.Write(position, pose);
         position[DirectionOffset] = body.ReadyDirection;
+        if (body.Infiltration.HeldSlotOnWire is { } heldSlot)
+        {
+            position[^1] = heldSlot;
+        }
+
         WriteCoordinates(position, body, pose.Motion);
         return position;
     }
@@ -103,6 +108,11 @@ public static class BotPositionBodiesUtils
         if (body.HeldPose is { } held)
         {
             return held;
+        }
+
+        if (body.Infiltration.Motion is { } infiltration)
+        {
+            return new(infiltration);
         }
 
         if (body.StunAnimation)

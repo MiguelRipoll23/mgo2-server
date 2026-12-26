@@ -85,6 +85,7 @@ builder.Services.AddSingleton<TeamArrayService>();
 // are one room for the life of the process.
 builder.Services.AddSingleton<BotIdentityService>();
 builder.Services.AddSingleton<BotDifficultyService>();
+builder.Services.AddSingleton<BotAdaptiveDifficultyService>();
 builder.Services.AddSingleton<BotCharacterService>();
 builder.Services.AddSingleton<BotRosterPublishService>();
 builder.Services.AddSingleton<BotSeatAnnouncementService>();
@@ -94,6 +95,7 @@ builder.Services.AddSingleton<BotObjectiveService>();
 builder.Services.AddSingleton<BotPerceptionService>();
 builder.Services.AddSingleton<BotDecisionService>();
 builder.Services.AddSingleton<BotWeaponCatalogService>();
+builder.Services.AddSingleton<BotWeaponSelectionService>();
 builder.Services.AddSingleton<BotTargetSelectorService>();
 builder.Services.AddSingleton<BotCombatService>();
 builder.Services.AddSingleton<BotNavigationCatalogService>();
@@ -114,6 +116,7 @@ builder.Services.AddSingleton<BotPopulationService>();
 builder.Services.AddSingleton<BotLocomotionService>();
 builder.Services.AddSingleton<BotPauseService>();
 builder.Services.AddSingleton<BotSimulationService>();
+builder.Services.AddSingleton<BotTrapService>();
 builder.Services.AddSingleton<BotActorPublishService>();
 // The round's rule: the carried targets, Capture's clocks, Base's gauges and each
 // rule's judge. It ticks on the actor writer's room beat and its records ride it.

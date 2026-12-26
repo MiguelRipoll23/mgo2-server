@@ -92,14 +92,7 @@ public sealed class BotRosterPublishService(
             // The gear body behind the loadout, as the burst writes it for a player
             // seated at the join: a bot's loadout names its face, and this one
             // carries the gear behind the same key (`PlayerGearBodiesUtils`).
-            records.Add(new RosterRecord(
-                UdpCommandConstants.RoomRecord,
-                PlayerGearBodiesUtils.Build(
-                    (byte)(loadout.Slot + 1),
-                    loadout.Appearance,
-                    PlayerGearBodiesUtils.PlayerStats.None,
-                    loadout.Experience),
-                takeOrdinal()));
+            records.Add(GearRecord(loadout, takeOrdinal));
 
             // The per-slot settings header, which is the record that gives a client
             // a player at a slot: `0b <slot> 02 00 … 10 00 fe ff`, the twenty-five
@@ -118,4 +111,34 @@ public sealed class BotRosterPublishService(
 
         return records;
     }
+
+    /// <summary>
+    /// Builds the gear body of bots a client already holds, which carries the experience its
+    /// LEVEL column is worked out from (<see cref="PlayerGearBodiesUtils"/>).
+    /// </summary>
+    /// <param name="slots">Slots of the bots.</param>
+    /// <param name="takeOrdinal">Where each record's ordinal comes from.</param>
+    /// <returns>The records in send order.</returns>
+    public async Task<List<RosterRecord>> BuildLevelsAsync(IReadOnlyCollection<byte> slots, Func<byte> takeOrdinal)
+    {
+        ArgumentNullException.ThrowIfNull(slots);
+        ArgumentNullException.ThrowIfNull(takeOrdinal);
+        var room = await loadouts.ReadAsync();
+        return
+        [
+            .. room.Where(loadout => slots.Contains(loadout.Slot))
+                .OrderBy(loadout => loadout.Slot)
+                .Select(loadout => GearRecord(loadout, takeOrdinal)),
+        ];
+    }
+
+    private static RosterRecord GearRecord(LobbyLoadout loadout, Func<byte> takeOrdinal) =>
+        new(
+            UdpCommandConstants.RoomRecord,
+            PlayerGearBodiesUtils.Build(
+                (byte)(loadout.Slot + 1),
+                loadout.Appearance,
+                PlayerGearBodiesUtils.PlayerStats.None,
+                loadout.Experience),
+            takeOrdinal());
 }

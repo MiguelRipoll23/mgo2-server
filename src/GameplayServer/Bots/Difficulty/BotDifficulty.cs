@@ -11,6 +11,12 @@ public enum BotDifficulty
 
     /// <summary>Quick and steady; shown as level 22.</summary>
     Hard,
+
+    /// <summary>
+    /// Between the other three, for each bot by how it does against the players
+    /// (<see cref="BotAdaptiveDifficultyService"/>); shown as that bot's own level, 1 to 22.
+    /// </summary>
+    Adaptive,
 }
 
 /// <summary>What a difficulty changes in how a bot sees, aims and fires.</summary>

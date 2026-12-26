@@ -35,10 +35,12 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="destinations">Chooses the placement a bot walks to.</param>
 /// <param name="navigation">Routes a bot across the stage.</param>
 /// <param name="spawnPoints">Says where a bot starts the round and where it comes back.</param>
+/// <param name="weapons">Chooses the weapon a bot carries in the round.</param>
 public sealed class BotLocomotionService(
     BotMovementDestinationService destinations,
     BotNavigationAgent navigation,
-    SpawnPointService spawnPoints)
+    SpawnPointService spawnPoints,
+    BotWeaponSelectionService weapons)
 {
     /// <summary>
     /// Walking speed, in stage units per second: fifteen wire units — a hundred and
@@ -80,15 +82,20 @@ public sealed class BotLocomotionService(
 
         if (bodies.TryGetValue(bot.Name, out var existing) && existing.SessionSlot == bot.SessionSlot)
         {
-            existing.Weapon = bot.Weapon;
+            // A body lasts its round, so only a change of side opens another weapon menu.
+            if (existing.WeaponTeam != bot.Team)
+            {
+                Arm(bot, existing);
+            }
+
             return existing;
         }
 
         var body = new BotBodyState
         {
             SessionSlot = bot.SessionSlot,
-            Weapon = bot.Weapon,
         };
+        Arm(bot, body);
         Place(body, spawnPoints.InitialPointOf(bot.SessionSlot, SideOf(bot)), map);
         bodies[bot.Name] = body;
         return body;
@@ -114,7 +121,7 @@ public sealed class BotLocomotionService(
         body.Hop = null;
         body.LastAdvanceMilliseconds = 0;
         body.ShotThisBeat = false;
-        body.MagazineRounds = BotBurstUtils.MagazineRounds;
+        body.MagazineRounds = BotWeaponUseUtils.MagazineOf(body.Weapon);
         body.ReloadUntilMilliseconds = 0;
         body.RecoverUntilMilliseconds = 0;
         body.WasFiring = false;
@@ -127,6 +134,22 @@ public sealed class BotLocomotionService(
         body.LastStaminaRecoveryMilliseconds = 0;
         body.StaminaRecoveryCredit = 0;
         body.Tactics.Reset();
+
+        // An infiltrator takes its next stun weapon and kind of trap into each life.
+        body.Infiltration.Life++;
+        if (bot.Role == BotRole.Infiltrator)
+        {
+            Arm(bot, body);
+        }
+    }
+
+    private void Arm(BotParticipant bot, BotBodyState body)
+    {
+        var loadout = weapons.Choose(bot, body.Infiltration.Life);
+        body.WeaponTeam = bot.Team;
+        body.Weapon = loadout.Weapon;
+        body.MagazineRounds = BotWeaponUseUtils.MagazineOf(loadout.Weapon);
+        body.Infiltration.Begin(loadout);
     }
 
     /// <summary>

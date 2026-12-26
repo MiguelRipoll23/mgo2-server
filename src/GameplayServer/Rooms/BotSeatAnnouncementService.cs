@@ -25,14 +25,20 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// up (<see cref="RoomSeatVacatedBodiesUtils"/>) and, when a bot holds it now, named with the
 /// entry, close, count and loadout a fill appends (<see cref="BotRosterPublishService"/>).
 /// </para>
+/// <para>
+/// A bot whose level has moved since the peer was told it (<see cref="Bots.BotDifficultyService"/>)
+/// is written its gear body again, between rounds with the seats.
+/// </para>
 /// </remarks>
 /// <param name="roster">The room's roster, which holds who sits where.</param>
 /// <param name="publication">Builder of the records that name bots.</param>
+/// <param name="difficulty">The level each bot is shown at.</param>
 /// <param name="sequences">Source of the ordinals a record to one peer takes.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BotSeatAnnouncementService(
     RoomRosterService roster,
     BotRosterPublishService publication,
+    Bots.BotDifficultyService difficulty,
     MatchRecordSequenceService sequences,
     ILogger<BotSeatAnnouncementService> logger)
 {
@@ -103,16 +109,35 @@ public sealed class BotSeatAnnouncementService(
         // A slot a bot holds that this peer was not told of is named, whether the seat
         // was empty or held by the player who left.
         var vacated = previous
-            .Where(seat => (!current.TryGetValue(seat.Key, out var now) || now != seat.Value)
+            .Where(seat => (!current.TryGetValue(seat.Key, out var now) || !now.IsSame(seat.Value))
                 && (!current.TryGetValue(seat.Key, out now) || now.IsBot))
             .Select(seat => seat.Key)
             .ToList();
         var named = current
             .Where(seat => seat.Value.IsBot
-                && (!previous.TryGetValue(seat.Key, out var was) || was != seat.Value))
+                && (!previous.TryGetValue(seat.Key, out var was) || !was.IsSame(seat.Value)))
             .Select(seat => seat.Key)
             .ToList();
         var changed = vacated.Union(named).OrderBy(slot => slot).ToList();
+        var levelled = current
+            .Where(seat => seat.Value.IsBot
+                && previous.TryGetValue(seat.Key, out var was)
+                && was.IsSame(seat.Value)
+                && was.Level != seat.Value.Level)
+            .Select(seat => seat.Key)
+            .ToList();
+        if (levelled.Count > 0)
+        {
+            await RosterRunSendUtils.SendAsync(context, await publication.BuildLevelsAsync(
+                levelled,
+                () => sequences.Take(UdpCommandConstants.RoomRecord)));
+            logger.LogDebug(
+                "UDP {LocalPort}: {RemoteAddress} is told the new level of the bot(s) in slot(s) {Slots}",
+                context.LocalPort,
+                context.Remote,
+                string.Join(", ", levelled));
+        }
+
         if (changed.Count == 0)
         {
             return;
@@ -154,7 +179,13 @@ public sealed class BotSeatAnnouncementService(
         roster.Snapshot()
             .Where(member => member.SessionSlot > 0)
             .GroupBy(member => member.SessionSlot)
-            .ToDictionary(group => group.Key, group => new Occupant(group.First().Name, group.First().IsBot));
+            .ToDictionary(group => group.Key, group => OccupantOf(group.First()));
 
-    private sealed record Occupant(string Name, bool IsBot);
+    private Occupant OccupantOf(RosterMember member) =>
+        new(member.Name, member.IsBot, member.IsBot ? difficulty.LevelOf(member.CharacterId) : 0);
+
+    private sealed record Occupant(string Name, bool IsBot, int Level)
+    {
+        public bool IsSame(Occupant other) => Name == other.Name && IsBot == other.IsBot;
+    }
 }

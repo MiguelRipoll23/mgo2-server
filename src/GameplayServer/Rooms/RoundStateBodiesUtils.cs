@@ -159,7 +159,7 @@ public static class RoundStateBodiesUtils
     private static int WidthOf(RoundStateField field) => field switch
     {
         RoundStateField.RoomState => 1,
-        RoundStateField.RoundsPlayedCompanion => 1,
+        RoundStateField.RotationSlot => 1,
         RoundStateField.Population => 1,
         RoundStateField.StageRoundIndex => 1,
         RoundStateField.FirstTeamTickets => 2,

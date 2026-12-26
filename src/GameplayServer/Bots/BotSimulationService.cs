@@ -23,12 +23,14 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="destinations">Chooses the point a bot without an enemy patrols to.</param>
 /// <param name="pause">The room's trigger and movement gate.</param>
 /// <param name="sopLinks">The room's SOP links, which a bot joins its team mates on.</param>
+/// <param name="difficulty">What each bot plays at.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class BotSimulationService(
     BotLocomotionService locomotion,
     BotMovementDestinationService destinations,
     BotPauseService pause,
     Rules.SopLinkService sopLinks,
+    BotDifficultyService difficulty,
     ILogger<BotSimulationService> logger)
 {
     /// <summary>
@@ -105,6 +107,8 @@ public sealed partial class BotSimulationService(
         var canShoot = !botsPaused && allowShooting;
         RecoverStamina(body, now);
         DropActionWhenOut(body, now);
+        DropInfiltrationWhenOut(body, canShoot, now);
+        actors = SeenBy(bot, body, actors);
 
         // A body over a ledge or a drop lands, dead or stunned as it may be by then.
         var isHopping = BotHopUtils.Continue(body, now);
@@ -186,6 +190,11 @@ public sealed partial class BotSimulationService(
             return new BotAdvance(body, false, null);
         }
 
+        if (ContinueInfiltration(body, actors, now) is { } infiltration)
+        {
+            return infiltration;
+        }
+
         // A bot that has just put a body down keeps naming it until the feed that
         // credits the kill has gone out (`BotBodyState.KillAimSlot`). The working
         // host's killer is still on its victim on the feed's own beat — `46 0c 01`
@@ -235,12 +244,19 @@ public sealed partial class BotSimulationService(
         }
 
         var isFree = target is null && canShoot && !body.HitReacting && !body.Tactics.Crouched
+            && !body.Infiltration.WearsBox
             && now >= body.Tactics.ThreatUntilMilliseconds && order is not { IsUrgent: true };
         if (AdvanceLink(bot, body, actors, isFree, now))
         {
             body.TargetSlot = BotBodyState.NoTarget;
             body.WasFiring = false;
             return new BotAdvance(body, false, null);
+        }
+
+        if (bot.Role == BotRole.Infiltrator && canShoot
+            && Infiltrate(bot, body, map, rule, target, order, actors, isFree, now) is { } sneaking)
+        {
+            return sneaking;
         }
 
         BotShot? shot = null;
@@ -252,7 +268,8 @@ public sealed partial class BotSimulationService(
         }
         else
         {
-            (firing, shot) = Engage(body, bot.Configuration.Profile, target, canShoot, now);
+            var profile = difficulty.ProfileOf(bot.CharacterId);
+            (firing, shot) = Engage(body, profile, target, canShoot, now);
         }
 
         // A fire beat spends a round of the magazine the weapon pair reports.

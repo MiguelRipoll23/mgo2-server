@@ -65,10 +65,8 @@ public sealed class PlacedDeviceService(ILogger<PlacedDeviceService> logger)
     /// <returns>The records that publish it.</returns>
     public List<RuleRecord> SetDown(byte slot, WorldObjectItem item, RuleStagePoint at)
     {
-        var serial = Enumerable.Range(1, MaximumSerial)
-            .First(candidate => !devices.ContainsKey(CarriedItemBodiesUtils.ObjectId(slot, candidate)));
         var device = Add(
-            CarriedItemBodiesUtils.ObjectId(slot, serial),
+            FreeObjectId(slot),
             (byte)item,
             PlacedDeviceBodiesUtils.Position(at),
             PlacedDeviceBodiesUtils.EmptyTail());
@@ -77,6 +75,38 @@ public sealed class PlacedDeviceService(ILogger<PlacedDeviceService> logger)
             PlacedDeviceBodiesUtils.Item(device.Item, 0, device.Order, 0),
             device);
     }
+
+    /// <summary>The devices lying in the round.</summary>
+    /// <returns>Their object ids.</returns>
+    public IReadOnlySet<ushort> Lying() => devices.Keys.ToHashSet();
+
+    /// <summary>This host sets a trap down for a bot, with the tag and tail every captured trap carries.</summary>
+    /// <param name="slot">The bot's slot.</param>
+    /// <param name="item">The trap.</param>
+    /// <param name="at">Where it lies.</param>
+    /// <returns>Its object id, and the records that publish it.</returns>
+    public (ushort ObjectId, List<RuleRecord> Records) SetDownTrap(byte slot, WorldObjectItem item, RuleStagePoint at)
+    {
+        var device = Add(
+            FreeObjectId(slot), (byte)item, PlacedDeviceBodiesUtils.Position(at), PlacedDeviceBodiesUtils.TrapTail());
+        return (device.ObjectId, Publish(
+            PlacedDeviceBodiesUtils.Head((byte)WorldObjectEvent.SetDown, device.ObjectId, slot, 0),
+            PlacedDeviceBodiesUtils.Item(device.Item, PlacedDeviceBodiesUtils.TrapTag, device.Order, 0),
+            device));
+    }
+
+    /// <summary>This host takes a bot's trap out of the round.</summary>
+    /// <param name="objectId">The trap.</param>
+    /// <param name="reason">Why it goes.</param>
+    /// <returns>The records that publish it, or none when it is gone already.</returns>
+    public List<RuleRecord> RemoveTrap(ushort objectId, WorldObjectRemovalReason reason) =>
+        devices.Remove(objectId, out var device)
+            ? Publish(
+                PlacedDeviceBodiesUtils.Head(
+                    (byte)WorldObjectEvent.DeviceRemoved, objectId, WorldObjectHeadUtils.NoSlot, 0),
+                PlacedDeviceBodiesUtils.Item(device.Item, PlacedDeviceBodiesUtils.TrapTag, device.Order, (byte)reason),
+                device)
+            : [];
 
     /// <summary>A peer asks for a device to be taken out of the round.</summary>
     /// <param name="request">Its head and item; the item's value is the reason.</param>
@@ -130,6 +160,11 @@ public sealed class PlacedDeviceService(ILogger<PlacedDeviceService> logger)
             Record(PlacedDeviceBodiesUtils.Item(device.Item, slot, device.Order, (byte)reason)),
         ];
     }
+
+    private ushort FreeObjectId(byte slot) =>
+        Enumerable.Range(1, MaximumSerial)
+            .Select(serial => CarriedItemBodiesUtils.ObjectId(slot, serial))
+            .First(objectId => !devices.ContainsKey(objectId));
 
     private PlacedDevice Add(ushort objectId, byte item, byte[] position, byte[] tail)
     {

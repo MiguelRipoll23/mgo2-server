@@ -67,7 +67,7 @@ public sealed partial class ServerOptions
     public bool GameplayServerHostFlag2 { get; set; } = true;
 
     /// <summary>
-    /// Deathmatch rounds, body <c>0x8f</c>. The create-game selector offers 1–5;
+    /// Deathmatch rounds, body <c>0x8f</c>. The game takes 2 to 20;
     /// <c>2</c> is the default here.
     /// </summary>
     public int GameplayServerDeathmatchRounds { get; set; } = 2;
@@ -84,7 +84,7 @@ public sealed partial class ServerOptions
     public int GameplayServerSneakingCaptureRounds { get; set; } = 2;
 
     /// <summary>
-    /// Race rounds, body <c>0x92</c>. The default is <c>2</c>.
+    /// Race rounds, body <c>0x92</c>: 2 to 20, an odd count played as one less. The default is <c>2</c>.
     /// </summary>
     public int GameplayServerRaceRounds { get; set; } = 2;
 

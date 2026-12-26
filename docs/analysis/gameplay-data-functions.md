@@ -267,6 +267,37 @@ and compares the answer (`== 0` in `n001a`'s OctoCamo branch), so a side is the
 which row a rule writes follows the rule and not the room's side numbering, and
 the same row number means a different loadout under each rule.
 
+**The client picks its row in `Loadout_GetLocalRow` (`0xB1F068`).** Row 4 is Snake
+(rule 4, role byte 0). A unique character of role 5, 6 or 9 has row 5, 8 or 11, and in
+Team Sneaking a pair of rows by side (6/7, 9/10, 12/13). Otherwise Rescue, Bomb and
+Team Sneaking use row 2 for the attacking side and row 3 for the other, and every other
+rule row 0 or 1.
+
+The rows, weapon ids as `primary | secondary | support`:
+
+| Row | Drebin Points off | Drebin Points on |
+| --- | --- | --- |
+| Soldiers (68 is added in Base) | 9 27 71 23 20 25 24 44 43 37 73 \| 10 7 2 \| 52 54 56 55 64 69 | 9 27 71 40 23 20 18 22 25 24 30 31 26 44 43 42 39 41 37 38 35 73 50 \| 10 7 2 3 15 4 8 5 \| 52–59 63–67 69 |
+| Team Sneaking, sneaking side | none \| 2 \| 54 56 55 63 69 | 71 37 38 43 39 73 \| 2 \| 54–60 63 65 67 69 |
+| Team Sneaking, other side | 9 27 23 20 25 24 44 \| 10 7 \| 52 | 71 9 27 23 18 20 25 24 26 31 37 38 44 42 41 40 50 \| 10 7 3 4 15 8 5 \| 52 53 64 66 |
+| Snake | 43 24 \| 2 \| 54 55 69 | the same |
+
+Interval always uses the complete set. The room's own restrictions, the weapons of
+unique characters other than the player's, and weapon 68 outside Base are then taken off
+(`WeaponPool_RemoveLocked`, `0xB87548`).
+
+**The script's rule and options come from the current rotation slot.** `OPTIONS` is
+`Gcl_GetRoundOptions` (`0x747E80`), which reads the triple that room-state field 9
+(object `0x52`) selects. A host that leaves the field at `0` after a stage end gives the
+client the first entry's lists on every later map.
+
+**Drebin Points breaks Snake's set.** `Gcl_WpMng_SetWeaponList` (`0xB25840`) then puts a
+0 ("none") first in every group of every row, and the Snake branch of
+`WeaponMenu_Accept` (`0xB2CE10`) grants a group up to its first 0. He keeps only the one
+weapon per group he already held. This host therefore states a Sneaking round's options
+without Drebin Points to the Snake alone (`SnakeRotationUtils`). **[I]** no capture shows
+what the retail host did with such a room.
+
 Two further places name a side, and both of them are numeric and both stop at
 `2`: a `chara` spawn (`proc 62` writes `-team 0 -prp PRP_HOMEBASE_A` and
 `-team 1 -prp PRP_HOMEBASE_B`, one home base each), and the command

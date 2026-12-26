@@ -41,9 +41,15 @@ public static class GameplayServerSettingsUtils
     /// <summary>The longest room password: the lobby's password field is sixteen bytes.</summary>
     private const int MaximumPasswordLength = 16;
 
+    /// <summary>The fewest rounds a mode is played for: a first round and a final one.</summary>
+    private const int MinimumRounds = 2;
+
+    /// <summary>The most rounds the game takes for a mode (<c>CreateGame_ClampSettings</c>, ELF <c>0x99fb64</c>).</summary>
+    private const int MaximumRounds = 20;
+
     /// <summary>The bot difficulties in the order the web numbers them, from one.</summary>
     private static readonly string[] BotDifficulties =
-        [BotOptions.EasyDifficulty, BotOptions.MediumDifficulty, BotOptions.HardDifficulty];
+        [BotOptions.EasyDifficulty, BotOptions.MediumDifficulty, BotOptions.HardDifficulty, BotOptions.AdaptiveDifficulty];
 
     private static readonly Setting[] Settings =
     [
@@ -58,11 +64,11 @@ public static class GameplayServerSettingsUtils
         Number("teamKillKick", 0, 10, options => options.GameplayServerTeamKillKick, (options, value) => options.GameplayServerTeamKillKick = value),
         Number("levelLimitBase", 1, 30, options => options.GameplayServerLevelLimitBase, (options, value) => options.GameplayServerLevelLimitBase = value),
         Number("levelLimitTolerance", 0, 10, options => options.GameplayServerLevelLimitTolerance, (options, value) => options.GameplayServerLevelLimitTolerance = value),
-        Number("deathmatchRounds", 1, 9, options => options.GameplayServerDeathmatchRounds, (options, value) => options.GameplayServerDeathmatchRounds = value),
+        Number("deathmatchRounds", MinimumRounds, MaximumRounds, options => options.GameplayServerDeathmatchRounds, (options, value) => options.GameplayServerDeathmatchRounds = value),
         Number("deathmatchTickets", 1, 999, options => options.GameplayServerDeathmatchTickets, (options, value) => options.GameplayServerDeathmatchTickets = value),
-        Number("stealthDeathmatchRounds", 1, 9, options => options.GameplayServerStealthDeathmatchRounds, (options, value) => options.GameplayServerStealthDeathmatchRounds = value),
-        Number("sneakingCaptureRounds", 1, 9, options => options.GameplayServerSneakingCaptureRounds, (options, value) => options.GameplayServerSneakingCaptureRounds = value),
-        Number("raceRounds", 1, 9, options => options.GameplayServerRaceRounds, (options, value) => options.GameplayServerRaceRounds = value),
+        Number("stealthDeathmatchRounds", MinimumRounds, MaximumRounds, options => options.GameplayServerStealthDeathmatchRounds, (options, value) => options.GameplayServerStealthDeathmatchRounds = value),
+        Number("sneakingCaptureRounds", MinimumRounds, MaximumRounds, options => options.GameplayServerSneakingCaptureRounds, (options, value) => options.GameplayServerSneakingCaptureRounds = value),
+        Number("raceRounds", MinimumRounds, MaximumRounds, options => options.GameplayServerRaceRounds, (options, value) => options.GameplayServerRaceRounds = value),
         Number("sneakingDogTags", 1, 10, options => options.GameplayServerSneakingDogTags, (options, value) => options.GameplayServerSneakingDogTags = value),
         Number("snakeDefeats", 1, 10, options => options.GameplayServerSnakeDefeats, (options, value) => options.GameplayServerSnakeDefeats = value),
         Number("checkpoints", 1, 10, options => options.GameplayServerCheckpoints, (options, value) => options.GameplayServerCheckpoints = value),
@@ -280,7 +286,7 @@ public static class GameplayServerSettingsUtils
                 }
             });
 
-    /// <summary>How hard the bots play: 1 easy, 2 medium, 3 hard.</summary>
+    /// <summary>How hard the bots play: 1 easy, 2 medium, 3 hard, 4 adaptive.</summary>
     private static Setting BotDifficulty() =>
         BotNumber(
             "botDifficulty",

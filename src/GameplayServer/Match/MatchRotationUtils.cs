@@ -101,6 +101,9 @@ public static class MatchRotationUtils
         _ => -1,
     };
 
+    /// <summary>Every index <see cref="RoundsIndex"/> answers with.</summary>
+    public static IReadOnlyList<int> RoundsIndexes { get; } = [1, 3, 5, 7, 12, 14, 16];
+
     /// <summary>Index of team deathmatch's ticket count within the bank.</summary>
     public const int TdmTicketsIndex = 8;
 

@@ -69,9 +69,12 @@ public sealed partial class BotSimulationService
             .ToList();
         var eye = new BotPosition(body.X, body.Y + BotShotUtils.EyeHeightOf(body), body.Z);
 
+        var profile = difficulty.ProfileOf(bot.CharacterId);
         var target = actors
             .Where(actor => actor.SessionSlot != bot.SessionSlot && (isAlone || actor.Side != bot.Team)
                 && !actor.IsProtected
+                && (!actor.IsHidden || actor.SessionSlot == body.TargetSlot || actor.SessionSlot == threat
+                    || BotEngagementUtils.Distance(body, actor) <= BotInfiltrationUtils.BoxGivenAwayDistance)
                 && BotEngagementUtils.Distance(body, actor) <= ShotRange
                 && (actor.SessionSlot == threat
                     || BotEngagementUtils.InView(
@@ -81,7 +84,7 @@ public sealed partial class BotSimulationService
                             ? BotEngagementUtils.TrackHalfAngle
                             : BotEngagementUtils.NoticeHalfAngle))
                 && BotSkillUtils.Notices(
-                    bot.Configuration.Profile,
+                    profile,
                     actor,
                     BotEngagementUtils.Distance(body, actor),
                     isHeld: actor.SessionSlot == body.TargetSlot,

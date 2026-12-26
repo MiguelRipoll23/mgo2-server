@@ -118,6 +118,14 @@ public static class PlacedDeviceBodiesUtils
     /// <returns>The body.</returns>
     public static byte[] EmptyTail() => [(byte)WorldObjectRecordType.Tail, 0, 0, 0, 0, 0, 0, 0, 0];
 
+    /// <summary>The tag byte of every captured trap's item record.</summary>
+    public const byte TrapTag = 0x6c;
+
+    /// <summary>The tail of a trap, as 38 captured ones carry it. What its bytes say is not known.</summary>
+    /// <returns>The body.</returns>
+    public static byte[] TrapTail() =>
+        [(byte)WorldObjectRecordType.Tail, 0x01, 0x00, 0x0f, 0x01, 0x0c, 0x50, 0xb3, 0xfe];
+
     /// <summary>A head.</summary>
     /// <param name="worldEvent">The event byte.</param>
     /// <param name="objectId">The device.</param>

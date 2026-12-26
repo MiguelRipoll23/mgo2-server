@@ -282,15 +282,16 @@ public sealed partial class BotPopulationService
             var member = roster.RegisterBot(identity.Name, characterIdentifier);
             score.SeatPlayer(member);
             var role = roleAssignment.Choose();
-            var weapon = BotWeaponLoadoutUtils.Choose(role);
             var participant = new BotParticipant(
                 identity,
                 member.SessionSlot,
                 member.RosterIndex,
                 side,
                 role,
-                weapon,
-                BotConfiguration.Default.WithRole(role) with { Difficulty = BotDifficultyUtils.Of(botOptions) });
+                BotConfiguration.Default.WithRole(role))
+            {
+                CharacterId = characterIdentifier,
+            };
 
             bots[identity.Name] = participant;
 
@@ -305,13 +306,12 @@ public sealed partial class BotPopulationService
 
             logger.LogInformation(
                 "Added bot {BotName} as character {CharacterIdentifier} in slot {BotSlot} on side {Side} as "
-                + "{Role} carrying {Weapon}",
+                + "{Role}",
                 participant.Name,
                 characterIdentifier,
                 participant.SessionSlot,
                 side,
-                role,
-                weapon);
+                role);
         }
     }
 

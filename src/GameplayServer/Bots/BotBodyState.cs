@@ -28,14 +28,17 @@ public sealed class BotBodyState
     public required byte SessionSlot { get; init; }
 
     /// <summary>
-    /// Weapon id it carries, chosen once from its role's set and written to the
-    /// weapon pair and every hit (<see cref="BotWeaponLoadoutUtils"/>). It is a
+    /// Weapon id it carries, chosen for its round and side and written to the
+    /// weapon pair and every hit (<see cref="BotWeaponSelectionService"/>). It is a
     /// <see cref="WeaponIdentifier"/> because that is the table the client loads a
     /// carried weapon's model from; the item table is not interchangeable. The
     /// damage record carries this same id, because the client resolves that byte
     /// against the weapon table too.
     /// </summary>
     public WeaponIdentifier Weapon { get; set; } = WeaponIdentifier.M4Custom;
+
+    /// <summary>The side <see cref="Weapon"/> was chosen on.</summary>
+    public short? WeaponTeam { get; set; }
 
     /// <summary>Stage <c>x</c>, in stage units.</summary>
     public float X { get; set; }
@@ -177,6 +180,9 @@ public sealed class BotBodyState
     /// point, its side-step and its crouch (<see cref="BotTacticsState"/>).
     /// </summary>
     public BotTacticsState Tactics { get; } = new();
+
+    /// <summary>What an infiltrator keeps besides.</summary>
+    public BotInfiltrationState Infiltration { get; } = new();
 
     /// <summary>Route it is following, if any.</summary>
     public IReadOnlyList<BotWaypoint> Route { get; set; } = [];

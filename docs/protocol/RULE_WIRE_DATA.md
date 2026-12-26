@@ -133,6 +133,7 @@ is the first byte; the option is how the rule is played.
 ### 3.2 The 161-byte room-state body
 
 The `0x1001` room state carries the same rotation and the `0x55` current-slot byte.
+The slot moves on at each stage end, in field 9 of the hold (`StageEndTransferBodiesUtils`).
 The rule is read from the triple at `0x1a + 3 × slot`; the current slot is what the
 native readers at `0x8EB0C0`/`0x8EB148` use. The 17 timer words at `0x65`–`0x86`
 (field 29) are the gameplay channel's per-rule times in seconds:

@@ -154,8 +154,11 @@ public sealed partial class BotPopulationService : PeriodicWorker
 
     /// <summary>One pass over the room, as the worker runs it.</summary>
     /// <param name="cancellationToken">Token that cancels the pass.</param>
-    protected override async Task RunOnceAsync(CancellationToken cancellationToken) =>
+    protected override async Task RunOnceAsync(CancellationToken cancellationToken)
+    {
         await ReconcileAsync(cancellationToken);
+        await characters.SaveLevelsAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Runs a pass now and answers whether it changed the room's bots.

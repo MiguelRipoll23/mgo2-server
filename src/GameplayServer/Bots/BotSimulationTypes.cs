@@ -31,6 +31,23 @@ public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y
 
     /// <summary>Whether it is hard to see: stealth camouflage, or Snake's OctoCamo.</summary>
     public bool IsCamouflaged { get; init; }
+
+    /// <summary>Which way it faces, in one turn of 65 536.</summary>
+    public ushort Yaw { get; init; }
+
+    /// <summary>Slot a bot holds as its target; a player's is not known here.</summary>
+    public byte TargetSlot { get; init; } = BotBodyState.NoTarget;
+
+    /// <summary>Whether it is a sleeping bot, which only an infiltrator takes for a target.</summary>
+    public bool IsSleepingBot => IsBot && Motion == ActorMotion.Asleep;
+
+    /// <summary>Whether it lies knocked out, stunned or asleep.</summary>
+    public bool IsKnockedOut => Motion is ActorMotion.StunFall or ActorMotion.StunFallFromHold or ActorMotion.StunThrown
+        or ActorMotion.StunnedProne or ActorMotion.StunnedOnBack or ActorMotion.FallAsleep
+        or ActorMotion.FallAsleepCrouched or ActorMotion.Asleep;
+
+    /// <summary>Whether it is a bot sitting still in a cardboard box.</summary>
+    public bool IsHidden => IsBot && Motion == ActorMotion.BoxStill;
 }
 
 /// <summary>
@@ -40,7 +57,24 @@ public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y
 /// <param name="Body">The bot's body after the tick.</param>
 /// <param name="Fired">Whether it fired this tick.</param>
 /// <param name="Shot">The hit it landed, when it fired.</param>
-public sealed record BotAdvance(BotBodyState Body, bool Fired, BotShot? Shot);
+public sealed record BotAdvance(BotBodyState Body, bool Fired, BotShot? Shot)
+{
+    /// <summary>What its CQC hold did to its victim this tick.</summary>
+    public BotGrabEffect? Grab { get; init; }
+
+    /// <summary>The trap it set down this tick.</summary>
+    public BotTrapPlacement? Trap { get; init; }
+}
+
+/// <summary>What a bot's CQC hold did to its victim on one tick.</summary>
+/// <param name="Grab">The hold as the bot's position record writes it.</param>
+/// <param name="Outcome">What came of it.</param>
+public sealed record BotGrabEffect(CqcGrab Grab, BotGrabOutcome Outcome);
+
+/// <summary>A trap a bot set down.</summary>
+/// <param name="Trap">The trap's weapon id, which is its world object's as well.</param>
+/// <param name="Position">Where it lies, on the floor.</param>
+public sealed record BotTrapPlacement(Mgo2Server.Shared.Types.WeaponIdentifier Trap, BotPosition Position);
 
 /// <summary>
 /// The way a bot's carried weapon writes its hit.

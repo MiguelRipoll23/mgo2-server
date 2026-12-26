@@ -136,6 +136,26 @@ public sealed partial class BotSimulationService
         body.HeldPose = null;
     }
 
+    /// <summary>Puts a bot's magazine on the floor.</summary>
+    /// <param name="x">Stage <c>x</c>.</param>
+    /// <param name="z">Stage <c>z</c>.</param>
+    /// <param name="placerSlot">Slot of the bot.</param>
+    /// <param name="mates">Slots of its side's bots, which know of it and are not caught.</param>
+    /// <returns>The magazine.</returns>
+    public PlacedMagazine PlaceMagazine(float x, float z, byte placerSlot, IEnumerable<byte> mates)
+    {
+        ArgumentNullException.ThrowIfNull(mates);
+        var magazine = new PlacedMagazine(x, z, placerSlot);
+        magazine.CaughtSlots.Add(placerSlot);
+        magazine.CaughtSlots.UnionWith(mates);
+        magazines.Add(magazine);
+        return magazine;
+    }
+
+    /// <summary>Takes a magazine off the floor.</summary>
+    /// <param name="magazine">The magazine.</param>
+    public void TakeMagazine(PlacedMagazine magazine) => magazines.Remove(magazine);
+
     /// <summary>Picks every magazine up, because a round is opening.</summary>
     private void ClearMagazines()
     {

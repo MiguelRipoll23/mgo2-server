@@ -65,7 +65,7 @@ public sealed partial class BotSimulationService
         // the enemy is in reach, and the rounds land on a chance below.
         // Every round writes its own `0x46` fire beat below; a beat with no round
         // behind it would spend the magazine on a shot nobody fired.
-        var firing = canShoot && distance <= ShotRange && now >= tactics.ReactionUntilMilliseconds;
+        var firing = canShoot && distance <= BotWeaponUseUtils.ReachOf(body.Weapon) && now >= tactics.ReactionUntilMilliseconds;
 
         if (!canShoot || !BotBurstUtils.Ready(body, firing, now))
         {
@@ -114,7 +114,7 @@ public sealed partial class BotSimulationService
                 profile,
                 target,
                 BotMarksmanshipUtils.HeadshotChance(settle, tactics.TargetSpeed));
-        var damage = BotWeaponUseUtils.DamageOf(weaponKind, headshot);
+        var damage = BotWeaponUseUtils.DamageOf(body.Weapon, headshot);
 
         // A blow a body can take, or a shot at one already down. The second is not a
         // hit and is not written as one: the reference's records all name a living

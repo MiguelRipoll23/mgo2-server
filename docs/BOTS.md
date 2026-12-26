@@ -60,7 +60,7 @@ opponent — a bot perceives, decides and changes state, and sends nothing.
 | --- | --- | --- |
 | `BOT_TEAM` | `ENEMY` | `NONE`; `BOTH` fills both teams; `ENEMY` fills only the team the players are not on (players versus bots) |
 | `BOT_COUNT` | `0` | bots the room holds beside its players under either policy, free seats permitting; `0` fills — every free seat under `BOTH`, half the room (one team) under `ENEMY` |
-| `BOT_DIFFICULTY` | `MEDIUM` | `EASY`, `MEDIUM` or `HARD`; shown as the bots' level, 1, 12 or 22 |
+| `BOT_DIFFICULTY` | `MEDIUM` | `EASY`, `MEDIUM`, `HARD` or `ADAPTIVE`; shown as the bots' level: 1, 12, 22, or each bot's own from 1 to 22 |
 | `BOT_POPULATION_INTERVAL_SECONDS` | `5` | interval between population passes |
 
 The bot navigation data is built, not configured: `tools/stage-navigation`
@@ -70,11 +70,19 @@ room into a bot room — `BOT_TEAM=BOTH` and no `BOT_COUNT`, so the fill is the 
 all.
 
 Players change the difficulty from the website's settings page as `botDifficulty` (1 easy,
-2 medium, 3 hard). It scales the measured marksmanship (`BotDifficultyUtils`: reaction, hit
+2 medium, 3 hard, 4 adaptive). It scales the measured marksmanship (`BotDifficultyUtils`: reaction, hit
 and headshot chances, aim spread) and how far a camouflaged enemy is made out. The factors
 are design figures. The level is written to the bots' character rows, which every
 dedicated server shares, so where two run different difficulties the website shows the one
 that seated its bots last; the room itself always announces its own.
+
+Adaptive gives every bot a rating of its own (`BotDifficultyService`): it starts at medium,
+rises a step each time a player kills that bot and falls a step each time that bot kills a
+player (`BotAdaptiveDifficultyService`). Kills between bots change nothing. The rating is the
+bot's level, 1 to 22, and is kept by its character while the server runs. The room is told a
+changed level between rounds (`BotSeatAnnouncementService`, the bot's gear body again), and the
+character row takes it at the next population pass. The steps are design figures, a level or
+two a kill.
 
 A joining player is never refused for a bot: in a full room one bot leaves before
 the roster and the count are written to that player. An empty room holds no bots.
@@ -97,8 +105,11 @@ to oppose, and no bot is placed.
 BotPopulationService        reconciles the room: count, sides, roster, ready state, ticks
   BotIdentityService        BOT-<nn>, monotonic; a released number is never reissued
   BotTeamAssignmentService  ENEMY/BOTH resolved against the sides the players hold
+  BotDifficultyService      what each bot plays at, and the level that shows it
+  BotAdaptiveDifficultyService  how each bot does against the players, which moves its rating
   BotRoleAssignmentService  a uniformly random archetype for each new bot
-  BotWeaponLoadoutUtils     that archetype's weapon set, from the wire item table
+  BotWeaponSelectionService a loadout per life, from the rule's menu less the room's locks
+  BotTrapService            the traps the bots set down, and who sets them off
   BotCharacterService       get-or-create the character a bot plays as, and its captured appearance
   RoomRosterService         RegisterBot: a member with the short layout and that character, no exchange ordinal
   BotRosterPublishService   the mid-briefing announcement: entry, close, count, the bot's own loadout
@@ -120,6 +131,62 @@ A bot with no enemy in sight salutes a team mate it is not linked with (SOP link
 state `25 FF 00`, players before bots, from 8 000 units, with a wait between tries
 (`BotSimulationService.SopLink`). `Rules/SopLinkService` decides whom a salute links,
 the same for a bot's and a player's, and writes the list as `0x0a61` class `0x00`.
+
+### What weapon a bot carries
+
+`BotWeaponSelectionService` chooses when a round gives the bot its body, and again if it
+changes side; an infiltrator chooses again each life. The choice is limited to what a player there could pick:
+
+* `Rules/WeaponMenuUtils`: the rule's list, complete on Drebin Points and limited
+  otherwise, with Team Sneaking's own list for each side.
+* `WeaponRestrictionUtils.IsLocked`: the room's restrictions, by weapon id.
+
+The role's own weapons come first, in this order, then any other primary, a secondary, and
+the ST KNIFE:
+
+| role | weapons |
+| --- | --- |
+| Assault | M4 CUSTOM, AK102, G3A3, MK.17, XM8; then submachine guns |
+| Support | M60E4; then M870 CUSTOM, SAIGA12; then rifles |
+| Sniper | SVD, M14EBR, DSR-1, VSS; then rifles |
+| Recon | P90, MP5SD2, VZ.83, PATRIOT; then handguns |
+| Infiltrator | one stun weapon a life, in turn: Mk. 2, MOSIN-NAGANT, ST KNIFE. Nothing else |
+
+On Team Sneaking's sneaking side every other role takes the Mk. 2, then the knife. A bot with everything locked is
+unarmed and does not shoot. Drebin Points are not spent. No bot plays a unique character,
+Snake included, so none gets their weapons.
+
+### The infiltrator
+
+`Bots/Infiltration` is the sneaking role. It stuns with its weapon, its traps and its CQC
+hold, and kills with the stun knife and the cut throat alone.
+
+* **Unseen.** Within 6 000 units of an enemy's back it runs up for a hold. Before an enemy
+  that faces its way but has not made it out, it sits in the cardboard box for up to 8 s.
+  Other bots do not notice a still box beyond 2 500 units. A bot enemy has seen it once it
+  targets it; a player, once it looks within 12 degrees of it or hits it. **[I]** a player's
+  screen is not known here.
+* **Hold.** Reach, catch, hold, then a choke or a cut throat at even odds. The position
+  record carries the held slot as its seventeenth byte, on the measured course of `cqc`. A
+  player's client puts its own body in the hold for any holder the record names, with no check
+  of who that is or how far off (`PlayerCqc_SelectStateFromMotion`, `0x85AB10`;
+  `PlayerCaptured_SelectStateFromPair`, `0x85E9F0`), and lets the player struggle free. One
+  whose client does not answer within 1.1 s, as when it is in another hold already, is let go
+  unharmed. **[I]** read from the code; no capture has a bot holding a player.
+* **Knife.** It walks up to a knocked-out enemy and stabs it dead. Where the room locks the
+  knife it neither stabs nor cuts throats, and so kills nobody.
+* **Traps.** Three of one kind a life, the next kind in the next: sleeping gas mine, empty
+  magazine, sleeping gas satchel, of those the menu and the room leave open. The distances are
+  the game's (`BotTrapService`): a mine goes off for a body on its feet within 1 500 units in
+  clear sight, and its gas reaches 3 000. A satchel has no trigger of its own: the bot sets it
+  off once an enemy is within 2 000 units of it, itself awake and more than 2 500 away. That
+  choice is a design one. A dead bot's traps are cleared 3 s after its death.
+
+The MOSIN-NAGANT's dart is the Mk. 2's record with its own id and points: 200 of the 250
+stamina for the body against the Mk. 2's 61, and the whole bar for the head for both
+(`WeaponDamage_GetBase`, `0xD3A3B8`; `pcapng1` holds nineteen of them). Its magazine is five and
+its bolt takes 1.4 to 2.9 s a round, both measured there. The room has no restriction for the
+cardboard box, so none is applied.
 
 ### What a bot does for the round's rule
 
@@ -229,8 +296,8 @@ what a bot leans towards and never becomes a second implementation.
   host's 362 hits over its 640 s round, none beyond 336 units, about five a
   minute on a given victim — and applies a client's damage record to the bot it
   names (`BotSimulationService.NoteIncomingDamage`) so a bot's vitals fall and it
-  goes down. The actor block carries the weapon pair for the weapon id its role
-  chose, from the ELF weapon table; `00 18 00 00 0f` is the M4 the capture's own
+  goes down. The actor block carries the weapon pair for the weapon id the
+  bot was given for the round, from the ELF weapon table; `00 18 00 00 0f` is the M4 the capture's own
   bots carry. The item table's ids are not used anywhere a bot writes a weapon:
   its knife rows name different things (`AK KNIFE` is item `89`/`LIGHT`, weapon
   `96`), and an id that names an attachment asks the client for a model that is
@@ -238,7 +305,7 @@ what a bot leans towards and never becomes a second implementation.
   reason. Reloading has no measured record and is not written.
 * **Positions and health in perception.** Not read on this path, so
   `BotPerceptionSnapshot.PositionsKnown` is false and `OwnHealth` is null.
-* **Most weapon classes.** Four ids are classified; the rest are `Unknown` until
+* **Most weapon classes.** Few ids are classified; the rest are `Unknown` until
   the ELF's master table is read. Ammunition and range are unread for every id.
 * **How long a stun lasts.** The stun's record says what it costs and not how long
   it holds: the capture's `42` spends the whole bar in its damage word, the victim's

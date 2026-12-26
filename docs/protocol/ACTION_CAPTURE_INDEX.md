@@ -42,10 +42,11 @@ number; `ACTOR_POSE_AND_ACTION.md` names them all.
 - **Implemented for bots:** the magazine trap (a bot is caught by a magazine a
   client sets down), reload (`0x0B`), post-attack recovery (`0x48`), the
   short stun and sleep poses, the corpse down body, hit reaction, firing and
-  spawn.
-- **Player-side only in these captures:** chat macros, the cardboard box,
-  weapon switching, rolls, back-steps, side flips and
-  grenade/device use. Their records name the joiner's own action and no host
+  spawn. An infiltrator also writes the joiner's own records of the cardboard
+  box, the standing CQC hold with its choke and cut throat, and the setting
+  down of a trap (`Bots/Infiltration`); no host bot in a capture does.
+- **Player-side only in these captures:** chat macros,
+  weapon switching, rolls, back-steps, side flips and grenade use. Their records name the joiner's own action and no host
   bot repeats them, so they are identified here but not invented as bot
   behaviour.
 - **Not a separate action:** the box flag, the weapon-switch animation and the

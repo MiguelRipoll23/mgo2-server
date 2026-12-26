@@ -113,6 +113,12 @@ public sealed class MatchRotationService(
     /// <returns>The plan's round, counting from one.</returns>
     public int PlanRoundOf(int roundNumber) => MatchRoundPlanUtils.Shift(Plan.Count, roundNumber, PlanShift);
 
+    /// <summary>The slot of <see cref="Exposed"/> a room round plays.</summary>
+    /// <param name="roundNumber">Round counting from one, as the room counts them.</param>
+    /// <returns>The slot, zero while the rotation is empty.</returns>
+    public int RotationSlotOf(int roundNumber) =>
+        Plan.Count == 0 ? 0 : MatchRoundPlanUtils.At(Plan, PlanRoundOf(roundNumber)).RotationIndex;
+
     /// <summary>Moves the plan by a number of rounds: negative replays, positive skips.</summary>
     /// <param name="rounds">Rounds to move by.</param>
     public void ShiftPlan(int rounds)

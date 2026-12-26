@@ -77,6 +77,7 @@ public sealed partial class BotActorPublishService
     {
         simulation.ClearKills();
         pendingFeeds.Clear();
+        traps.Reset();
         scoreboardDue = false;
 
         // A hit the client wrote in the round's last frames is not a hit on the
@@ -153,6 +154,7 @@ public sealed partial class BotActorPublishService
             }
 
             rules.NoteKill(kill.Killer, kill.Victim, kill.Headshot);
+            adaptiveDifficulty.NoteKill(kill.Killer, kill.Victim, kill.Headshot);
 
             // A death with nobody to credit is counted and not announced. A feed
             // whose killer is slot zero is drawn on the dedicated host's own
