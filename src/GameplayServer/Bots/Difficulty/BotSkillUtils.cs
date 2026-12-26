@@ -70,7 +70,7 @@ public static class BotSkillUtils
     public static double HeadshotChance(BotDifficultyProfile profile, BotActorView enemy, double measured) =>
         measured * profile.HeadshotFactor * (enemy.IsCamouflaged ? 0.4 : 1.0);
 
-    /// <summary>How wide the aim point wanders, from the measured share.</summary>
+    /// <summary>How far the aim drifts up and down, from the measured share.</summary>
     /// <param name="profile">The bot's difficulty.</param>
     /// <param name="enemy">The enemy.</param>
     /// <param name="measured">The measured share.</param>

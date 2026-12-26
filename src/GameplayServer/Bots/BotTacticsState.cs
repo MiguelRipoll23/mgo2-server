@@ -13,11 +13,11 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </remarks>
 public sealed class BotTacticsState
 {
-    /// <summary>How far the aim is off its point, held until <see cref="AimWanderUntilMilliseconds"/>.</summary>
-    public (float X, float Y, float Z) AimWander { get; set; }
-
-    /// <summary>When the aim next wanders.</summary>
-    public long AimWanderUntilMilliseconds { get; set; }
+    /// <summary>
+    /// How far the next round's aim is off, in standard deviations
+    /// (<see cref="BotAimJitterUtils"/>), or <c>null</c> before the first aim of a life.
+    /// </summary>
+    public (float Side, float Up)? AimError { get; set; }
 
     /// <summary>When the crouch a near miss put the bot in ends.</summary>
     public long CrouchUntilMilliseconds { get; set; }
@@ -111,8 +111,7 @@ public sealed class BotTacticsState
         PostUntilMilliseconds = 0;
         Action = Rules.RuleBotAction.None;
         ActionStartedMilliseconds = 0;
-        AimWander = default;
-        AimWanderUntilMilliseconds = 0;
+        AimError = null;
         CrouchUntilMilliseconds = 0;
         Crouched = false;
         AcquiredSlot = BotBodyState.NoTarget;

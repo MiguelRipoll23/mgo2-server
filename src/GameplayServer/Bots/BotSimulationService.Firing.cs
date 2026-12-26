@@ -14,19 +14,20 @@ public sealed partial class BotSimulationService
 
     /// <summary>
     /// Aims at the enemy a bot holds and, when its reaction and its trigger allow,
-    /// fires a round that lands on a chance.
+    /// fires a round that lands if the gun is on it.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>A new enemy is not shot on the beat it is seen.</b> A real player opens
     /// fire 0.9 to 3 s after its target comes into continuous line of sight, and the
     /// bot waits as long (<see cref="BotMarksmanshipUtils.ReactionMilliseconds"/>);
-    /// its aim point wanders less the longer it holds it, so a player who breaks
+    /// its aim closes in the longer it holds it, so a player who breaks
     /// line of sight and comes back is met by a fresh, wide aim.
     /// </para>
     /// <para>
     /// <b>A round that misses is still a round.</b> The beat writes the trigger and
-    /// the magazine spends it; only a round that lands writes a damage record. A
+    /// the magazine spends it, with the gun drawn wide of the enemy; only a round that
+    /// lands writes a damage record. A
     /// miss at a bot can pass by its head, and that bot takes cover in a crouch
     /// (<see cref="NoteNearHead"/>).
     /// </para>
@@ -52,17 +53,38 @@ public sealed partial class BotSimulationService
         var spread = BotSkillUtils.AimSpread(profile, target, BotMarksmanshipUtils.AimSpread(settle));
         var distance = BotEngagementUtils.Distance(body, target);
 
-        // The point wanders less as the aim settles (BotAimJitterUtils).
-        if (now >= tactics.AimWanderUntilMilliseconds)
+        // A blade reaches or it does not; a bullet or a dart lands when the line of fire
+        // crosses the body, which a surer aim does more often (BotAimJitterUtils).
+        var weaponKind = BotWeaponUseUtils.KindOf(body.Weapon);
+        var lands = true;
+        if (weaponKind is BotWeaponKind.StunKnife or BotWeaponKind.LethalKnife)
         {
-            tactics.AimWander = (BotAimJitterUtils.Horizontal(), BotAimJitterUtils.Vertical(), BotAimJitterUtils.Horizontal());
-            tactics.AimWanderUntilMilliseconds = now + BotAimJitterUtils.HoldMilliseconds;
+            AimAt(body, target);
+        }
+        else
+        {
+            var error = tactics.AimError ??= BotAimJitterUtils.Draw();
+            var chance = BotSkillUtils.HitChance(
+                profile,
+                target,
+                BotMarksmanshipUtils.HitChance(
+                    distance,
+                    settle,
+                    body.Moving,
+                    tactics.Crouched,
+                    tactics.TargetSpeed,
+                    target.Posture));
+            var side = BotAimJitterUtils.SideInHalfWidths(error.Side, chance);
+            lands = MathF.Abs(side) <= 1f;
+            AimAt(
+                body,
+                target,
+                BotAimJitterUtils.SideOffset(side, target.Posture, distance),
+                BotAimJitterUtils.UpOffset(error.Up, spread, distance));
         }
 
-        AimAt(body, target, spread * BotAimJitterUtils.ShareAt(distance));
-
         // The trigger, not the hit: it is held once the reaction has passed and
-        // the enemy is in reach, and the rounds land on a chance below.
+        // the enemy is in reach, and the rounds land where the gun points.
         // Every round writes its own `0x46` fire beat below; a beat with no round
         // behind it would spend the magazine on a shot nobody fired.
         var firing = canShoot && distance <= BotWeaponUseUtils.ReachOf(body.Weapon) && now >= tactics.ReactionUntilMilliseconds;
@@ -74,23 +96,12 @@ public sealed partial class BotSimulationService
 
         body.ShotThisBeat = true;
         body.LastShotMilliseconds = now;
-        var weaponKind = BotWeaponUseUtils.KindOf(body.Weapon);
+
+        // The gun moves on from the next beat, so this round's beat shows where it went.
+        tactics.AimError = BotAimJitterUtils.Next(tactics.AimError ?? BotAimJitterUtils.Draw());
         var victim = target.IsBot
             ? Bodies().FirstOrDefault(other => other.SessionSlot == target.SessionSlot)
             : null;
-
-        // A blade reaches or it does not; a bullet or a dart lands on a chance.
-        var lands = weaponKind is BotWeaponKind.StunKnife or BotWeaponKind.LethalKnife
-            || Random.Shared.NextDouble() < BotSkillUtils.HitChance(
-                profile,
-                target,
-                BotMarksmanshipUtils.HitChance(
-                    distance,
-                    settle,
-                    body.Moving,
-                    tactics.Crouched,
-                    tactics.TargetSpeed,
-                    target.Posture));
         if (!lands)
         {
             if (victim is not null && Random.Shared.NextDouble() < HighMissShare)
@@ -100,12 +111,6 @@ public sealed partial class BotSimulationService
 
             return (firing, null);
         }
-
-        // A round that lands was aimed at what it hit, and the gun stays there until
-        // the aim wanders again.
-        tactics.AimWander = default;
-        tactics.AimWanderUntilMilliseconds = now + BotAimJitterUtils.HoldMilliseconds;
-        AimAt(body, target, 0f);
 
         // The weapon's kind decides the record and the effect: a bullet or a dart
         // can be a headshot, while a blade writes its own subtype.
@@ -135,24 +140,28 @@ public sealed partial class BotSimulationService
         };
         return (firing, shot);
     }
+
     /// <summary>
-    /// Puts a bot's aim point on an enemy's body, off by a share of the wander it holds.
+    /// Puts a bot's aim point on an enemy's body, or off it by where its aim strays.
     /// </summary>
     /// <remarks>
-    /// The point is the body and not where the hit lands short of it
+    /// The point is beside the body and not where the hit lands short of it
     /// (<see cref="BotShotUtils.ImpactPoint"/>): the client draws the gun from the
     /// shoulder through this point, so a nearer one crosses the line to the enemy.
     /// Real players' points lie within a few tenths of the body they hit.
     /// </remarks>
     /// <param name="body">The aiming body.</param>
     /// <param name="target">The enemy.</param>
-    /// <param name="share">Share of the wander that applies.</param>
-    private static void AimAt(BotBodyState body, BotActorView target, float share)
+    /// <param name="side">How far across the line of fire the point lies, in units.</param>
+    /// <param name="up">How far above the enemy's chest it lies, in units.</param>
+    private static void AimAt(BotBodyState body, BotActorView target, float side = 0f, float up = 0f)
     {
-        var wander = body.Tactics.AimWander;
-        body.AimX = target.X + (wander.X * share);
-        body.AimY = target.Y + BotShotUtils.ImpactHeightOf(target.Posture, false) + (wander.Y * share);
-        body.AimZ = target.Z + (wander.Z * share);
+        var deltaX = target.X - body.X;
+        var deltaZ = target.Z - body.Z;
+        var distance = MathF.Max(1f, MathF.Sqrt((deltaX * deltaX) + (deltaZ * deltaZ)));
+        body.AimX = target.X + (deltaZ / distance * side);
+        body.AimY = target.Y + BotShotUtils.ImpactHeightOf(target.Posture, false) + up;
+        body.AimZ = target.Z - (deltaX / distance * side);
     }
 
     /// <summary>
@@ -171,7 +180,7 @@ public sealed partial class BotSimulationService
             return;
         }
 
-        AimAt(body, enemy, 0f);
+        AimAt(body, enemy);
         body.Yaw = BotEngagementUtils.Bearing(body, enemy);
     }
 }

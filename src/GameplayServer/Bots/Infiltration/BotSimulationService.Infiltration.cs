@@ -213,7 +213,7 @@ public sealed partial class BotSimulationService
         StandStill(body);
         body.TargetSlot = target.SessionSlot;
         body.Yaw = BotEngagementUtils.Bearing(body, target);
-        AimAt(body, target, 0f);
+        AimAt(body, target);
         if (now < state.NextStabMilliseconds || now < body.Tactics.ReactionUntilMilliseconds)
         {
             return new BotAdvance(body, false, null);
