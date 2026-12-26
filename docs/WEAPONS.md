@@ -157,24 +157,28 @@ bridge is gone.
 
 ## Weapons with no model
 
-A row in the table does not mean the client can draw the weapon. Three rows the stages'
-menus list have no model in any stage archive of the PC client:
+A row in the table does not mean the client can draw the weapon. The PC client loads no model
+for four rows the stages' menus list:
 
-| id | weapon | model the client asks for |
-|---:|---|---|
-| 9 | D EAGLE L | `delb_hag_def_sub`, key `0x39c139` |
-| 27 | AN94 | key `0x34095c` |
-| 40 | M82A2 | `m82a_snr_def_sub`, key `0x30b1a3` |
+| id | weapon | model the client asks for | why it is missing |
+|---:|---|---|---|
+| 9 | D EAGLE L | `delb_hag_def_sub`, key `0x39c139` | in no stage archive |
+| 10 | THOR | `thor_hag_def_sub`, key `0xc1ba` | in the archive, but skipped by `noneed.nni` |
+| 27 | AN94 | key `0x34095c` | in no stage archive |
+| 40 | M82A2 | `m82a_snr_def_sub`, key `0x30b1a3` | in no stage archive |
 
 **Never announce one of these as a carried weapon.** The client builds the weapon object for
 the id (`Weapon_CreateObject`, `system.dll` `0x103f63e0`), the model lookup returns null, and
 `Model_Create` (`0x101281d0`) asserts on `dg_model.cpp` line 712 and then reads address
-`0x8`. A bot given the M82A2 crashed a client this way on 2026-12-26.
+`0x8`. Bots given the M82A2 and the THOR each crashed a client this way on 2026-12-26.
 
 A key is the 24-bit hash of the model's file name without its extension: for each character,
 rotate the hash left by five bits and add the character. The models every stage shares are in
-`stage/r_sna01_n/resident.dar`. The constructors of the other weapons bots carry all ask for
-models that are there.
+`stage/r_sna01_n/resident.dar`.
+
+**A model in that archive is not necessarily loaded.** `stage/r_sna01_n/noneed.nni` beside it is
+a plain list of file names the loader leaves out as it unpacks, and the THOR's models are on it.
+Check a weapon against both files. The other weapons and traps bots carry pass both.
 
 See [`protocol/ITEM_AND_DAMAGE_TABLE.md`](protocol/ITEM_AND_DAMAGE_TABLE.md) for
 the measured damage-record ids, and [`BOTS.md`](BOTS.md) for how the gameplay

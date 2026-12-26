@@ -30,14 +30,9 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// The shield, the doll and the grenades are in no profile: a bot has no use for them.
 /// </para>
 /// <para>
-/// <b>AN94, D. EAGLE L and M82A2 are on the menus but in no profile.</b> The game's files
-/// hold no model for them, and a client shown one in a player's hands crashes
+/// <b>AN94, D. EAGLE L, THOR and M82A2 are on the menus but in no profile.</b> The client
+/// loads no model for them, and one shown any of them in a player's hands crashes
 /// (<c>docs/WEAPONS.md</c>, "Weapons with no model").
-/// </para>
-/// <para>
-/// <b>The THOR has no lock of its own</b> (<see cref="WeaponRestrictionUtils.IsLockable"/>).
-/// No bot carries it in a room that locks weapons, since such a room has no way to say it
-/// does not want it.
 /// </para>
 /// </remarks>
 public static class BotWeaponLoadoutUtils
@@ -78,7 +73,6 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.GSR,
         WeaponIdentifier.DesertEagle,
         WeaponIdentifier.G18C,
-        WeaponIdentifier.Thor,
     ];
 
     /// <summary>
@@ -115,19 +109,13 @@ public static class BotWeaponLoadoutUtils
         ArgumentNullException.ThrowIfNull(menu);
 
         // The stun knife is on no menu: every soldier has it unless the room locks it.
-        var carried = menu.Primary.Concat(menu.Secondary).Concat(menu.Support).Append(WeaponIdentifier.Knife).ToList();
+        var carried = menu.Primary.Concat(menu.Secondary).Concat(menu.Support).Append(WeaponIdentifier.Knife);
         var offered = carried.Where(weapon => !WeaponRestrictionUtils.IsLocked(restrictions, weapon)).ToHashSet();
         var carriesKnife = offered.Contains(WeaponIdentifier.Knife);
         if (role == BotRole.Infiltrator)
         {
             // Never a lethal gun: with every stun weapon locked it has its CQC and its traps.
             return new(TurnOf(StunWeapons, offered, life), TurnOf(Traps, offered, life), carriesKnife);
-        }
-
-        // A room that locks weapons cannot lock the THOR, so nobody can say it is not wanted.
-        if (offered.Count < carried.Count)
-        {
-            offered.RemoveWhere(weapon => !WeaponRestrictionUtils.IsLockable(weapon));
         }
 
         var open = (menu.IsStunOnly ? StunWeapons : WeaponsFor(role)).Where(offered.Contains).ToList();

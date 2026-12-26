@@ -152,7 +152,7 @@ shoot. Each bot's profile is drawn at random when it is seated, one in five each
 | Assault | M4 CUSTOM, AK102, G3A3, MK.17, XM8 |
 | Support | M60E4, M870 CUSTOM, SAIGA12, RPG-7 |
 | Sniper | SVD, M14EBR, DSR-1, VSS |
-| Recon | P90, MP5SD2, VZ.83, PATRIOT, OPERATOR, MK.23, GSR, DESERT EAGLE, G18C, THOR |
+| Recon | P90, MP5SD2, VZ.83, PATRIOT, OPERATOR, MK.23, GSR, DESERT EAGLE, G18C |
 | Infiltrator | one stun weapon a life, in turn: Mk. 2, MOSIN-NAGANT, ST KNIFE. Nothing else |
 
 On Team Sneaking's sneaking side every profile uses the infiltrator's weapons, and never one
@@ -163,10 +163,8 @@ The RPG-7 is on the menu in Drebin Points and Interval rounds alone. Its rocket 
 a reload; a hit writes `13 00` with the whole bar at the ordinary fifteen bytes, which is all the
 client reads of a blast (`Player_ReadDamageRecord`, `0x810800`). A near miss hurts nobody here.
 
-AN94, D. EAGLE L and M82A2 are on the menus but in no profile: the game has no model for them,
-and a client crashes on a bot that holds one ([`WEAPONS.md`](WEAPONS.md), "Weapons with no model").
-
-THOR has no restriction of its own, so no bot carries it in a room that locks weapons.
+AN94, D. EAGLE L, THOR and M82A2 are on the menus but in no profile: the client loads no model
+for them and crashes on a bot that holds one ([`WEAPONS.md`](WEAPONS.md), "Weapons with no model").
 
 Drebin Points are not spent. No bot plays a unique character,
 Snake included, so none gets their weapons.
