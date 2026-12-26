@@ -213,6 +213,18 @@ public static class MatchRuleUtils
         _ => true,
     };
 
+    /// <summary>Whether the game gives a round of a rule its unique characters.</summary>
+    /// <remarks>
+    /// <c>P2P_ChooseUniqueCharacterHolders</c> (<c>0x77B918</c>) picks nobody while bit
+    /// <c>0x04000000</c> of the rule object's flags (<c>+0x1C</c>) is set, and the constructors
+    /// of Deathmatch, Stealth Deathmatch, Interval, Sneaking Capture and the training rules
+    /// <c>10</c> and <c>11</c> set it.
+    /// </remarks>
+    /// <param name="rule">Rule id from a rotation triple.</param>
+    /// <returns><c>true</c> when a team can have a unique character.</returns>
+    public static bool AllowsUniqueCharacters(int rule) =>
+        rule is not (Deathmatch or 10 or 11 or StealthDeathmatch or Interval or SneakingCapture);
+
     /// <summary>Every rule name, for an error message that tells a reader what to write.</summary>
     private static string Names => string.Join(", ", Rules.Select(entry => entry.Name));
 }

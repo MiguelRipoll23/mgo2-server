@@ -50,7 +50,10 @@ public sealed class UniqueCharacterHolderService
     /// <param name="playerSlots">The slots held by players rather than bots.</param>
     /// <param name="pair">The round's unique-character pair, team 0's value first.</param>
     /// <param name="settingsGeneration">The room's settings generation, <c>block[0xA1]</c>.</param>
-    /// <param name="enabled">Whether the room's unique-character setting is on.</param>
+    /// <param name="enabled">
+    /// Whether the room's unique-character setting is on and the round's rule has unique
+    /// characters (<see cref="MatchRuleUtils.AllowsUniqueCharacters"/>).
+    /// </param>
     /// <returns>The slots with the holders' roles.</returns>
     public List<LobbyTeamSlot> Apply(
         IReadOnlyList<LobbyTeamSlot> slots,

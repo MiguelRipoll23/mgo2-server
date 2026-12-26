@@ -32,6 +32,15 @@ public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y
     /// <summary>Whether it is hard to see: stealth camouflage, or Snake's OctoCamo.</summary>
     public bool IsCamouflaged { get; init; }
 
+    /// <summary>Whether it holds Raiden's blade up, which stops rounds from in front (<see cref="Combat.CharacterBladeUtils"/>).</summary>
+    public bool IsGuarding { get; init; }
+
+    /// <summary>
+    /// Whether it plays Liquid Ocelot, whose head takes about half its hits as body hits:
+    /// the client's own hit test does it for the rounds players fire.
+    /// </summary>
+    public bool ShrugsOffHeadshots { get; init; }
+
     /// <summary>Which way it faces, in one turn of 65 536.</summary>
     public ushort Yaw { get; init; }
 
@@ -92,6 +101,9 @@ public enum BotWeaponKind
 
     /// <summary>A lethal blade: the whole health bar.</summary>
     LethalKnife,
+
+    /// <summary>A rocket: a blast that takes the whole health bar.</summary>
+    Launcher,
 }
 
 /// <summary>

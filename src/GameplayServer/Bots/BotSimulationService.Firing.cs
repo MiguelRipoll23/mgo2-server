@@ -1,3 +1,5 @@
+using Mgo2Server.GameplayServer.Combat;
+
 namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
@@ -112,13 +114,21 @@ public sealed partial class BotSimulationService
             return (firing, null);
         }
 
+        // Raiden's blade stops the round on his guard: it is fired and hurts nobody. A
+        // player's round stops on the plates its own client draws; this one is the host's.
+        if (target.IsGuarding && CharacterBladeUtils.Stops(weaponKind, BotEngagementUtils.Bearing(body, target), target.Yaw))
+        {
+            return (firing, null);
+        }
+
         // The weapon's kind decides the record and the effect: a bullet or a dart
         // can be a headshot, while a blade writes its own subtype.
         var headshot = BotWeaponUseUtils.CanHeadshot(weaponKind)
             && Random.Shared.NextDouble() < BotSkillUtils.HeadshotChance(
                 profile,
                 target,
-                BotMarksmanshipUtils.HeadshotChance(settle, tactics.TargetSpeed));
+                BotMarksmanshipUtils.HeadshotChance(settle, tactics.TargetSpeed))
+            && !(target.ShrugsOffHeadshots && Random.Shared.NextDouble() < 0.5);
         var damage = BotWeaponUseUtils.DamageOf(body.Weapon, headshot);
 
         // A blow a body can take, or a shot at one already down. The second is not a

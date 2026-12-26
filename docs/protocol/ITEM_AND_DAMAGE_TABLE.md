@@ -53,6 +53,22 @@ correct reading of the table, not as a fix for an observed capture.
 | `0xAD`, `0x2D` | `StunStab` | `Body` | `Stun` |
 | `0x0E` | `Gas` | `None` | `Wound` |
 
+Any other first byte is read by its flags, as the client reads it: `0x10` takes health, `0x20`
+stuns, `0x40` sleeps, and the low four bits are the blow (`mgo2-docs`, Damage flags).
+
+### The unique characters' blades
+
+| weapon | whose | record | read as |
+|---|---|---|---|
+| 48 | Raiden's HF BLADE | `0x11`/`0x91`, 11 bytes | `Melee` by its points, `CriticalMelee` at a whole bar |
+| 48 | Raiden's stunning blow | `0x24`/`0xA4` | `Cqc` |
+| 29 | Vamp's TANTO | `0x11`/`0x91`, 15 bytes | as Raiden's; the `00` marker is no stun stab |
+| 36 | Vamp's thrown knife | `0x11`/`0x91`, 15 bytes | as Raiden's |
+
+The rows are the client's code, not a capture (`Combat/CharacterBladeUtils`). Raiden's guard is
+actions `0x33`-`0x35`, `0x37` and `0x38` of his state record while he holds the blade; it stops
+the bots' bullets and darts within 67.5 degrees of where he faces.
+
 **The release-day 1.0 ELF's `hitClass` is not the sleep/stun flag.** The stun and
 kill handlers at `0x6EDC90` and `0x6EEAF0` in that build switch on a `hitClass`
 where `1` is headshot and `2` is lock-on for the score counters

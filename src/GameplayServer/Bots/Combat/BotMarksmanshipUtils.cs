@@ -88,7 +88,7 @@ public static class BotMarksmanshipUtils
     public static bool IsAutomatic(WeaponIdentifier weapon) =>
         BotWeaponClassifierUtils.CategoryOf(weapon) is not (
             BotWeaponCategory.Handgun or BotWeaponCategory.Shotgun or BotWeaponCategory.SniperRifle
-                or BotWeaponCategory.Melee);
+                or BotWeaponCategory.Melee or BotWeaponCategory.Launcher);
 
     /// <summary>Rounds the next burst holds: a measured burst for an automatic weapon, one otherwise.</summary>
     /// <param name="weapon">The weapon.</param>

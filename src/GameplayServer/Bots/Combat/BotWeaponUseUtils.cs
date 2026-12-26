@@ -4,14 +4,16 @@ namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
 /// How a bot's carried weapon is used: an ordinary firearm, a tranquilliser, a
-/// stun knife, or a lethal blade.
+/// stun knife, a lethal blade, or a rocket launcher.
 /// </summary>
 /// <remarks>
 /// <b>The id is the ELF weapon table's.</b> A sneaking side carries
 /// <see cref="WeaponIdentifier.Mk2"/>, the Mk.2, and a bot with nothing else open
 /// <see cref="WeaponIdentifier.Knife"/>, the ST KNIFE. The two knife ids use the recorded <c>0x91</c> record; the
 /// tranquilliser uses the recorded <c>0x41</c>/<c>0x42</c> pair. The item table's
-/// ids are not used here: its knife rows do not name the models the client loads.
+/// ids are not used here: its knife rows do not name the models the client loads. The
+/// points of the weapons no capture shows are the game's own table's
+/// (<c>WeaponDamage_GetBase</c>, ELF <c>0xd3a3b8</c>), a quarter of its thousandths.
 /// </remarks>
 public static class BotWeaponUseUtils
 {
@@ -27,6 +29,12 @@ public static class BotWeaponUseUtils
     /// </summary>
     public const int MosinNagantBodyPoints = 200;
 
+    /// <summary>Health a D. EAGLE L's body hit takes: 350 of the game's 1000.</summary>
+    private const int DesertEagleLongPoints = 87;
+
+    /// <summary>Health a THOR's body hit takes: 800 of the game's 1000.</summary>
+    private const int ThorPoints = 200;
+
     /// <summary>How far a blade reaches, in stage units.</summary>
     public const float BladeReach = 1500f;
 
@@ -41,13 +49,14 @@ public static class BotWeaponUseUtils
         WeaponIdentifier.Knife => BotWeaponKind.StunKnife,
         WeaponIdentifier.Mk2 or WeaponIdentifier.MosinNagant => BotWeaponKind.StunDart,
         WeaponIdentifier.AkKnife => BotWeaponKind.LethalKnife,
+        WeaponIdentifier.RPG7 => BotWeaponKind.Launcher,
         _ => BotWeaponKind.Firearm,
     };
 
     /// <summary>
     /// Rounds a weapon is loaded with: the game's weapon table for the two dart guns
-    /// (<c>pcapng1</c>'s MOSIN-NAGANT starts each magazine at five) and a rifle's measured
-    /// figure for the rest.
+    /// (<c>pcapng1</c>'s MOSIN-NAGANT starts each magazine at five), the one rocket of a
+    /// launcher, and a rifle's measured figure for the rest.
     /// </summary>
     /// <param name="weapon">The weapon id the bot carries.</param>
     /// <returns>The rounds.</returns>
@@ -55,6 +64,7 @@ public static class BotWeaponUseUtils
     {
         WeaponIdentifier.Mk2 => 10,
         WeaponIdentifier.MosinNagant => 5,
+        WeaponIdentifier.RPG7 => 1,
         _ => BotBurstUtils.MagazineRounds,
     };
 
@@ -99,7 +109,15 @@ public static class BotWeaponUseUtils
         BotWeaponKind.StunDart => headshot
             ? BotBodyState.MaximumVitals
             : weapon == WeaponIdentifier.MosinNagant ? MosinNagantBodyPoints : Mk2BodyPoints,
-        BotWeaponKind.StunKnife or BotWeaponKind.LethalKnife => BotBodyState.MaximumVitals,
-        _ => headshot ? BotBodyState.MaximumVitals : BotShotUtils.RollDamage(),
+        BotWeaponKind.StunKnife or BotWeaponKind.LethalKnife or BotWeaponKind.Launcher => BotBodyState.MaximumVitals,
+        _ when headshot => BotBodyState.MaximumVitals,
+        _ => weapon switch
+        {
+            // Twice a whole bar in the game's table.
+            WeaponIdentifier.M82A2 => BotBodyState.MaximumVitals,
+            WeaponIdentifier.Thor => ThorPoints,
+            WeaponIdentifier.DEagleL => DesertEagleLongPoints,
+            _ => BotShotUtils.RollDamage(),
+        },
     };
 }

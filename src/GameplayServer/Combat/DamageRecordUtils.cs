@@ -25,7 +25,7 @@ namespace Mgo2Server.GameplayServer.Combat;
 /// blast, a critical knife and the stun stab arrive.
 /// </para>
 /// <para>
-/// <b>The subtypes are measured, not inferred from the nibble alone.</b> The
+/// <b>The rows a capture holds are measured, and the rest are read by their flags.</b> The
 /// console's <c>damageClass</c> gives the family, and the captures in
 /// <c>.pcapngs/</c> give the row. A <c>0x41</c> or <c>0xC1</c> spends the victim's
 /// stamina and leaves health at <c>250</c> (<c>friendly-fire-enabled.pcapng</c>
@@ -147,6 +147,30 @@ public static class DamageRecordUtils
     /// </summary>
     private const int IgnoresProtectionBit = 0x04;
 
+    /// <summary>Every flag bit a blow is known to carry; any other makes the record not a hit.</summary>
+    private const int KnownFlags = 0x07FF;
+
+    /// <summary>Flag of a blow that takes health.</summary>
+    private const int HealthFlag = 0x10;
+
+    /// <summary>Flag of a blow that takes stamina and stuns.</summary>
+    private const int StunFlag = 0x20;
+
+    /// <summary>Flag of a blow that takes stamina and sleeps.</summary>
+    private const int SleepFlag = 0x40;
+
+    /// <summary>Bits that say how the body takes the blow.</summary>
+    private const int BlowMask = 0x0F;
+
+    /// <summary>A blow to the head.</summary>
+    private const int HeadBlow = 0x02;
+
+    /// <summary>A blast.</summary>
+    private const int BlastBlow = 0x03;
+
+    /// <summary>A stun stab.</summary>
+    private const int StunStabBlow = 0x0D;
+
     /// <summary>
     /// Decodes a class-<c>0x00</c> record as a hit.
     /// </summary>
@@ -197,32 +221,74 @@ public static class DamageRecordUtils
             return null;
         }
 
-        return body[0] switch
+        // The rows whose first byte and length were measured to mean something of their own.
+        DamageKind? measured = body[0] switch
         {
-            BodySubtype when body.Length == BodyLength => DamageKind.BodyShot,
-            AlternateBodySubtype when body.Length == BodyLength => DamageKind.BodyShot,
-            HeadshotSubtype when body.Length == BodyLength => DamageKind.Headshot,
-            ExplosiveSubtype when body.Length == BlastBodyLength => DamageKind.Explosion,
             NonLethalExplosiveSubtype when body.Length is ShortBodyLength or BodyLength
                 => DamageKind.SleepingExplosion,
             GasSubtype when body.Length == ShortBodyLength => DamageKind.Gas,
             CriticalKnifeSubtype when body.Length == ShortBodyLength => DamageKind.CriticalMelee,
-            CqcSubtype or CqcImpactSubtype when body.Length is ShortBodyLength or BodyLength
-                => DamageKind.Cqc,
-            // The short form is the same five-byte header without the impact
-            // direction: the live client writes it for a dart, and a decoder that
-            // demanded fifteen bytes read the tranquilliser as no hit at all.
-            BodyStunSubtype when body.Length is ShortBodyLength or BodyLength
-                => DamageKind.TranquilliserBody,
-            HeadStunSubtype when body.Length is ShortBodyLength or BodyLength
-                => DamageKind.TranquilliserHead,
             NonLethalSubtype when body.Length == BodyLength => DamageKind.NonLethalMelee,
-            StunStabSubtype or StunStabAlternativeSubtype when body.Length == ShortBodyLength
-                => DamageKind.StunStab,
-            MeleeSubtype when body.Length == BodyLength => MeleeKindOf(body),
+            MeleeSubtype when body.Length == BodyLength && !CharacterBladeUtils.IsCharacterBlade(body[4]) => MeleeKindOf(body),
             _ => null,
         };
+        return measured ?? KindOfFlags(body);
     }
+
+    /// <summary>
+    /// The kind of blow the record's sixteen flags spell, which is how the client reads
+    /// every weapon's (<c>Player_ReadDamageRecord</c>, <c>0x810800</c>).
+    /// </summary>
+    /// <remarks>
+    /// <c>0x10</c> takes the points off the health bar, <c>0x20</c> off the stamina bar as a
+    /// stun and <c>0x40</c> as sleep; the low four bits say how the body takes the blow. A
+    /// unique character's blade is an ordinary health blow by its flags, at eleven bytes for
+    /// Raiden's and fifteen for Vamp's, and its points alone make it a killing one.
+    /// </remarks>
+    private static DamageKind? KindOfFlags(ReadOnlySpan<byte> body)
+    {
+        var flags = body[0] | (body[1] << 8);
+        if ((flags & ~KnownFlags) != 0)
+        {
+            return null;
+        }
+
+        var blow = flags & BlowMask;
+        if ((flags & HealthFlag) != 0)
+        {
+            if (CharacterBladeUtils.IsCharacterBlade(body[4]))
+            {
+                return PointsOf(body) < BotBodyState.MaximumVitals ? DamageKind.Melee : DamageKind.CriticalMelee;
+            }
+
+            return blow switch
+            {
+                HeadBlow => DamageKind.Headshot,
+                _ when blow == BlastBlow || body.Length == BlastBodyLength => DamageKind.Explosion,
+                _ => DamageKind.BodyShot,
+            };
+        }
+
+        if ((flags & SleepFlag) != 0)
+        {
+            return blow switch
+            {
+                HeadBlow => DamageKind.TranquilliserHead,
+                BlastBlow => DamageKind.SleepingExplosion,
+                _ => DamageKind.TranquilliserBody,
+            };
+        }
+
+        if ((flags & StunFlag) != 0)
+        {
+            return blow == StunStabBlow ? DamageKind.StunStab : DamageKind.Cqc;
+        }
+
+        return null;
+    }
+
+    /// <summary>The points of a body's damage word, a whole bar being 250.</summary>
+    private static int PointsOf(ReadOnlySpan<byte> body) => (body[2] | (body[3] << 8)) >> DamageShift;
 
     /// <summary>
     /// The knife's three blows: a stun stab, a critical stab and a slice.
@@ -238,8 +304,7 @@ public static class DamageRecordUtils
     /// <returns>The knife blow's kind.</returns>
     private static DamageKind MeleeKindOf(ReadOnlySpan<byte> body)
     {
-        var damage = (body[2] | (body[3] << 8)) >> DamageShift;
-        if (damage < BotBodyState.MaximumVitals)
+        if (PointsOf(body) < BotBodyState.MaximumVitals)
         {
             return DamageKind.Melee;
         }

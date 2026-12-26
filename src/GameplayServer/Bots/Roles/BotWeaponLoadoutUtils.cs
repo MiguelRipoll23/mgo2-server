@@ -25,10 +25,18 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// goes unarmed where the room locks that too.
 /// </para>
 /// <para>
-/// <b>Some of the menu's weapons are left to players</b> (<see cref="Usable"/>): a bot
-/// fires bullets, Mk. 2 darts and blades, so the shield, the doll, the RPG-7
-/// and base buster are out. So are AN94, D. EAGLE L and THOR, which no room restriction
-/// can lock. The MOSIN-NAGANT is an infiltrator's alone.
+/// <b>Every weapon left open is a killing one or a stunning one.</b> A killing role takes
+/// its own family first, then any other lethal weapon that is open, the RPG-7 included, and
+/// a stun weapon only where nothing lethal is. An infiltrator and a sneaking side take stun
+/// weapons and nothing else, so they go unarmed rather than kill. The shield and the doll
+/// are neither and stay with the players, and so do grenades.
+/// </para>
+/// <para>
+/// <b>Five weapons have no lock of their own</b>
+/// (<see cref="WeaponRestrictionUtils.IsLockable"/>): AN94, D. EAGLE L, THOR, M82A2 and the
+/// doll are open in every room. In a room that locks weapons a bot takes them only when
+/// every weapon the room could have locked is locked, so a room left with one weapon plays
+/// with that one.
 /// </para>
 /// </remarks>
 public static class BotWeaponLoadoutUtils
@@ -40,6 +48,7 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.G3A3,
         WeaponIdentifier.Mk17,
         WeaponIdentifier.XM8,
+        WeaponIdentifier.AN94,
     ];
 
     private static readonly WeaponIdentifier[] SubmachineGuns =
@@ -56,6 +65,7 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.M14EBR,
         WeaponIdentifier.DSR1,
         WeaponIdentifier.VSS,
+        WeaponIdentifier.M82A2,
     ];
 
     private static readonly WeaponIdentifier[] Handguns =
@@ -65,44 +75,22 @@ public static class BotWeaponLoadoutUtils
         WeaponIdentifier.GSR,
         WeaponIdentifier.DesertEagle,
         WeaponIdentifier.G18C,
+        WeaponIdentifier.DEagleL,
+        WeaponIdentifier.Thor,
     ];
 
     private static readonly WeaponIdentifier[] Shotguns = [WeaponIdentifier.M870Custom, WeaponIdentifier.Saiga12];
 
-    /// <summary>An infiltrator's stun weapons, one of each family; it changes to the next each life.</summary>
+    /// <summary>
+    /// The stun weapons: all a sneaking side fights with, and an infiltrator's, one of each
+    /// family, which changes to the next each life.
+    /// </summary>
     private static readonly WeaponIdentifier[] StunWeapons =
         [WeaponIdentifier.Mk2, WeaponIdentifier.MosinNagant, WeaponIdentifier.Knife];
 
     /// <summary>An infiltrator's traps, none of which kills; it changes to the next each life.</summary>
     private static readonly WeaponIdentifier[] Traps =
         [WeaponIdentifier.SleepingGasMine, WeaponIdentifier.Book, WeaponIdentifier.SleepingGasSatchel];
-
-    /// <summary>The weapons a bot knows how to use.</summary>
-    private static readonly HashSet<WeaponIdentifier> Usable =
-    [
-        WeaponIdentifier.Mk2,
-        WeaponIdentifier.Operator,
-        WeaponIdentifier.Mk23,
-        WeaponIdentifier.GSR,
-        WeaponIdentifier.DesertEagle,
-        WeaponIdentifier.G18C,
-        WeaponIdentifier.MP5SD2,
-        WeaponIdentifier.P90,
-        WeaponIdentifier.Patriot,
-        WeaponIdentifier.Vz83,
-        WeaponIdentifier.M4Custom,
-        WeaponIdentifier.AK102,
-        WeaponIdentifier.G3A3,
-        WeaponIdentifier.Mk17,
-        WeaponIdentifier.XM8,
-        WeaponIdentifier.M60E4,
-        WeaponIdentifier.M870Custom,
-        WeaponIdentifier.Saiga12,
-        WeaponIdentifier.VSS,
-        WeaponIdentifier.DSR1,
-        WeaponIdentifier.M14EBR,
-        WeaponIdentifier.SVD,
-    ];
 
     /// <summary>A role's own weapons, the family it asks for first in front.</summary>
     /// <param name="role">The role.</param>
@@ -127,33 +115,48 @@ public static class BotWeaponLoadoutUtils
         ArgumentNullException.ThrowIfNull(menu);
 
         // The stun knife is on no menu: every soldier has it unless the room locks it.
-        bool IsOpen(WeaponIdentifier weapon) => !WeaponRestrictionUtils.IsLocked(restrictions, weapon);
-        var carriesKnife = IsOpen(WeaponIdentifier.Knife);
-        var offered = menu.Primary.Concat(menu.Secondary).Concat(menu.Support).Where(IsOpen).ToHashSet();
-        if (carriesKnife)
-        {
-            offered.Add(WeaponIdentifier.Knife);
-        }
-
+        var carried = menu.Primary.Concat(menu.Secondary).Concat(menu.Support).Append(WeaponIdentifier.Knife).ToList();
+        var offered = carried.Where(weapon => !WeaponRestrictionUtils.IsLocked(restrictions, weapon)).ToHashSet();
+        var carriesKnife = offered.Contains(WeaponIdentifier.Knife);
         if (role == BotRole.Infiltrator)
         {
             // Never a lethal gun: with every stun weapon locked it has its CQC and its traps.
             return new(TurnOf(StunWeapons, offered, life), TurnOf(Traps, offered, life), carriesKnife);
         }
 
-        var primary = menu.Primary.Where(weapon => Usable.Contains(weapon) && offered.Contains(weapon)).ToList();
-        var secondary = menu.Secondary.Where(weapon => Usable.Contains(weapon) && offered.Contains(weapon)).ToList();
-        List<WeaponIdentifier> knife = carriesKnife ? [WeaponIdentifier.Knife] : [];
+        // A weapon nobody could lock does not stand in for the ones the room left open.
+        if (offered.Count < carried.Count
+            && menu.Primary.Concat(menu.Secondary).Append(WeaponIdentifier.Knife).Any(weapon =>
+                offered.Contains(weapon)
+                && WeaponRestrictionUtils.IsLockable(weapon)
+                && (IsLethal(weapon) || StunWeapons.Contains(weapon))))
+        {
+            offered.RemoveWhere(weapon => !WeaponRestrictionUtils.IsLockable(weapon));
+        }
 
-        // A sneaking side stuns: it takes a lethal weapon only where nothing else is open.
-        IEnumerable<IReadOnlyList<WeaponIdentifier>> order = menu.IsStunOnly
-            ? [secondary, knife, primary]
-            : [.. WeaponsFor(role).Select(family => family.Where(offered.Contains).ToList()), primary, secondary, knife];
+        List<WeaponIdentifier> stunGuns =
+            [.. StunWeapons.Where(weapon => weapon != WeaponIdentifier.Knife && offered.Contains(weapon))];
+        List<WeaponIdentifier> knife = carriesKnife ? [WeaponIdentifier.Knife] : [];
+        IEnumerable<List<WeaponIdentifier>> order = menu.IsStunOnly
+            ? [stunGuns, knife]
+            :
+            [
+                .. WeaponsFor(role).Select(family => family.Where(offered.Contains).ToList()),
+                [.. menu.Primary.Where(weapon => IsLethal(weapon) && offered.Contains(weapon))],
+                [.. menu.Secondary.Where(weapon => IsLethal(weapon) && offered.Contains(weapon))],
+                stunGuns,
+                knife,
+            ];
         var weapon = order.FirstOrDefault(weapons => weapons.Count > 0) is { } open
             ? open[Random.Shared.Next(open.Count)]
             : WeaponIdentifier.None;
         return new(weapon, WeaponIdentifier.None, carriesKnife);
     }
+
+    /// <summary>Whether a primary or secondary weapon kills: any gun or launcher that is not a stun weapon.</summary>
+    private static bool IsLethal(WeaponIdentifier weapon) =>
+        BotWeaponUseUtils.KindOf(weapon) is BotWeaponKind.Firearm or BotWeaponKind.Launcher
+        && weapon is not (WeaponIdentifier.Shield or WeaponIdentifier.Doll);
 
     private static WeaponIdentifier TurnOf(IEnumerable<WeaponIdentifier> weapons, HashSet<WeaponIdentifier> offered, int life)
     {

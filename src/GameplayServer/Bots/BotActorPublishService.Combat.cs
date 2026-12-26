@@ -25,6 +25,9 @@ public sealed partial class BotActorPublishService
 {
     private readonly Dictionary<byte, short> humanSides = [];
 
+    /// <summary>Role each player in the room holds, by slot; an ordinary soldier is not in it.</summary>
+    private readonly Dictionary<byte, byte> humanRoles = [];
+
     /// <summary>
     /// Hits a client wrote waiting to be echoed back, with the beat each is due on.
     /// </summary>
@@ -68,6 +71,7 @@ public sealed partial class BotActorPublishService
         // too, and writing it into the next one is damage nobody dealt.
         damageEchoes.Clear();
         humanSides.Clear();
+        humanRoles.Clear();
         ResetPlayerBodies();
         nextSideRead = 0;
         nextStateBlobMilliseconds = 0;
