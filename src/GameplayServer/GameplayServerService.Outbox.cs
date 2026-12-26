@@ -13,14 +13,21 @@ namespace Mgo2Server.GameplayServer;
 /// peer's datagram buffer (<c>gate_p2p_record_send</c>, <c>0x263530</c>, then
 /// <c>append_udp_datagram_to_send_buffer</c>, <c>0x2696d8</c>), and the buffer goes out
 /// with the frame, so every record of one frame shares datagrams. Here every
-/// <see cref="SendMessages"/> of a tick appends to the session's outbox in call order, and
+/// <see cref="WriteMessages"/> of a tick appends to the session's outbox in call order, and
 /// the flush packs the whole outbox with the same packer
 /// (<see cref="OutboundDatagramBufferService.Split"/>): a beat, the answers to the frame
 /// it crossed and a run written in the same tick reach the peer in as few datagrams as
 /// they fit in, each on its own counter.
 /// </para>
 /// <para>
-/// <b>The order is the call order.</b> A record's fourth byte is stamped and its
+/// <b>Peers are flushed in connection pool order.</b> The image's transmit
+/// (<c>send_p2p_datagrams</c>, <c>0x2625f8</c>) walks its pool slots in index order,
+/// whoever the peer is and whatever it was written first
+/// (<see cref="Shared.Types.PeerSession.PoolSlot"/>). The image starts that walk further
+/// along only after its bandwidth budget cut one short; this host has no such budget.
+/// </para>
+/// <para>
+/// <b>The order within a peer is the call order.</b> A record's fourth byte is stamped and its
 /// retransmit window entered when it is appended, not when it is flushed, so the
 /// numbering and the wire order are still one sequence: nothing reorders the outbox.
 /// </para>
@@ -37,9 +44,6 @@ public sealed partial class GameplayServerService
 {
     /// <summary>Records each session has been written this tick, in call order.</summary>
     private readonly Dictionary<PeerSession, List<UdpMessage>> outboxes = [];
-
-    /// <summary>Sessions with an outbox to flush, in the order they were first written.</summary>
-    private readonly List<PeerSession> outboxOrder = [];
 
     /// <summary>
     /// Holds records for the end of the tick, or writes them at once for a session that is
@@ -59,7 +63,6 @@ public sealed partial class GameplayServerService
         {
             outbox = [];
             outboxes[session] = outbox;
-            outboxOrder.Add(session);
         }
 
         outbox.AddRange(messages);
@@ -68,20 +71,16 @@ public sealed partial class GameplayServerService
     /// <summary>Writes every session's outbox, as the tick ends.</summary>
     private void FlushOutboxes()
     {
-        if (outboxOrder.Count == 0)
+        if (outboxes.Count == 0)
         {
             return;
         }
 
-        foreach (var session in outboxOrder)
+        foreach (var (session, outbox) in outboxes.OrderBy(entry => entry.Key.PoolSlot).ToList())
         {
-            if (outboxes.Remove(session, out var outbox))
-            {
-                WriteNow(session, outbox);
-            }
+            outboxes.Remove(session);
+            WriteNow(session, outbox);
         }
-
-        outboxOrder.Clear();
     }
 
     /// <summary>Writes one session's outbox now, ahead of the tick's flush.</summary>
@@ -90,7 +89,6 @@ public sealed partial class GameplayServerService
     {
         if (outboxes.Remove(session, out var outbox))
         {
-            outboxOrder.Remove(session);
             WriteNow(session, outbox);
         }
     }

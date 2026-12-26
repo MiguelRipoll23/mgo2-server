@@ -182,6 +182,11 @@ public sealed class PeerSessionService(
     /// <param name="session">Session to store.</param>
     public void Put(PeerSession session)
     {
+        if (!ReferenceEquals(Get(session.RemoteAddress), session))
+        {
+            session.PoolSlot = FirstFreePoolSlot(session.RemoteAddress);
+        }
+
         sessions[session.RemoteAddress] = session;
     }
 
@@ -228,7 +233,24 @@ public sealed class PeerSessionService(
         session.DialBack = endpoint;
         session.Retired = false;
         session.LastSeenAt = GameClockUtils.NowMilliseconds;
-        sessions[session.RemoteAddress] = session;
+        Put(session);
+    }
+
+    /// <summary>The lowest pool slot no held session has, leaving out the one being replaced.</summary>
+    /// <param name="replacedAddress">Endpoint whose session is about to be replaced.</param>
+    private int FirstFreePoolSlot(string replacedAddress)
+    {
+        var taken = sessions
+            .Where(entry => entry.Key != replacedAddress)
+            .Select(entry => entry.Value.PoolSlot)
+            .ToHashSet();
+        var slot = 0;
+        while (taken.Contains(slot))
+        {
+            slot++;
+        }
+
+        return slot;
     }
 
     private void Reap()

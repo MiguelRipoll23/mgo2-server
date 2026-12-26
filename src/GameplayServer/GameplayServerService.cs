@@ -137,10 +137,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
             .UseNoticeWriter(NotifyEventGameEnded);
 
         // Every tick ends by writing what it queued for each peer (Outbox).
-        // The spectators are queued first, so the same flush carries their records.
-        var tickEnd = serviceProvider.GetRequiredService<GameTickService>();
-        tickEnd.OnTickEnd(FlushSpectators);
-        tickEnd.OnTickEnd(FlushOutboxes);
+        serviceProvider.GetRequiredService<GameTickService>().OnTickEnd(FlushOutboxes);
     }
 
     private string LogPrefix => $"udp:{port}";

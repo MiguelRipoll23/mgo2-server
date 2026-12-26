@@ -2,7 +2,6 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Mgo2Server.GameplayServer.Bots;
 using Mgo2Server.GameplayServer.Match;
-using Mgo2Server.GameplayServer.Spectators;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
 using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Utils;
@@ -38,7 +37,6 @@ public sealed class GameplayCoordinationClientService(
     DedicatedSettingsService dedicatedSettings,
     BotPauseService pause,
     MatchService match,
-    ExternalSpectatorService spectators,
     ILogger<GameplayCoordinationClientService> logger)
 {
     private readonly CoordinationOptions coordination = coordinationOptions.Value;
@@ -102,10 +100,6 @@ public sealed class GameplayCoordinationClientService(
             {
                 result.BotsPaused = new SetBotsPausedResponse { Paused = pause.IsPaused, Detail = detail };
             }
-            else if (command.CommandCase == GameplayCommand.CommandOneofCase.RelayChatLine)
-            {
-                result.ChatLineRelayed = new RelayChatLineResponse();
-            }
             else
             {
                 result.SettingsApplied = new ApplySettingsResponse { Detail = detail };
@@ -126,10 +120,6 @@ public sealed class GameplayCoordinationClientService(
         {
             case GameplayCommand.CommandOneofCase.SetBotsPaused:
                 result.BotsPaused = SetBotsPaused(command.SetBotsPaused);
-                return result;
-
-            case GameplayCommand.CommandOneofCase.RelayChatLine:
-                result.ChatLineRelayed = RelayChatLine(command.RelayChatLine);
                 return result;
 
             case GameplayCommand.CommandOneofCase.ApplySettings:
@@ -181,19 +171,5 @@ public sealed class GameplayCoordinationClientService(
             Paused = pause.IsPaused,
             Detail = request.Paused ? "Bots paused." : "Bots resumed.",
         };
-    }
-
-    /// <summary>Shows a typed chat line to the room's spectators, when the room is this one.</summary>
-    /// <param name="request">The line and the room it was written in.</param>
-    private RelayChatLineResponse RelayChatLine(RelayChatLineRequest request)
-    {
-        var gameIdentifier = match.MatchIdentifier;
-        if (gameIdentifier == 0 || request.GameIdentifier != gameIdentifier)
-        {
-            return new RelayChatLineResponse();
-        }
-
-        spectators.RelayChatLine((byte)request.ChannelDigit, request.CharacterIdentifier, request.Text);
-        return new RelayChatLineResponse { Applied = true };
     }
 }

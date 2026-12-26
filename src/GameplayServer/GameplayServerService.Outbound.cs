@@ -34,7 +34,6 @@ public sealed partial class GameplayServerService
         bool ofThisHost = true)
     {
         var message = FrameBuilderUtility.MessageOf(messageType, body, ordinal);
-        ShowSpectators(message);
 
         // Every relayed tick record passes here once per recipient, so the room is
         // walked directly rather than filtered into a second list first.
@@ -77,13 +76,12 @@ public sealed partial class GameplayServerService
         byte[] body,
         byte ordinal)
     {
-        var message = FrameBuilderUtility.MessageOf(messageType, body, ordinal);
-        ShowSpectators(message);
         if (recipients.Count == 0)
         {
             return;
         }
 
+        var message = FrameBuilderUtility.MessageOf(messageType, body, ordinal);
         var targetCount = 0;
         foreach (var session in sessions.Snapshot())
         {
@@ -174,19 +172,7 @@ public sealed partial class GameplayServerService
     /// <param name="body">Body of the message.</param>
     /// <param name="ordinal">Fourth byte of the record.</param>
     private void SendMessage(PeerSession session, ushort messageType, byte[] body, byte ordinal = 0) =>
-        SendMessages(session, [FrameBuilderUtility.MessageOf(messageType, body, ordinal)]);
-
-    /// <summary>
-    /// Writes a peer its own records and shows them to the spectators, which follow one
-    /// player's view of the room (<c>GameplayServerService.Spectators.cs</c>).
-    /// </summary>
-    /// <param name="session">Session to write through.</param>
-    /// <param name="messages">Messages to write, in order.</param>
-    private void SendMessages(PeerSession session, IReadOnlyList<UdpMessage> messages)
-    {
-        ShowSpectators(session, messages);
-        WriteMessages(session, messages);
-    }
+        WriteMessages(session, [FrameBuilderUtility.MessageOf(messageType, body, ordinal)]);
 
     /// <summary>Writes one message to a peer, as <see cref="WriteMessages"/> writes several.</summary>
     /// <param name="session">Session to write through.</param>

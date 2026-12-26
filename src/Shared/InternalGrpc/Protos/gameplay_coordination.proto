@@ -18,11 +18,6 @@ service GameplayCoordination {
   // request to the gameplay servers it is connected to, and the one that hosts
   // the room answers: the lobby knows the room, the API knows the servers.
   rpc SetBotsPaused(SetBotsPausedRequest) returns (SetBotsPausedResponse);
-
-  // Called by a gameplay lobby for every chat line written in a room. Typed chat
-  // travels over the players' lobby connections, so the gameplay server only
-  // hears it here; it shows the line to the room's external spectators.
-  rpc RelayChatLine(RelayChatLineRequest) returns (RelayChatLineResponse);
 }
 
 // Everything a gameplay server reports to the API.
@@ -45,8 +40,8 @@ message GameplayCommandResult {
   oneof result {
     ApplySettingsResponse settings_applied = 2;
     SetBotsPausedResponse bots_paused = 3;
-    RelayChatLineResponse chat_line_relayed = 4;
   }
+  reserved 4;
 }
 
 // Everything the API asks of a gameplay server.
@@ -55,8 +50,8 @@ message GameplayCommand {
   oneof command {
     ApplySettingsRequest apply_settings = 2;
     SetBotsPausedRequest set_bots_paused = 3;
-    RelayChatLineRequest relay_chat_line = 4;
   }
+  reserved 4;
 }
 
 // A lobby asking one gameplay room to hold or release every bot's trigger.
@@ -70,20 +65,6 @@ message SetBotsPausedResponse {
   bool applied = 1;
   bool paused = 2;
   string detail = 3;
-}
-
-// A chat line a player typed in a gameplay room.
-message RelayChatLineRequest {
-  int32 game_identifier = 1;
-  int32 character_identifier = 2;
-  // ASCII digit the client sent: '0' and '2' are public, '1' is the team's.
-  uint32 channel_digit = 3;
-  string text = 4;
-}
-
-// Whether the room the line was written in is hosted by the server that answers.
-message RelayChatLineResponse {
-  bool applied = 1;
 }
 
 // A changed settings revision for the server that plays as character_name.

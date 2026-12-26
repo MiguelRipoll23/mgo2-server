@@ -43,6 +43,13 @@ public sealed class PeerSession
     /// <summary>Counter base the peer announced in its handshake.</summary>
     public required uint CounterBase { get; set; }
 
+    /// <summary>
+    /// The session's place in the host's connection pool: the lowest one free when the
+    /// session was opened, as the image takes it (<c>create_p2p_session</c>,
+    /// <c>0x261fe0</c>). The tick's datagrams are written in this order.
+    /// </summary>
+    public int PoolSlot { get; set; }
+
     /// <summary>Shared outbound frame counter; every outbound frame draws from it.</summary>
     public ushort OutboundCounter { get; set; }
 
