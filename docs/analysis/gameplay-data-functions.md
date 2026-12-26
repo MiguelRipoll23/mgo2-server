@@ -291,6 +291,25 @@ unique characters other than the player's, and weapon 68 outside Base are then t
 (object `0x52`) selects. A host that leaves the field at `0` after a stage end gives the
 client the first entry's lists on every later map.
 
+**Team Sneaking may be played for Drebin Points.** The lobby script's create-game mask is
+`-ruleopt_bit 6 6 6 6 4 6 6 6 0 6 6 6`, bit 2 for Drebin Points and bit 4 for Headshots
+Only. `Gcl_SetSelectableRules` (`0xA0C51C`) stores the values for rules 0, 1, 2, 3, 4, 5,
+7, 12, 13, 6, 15 and 16 in that order. Team Sneaking has both options, Sneaking Headshots
+Only alone, and Interval neither. The mask limits the create-game menu, not a host.
+
+**The sneaking side's firearms there carry stun rounds.** The same script branch calls
+`WpMng_AddBullet -team 2`: 30 (`WP_BulShotAir`, the V-Ring) alone for SAIGA12 (38) and
+M870 CUSTOM (37), and 6 (`WP_BulRifleTranq`) alone for VSS (39). The other side gets 28
+(buckshot) and 29 (slug). Every map's script is the same.
+
+**The client lists those three in red until each is selected.** `WeaponMenu_DrawWeapon`
+(`0xB8B050`) colours the selected weapon by the round it holds (`Weapon_IsLethal`,
+`0x8A228`): red `0xFF593A` if lethal, blue `0x3CC0E9` if not. `WeaponPool_SelectBullet`
+(`0xB22538`) sets that round on selection. An unselected SAIGA12, M870 or VSS is blue only
+if `WeaponPool_GetDefaultBullet` (`0xB21E38`) answers 30, or 6 for the VSS. Only
+`Gcl_WpMng_SetDefaultBullet` (`0xB255E8`) fills that table, and the script command registry
+does not hold it, so the table stays empty. No record from the host reaches it.
+
 **Drebin Points breaks Snake's set.** `Gcl_WpMng_SetWeaponList` (`0xB25840`) then puts a
 0 ("none") first in every group of every row, and the Snake branch of
 `WeaponMenu_Accept` (`0xB2CE10`) grants a group up to its first 0. He keeps only the one

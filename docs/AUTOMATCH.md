@@ -495,7 +495,8 @@ validator. We follow them anyway: rules `{0,1,2,3,4,5}` and maps `{2,3,4,7,12}`.
 **`ruleopt_bit` is a whitelist of legal values for a per-rule option byte**, not a count: `0x8E0A2C`
 tests `(ruleopt[rule] & value) != 0` and every one of its ten call sites passes a literal 2 or 4. So
 rules 0,1,2,3,5 accept `{0,2}`, rule 4 (Sneaking) accepts `{0}` unless the Team Sneaking feature bit
-is set, and rule 7 accepts `{0}`.
+is set, and rule 7 accepts `{0}`. That is the release-day disc: the later lobby script lets rule 7
+accept 2 and 4 as well (`docs/analysis/gameplay-data-functions.md`).
 
 *Inferred:* the create form's rule byte sits at `+752` and its option byte at `+784` — the same
 offsets as `rules[0]` and `flags[0]` in the settings struct — so **the rotation's `flags[]` is that
