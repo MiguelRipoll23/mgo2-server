@@ -29,7 +29,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrate
-          image: ghcr.io/miguelripoll23/mgo2-server/mgo2-migrate:2978dfb04ca10d9e0bc0f06ef606c81ee09e03ff
+          image: ghcr.io/miguelripoll23/mgo2-server/mgo2-migrate:f29704a0ced9a6a2cde780b93a0503600d5d3fb3
           imagePullPolicy: IfNotPresent
           # The image's entrypoint runs the bundle over DATABASE_CONNECTION_STRING.
           env:
