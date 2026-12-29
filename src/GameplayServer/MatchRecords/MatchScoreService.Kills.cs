@@ -96,6 +96,7 @@ public sealed partial class MatchScoreService
         if (killerSlot == victimSlot)
         {
             victim.Suicides++;
+            Queue(victimSlot, MatchScoreboardFramesUtils.SuicidesBit, victim.Suicides);
             logger.LogDebug(
                 "Player in slot {Slot} killed itself; the death is counted and the kill is not",
                 killerSlot);
@@ -115,11 +116,14 @@ public sealed partial class MatchScoreService
             return true;
         }
 
-        // A team kill is the victim's death and nothing of the killer's
-        // (`MatchScoreService.Sides.cs`).
+        // A team kill is the victim's death and no kill of the killer's
+        // (`MatchScoreService.Sides.cs`); Rescue and Base charge for it.
         if (AreTeammates(killerSlot, victimSlot))
         {
-            RowOf(killerSlot).FriendlyKills++;
+            var traitor = RowOf(killerSlot);
+            traitor.FriendlyKills++;
+            Queue(killerSlot, MatchScoreboardFramesUtils.FriendlyKillsBit, traitor.FriendlyKills);
+            QueueScore(killerSlot, traitor);
             logger.LogDebug(
                 "Player in slot {KillerSlot} killed its teammate in slot {VictimSlot}; the death is counted "
                 + "and the kill is not",
@@ -143,6 +147,8 @@ public sealed partial class MatchScoreService
         if (headshot)
         {
             killer.Headshots++;
+            victim.HeadshotDeaths++;
+            Queue(victimSlot, MatchScoreboardFramesUtils.HeadshotDeathsBit, victim.HeadshotDeaths);
             Queue(killerSlot, MatchScoreboardFramesUtils.HeadshotsBit, killer.Headshots);
         }
 

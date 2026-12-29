@@ -20,7 +20,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="TeamWins">Rounds the player's side has won: column 5.</param>
 /// <param name="KnockoutsDealt">Knock-outs the player landed: column 2.</param>
 /// <param name="KnockoutsReceived">Knock-outs the player took: column 3.</param>
-/// <param name="Headshots">Headshot kills: column 4.</param>
+/// <param name="Headshots">Headshot kills and knock-outs: column 4.</param>
 /// <param name="Combo">The player's combo total, which column 9 caps and pays one point each for.</param>
 /// <param name="BodySearches">Body searches that yielded an item: column 28.</param>
 /// <param name="DogTags">Dog tags collected: column 29.</param>
@@ -35,6 +35,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="BaseCaptureTime">Four-second spells on a base its side does not own: column 13.</param>
 /// <param name="Scans">Enemies whose SOP the player hacked: column 7.</param>
 /// <param name="EnemiesSpotted">Enemies the player discovered in Team Sneaking: column 21.</param>
+/// <param name="FriendlyKills">Team mates the player killed: column 6.</param>
+/// <param name="Assists">The player's assists: column 10.</param>
 public readonly record struct MatchScoreCounters(
     int Kills = 0,
     int Deaths = 0,
@@ -51,7 +53,9 @@ public readonly record struct MatchScoreCounters(
     int BasesConquered = 0,
     int BaseCaptureTime = 0,
     int Scans = 0,
-    int EnemiesSpotted = 0);
+    int EnemiesSpotted = 0,
+    int FriendlyKills = 0,
+    int Assists = 0);
 
 /// <summary>
 /// The client's 37-column coefficient table, for the rules the stage scripts
@@ -77,7 +81,7 @@ public readonly record struct MatchScoreCounters(
 /// it, but a column with no counter contributes nothing. The mapped counters
 /// are kills, deaths, team wins, knock-outs dealt and received, headshots,
 /// combo, checkpoints, body searches, dog tags, hold-ups, hacks and Base's captures,
-/// capture time and destabilizers. Team kills, wakes, assists, the other per-mode
+/// capture time and destabilizers, team kills and assists. Wakes, the other per-mode
 /// objective counters and the off-wire <c>OTHER</c> column are not counted by this host
 /// yet.
 /// </para>
@@ -99,7 +103,7 @@ public static class MatchScoreCounterUtils
     /// <summary>Column of the knock-outs received.</summary>
     private const int KnockoutsReceivedColumn = 3;
 
-    /// <summary>Column of the headshot count.</summary>
+    /// <summary>Column of the headshots, knock-outs included.</summary>
     private const int HeadshotsColumn = 4;
 
     /// <summary>
@@ -107,6 +111,16 @@ public static class MatchScoreCounterUtils
     /// (<see cref="ComboStep"/>); the score itself reads it as zero or one.
     /// </summary>
     private const int ComboColumn = 9;
+
+    /// <summary>
+    /// Column of the team mates killed, which RES and BASE charge 5 for. Columns 4, 6 and 10
+    /// read the live counters <c>+0x0e</c> plus <c>+0x12</c>, <c>+0x2e</c> and <c>+0x58</c>
+    /// (<c>Match_RecomputePlayerScores</c>, ELF <c>0x7619F0</c>).
+    /// </summary>
+    private const int FriendlyKillsColumn = 6;
+
+    /// <summary>Column of the assists: 3 in TDM, CAP, SNE and BASE, 5 in RES.</summary>
+    private const int AssistsColumn = 10;
 
     /// <summary>Column of the body searches.</summary>
     private const int BodySearchesColumn = 28;
@@ -225,6 +239,8 @@ public static class MatchScoreCounterUtils
             + (long)row[KnockoutsDealtColumn] * counters.KnockoutsDealt
             + (long)row[KnockoutsReceivedColumn] * counters.KnockoutsReceived
             + (long)row[HeadshotsColumn] * counters.Headshots
+            + (long)row[FriendlyKillsColumn] * counters.FriendlyKills
+            + (long)row[AssistsColumn] * counters.Assists
             + (long)Math.Min(row[ComboColumn], 1) * counters.Combo
             + (long)row[CheckpointsColumn] * counters.Checkpoints
             + (long)row[BodySearchesColumn] * counters.BodySearches

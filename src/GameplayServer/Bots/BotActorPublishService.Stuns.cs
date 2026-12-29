@@ -160,9 +160,15 @@ public sealed partial class BotActorPublishService
             shot.Weapon,
             killerSlot,
             subtype);
+        var staminaBefore = StaminaOf(shot.VictimSlot);
         if (!StunPlayer(hit, killerSlot, now))
         {
             return [];
+        }
+
+        if (staminaBefore > 0 && StaminaOf(shot.VictimSlot) == 0)
+        {
+            NoteBotKnockout(killerSlot, shot.VictimSlot, hit.Zone == HitZone.Head);
         }
 
         return

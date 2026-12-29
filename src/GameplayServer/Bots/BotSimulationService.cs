@@ -70,6 +70,9 @@ public sealed partial class BotSimulationService(
     /// <summary>Deaths the room owes the client a kill-feed record for.</summary>
     private readonly Queue<BotKill> kills = new();
 
+    /// <summary>Knock-outs one bot has landed on another and nobody has scored yet.</summary>
+    private readonly Queue<BotKill> knockouts = new();
+
     /// <summary>
     /// A bot's body, created at its side's spawn the first time it is asked for.
     /// </summary>
@@ -314,6 +317,7 @@ public sealed partial class BotSimulationService(
     public void Reset()
     {
         kills.Clear();
+        knockouts.Clear();
         locomotion.Reset();
         pause.SetPaused(false);
     }

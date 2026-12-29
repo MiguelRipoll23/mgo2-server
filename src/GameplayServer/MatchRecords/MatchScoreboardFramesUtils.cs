@@ -75,6 +75,45 @@ public static class MatchScoreboardFramesUtils
     /// <summary>Bit carrying a player's score.</summary>
     public const int ScoreBit = 8;
 
+    /// <summary>Bit carrying the knock-outs a player landed, the live counter <c>+0x0a</c>.</summary>
+    public const int KnockoutsDealtBit = 9;
+
+    /// <summary>Bit carrying the knock-outs a player took, <c>+0x0c</c>.</summary>
+    public const int KnockoutsReceivedBit = 10;
+
+    /// <summary>Bit carrying the times a player was killed by a headshot, <c>+0x10</c>.</summary>
+    public const int HeadshotDeathsBit = 12;
+
+    /// <summary>Bit carrying the knock-outs a player landed on the head, <c>+0x12</c>.</summary>
+    public const int HeadshotKnockoutsBit = 13;
+
+    /// <summary>Bit carrying the knock-outs a player took on the head, <c>+0x14</c>.</summary>
+    public const int HeadshotKnockoutsReceivedBit = 14;
+
+    /// <summary>Bit carrying the rounds a player played to their end, <c>+0x1c</c>.</summary>
+    public const int RoundsPlayedBit = 18;
+
+    /// <summary>Bit carrying the rounds a player ended without dying, <c>+0x1e</c>.</summary>
+    public const int FlawlessRoundsBit = 19;
+
+    /// <summary>Bit carrying a player's suicides, <c>+0x2a</c>.</summary>
+    public const int SuicidesBit = 25;
+
+    /// <summary>Bit carrying the times a player knocked itself out, <c>+0x2c</c>.</summary>
+    public const int SelfKnockoutsBit = 26;
+
+    /// <summary>Bit carrying the team mates a player killed, <c>+0x2e</c>.</summary>
+    public const int FriendlyKillsBit = 27;
+
+    /// <summary>Bit carrying the team mates a player knocked out, <c>+0x30</c>.</summary>
+    public const int FriendlyStunsBit = 28;
+
+    /// <summary>Bit carrying a player's assists, <c>+0x58</c>.</summary>
+    public const int AssistsBit = 48;
+
+    /// <summary>Bit carrying the most Team Deathmatch rounds a player survived in a row, <c>+0x66</c>.</summary>
+    public const int SurvivalsBit = 55;
+
     /// <summary>Bit carrying a player's headshots.</summary>
     public const int HeadshotsBit = 11;
 

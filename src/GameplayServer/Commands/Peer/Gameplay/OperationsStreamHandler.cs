@@ -211,6 +211,17 @@ public sealed class OperationsStreamHandler(
 
             return;
         }
+        else if (body.Length == 2 && body[0] == (byte)OperationsOpcode.AssistReport)
+        {
+            // Only the host reads this one: the room learns of the assist from the scoreboard.
+            if (roster.Find(context.Remote.ToString())?.SessionSlot is { } reporter
+                && rules.NoteReportedAssist(reporter, body[1]))
+            {
+                await publisher.PublishAsync(context);
+            }
+
+            return;
+        }
         else if (VoteBodiesUtils.IsRequest(body))
         {
             // 1a <kind> <slot> <value>: only the host reads it; the room learns of the

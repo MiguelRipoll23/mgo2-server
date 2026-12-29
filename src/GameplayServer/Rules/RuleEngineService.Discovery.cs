@@ -57,11 +57,19 @@ public sealed partial class RuleEngineService
         }
     }
 
-    /// <summary>An enemy took hold of a player, which discovers Snake and nobody else.</summary>
+    /// <summary>An enemy has hold of a player, which discovers Snake and may earn an assist.</summary>
     /// <param name="holder">The holder's slot.</param>
     /// <param name="held">The held player's slot.</param>
     /// <returns><c>true</c> when a score moved.</returns>
-    public bool NoteHold(byte holder, byte held) => held == sneaking.Snake && NoteDiscovery(holder, held);
+    public bool NoteHold(byte holder, byte held)
+    {
+        if (roundState.IsOpen && AreEnemies(holder, held))
+        {
+            assists.NoteHold(holder, held, GameClockUtils.NowMilliseconds);
+        }
+
+        return held == sneaking.Snake && NoteDiscovery(holder, held);
+    }
 
     /// <summary>Counts the discoveries down.</summary>
     /// <param name="players">The round's players.</param>

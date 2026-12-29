@@ -185,6 +185,12 @@ public enum OperationsOpcode : byte
     EquippedGear = 0x22,
 
     /// <summary>
+    /// <c>24 &lt;slot&gt;</c>: a client reports an assist by somebody else's SOP hack, which the
+    /// host counts (<c>P2P_PublishOpcode24</c>).
+    /// </summary>
+    AssistReport = 0x24,
+
+    /// <summary>
     /// A points award: <c>26 &lt;slot&gt; &lt;signed amount&gt;</c>. The named slot adds the amount
     /// to its own total (capped at 65535) and shows it (<c>Points_ApplyAward</c>,
     /// <c>0x744208</c>), and only while the round's rule flag 2 is set. A host that receives one

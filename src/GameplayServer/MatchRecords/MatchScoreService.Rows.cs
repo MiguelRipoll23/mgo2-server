@@ -25,6 +25,17 @@ public sealed partial class MatchScoreService
         public int Headshots;
         public int KnockoutsDealt;
         public int KnockoutsReceived;
+        public int HeadshotDeaths;
+        public int HeadshotKnockouts;
+        public int HeadshotKnockoutsReceived;
+        public int SelfKnockouts;
+        public int Assists;
+        public int RoundsPlayed;
+        public int FlawlessRounds;
+
+        /// <summary>Team Deathmatch rounds survived since the last death, and the most in a row.</summary>
+        public int Survivals;
+        public int BestSurvivals;
         public int BodySearches;
         public int DogTags;
         public int HoldUps;

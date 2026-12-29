@@ -116,6 +116,7 @@ public sealed partial class BotSimulationService
 
         if (kind is BotWeaponKind.StunDart or BotWeaponKind.StunKnife)
         {
+            var staminaBefore = victim.Stamina;
             Stun(
                 victim,
                 damage,
@@ -123,6 +124,11 @@ public sealed partial class BotSimulationService
                 BotWeaponUseUtils.Sleeps(kind),
                 BotWeaponUseUtils.ShowsStunPose(kind),
                 deviceSleep: false);
+            if (staminaBefore > 0 && victim.Stamina == 0)
+            {
+                knockouts.Enqueue(new BotKill(shooter.SessionSlot, victim.SessionSlot, headshot));
+            }
+
             return;
         }
 
@@ -279,6 +285,15 @@ public sealed partial class BotSimulationService
             taken.Add(kills.Dequeue());
         }
 
+        return taken;
+    }
+
+    /// <summary>Takes the knock-outs one bot has landed on another, oldest first.</summary>
+    /// <returns>The knock-outs, in the form of <see cref="BotKill"/>.</returns>
+    public IReadOnlyList<BotKill> DrainKnockouts()
+    {
+        BotKill[] taken = [.. knockouts];
+        knockouts.Clear();
         return taken;
     }
 
