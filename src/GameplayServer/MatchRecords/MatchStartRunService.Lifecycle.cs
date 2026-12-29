@@ -129,12 +129,9 @@ public sealed partial class MatchStartRunService
     /// number has gone out.
     /// </param>
     /// <param name="roundOverReason">
-    /// Why the round ended. The played round's rule classifies it for the protocol
-    /// (<see cref="MatchRoundOverBodiesUtils"/>): BASE's clock is <c>1</c>, TDM's
-    /// clock is <c>4</c> and its ticket pool is <c>5</c>, and a rule with no measured
-    /// code keeps <c>0</c> rather than borrowing another rule's message. The
-    /// dedicated host keeps the classification and does not send the <c>0x0e</c>
-    /// record (<see cref="MatchResultService.WriteResultAsync"/>).
+    /// Why the round ended. The played round's rule decides whether the room is told of it
+    /// in a <c>0x0e</c> record (<see cref="MatchRoundOverBodiesUtils.VerdictFor"/>), which
+    /// goes out ahead of the result (<see cref="MatchResultService.WriteResultAsync"/>).
     /// </param>
     /// <param name="kind">
     /// What ended the round. A vote's end says itself whether the stage is over, and it
@@ -165,8 +162,7 @@ public sealed partial class MatchStartRunService
         // round's own rule gates the verdict.
         var roundOverVerdict = MatchRoundOverBodiesUtils.VerdictFor(
             round?.Rule ?? matchSettings.CurrentRule,
-            roundOverReason,
-            roundResult);
+            roundOverReason);
 
         // A round that is its game's last states the game's result as well, in the
         // round's own write — `02 02 02 02 02` is "state[2] = 2, state[3] = 2"

@@ -26,15 +26,15 @@ public sealed partial class MatchRoundStateService
     /// needs the side each player holds and the counters this service does not keep.
     /// </param>
     /// <param name="roundOverVerdict">
-    /// Verdict the close is classified with (<see cref="MatchRoundOverBodiesUtils"/>);
-    /// the dedicated host keeps it off the wire.
+    /// Verdict the close is announced with (<see cref="MatchRoundOverBodiesUtils"/>), or
+    /// <c>null</c> when its rule announces none.
     /// </param>
     /// <param name="skipsResultScreens">Whether a vote ended the round, so no result screens follow it.</param>
     /// <returns>The round that ended, or <c>null</c> when none was playing.</returns>
     public int? Close(
         byte? roundResult,
         bool closesGame = false,
-        RoundOverVerdict roundOverVerdict = RoundOverVerdict.None,
+        RoundOverVerdict? roundOverVerdict = null,
         bool skipsResultScreens = false)
     {
         if (!isOpen)

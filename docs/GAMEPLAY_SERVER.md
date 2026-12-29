@@ -844,20 +844,18 @@ record should be sent.
   a round does not stop, and not the one-per-second timer it was read as.
   `STATE_VECTOR.md` §4.
 
-* **The `0x0e` round-over record carries a verdict code, and this host does not
-  write it.** The match code calls `P2P_PublishOpcode0E` (`0x754F18`) with literal
-  codes: `0` no verdict (`0x7748B8`), BASE's `1` clock and `2` all-bases-captured
-  (`0x7A58D0`), the side judge's `4` clock and `5` ticket pool (`0x762F38`,
-  `0x764228`), and `6`/`7` one of the two sides. The sender and the queued handler `0x75715C`
-  both dispatch script event `0x160023` with the byte. That event is a *client
-  host's* stage-script call: a dedicated host runs no stage scripts, and its
-  record made receiving peers hide the actor and wait for a script sequence the
-  server never plays. `mgo2-game1` writes `0e 00` and `0e 07`; the newer
-  ticket-limit and swap-spawn captures contain no `0x0e` at all, so a client does
-  not need it to leave a round there. This host writes only the result state
-  (`MatchResultService.WriteResultAsync`). The verdict mapping is retained for
-  the protocol (`MatchRoundOverBodiesUtils.VerdictFor`), gated on the played
-  round's rule. `udp-handlers-and-senders.md` §5.3. `STATE_VECTOR.md` §1.
+* **The `0x0e` round-over record says how a Base or Bomb round ended.** The judges
+  call `P2P_PublishOpcode0E` (`0x754F18`) with a literal: `0` a side has nobody left in the room (`0x7749F8`, `0x7748B8`); Base's `1` clock and `2` all bases held (`0x7A58D0`, `0x7A5EF0`); Bomb's `4` clock, `5` bomb gone off, `6` bombs lost and `7` last bomb defused (`0x762F38`, `0x764228`).
+  Team Deathmatch's clock and tickets, and Race's, Capture's, Rescue's and Team
+  Sneaking's objectives, call nothing, and no capture of those round ends has the
+  record. Actor message `0x160023` is the HUD's, not a stage script: a reader keeps
+  the byte and draws its banner once it has the round's result
+  (`HudNotice_ShowRoundOverReason` `0xB9C1C0`, `HudNotice_Tick` `0xB9D1E0`). The host
+  draws its own at the same point and writes the text id to the room as HUD record
+  `0x1d`. This host sends `0e`, the result, then `1d`
+  (`MatchResultService.WriteResultAsync`): the reader words the bases line from the
+  result it holds (`HudNotice_ShowBaseOutcomeLine` `0xB9C090`). It never sends `0`,
+  because it does not end a round whose side has left. `STATE_VECTOR.md` §1.
 
 * **[U]** the state blob's only varying field (a 16-bit value that runs 100, 0,
   94, 98, 99, 50 through a round). `joined-when-red-team`'s 754 steady blobs are

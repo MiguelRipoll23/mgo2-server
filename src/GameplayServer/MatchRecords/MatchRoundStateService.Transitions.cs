@@ -202,7 +202,7 @@ public sealed partial class MatchRoundStateService
         var ended = isOpen;
         isOpen = false;
         lastRoundResult = null;
-        lastRoundOverVerdict = RoundOverVerdict.None;
+        lastRoundOverVerdict = null;
         lastRoundClosedGame = false;
         stageEndAt = null;
         stageEndClockUnits = 0;
@@ -251,14 +251,14 @@ public sealed partial class MatchRoundStateService
         }
     }
 
-    private RoundOverVerdict lastRoundOverVerdict;
+    private RoundOverVerdict? lastRoundOverVerdict;
 
     /// <summary>
-    /// The round-over verdict the round that just ended was classified with for
-    /// the protocol reading. The dedicated host does not write the <c>0x0e</c>
-    /// record (<see cref="MatchResultService.WriteResultAsync"/>).
+    /// The verdict the round that just ended is announced with, ahead of its result
+    /// (<see cref="MatchResultService.WriteResultAsync"/>), or <c>null</c> when its rule
+    /// announces none.
     /// </summary>
-    public RoundOverVerdict LastRoundOverVerdict
+    public RoundOverVerdict? LastRoundOverVerdict
     {
         get
         {

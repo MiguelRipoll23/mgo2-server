@@ -4,44 +4,43 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// The byte the operations stream's round-over record (<c>0x0e</c>) carries.
 /// </summary>
 /// <remarks>
-/// The image's <c>P2P_PublishOpcode0E</c> passes one of these literals; there is
-/// no <c>3</c> in its callers. The HUD's banner for <c>3</c>
-/// (<c>HudNotice_ShowRoundOverReason</c>, <c>0xB9C1C0</c>) is "main base destroyed",
-/// a line no shipped rule reaches. The code is rule-specific, so it is selected by
-/// <see cref="MatchRoundOverBodiesUtils.VerdictFor"/> rather than written at a
-/// call site.
+/// The image's thirteen <c>P2P_PublishOpcode0E</c> callers pass one of these literals.
+/// <c>3</c>, "main base destroyed", has no caller. The banner each one draws is picked by
+/// <c>HudNotice_ShowRoundOverReason</c> (ELF <c>0xB9C1C0</c>).
 /// </remarks>
 public enum RoundOverVerdict : byte
 {
-    /// <summary>No verdict; the round closed without one of the other reasons.</summary>
-    None = 0,
+    /// <summary>
+    /// A side has no player left in the room (<c>P2P_ResolveRoundOverVerdictFallback</c>,
+    /// <c>0x7749F8</c>): "All members of the enemy team are gone!".
+    /// </summary>
+    SideGone = 0,
 
-    /// <summary>BASE's clock ran out (<c>0x7A58D0</c>).</summary>
+    /// <summary>Base's clock ran out (<c>0x7A58D0</c>): "Time Up".</summary>
     BaseClock = 1,
 
-    /// <summary>BASE's bases were all captured (<c>0x7A58D0</c>).</summary>
+    /// <summary>One side holds every base (<c>0x7A58D0</c>): "All bases captured".</summary>
     BaseAllBasesCaptured = 2,
 
-    /// <summary>The side judge's clock ran out (<c>0x762F38</c>, <c>0x764228</c>).</summary>
-    Clock = 4,
+    /// <summary>Bomb's clock ran out (<c>0x764228</c>): "Time Up".</summary>
+    BombClock = 4,
 
-    /// <summary>The side judge's ticket pool reached zero (<c>0x762F38</c>, <c>0x764228</c>).</summary>
-    Tickets = 5,
+    /// <summary>The planted bomb went off (<c>0x764228</c>). It draws no banner.</summary>
+    BombDetonated = 5,
 
-    /// <summary>Side 0 took the round (<c>0x762F38</c>, <c>0x764228</c>).</summary>
-    SideZero = 6,
+    /// <summary>The round's bombs were lost (<c>0x764228</c>): the banner names the bomb.</summary>
+    BombsLost = 6,
 
-    /// <summary>Side 1 took the round (<c>0x762F38</c>, <c>0x764228</c>).</summary>
-    SideOne = 7,
+    /// <summary>The round's last bomb was defused (<c>0x764228</c>). It draws no banner.</summary>
+    BombsDefused = 7,
 }
 
 /// <summary>
-/// Why this host closed a round, before the rule decides which verdict byte that
-/// reason is written as.
+/// Why this host closed a round, before the rule decides whether that is announced.
 /// </summary>
 public enum RoundOverReason
 {
-    /// <summary>This host has no verdict for the close.</summary>
+    /// <summary>This host has no reason for the close.</summary>
     None,
 
     /// <summary>The round's clock ran out.</summary>
@@ -50,9 +49,18 @@ public enum RoundOverReason
     /// <summary>A side spent its ticket pool.</summary>
     Tickets,
 
-    /// <summary>BASE's bases were all captured.</summary>
+    /// <summary>One side holds every base.</summary>
     AllBasesCaptured,
 
-    /// <summary>A side won the round.</summary>
+    /// <summary>A side won the round on its rule's objective.</summary>
     SideWin,
+
+    /// <summary>The planted bomb went off.</summary>
+    BombDetonated,
+
+    /// <summary>Every bomb of the round was lost.</summary>
+    BombsLost,
+
+    /// <summary>The round's bombs are used up, the last ones by a defuse.</summary>
+    BombsDefused,
 }

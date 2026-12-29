@@ -104,6 +104,7 @@ public sealed partial class RuleEngineService
     private RuleModeState ModeState(long now) =>
         new(
             bomb.Left,
+            bomb.AllLost,
             bomb.Planted,
             rule == MatchRuleUtils.Bomb && bomb.Detonated(now),
             rule == MatchRuleUtils.Race ? race.Finished : null,

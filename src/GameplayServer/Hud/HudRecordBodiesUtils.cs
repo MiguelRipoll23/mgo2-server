@@ -16,6 +16,11 @@ public static class HudRecordBodiesUtils
     /// <returns>The body.</returns>
     public static byte[] OfPlayer(HudRecordType type, byte slot) => [(byte)type, slot];
 
+    /// <summary>The line that says why the round is over (<c>HudNotice_Tick</c>, ELF <c>0xB9D1E0</c>).</summary>
+    /// <param name="text">The HUD text's id.</param>
+    /// <returns>The body.</returns>
+    public static byte[] RoundOverReason(byte text) => [(byte)HudRecordType.RoundOverReason, text];
+
     /// <summary>The line for a player who left. It names the player, whose slot is empty by then.</summary>
     /// <param name="name">The player's name.</param>
     /// <param name="team">The player's team, which colours the name.</param>
