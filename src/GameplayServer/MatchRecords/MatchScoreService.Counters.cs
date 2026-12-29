@@ -73,8 +73,9 @@ public sealed partial class MatchScoreService
     /// <param name="attackerSlot">Slot the reporting peer holds, or zero when it names none.</param>
     /// <param name="victimSlot">Slot of the knocked-out player or bot.</param>
     /// <param name="headshot">Whether the blow hit the head.</param>
+    /// <param name="lockOn">Whether the blow was landed with lock-on, which a headshot never is.</param>
     /// <returns><c>true</c> when this blow was the first report of the knock-out.</returns>
-    public bool NoteKnockout(byte attackerSlot, byte victimSlot, bool headshot = false)
+    public bool NoteKnockout(byte attackerSlot, byte victimSlot, bool headshot = false, bool lockOn = false)
     {
         if (attackerSlot == 0 || IsPractice)
         {
@@ -118,6 +119,16 @@ public sealed partial class MatchScoreService
                     victimSlot,
                     MatchScoreboardFramesUtils.HeadshotKnockoutsReceivedBit,
                     victim.HeadshotKnockoutsReceived);
+            }
+            else if (lockOn)
+            {
+                attacker.LockOnKnockouts++;
+                victim.LockOnKnockoutsReceived++;
+                Queue(attackerSlot, MatchScoreboardFramesUtils.LockOnKnockoutsBit, attacker.LockOnKnockouts);
+                Queue(
+                    victimSlot,
+                    MatchScoreboardFramesUtils.LockOnKnockoutsReceivedBit,
+                    victim.LockOnKnockoutsReceived);
             }
 
             QueueScore(attackerSlot, attacker);

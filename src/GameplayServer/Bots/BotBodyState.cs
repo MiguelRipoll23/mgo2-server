@@ -383,6 +383,9 @@ public sealed class BotBodyState
     /// <summary>Whether the waiting death's blow was a headshot.</summary>
     public bool PendingDeathHeadshot { get; set; }
 
+    /// <summary>Whether the waiting death's blow was landed with lock-on.</summary>
+    public bool PendingDeathLockOn { get; set; }
+
     /// <summary>Whether a client's killing blow is waiting for its echo.</summary>
     public bool DeathPending => PendingDeathAtMilliseconds != 0;
 

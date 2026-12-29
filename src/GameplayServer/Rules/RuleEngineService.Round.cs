@@ -39,6 +39,7 @@ public sealed partial class RuleEngineService
         hudNotices.Reset();
         streaks.Reset();
         assists.Reset();
+        wakes.Reset();
         drebinPoints.Reset();
         discoveries.Reset();
         endings.Begin(round);

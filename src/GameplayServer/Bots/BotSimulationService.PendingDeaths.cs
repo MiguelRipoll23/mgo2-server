@@ -29,11 +29,13 @@ public sealed partial class BotSimulationService
     /// <param name="killerSlot">Slot the death is credited to, or zero for nobody.</param>
     /// <param name="headshot">Whether the blow is a headshot.</param>
     /// <param name="now">Monotonic milliseconds.</param>
-    private static void HoldDeath(BotBodyState body, byte killerSlot, bool headshot, long now)
+    /// <param name="lockOn">Whether the blow was landed with lock-on.</param>
+    private static void HoldDeath(BotBodyState body, byte killerSlot, bool headshot, long now, bool lockOn = false)
     {
         body.PendingDeathAtMilliseconds = now + PendingDeathMilliseconds;
         body.PendingDeathKiller = killerSlot;
         body.PendingDeathHeadshot = headshot;
+        body.PendingDeathLockOn = lockOn;
     }
 
     /// <summary>Lands a held killing blow whose echo has gone out.</summary>
@@ -53,6 +55,7 @@ public sealed partial class BotSimulationService
             body.PendingDeathKiller,
             takesWholeBar: true,
             body.PendingDeathHeadshot,
-            now);
+            now,
+            body.PendingDeathLockOn);
     }
 }

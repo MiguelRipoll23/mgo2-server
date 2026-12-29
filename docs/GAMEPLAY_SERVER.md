@@ -734,8 +734,8 @@ record should be sent.
    of the game's own coefficient table — that table is settled and read off the
    disc (`PROTOCOL.md`, "SETTLED 2026-07-27") and the client's `[0, 65535]` clamp
    is applied (`MatchScoreRulesUtils`, `MatchScoreCounterUtils`). SOP hacks and
-   Base's captures and capture time are counted too. What is still not counted:
-   wakes, some of the rules' own objective counters and the off-wire
+   Base's captures and capture time are counted too, and so are wakes. What is still not
+   counted: some of the rules' own objective counters and the off-wire
    `OTHER` counter at column 36. The value is therefore exact for a round in which
    nothing else scored, and a floor in Rescue, Capture and Team Sneaking, where
    `OTHER` pays and cannot be seen.
@@ -865,12 +865,21 @@ record should be sent.
   had it in a CQC hold, each earn one unless they dealt the blow
   (`Supervisor_CreditKillAssists` `0x75D6A0`; `AssistService`). A client reports the
   assist of a SOP hack with `24 <slot>`, which only the host reads.
+* **Kneeling over a knocked-out player fills its stamina bar.** Motion `0x051` names the
+  player, and from a third of a second in the host adds 150, 225 or 450 points a second
+  by the waker's Recover skill, or the whole bar at level 3
+  (`PlayerAwake_WakeOrSearchState` `0x878DE0`; `WakeService`). Several wakers add up, and
+  a searched enemy recovers too. A team mate who gets up during it is a wake (bit 42)
+  when an enemy had knocked it out (`Supervisor_HostScoreWake` `0x74B670`).
+* **A lock-on blow is the damage flag `0x0080` without `0x0100`, and never a headshot**
+  (`PlayerHealth_AnnounceDowned` `0x823D18`). On an enemy it moves bits 7 and 16 for a
+  kill, 15 and 17 for a knock-out.
 * **The scoreboard also carries** knock-outs dealt and taken (bits 9, 10), headshot
   deaths and knock-outs (12-14), rounds played and flawless ones (18, 19), suicides,
   self and team defeats (25-28), assists (48) and Team Deathmatch's best run of rounds
   survived (55). A round survived counts for the losing side too: the round ends of
   `spawnpoints-maps` step 19 and 55 for players who get no 20.
-* **Three score columns:** 4 pays headshot kills and headshot knock-outs alike, 6 charges
+* **Four score columns:** 8 pays the wakes, 4 pays headshot kills and headshot knock-outs alike, 6 charges
   5 for a team kill in Rescue and Base, and 10 pays the assists
   (`Match_RecomputePlayerScores` `0x7619F0`).
 * **The `0x0e` round-over record says how a Base or Bomb round ended.** The judges

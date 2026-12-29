@@ -28,7 +28,12 @@ public sealed partial class MatchScoreService
         public int HeadshotDeaths;
         public int HeadshotKnockouts;
         public int HeadshotKnockoutsReceived;
+        public int LockOnKills;
+        public int LockOnDeaths;
+        public int LockOnKnockouts;
+        public int LockOnKnockoutsReceived;
         public int SelfKnockouts;
+        public int Wakes;
         public int Assists;
         public int RoundsPlayed;
         public int FlawlessRounds;

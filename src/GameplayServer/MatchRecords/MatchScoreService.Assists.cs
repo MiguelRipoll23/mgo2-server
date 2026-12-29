@@ -4,7 +4,7 @@ using Mgo2Server.GameplayServer.Rooms;
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
-/// The counters that need more than one blow: assists, and what a player has to show for a
+/// The counters that need more than one blow: assists, team mates woken, and what a player has to show for a
 /// round it saw the end of.
 /// </summary>
 public sealed partial class MatchScoreService
@@ -22,6 +22,26 @@ public sealed partial class MatchScoreService
         row.Assists++;
         Queue(slot, MatchScoreboardFramesUtils.AssistsBit, row.Assists);
         QueueScore(slot, row);
+    }
+
+    /// <summary>
+    /// Counts a team mate woken after an enemy's knock-out (<c>Supervisor_HostScoreWake</c>,
+    /// ELF <c>0x74B670</c>).
+    /// </summary>
+    /// <param name="slot">Slot of the player who woke it.</param>
+    /// <returns><c>true</c> when it was counted.</returns>
+    public bool NoteWake(byte slot)
+    {
+        if (slot == 0 || IsPractice)
+        {
+            return false;
+        }
+
+        var row = RowOf(slot);
+        row.Wakes++;
+        Queue(slot, MatchScoreboardFramesUtils.WakesBit, row.Wakes);
+        QueueScore(slot, row);
+        return true;
     }
 
     /// <summary>

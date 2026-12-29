@@ -171,4 +171,5 @@ public sealed record BotShot(
 /// <param name="KillerSlot">Slot the kill is credited to.</param>
 /// <param name="VictimSlot">Slot that went down.</param>
 /// <param name="Headshot">Whether the blow that ended it was a headshot.</param>
-public sealed record BotKill(byte KillerSlot, byte VictimSlot, bool Headshot = false);
+/// <param name="LockOn">Whether the blow that ended it was landed with lock-on.</param>
+public sealed record BotKill(byte KillerSlot, byte VictimSlot, bool Headshot = false, bool LockOn = false);

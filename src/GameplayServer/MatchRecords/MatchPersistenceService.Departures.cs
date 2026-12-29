@@ -118,9 +118,7 @@ public sealed partial class MatchPersistenceService
     /// zero: the client's host rebaselines those rounds before it reports them.
     /// </para>
     /// <para>
-    /// The counters this host does not count are zero: headshot deaths, the
-    /// headshot and lock-on stun pairs and the lock-on kill pair. A detail counter it
-    /// does not count is stored as unknown. The experience is
+    /// A detail counter this host does not count is stored as unknown. The experience is
     /// zero too: the rating pass that moves it runs after this report is taken, and saves
     /// the character's total itself (<see cref="MatchRatingService"/>).
     /// </para>
@@ -163,13 +161,13 @@ public sealed partial class MatchPersistenceService
             Clamped(player.KnockoutsDealt),
             Clamped(player.KnockoutsReceived),
             Clamped(player.HeadshotKills),
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
+            Clamped(player.HeadshotDeaths),
+            Clamped(player.HeadshotKnockouts),
+            Clamped(player.HeadshotKnockoutsReceived),
+            Clamped(player.LockOnKills),
+            Clamped(player.LockOnDeaths),
+            Clamped(player.LockOnKnockouts),
+            Clamped(player.LockOnKnockoutsReceived),
             Clamped(player.BestKillStreak));
 
     private static short Clamped(int value) =>

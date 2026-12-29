@@ -140,7 +140,8 @@ public sealed partial class BotActorPublishService
                 shooterSlot,
                 hit.IsHeadshot,
                 now,
-                out var health))
+                out var health,
+                hit.IsLockOn))
         {
             return false;
         }
@@ -172,6 +173,7 @@ public sealed partial class BotActorPublishService
     /// <param name="headshot">Whether the blow is a headshot.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <param name="health">The health the blow leaves, when it landed.</param>
+    /// <param name="lockOn">Whether the blow was landed with lock-on.</param>
     /// <returns><c>true</c> when the blow landed on a player still standing.</returns>
     private bool TakePlayerHealth(
         byte slot,
@@ -180,7 +182,8 @@ public sealed partial class BotActorPublishService
         byte? killerSlot,
         bool headshot,
         long now,
-        out short health)
+        out short health,
+        bool lockOn = false)
     {
         health = 0;
         if (!humanHealth.TryGetValue(slot, out var held))
@@ -224,7 +227,7 @@ public sealed partial class BotActorPublishService
         var killer = ActorKillUtils.CreditSlot(killerSlot);
         if (killer != ActorKillUtils.NoKiller)
         {
-            simulation.NoteKill(killer, slot, headshot);
+            simulation.NoteKill(killer, slot, headshot, lockOn);
         }
         else
         {

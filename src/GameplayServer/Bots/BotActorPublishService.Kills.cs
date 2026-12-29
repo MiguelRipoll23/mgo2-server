@@ -60,7 +60,7 @@ public sealed partial class BotActorPublishService
     /// Deaths waiting for the beat their feed is written on: when the record is due,
     /// and the two slots it names.
     /// </summary>
-    private readonly List<(long Due, byte Killer, byte Victim, bool Headshot)> pendingFeeds = [];
+    private readonly List<(long Due, byte Killer, byte Victim, bool Headshot, bool LockOn)> pendingFeeds = [];
 
     /// <summary>
     /// Drops the feeds the round that closed still owed, and clears the flag that
@@ -125,7 +125,8 @@ public sealed partial class BotActorPublishService
 
         foreach (var kill in simulation.DrainKills())
         {
-            pendingFeeds.Add((now + FeedDelayMilliseconds, kill.KillerSlot, kill.VictimSlot, kill.Headshot));
+            pendingFeeds.Add(
+                (now + FeedDelayMilliseconds, kill.KillerSlot, kill.VictimSlot, kill.Headshot, kill.LockOn));
         }
 
         pendingFeeds.RemoveAll(feed => feed.Due < now - StaleFeedMilliseconds);
@@ -153,7 +154,7 @@ public sealed partial class BotActorPublishService
             // A client's feed can have counted this death already. If it did,
             // this simulation entry is the same kill: no second credit and no
             // second feed, or the room's streak advances once per copy.
-            if (!score.NoteKill(kill.Killer, kill.Victim, headshot: kill.Headshot))
+            if (!score.NoteKill(kill.Killer, kill.Victim, headshot: kill.Headshot, lockOn: kill.LockOn))
             {
                 continue;
             }

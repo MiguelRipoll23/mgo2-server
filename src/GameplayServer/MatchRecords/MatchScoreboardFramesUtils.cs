@@ -72,6 +72,9 @@ public static class MatchScoreboardFramesUtils
     /// <summary>Bit carrying a player's deaths.</summary>
     public const int DeathsBit = 6;
 
+    /// <summary>Bit carrying the enemies a player killed with lock-on, <c>+0x06</c>.</summary>
+    public const int LockOnKillsBit = 7;
+
     /// <summary>Bit carrying a player's score.</summary>
     public const int ScoreBit = 8;
 
@@ -90,6 +93,15 @@ public static class MatchScoreboardFramesUtils
     /// <summary>Bit carrying the knock-outs a player took on the head, <c>+0x14</c>.</summary>
     public const int HeadshotKnockoutsReceivedBit = 14;
 
+    /// <summary>Bit carrying the enemies a player knocked out with lock-on, <c>+0x16</c>.</summary>
+    public const int LockOnKnockoutsBit = 15;
+
+    /// <summary>Bit carrying the times an enemy killed a player with lock-on, <c>+0x18</c>.</summary>
+    public const int LockOnDeathsBit = 16;
+
+    /// <summary>Bit carrying the times an enemy knocked a player out with lock-on, <c>+0x1a</c>.</summary>
+    public const int LockOnKnockoutsReceivedBit = 17;
+
     /// <summary>Bit carrying the rounds a player played to their end, <c>+0x1c</c>.</summary>
     public const int RoundsPlayedBit = 18;
 
@@ -107,6 +119,9 @@ public static class MatchScoreboardFramesUtils
 
     /// <summary>Bit carrying the team mates a player knocked out, <c>+0x30</c>.</summary>
     public const int FriendlyStunsBit = 28;
+
+    /// <summary>Bit carrying the team mates a player woke after an enemy's knock-out, <c>+0x4c</c>.</summary>
+    public const int WakesBit = 42;
 
     /// <summary>Bit carrying a player's assists, <c>+0x58</c>.</summary>
     public const int AssistsBit = 48;

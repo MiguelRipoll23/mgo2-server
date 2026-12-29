@@ -101,7 +101,7 @@ public sealed partial class GameplayServerService
             // seat and never a player of the round.
             if (applied && hit.IsKnockout && shooter is { } stunShooter && stunShooter > 0
                 && staminaBefore > 0 && botActors.ActorStaminaOf(hit.VictimSlot) == 0
-                && score.NoteKnockout(stunShooter, hit.VictimSlot, hit.Zone == HitZone.Head))
+                && score.NoteKnockout(stunShooter, hit.VictimSlot, hit.Zone == HitZone.Head, hit.IsLockOn))
             {
                 rules.NoteKnockout(stunShooter, hit.VictimSlot, hit.Zone == HitZone.Head);
                 botActors.NoteScoreChanged();
@@ -231,6 +231,7 @@ public sealed partial class GameplayServerService
         {
             spawnProtection.NotePosition(session.CharacterId, message.Body, GameClockUtils.NowMilliseconds);
             score.NoteMotion(slot, message.Body);
+            rules.NoteOwnPosition(slot, message.Body);
         }
 
         static bool IsOwnChannel(ushort type, ushort channel) =>
