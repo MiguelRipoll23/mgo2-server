@@ -313,3 +313,13 @@ word owns the pack **and** bit 17 is set, and shows the description without them
 
 `CharacterInfoPayloadBuilder` writes `FeatureFlags.Content`, a set of `UnlockedContent` flags, at
 `0x22a`. Its bytes are the reference server's: `B7 FD CB FC FF FF 7B` and nine zeroes.
+
+Bits 1, 2, 4, 5, 13, 14, 15, 18, 19, 20 and 21 can be changed without a deployment: they are the
+global settings of the web's admin page. `UnlockedContentUtils` applies them on top of
+`FeatureFlags.Content`, so the bytes above are what is sent while nobody has changed one. The
+changes are in the `global_settings` table, written through `/web/global-settings`, and a player gets
+them with the next `0x4101`, on entering a lobby.
+
+The weapon list keeps the Patriot when bit 20 is set or the player is marked as a Patriot
+(`WeaponPool_RemoveLocked`, `0x00b87548`). The feature byte is always zero, so nobody is marked and
+bit 20 is the only way to hand the weapon out.

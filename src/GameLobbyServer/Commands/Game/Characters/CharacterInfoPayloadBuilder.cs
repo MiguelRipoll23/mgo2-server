@@ -42,6 +42,7 @@ public static class CharacterInfoPayloadBuilder
     /// <param name="lastLoginTime">The login being reported.</param>
     /// <param name="friends">Identifiers of the character's friends.</param>
     /// <param name="blocked">Identifiers of the characters it blocked.</param>
+    /// <param name="content">Content the character is told it has.</param>
     public static byte[] Build(
         int characterIdentifier,
         string characterName,
@@ -49,7 +50,8 @@ public static class CharacterInfoPayloadBuilder
         int previousLoginTime,
         int lastLoginTime,
         IReadOnlyList<int> friends,
-        IReadOnlyList<int> blocked)
+        IReadOnlyList<int> blocked,
+        UnlockedContent content)
     {
         var writer = new PacketWriter();
         writer.WriteUInt32((uint)characterIdentifier);
@@ -75,7 +77,7 @@ public static class CharacterInfoPayloadBuilder
         // Tail the client reads past the two grids: a u8, the content
         // mask, two reserved u32s and the feature byte.
         writer.WritePadding(ContentMaskOffset - writer.Size);
-        writer.WriteBytes(FeatureFlags.ToMask(FeatureFlags.Content));
+        writer.WriteBytes(FeatureFlags.ToMask(content));
         // The two words the reference capture carries between the mask and the
         // feature byte: a dead word and grade points, which mirror experience.
         writer.WriteUInt32(0);
@@ -105,7 +107,8 @@ public static class FeatureFlags
     public const int MainMenuFlags = 0x00;
 
     /// <summary>
-    /// The content every character has: what the reference server sent in
+    /// The content every character has before the global settings are applied
+    /// (<see cref="UnlockedContentUtils"/>): what the reference server sent in
     /// <c>mgo2-game.pcapng</c>, which leaves out MGO EYES, the Patriot for everyone, the closed
     /// Reward Shop and two music tracks.
     /// </summary>

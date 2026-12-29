@@ -16,6 +16,20 @@ public sealed class UserService(
     /// <summary>Characters the client's character list has room for.</summary>
     public const int MaximumCharacterSlots = 8;
 
+    /// <summary>The roles that make an account staff, as <c>account_roles</c> names them.</summary>
+    private static readonly string[] StaffRoles = ["manager", "moderator"];
+
+    /// <summary>Whether an account holds a staff role.</summary>
+    /// <param name="accountIdentifier">Identifier of the account.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<bool> IsStaffAsync(int accountIdentifier, CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        return await context.AccountRoles.AnyAsync(
+            role => role.AccountIdentifier == accountIdentifier && StaffRoles.Contains(role.Role),
+            cancellationToken);
+    }
+
     /// <summary>Gives an account room for one more character, up to what the client can list.</summary>
     /// <param name="accountIdentifier">Identifier of the account.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>

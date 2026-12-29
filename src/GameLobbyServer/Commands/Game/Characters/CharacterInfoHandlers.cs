@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.Characters;
+using Mgo2Server.Shared.Domain.GlobalSettings;
 using Mgo2Server.Shared.Domain.Instructors;
 using Mgo2Server.Shared.Domain.Shop;
 using Mgo2Server.Shared.Interfaces;
@@ -17,6 +18,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Characters;
 /// <param name="titleService">Service that latches the titles the character has earned.</param>
 /// <param name="instructorService">Service that owns the saved instructor, which the payload announces.</param>
 /// <param name="shopInventoryService">Service that knows what the shop adds to the gear catalogue.</param>
+/// <param name="globalSettingsService">Service that knows which content the staff turned on.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class GetCharacterInfoHandler(
@@ -24,6 +26,7 @@ public sealed class GetCharacterInfoHandler(
     CharacterTitleService titleService,
     InstructorService instructorService,
     ShopInventoryService shopInventoryService,
+    GlobalSettingsService globalSettingsService,
     SessionHelper sessionHelper,
     ILogger<GetCharacterInfoHandler> logger) : ICommandHandler
 {
@@ -95,6 +98,8 @@ public sealed class GetCharacterInfoHandler(
         var friends = friendsAndBlocked.Where(entry => entry.Type == 0).Select(entry => entry.TargetIdentifier).ToList();
         var blocked = friendsAndBlocked.Where(entry => entry.Type == 1).Select(entry => entry.TargetIdentifier).ToList();
 
+        var content = UnlockedContentUtils.Resolve(await globalSettingsService.GetValuesAsync(cancellationToken));
+
         // The experience is the character's own, never the account's. The field is the
         // only thing the client derives the displayed level from, and the wire carries
         // it per character, so a pool shared by an account's alts moved every one of
@@ -110,7 +115,8 @@ public sealed class GetCharacterInfoHandler(
                 previousLoginTime,
                 (int)now,
                 friends,
-                blocked),
+                blocked,
+                content),
             cancellationToken);
 
         // The gameplay options must be populated here: an empty payload makes

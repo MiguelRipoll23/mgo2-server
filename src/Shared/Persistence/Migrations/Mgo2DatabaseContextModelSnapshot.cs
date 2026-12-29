@@ -2081,6 +2081,30 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.ToTable("gameplay_server_settings");
                 });
 
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.GlobalSetting", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UpdatedByAccountIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by_account_id");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("global_settings");
+                });
+
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.HostReview", b =>
                 {
                     b.Property<int>("GameIdentifier")
