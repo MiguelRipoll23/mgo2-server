@@ -168,7 +168,13 @@ allocation, same lifecycle.
 1625 1800 2000 2200 2400 2600 2850 3100 3350 3600 4100 4600
 ```
 
-Twenty-two entries, so the cap is **level 22 at 4,600 experience** — which is exactly why the gauge
+> **Those are the older build's.** 1.36 fills its table with another native
+> (`Gcl_Rating_SetLevelThresholds`, `0x75E120`), and its stage scripts carry
+> `125 250 375 500 650 800 950 1100 1250 1400 1550 1700 1850 2000 2175 2350 2525 2725 2975
+> 3275 3625 4075`: the same up to level 8, then lower, with level 22 at 4,075. `LevelUtils`
+> holds these since 2026-12-29.
+
+Twenty-two entries, so the cap was **level 22 at 4,600 experience** — which is exactly why the gauge
 is 23 columns. All twelve recorded live readings reproduce, with `T[3] = 500` bracketed to a single
 experience point. Now in `mgo2server.common.Level`, and in this server's `LevelUtils` since
 2026-09-18 — it replaced a 20-entry table that diverged from the disc's at the ninth threshold and
@@ -192,7 +198,7 @@ sibling `ComputeScore` native that `ADDRESSES.md` already records, which is what
 > **The table cannot be read from any copy of the file either way:** `.bss` past the last
 > file-backed section (`0x12a9fff`) is uninitialised, so `0x1659D24` has no bytes and no
 > reference until a running console's `-r` handler fills it. The thresholds themselves are
-> unaffected — they are the six scripts' payload, and they are what `LevelUtils` carries.
+> those of the older build's six scripts.
 
 The algorithm *is* readable, and it corrects a claim in `CharacterService`: the level is the **count
 of thresholds `<=` experience**, not one more than that count (signed `ble` at `0x6F9278`; the

@@ -33,6 +33,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="sequences">The streams the result writes take their fourth bytes from.</param>
 /// <param name="ruleVerdicts">The verdict the round's own rule gives its clock's end.</param>
 /// <param name="ticks">The room's tick clock its waits are counted on.</param>
+/// <param name="rating">The rating pass that follows the award of the round.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchResultService(
     MatchScoreService score,
@@ -43,6 +44,7 @@ public sealed partial class MatchResultService(
     Rules.RuleClockVerdictService ruleVerdicts,
     Rules.UniqueCharacterEndingService endings,
     GameTickService ticks,
+    MatchRatingService rating,
     ILogger<MatchResultService> logger)
 {
     /// <summary>
@@ -206,6 +208,13 @@ public sealed partial class MatchResultService(
         {
             return;
         }
+        // The experience changes go out just ahead of the result, as the reference writes them.
+        List<MatchRecordFramesUtils.RecordMessage> records = [];
+        if (rating.LastRoundRecord is { } changes)
+        {
+            records.Add(new(generation.Operations, changes, sequences.Take(generation.Operations)));
+        }
+
         var ordinal = sequences.Take(generation.Operations);
         var record = new MatchRecordFramesUtils.RecordMessage(
             generation.Operations,
@@ -229,7 +238,7 @@ public sealed partial class MatchResultService(
                 ? $", state[{MatchRecordBodiesUtils.StateMatchResultIndex}] = {matchCode}"
                 : string.Empty);
 
-        await MatchRecordSendUtils.SendAsync(context, [record]);
+        await MatchRecordSendUtils.SendAsync(context, [.. records, record]);
         // Result first: reference state[2] at t+154.244, scoreboard at t+198.680.
         await publisher.PublishAsync(context);
 
@@ -299,6 +308,9 @@ public sealed partial class MatchResultService(
                     roundState.RoundNumber,
                     credited);
             }
+
+            // The win's points are in the score by now, as they are in the client's pass.
+            await rating.RateRoundAsync(slots);
 
             NoteTeamRoundsWon();
             var standing = score.Standing(slots);

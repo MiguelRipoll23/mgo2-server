@@ -1,4 +1,5 @@
 using Mgo2Server.Shared.Domain.Characters;
+using Mgo2Server.Shared.Domain.Shop;
 using Mgo2Server.Shared.Persistence.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -11,14 +12,16 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="EquippedSkills">The equipped skills, or null when none are saved.</param>
 /// <param name="Experience">The saved experience, or null when the character is not found.</param>
 /// <param name="ClanIdentifier">The character's clan, or zero for none.</param>
+/// <param name="Skins">The weapon and cardboard box skins it has on, by skin table position.</param>
 public sealed record CharacterProfile(
     CharacterAppearance? Appearance,
     CharacterEquippedSkill? EquippedSkills,
     int? Experience,
-    int ClanIdentifier)
+    int ClanIdentifier,
+    IReadOnlyDictionary<int, int> Skins)
 {
     /// <summary>A character the room knows nothing about.</summary>
-    public static readonly CharacterProfile Empty = new(null, null, null, 0);
+    public static readonly CharacterProfile Empty = new(null, null, null, 0, new Dictionary<int, int>());
 }
 
 /// <summary>
@@ -42,9 +45,11 @@ public sealed record CharacterProfile(
 /// </para>
 /// </remarks>
 /// <param name="characters">Owner of the character rows.</param>
+/// <param name="shop">Owner of the skins a character has on.</param>
 /// <param name="logger">Logger a failed read is reported to.</param>
 public sealed class CharacterProfileCacheService(
     CharacterService characters,
+    ShopInventoryService shop,
     ILogger<CharacterProfileCacheService> logger)
 {
     /// <summary>How many characters are kept before the copies no longer in use are let go.</summary>
@@ -107,18 +112,23 @@ public sealed class CharacterProfileCacheService(
         var skillsRead = Attempt(() => characters.GetEquippedSkillsAsync(characterIdentifier), "equipped skills");
         var characterRead = Attempt(() => characters.FindByIdAsync(characterIdentifier), "character row");
         var clanRead = Attempt(() => characters.GetClanInformationAsync(characterIdentifier), "clan");
+        var skinsRead = Attempt<Dictionary<int, int>>(
+            async () => await shop.GetSkinValuesAsync(characterIdentifier),
+            "skins");
 
         var appearance = await appearanceRead;
         var skills = await skillsRead;
         var character = await characterRead;
         var clan = await clanRead;
+        var skins = await skinsRead;
         var profile = new CharacterProfile(
             appearance.Value,
             skills.Value,
             character.Value?.Experience,
-            clan.Value?.ClanIdentifier ?? 0);
+            clan.Value?.ClanIdentifier ?? 0,
+            skins.Value ?? []);
 
-        if (!(appearance.Read && skills.Read && character.Read && clan.Read)
+        if (!(appearance.Read && skills.Read && character.Read && clan.Read && skins.Read)
             && profiles.TryGetValue(characterIdentifier, out var held)
             && held.Version == started)
         {

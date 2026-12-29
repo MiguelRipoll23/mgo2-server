@@ -117,7 +117,8 @@ when the reaper reached it.
 
 The client re-sends its profile until it is answered; `RoomRecordHandler` is
 bound to both identifiers a joiner uses (`PlayerProfile`, `JoinRequest`) and
-answers in the pass the profile arrived in:
+answers 0.2 s after the first copy, or at once on a re-send (`RosterAnswerService`;
+`analysis/join-stall-after-mode2.md` §96):
 
 1. The peer is filed on the room roster with a slot, a session slot, its
    character id, name, clan and endpoint pairs (`RoomRosterService.Register`).

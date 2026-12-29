@@ -38,7 +38,7 @@ public sealed partial class RoomRecordHandler
         // The profile's pass seats the bots, but not in a room that is not published yet:
         // a console waiting for a restarted server joins before its first publication,
         // and was answered a room of one (live join, 2026-12-22 13:33:42). The hold in
-        // front of this answer outlasts that, so the fill is asked again here.
+        // front of this answer outlasts that (RosterAnswerService.UnpublishedRoomDelay), so the fill is asked again here.
         var remoteAddress = context.Remote.ToString();
         if (roster.Find(remoteAddress) is not null
             && await bots.MakeRoomForPlayerAsync(remoteAddress, member.CharacterId, CancellationToken.None))

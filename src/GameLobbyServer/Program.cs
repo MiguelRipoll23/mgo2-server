@@ -34,6 +34,7 @@ builder.Services.AddSingleton<ChatCommandHelpService>();
 // the publisher the lobby tracker reports a player through. Replacing rather
 // than adding keeps the tracker and the stream on the same instance.
 builder.Services.AddSingleton<FlashNewsService>();
+builder.Services.AddSingleton<Mgo2Server.Shared.Domain.Rewards.RewardNoticeService>();
 
 // The notice a rollout writes to the players this lobby is still holding. It is
 // a singleton because the side that records the stop is the signal handler and

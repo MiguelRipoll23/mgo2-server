@@ -2747,6 +2747,48 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.ToTable("shop_purchases");
                 });
 
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.ShopServicePayment", b =>
+                {
+                    b.Property<int>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Identifier"));
+
+                    b.Property<int>("AccountIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("account_id");
+
+                    b.Property<int?>("CharacterIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("character_id");
+
+                    b.Property<int>("Cost")
+                        .HasColumnType("integer")
+                        .HasColumnName("cost");
+
+                    b.Property<int>("ItemIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateTimeOffset>("PaidAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("AccountIdentifier");
+
+                    b.HasIndex("CharacterIdentifier");
+
+                    b.HasIndex("ItemIdentifier");
+
+                    b.ToTable("shop_service_payments");
+                });
+
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.ShopSlot", b =>
                 {
                     b.Property<int>("GearSlot")
@@ -3467,6 +3509,32 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Account");
+
+                    b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.ShopServicePayment", b =>
+                {
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.Character", "Character")
+                        .WithMany()
+                        .HasForeignKey("CharacterIdentifier")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.ShopItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("Character");
 
                     b.Navigation("Item");
                 });

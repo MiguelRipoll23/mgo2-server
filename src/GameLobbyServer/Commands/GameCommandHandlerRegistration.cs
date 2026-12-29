@@ -88,6 +88,7 @@ public static class GameCommandHandlerRegistration
         services.AddTransient<StartRoundHandler>();
         services.AddTransient<HostUpdateStatsHandler>();
         services.AddTransient<RoundStatisticsProcessor>();
+        services.AddTransient<HostedRoundRewardService>();
         services.AddTransient<HostWeaponTalliesHandler>();
         services.AddTransient<StartAutomatchHandler>();
         services.AddTransient<CancelAutomatchHandler>();

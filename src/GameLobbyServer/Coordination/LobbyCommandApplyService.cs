@@ -1,6 +1,7 @@
 using Mgo2Server.GameLobbyServer.Commands.Game.Chat;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.News;
+using Mgo2Server.Shared.Domain.Rewards;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
 using Mgo2Server.Shared.Tcp;
 using Mgo2Server.Shared.Types;
@@ -18,11 +19,13 @@ namespace Mgo2Server.GameLobbyServer.Coordination;
 /// </para>
 /// </summary>
 /// <param name="flashNewsService">Service that writes an announcement to this lobby's clients.</param>
+/// <param name="rewardNotices">Service that tells a player of this lobby what a round paid.</param>
 /// <param name="activeGameSessions">Sessions of this lobby, for a notice meant for some of them.</param>
 /// <param name="sessionHelper">Helper that writes the chat line a room's players read.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyCommandApplyService(
     FlashNewsService flashNewsService,
+    RewardNoticeService rewardNotices,
     ActiveGameSessionsService activeGameSessions,
     SessionHelper sessionHelper,
     ILogger<LobbyCommandApplyService> logger)
@@ -37,9 +40,32 @@ public sealed class LobbyCommandApplyService(
             case HttpEvent.EventOneofCase.FlashNews:
                 return WriteFlashNewsAsync(message.FlashNews, cancellationToken);
 
+            case HttpEvent.EventOneofCase.Reward:
+                return WriteRewardAsync(message.Reward, cancellationToken);
+
             default:
                 logger.LogDebug("The coordinator sent an unknown {EventCase}; ignored", message.EventCase);
                 return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Tells a player what a round paid, when it is connected to this lobby.</summary>
+    /// <param name="reward">Payment the coordinator relayed.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    private async Task WriteRewardAsync(RewardAnnouncement reward, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await rewardNotices.SendAsync(
+                new RoundReward(reward.CharacterIdentifier, reward.Amount),
+                cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(
+                exception,
+                "The reward notice of character {CharacterIdentifier} could not be written",
+                reward.CharacterIdentifier);
         }
     }
 

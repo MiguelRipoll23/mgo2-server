@@ -149,6 +149,12 @@ public static partial class CommandConstants
     /// <summary>Carries the result of the 0x43ca start-round request.</summary>
     public const ushort StartRoundAliasResult = 0x43cb;
 
+    /// <summary>
+    /// Pushes a reward notice. Not a reply: the working server writes it a second or so
+    /// after the round that paid closes.
+    /// </summary>
+    public const ushort RewardNotice = 0x49f0;
+
     // Automatching (0x43ex) -------------------------------------------------
 
     /// <summary>Starts an automatch search.</summary>

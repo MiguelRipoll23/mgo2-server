@@ -323,7 +323,9 @@ the bare `0x2b58de69`. It is not "key-establishing" in the sense
 ```
 
 The joiner re-sends the identical `0x1001` record 1.93 s later — the retry interval, the
-same one the re-dial uses. **[V]**
+same one the re-dial uses. **[V]** The re-send is what a slow answer looks like, not a step
+of the join: six later captures hold one profile, answered in 0.18 to 0.81 s
+(`analysis/join-stall-after-mode2.md` §96). **[V]**
 
 `0x1001` is produced by the serializer at `0x2698bc` (`ori r9, r10, 0x1000` — the
 `flags & 1` reliable bit), with the long form at `0x2698e8` (`ori r11, r11, 0x2000`).

@@ -175,17 +175,20 @@ The 8-slot row differs because its ordinal list skips Green, shifting everything
 ## The reward shop of the custom builds
 
 **Unofficial.** The retail client has none of this; it belongs to the custom PC builds, whose
-`savemgo.dll` draws the shop and calls `/api/v2/shop`, `/inventory`, `/purchase` and `/equip`. The
+`savemgo.dll` draws the shop and calls `/api/v2/shop`, `/inventory`, `/purchase` and `/equip`.
+`/gender` is this server's own, for the two gender changes on the list (slots 3000 and 3001): the
+dll files them under no category, so the game never offers them. The
 "Put it on now?" question after a purchase is the client's own, and a yes calls `/equip`.
 
 | table | holds |
 | --- | --- |
 | `shop_slots`, `shop_items` | the catalogue, seeded by the `RewardShop` migration |
 | `shop_purchases` | what an account bought and paid; the primary record of ownership |
+| `shop_service_payments` | what an account paid for a gender change, which is paid every time |
 | `character_shop_skins` | the weapon and cardboard box skins a character has on |
 
 The balance is `characters.total_rewards` summed over the account, deleted characters included, less
-what `shop_purchases` paid. `total_rewards` is never reduced, because the game shows it as earned.
+what `shop_purchases` and `shop_service_payments` paid. `total_rewards` is never reduced, because the game shows it as earned.
 
 After a shop action the client sends `0x4100` again and applies the `0x4124` it gets back, which is
 how a purchase reaches a player who is already in the lobby. That packet carries two shop things:
@@ -197,6 +200,10 @@ how a purchase reaches a player who is already in the lobby. That packet carries
 - **The skin table**: the first 32 bytes, zero in the retail protocol. One byte per position, zero
   for no skin. A weapon's value is the item's colour; position 24 is the cardboard box, where `1` is
   the Tank Box and `2` the Love Box. The positions are in `ShopSlotUtils`.
+
+**Other players' skins** travel in the host's `0x1001` roster entry, as the same 32 bytes ahead of
+the name (`mgo2-docs`, roster entry). The dll keeps one table per player slot and draws that
+player's weapons and box from it; a host that writes zeros there hides every skin but one's own.
 
 **Open:** a mask has 32 bits and 952 of the gear items for sale are colours above 31. Those can be worn through
 `/equip`, since the appearance holds the colour as a byte, but whether the wardrobe lists them is

@@ -154,8 +154,15 @@ The rule's judge (`RepressBase_RuleTickAndJudge`, `0x7A5EF0`, with
 round for a side owning every base and, at time-up, for the side owning more (equal
 draws, result `1`); it has no extra time.
 `BaseCaptureService` does the same from the peers' requests (`BaseGaugeHandler`, not
-relayed) and steps for a bot standing within 3 m of a base at the client's pace **[I]**.
-The pace (one step per player per 250 ms) and the 3 m radius are this host's. **[I]**
+relayed) and steps for a bot standing within 2 m of a base at the client's pace, one step
+per 0.5 s, unless it is stunned, asleep or held. The 2 m circle is this host's **[I]**; the
+client's box (`BaseArea_ContainsPoint`, `0x785BE0`) reaches 2 m to each side.
+
+**What changes the pace.** Only the number of players stepping. `base-enemy-won-first-round`
+shows one step per 0.5 s with one player on the base (t+29.08), two with two (t+37.08), a
+gauge that keeps its value once the base is empty (nothing decays it), and a contested base
+whose owner's step returns it to 39 and whose enemy's step takes it to −1 (t+233.0 to
+t+237.9), so it never fills. **[V]**
 
 ## 5. What `src/GameplayServer/Rules` does
 

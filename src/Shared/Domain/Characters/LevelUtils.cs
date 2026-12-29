@@ -4,13 +4,16 @@ namespace Mgo2Server.Shared.Domain.Characters;
 /// The level a character displays, derived from experience exactly as the client
 /// derives it.
 /// <para>
-/// The table is not in <c>MGO2.ELF</c>. The client walks a 128-entry array in
-/// <c>.bss</c> at <c>0x1659D24</c> that is zero at load and filled at runtime by a
-/// GCX native from a stage script; the numbers below are that script's argument
-/// list, read byte-identically from six stages. The client's walk counts the
-/// entries at or below the experience and returns the count, so a level is the
-/// number of thresholds cleared and the table's length is the cap: level 22 at
-/// 4,600 experience, everything above it still 22.
+/// The table is not in <c>MGO2.ELF</c>. The client walks a 64-entry array that is filled
+/// at runtime by a GCX native (hash <c>0xD3656D</c>, <c>0x75E120</c>) from the stage
+/// scripts; the numbers below are the list 1.36's scripts pass, the same in the lobby and
+/// in every stage read, and the PC client's <c>savemgo.dll</c> holds the same ones in code
+/// (<c>0x1025AE90</c>). The disc's own scripts carry an older list, 1,275 from the ninth
+/// level to 4,600 at the last, which this class held until 2026-12-29. The client's walk
+/// (<c>Experience_GetLevel</c>, <c>0x75DF20</c>) counts the entries at or below the
+/// experience and returns the count, so a level is the number of thresholds cleared and
+/// the table's length is the cap: level 22 at 4,075 experience, everything above it
+/// still 22.
 /// </para>
 /// <para>
 /// Twenty-two entries is why the automatch panel's gauge is 23 columns wide — levels
@@ -28,9 +31,9 @@ public static class LevelUtils
     /// </summary>
     private static readonly int[] Thresholds =
     [
-        125, 250, 375, 500, 650, 800, 950, 1100, 1275, 1450,
-        1625, 1800, 2000, 2200, 2400, 2600, 2850, 3100, 3350, 3600,
-        4100, 4600,
+        125, 250, 375, 500, 650, 800, 950, 1100, 1250, 1400,
+        1550, 1700, 1850, 2000, 2175, 2350, 2525, 2725, 2975, 3275,
+        3625, 4075,
     ];
 
     /// <summary>

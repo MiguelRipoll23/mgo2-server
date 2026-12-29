@@ -28,6 +28,23 @@ internal static partial class EntityModelConfiguration
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<ShopServicePayment>(entity =>
+        {
+            entity.Property(payment => payment.PaidAt).HasDefaultValueSql("now()");
+            entity.HasOne(payment => payment.Account)
+                .WithMany()
+                .HasForeignKey(payment => payment.AccountIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(payment => payment.Character)
+                .WithMany()
+                .HasForeignKey(payment => payment.CharacterIdentifier)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(payment => payment.Item)
+                .WithMany()
+                .HasForeignKey(payment => payment.ItemIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<CharacterShopSkin>(entity =>
         {
             entity.HasKey(skin => new { skin.CharacterIdentifier, skin.SkinIndex });

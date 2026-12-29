@@ -23,26 +23,10 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// answered with a roster.
 /// </para>
 /// <para>
-/// <b>The copy answered is the one the client re-sends.</b> The client sends its
-/// profile once the session is keyed, and re-sends the same body byte for byte on
-/// its own 1.93 s timer; the recorded host's roster run follows the <em>second</em>
-/// copy — 1.934 s between the joiner's two copies and 0.542 s from the second to
-/// the run in `mgo2-game1`, and the same shape in `mgo2-started-on-solo-game` and
-/// `mgo2-game-started-on-briefing` (`UDP_JOIN_FLOW.md` §7,
-/// `docs/analysis/join-stall-after-mode2.md` §5). The first copy is therefore held
-/// and the re-send is answered in the pass that receives it, through
-/// <see cref="RosterAnswerService"/>; a copy that arrives anyway is answered the
-/// same way, and the member is filed either way, so a re-send lands in the slot
-/// the client already has.
-/// </para>
-/// <para>
-/// <b>What the host did before.</b> It answered the first copy, in the pass that
-/// received it, on the reasoning that this keeps the re-send off the wire. It
-/// does — and that is the problem: both live captures hold <em>one</em> profile
-/// copy and no re-send at all, where every reference client re-sends and is
-/// answered on the second. What the earlier reading could not say is whether a
-/// client answered 2.4 s earlier is worse off; the two live captures say it does
-/// not join, which is why the recorded host's copy is the one answered now.
+/// <b>The first copy is answered, a moment after it arrives.</b> The working host does
+/// so in every join of `.pcapngs/`, 0.18 to 0.81 s behind the only copy the client
+/// sends (<see cref="RosterAnswerService"/>). A copy the client re-sends before then is
+/// answered in the pass that receives it, and lands in the slot the client already has.
 /// </para>
 /// </remarks>
 /// <param name="roster">Roster of the room this host is playing.</param>
@@ -50,8 +34,8 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// Appender that names a newly seated member to the peers already in the room.
 /// </param>
 /// <param name="rosterAnswers">
-/// Decider of which copy of a peer's profile is answered: the re-sent one in the
-/// pass it arrives in, or the first one when the client never re-sends.
+/// Decider of when a peer's profile is answered: a moment after its first copy, or in
+/// the pass a re-sent one arrives in.
 /// </param>
 /// <param name="burst">
 /// Builder of the answered peer's settings payload, which closes the roster run
@@ -226,14 +210,15 @@ public sealed partial class RoomRecordHandler(
         // clan's name only, so the id is read here: an entry left at zero names no clan
         // to fetch and the row draws no emblem at all. The profile was read when the
         // handshake arrived (CharacterProfileCacheService).
-        var clanIdentifier = (await profiles.GetAsync((int)context.Session.PeerIdentifier)).ClanIdentifier;
+        var saved = await profiles.GetAsync((int)context.Session.PeerIdentifier);
         var joinsLate = lateJoiners.JoinsLate(context.Remote.ToString());
         var member = roster.Register(
             context.Remote,
             profile,
             context.Session.PeerIdentifier,
             context.Session.PeerAddressData,
-            clanIdentifier);
+            saved.ClanIdentifier,
+            saved.Skins);
         if (joinsLate)
         {
             lateJoiners.Hold(member);
@@ -272,12 +257,8 @@ public sealed partial class RoomRecordHandler(
             profile.Name,
             member.RosterIndex);
 
-        // The copy answered is the copy the client re-sends, in the pass it
-        // arrives in: a client answers its own 1.93 s retry timer by sending the
-        // profile again, and the recorded host's roster run follows that second
-        // copy (`RosterAnswerService`). The first copy is therefore held, and a
-        // client that does not re-send is answered when the hold's deadline
-        // passes rather than never.
+        // Answered a moment after the first copy, or in this pass when the client has
+        // already asked twice (`RosterAnswerService`).
         var answer = () => SendRosterAsync(context, member);
 
         if (rosterAnswers.AnswerNowOrHold(context.Remote.ToString(), context, answer))

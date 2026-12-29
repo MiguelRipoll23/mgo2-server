@@ -199,6 +199,18 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     public int? AnnouncedExperience { get; set; }
 
     /// <summary>
+    /// The experience this host's rating pass left the player with, or <c>null</c> before
+    /// its first (<see cref="MatchRecords.MatchRatingService"/>).
+    /// </summary>
+    public int? RatedExperience { get; set; }
+
+    /// <summary>
+    /// The weapon and cardboard box skins the character has on, by position in the custom
+    /// client's skin table, which the entry shows the room's other players.
+    /// </summary>
+    public IReadOnlyDictionary<int, int> Skins { get; set; } = new Dictionary<int, int>();
+
+    /// <summary>
     /// The peer's public/private endpoint pairs, copied from its handshake and
     /// written into the roster's twelve-byte endpoint field.
     /// </summary>
@@ -300,6 +312,7 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
             includeEndpointPairs: includeEndpointPairs && !IsBot,
             // The entry names its player at offset 4 by the same key as 0x05 and
             // 0x07: the key the room's player table holds it under.
-            rosterField: SessionSlot);
+            rosterField: SessionSlot,
+            skins: Skins);
     }
 }

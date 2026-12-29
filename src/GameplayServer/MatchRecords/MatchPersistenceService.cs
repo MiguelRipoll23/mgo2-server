@@ -1,8 +1,10 @@
+using Mgo2Server.GameplayServer.Commands.Grpc;
 using Mgo2Server.GameplayServer.Identity;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Domain.Games;
+using Mgo2Server.Shared.Domain.Rewards;
 using Microsoft.Extensions.Logging;
 
 namespace Mgo2Server.GameplayServer.MatchRecords;
@@ -43,6 +45,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="hostIdentity">Identity the room is hosted under.</param>
 /// <param name="eventRooms">The sides of the event match the room hosts, if any.</param>
 /// <param name="lateJoiners">The players who only waited while the round played.</param>
+/// <param name="roundRewards">The rewards domain's service that pays a round.</param>
+/// <param name="rewardNotices">Client that has each player told what it was paid.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchPersistenceService(
     GameService gameService,
@@ -57,6 +61,8 @@ public sealed partial class MatchPersistenceService(
     HostIdentityService hostIdentity,
     EventRoomService eventRooms,
     LateJoinerService lateJoiners,
+    RoundRewardService roundRewards,
+    RewardNoticeClientService rewardNotices,
     ILogger<MatchPersistenceService> logger)
 {
     /// <summary>
@@ -202,6 +208,8 @@ public sealed partial class MatchPersistenceService(
             var sides = (await lobbySlots.ReadAsync(cancellationToken))
                 .ToDictionary(slot => slot.Slot, slot => slot.Team);
 
+            var earnings = new List<(int CharacterIdentifier, int Score, bool Won)>();
+
             foreach (var member in members)
             {
                 var slot = member.SessionSlot;
@@ -212,6 +220,14 @@ public sealed partial class MatchPersistenceService(
                 // round's win and not the game's running count of them.
                 var side = sides.GetValueOrDefault(slot);
                 var winsForPlayer = winningTeam is not null && side == winningTeam ? 1 : 0;
+
+                // The counters were taken at the close, before the win is awarded
+                // (MatchResultService), so its points are added here. Snake's side is
+                // awarded none.
+                if (winsForPlayer > 0 && winningTeam is (0 or 1))
+                {
+                    player = player with { Score = player.Score + MatchScoreCounterUtils.WinScore(round.Rule) };
+                }
 
                 await roundReports.InsertAsync(
                     BuildReport(
@@ -226,6 +242,10 @@ public sealed partial class MatchPersistenceService(
                         player),
                     cancellationToken);
                 await EvaluateTitlesAsync(member.CharacterId, cancellationToken);
+                earnings.Add((
+                    member.CharacterId,
+                    MatchRuleUtils.CountsStatistics(round.Rule) ? player.Score : 0,
+                    winsForPlayer > 0));
             }
 
             logger.LogInformation(
@@ -237,6 +257,8 @@ public sealed partial class MatchPersistenceService(
                 gameIdentifier,
                 winningTeam,
                 seconds);
+
+            await PayRoundAsync(gameIdentifier, earnings, cancellationToken);
         }
         catch (Exception exception)
         {
@@ -247,5 +269,32 @@ public sealed partial class MatchPersistenceService(
                 round.Map,
                 gameIdentifier);
         }
+    }
+
+    /// <summary>
+    /// Pays the round's players and has them told. It runs after every report is written, so
+    /// a payment that fails costs nobody a round.
+    /// </summary>
+    /// <param name="gameIdentifier">Room the round was played in.</param>
+    /// <param name="earnings">What each player made of the round.</param>
+    /// <param name="cancellationToken">Token that cancels the payments.</param>
+    private async Task PayRoundAsync(
+        int gameIdentifier,
+        IReadOnlyList<(int CharacterIdentifier, int Score, bool Won)> earnings,
+        CancellationToken cancellationToken)
+    {
+        // An event match pays by its own table when it is decided.
+        if (await eventRooms.FindAsync(gameIdentifier, cancellationToken) is not null)
+        {
+            return;
+        }
+
+        var rewards = new List<RoundReward>(earnings.Count);
+        foreach (var (characterIdentifier, playerScore, won) in earnings)
+        {
+            rewards.Add(await roundRewards.PayAsync(characterIdentifier, playerScore, won, cancellationToken));
+        }
+
+        await rewardNotices.SendAsync(rewards, cancellationToken);
     }
 }

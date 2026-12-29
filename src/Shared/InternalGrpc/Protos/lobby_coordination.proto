@@ -65,7 +65,15 @@ message PlayerPresenceChange {
 message HttpEvent {
   oneof event {
     FlashNewsBroadcast flash_news = 1;
+    RewardAnnouncement reward = 2;
   }
+}
+
+// What a round paid one player. Every lobby receives it, and the one that holds
+// the player's connection writes the notice.
+message RewardAnnouncement {
+  int32 character_identifier = 1;
+  int32 amount = 2;
 }
 
 // One ticker announcement the lobby has to write to its own clients. The fields

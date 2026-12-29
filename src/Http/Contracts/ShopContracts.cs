@@ -66,6 +66,13 @@ public sealed record ShopPurchaseRequest(
     [property: JsonPropertyName("itemId")] int ItemIdentifier,
     int? EquipOn = null);
 
+/// <summary>Body of a gender change.</summary>
+/// <param name="CharacterIdentifier">Character to change.</param>
+/// <param name="Gender">Either <c>male</c> or <c>female</c>.</param>
+public sealed record ShopGenderRequest(
+    [property: JsonPropertyName("characterId")] int CharacterIdentifier,
+    string Gender);
+
 /// <summary>Body of a request to put an owned item on.</summary>
 /// <param name="ItemIdentifier">Item to put on.</param>
 /// <param name="CharacterIdentifier">Character to put it on.</param>
