@@ -495,15 +495,29 @@ swap (`P2P_GetSideOfTeam`, `0x7502D8`). All 21 stages name the same families. **
 * A room of eight players or fewer takes `PRP_MINI_*` twins (`Gcl_ComHostingSmallRoom`,
   `0x749858`). This server always states a larger cap, so they are not used.
 
-`MapSpawnUtils` holds the lists, from `Match/Data/spawn-points.txt`
-(`tools/extract_spawn_points.py`), and `SpawnPointService` deals them.
+`Match/Data/Spawns` holds the lists, one JSON file per stage, written by
+`tools/extract_spawn_points.py`. The build embeds them, `StageSpawnFileUtils` reads and checks
+them when the server starts, `MapSpawnUtils` picks a rule's and side's list, and
+`SpawnPointService` deals it. A faulty file stops the server at its start and is named in the
+error.
+
+To read one stage again after its GEOM changed, for example in the Haven editor:
+
+```sh
+python3 tools/extract_spawn_points.py n007a
+```
+
+The tool reads what Haven saves for the PC and for a decrypted PS3 stage. It stops when a spawn
+marker is gone or is in two places. Blood Bath has two GEOMs: its script loads `n007a.geom`
+(`GM_COM_GeoSetMainGeom -geom n007a`), and the recorded Race target at `x` 25 000 is that file's,
+but Haven opens `n007b.geom` first. Open `n007a.geom` there before editing its markers.
 
 ### Snake and Mk. II have points of their own
 
 A stage's Sneaking resource (`-sne_init`) names `PRP_SNEAKING_SNA_01`…`16` for Snake and
 `PRP_SNEAKING_OTA_01`…`16` for Mk. II, on every stage. The binary picks one of the role's
 sixteen at random (`SpawnPoints_ChooseInitial`, `0x759F18`), and so does this server
-(`SpawnPointService`, `SneakingSpawnUtils`; rows from `tools/extract_sneaking_spawns.py`).
+(`SpawnPointService`; the lists are `sneaking` in the stage's spawn file).
 The two teams enter on `PRP_TEAM_DEATHMATCH_A/B`, which the stages list for them in this mode.
 
 ### The recorded opening boxes are fixed points

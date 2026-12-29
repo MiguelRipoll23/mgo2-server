@@ -165,6 +165,9 @@ var app = builder.Build();
 var options = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
 var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("GameplayServer");
 
+// A faulty spawn file is refused here too, and not by the first round on its stage.
+logger.LogInformation("Spawns: {StageCount} stages", MapSpawnUtils.Load());
+
 // The room's rotation is named in this instance's configuration and nowhere
 // else, so a name that is no rule or no map is a round the client cannot play,
 // and a zero-length briefing or an empty rotation is a room nothing can start.

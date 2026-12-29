@@ -49,7 +49,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <c>+10</c> is a signed sixteen-bit turn, <c>+12</c> is the spawn's <c>x</c>,
 /// <c>+16</c> and <c>+20</c> are its height and its <c>z</c>, and <c>+24</c> is a zero.
 /// Sneaking's Snake and Mk. II carry a point of their own
-/// (<see cref="SneakingSpawnUtils"/>). Reading them as a position and a facing of three shorts each
+/// (<see cref="MapSpawnUtils.SneakingMarkersOf"/>). Reading them as a position and a facing of three shorts each
 /// is what §76 of <c>docs/analysis/join-stall-after-mode2.md</c> corrects: the
 /// "third short" of the spawn is the high half of <c>x</c> and the "tail" behind the
 /// facing is the high half of <c>z</c>, so both are the sign of those coordinates and
