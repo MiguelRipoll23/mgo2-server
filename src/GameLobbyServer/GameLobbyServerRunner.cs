@@ -7,6 +7,7 @@ using Mgo2Server.Shared.Domain.Events;
 using Mgo2Server.Shared.Domain.Lobbies;
 using Mgo2Server.Shared.Domain.Presence;
 using Mgo2Server.Shared.Options;
+using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Tcp;
 using Mgo2Server.Shared.Telemetry;
 using Mgo2Server.Shared.Utils;
@@ -44,9 +45,8 @@ public sealed class GameLobbyServerRunner(
     private CharacterPresenceCleanupService? presenceCleanup;
 
     /// <summary>
-    /// Registers this instance's lobby and starts it. The schema is not this
-    /// process's business: the deployment applies the migrations before any
-    /// server starts.
+    /// Registers this instance's lobby and starts it. The schema is not changed
+    /// here: the deployment applies the migrations, and this waits for them.
     /// </summary>
     /// <param name="cancellationToken">
     /// Token that stops the listener. The call returns once the connections that
@@ -55,6 +55,8 @@ public sealed class GameLobbyServerRunner(
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         GameCommandHandlerRegistration.RegisterCommandHandlers(serviceProvider.GetRequiredService<CommandRegistry>());
+
+        await serviceProvider.GetRequiredService<SchemaReadinessService>().WaitUntilReadyAsync(cancellationToken);
 
         var lobbyService = serviceProvider.GetRequiredService<LobbyService>();
         var lobby = await StartupUtils.RetryAsync(

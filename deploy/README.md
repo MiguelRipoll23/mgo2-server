@@ -221,9 +221,25 @@ at startup — so the mount being current is not the same as the listener being.
 The schema is applied by the pipeline. `deploy/postgres/migrate-job.yaml` is an
 Argo `PreSync` Job that runs the EF Core bundle from the `mgo2-migrate` image
 against the running database, over the `DATABASE_CONNECTION_STRING` of
-`mgo2-secrets`. Argo runs it before it syncs the database's Application, and the
-wave-2 workloads wait for that wave, so a release's schema is in place before any
-of its pods start. The database does not restart for a schema change, and a sync
+`mgo2-secrets`. Argo runs it before it syncs the database's Application. The sync
+waves order only the first installation: afterwards every Application syncs on
+its own, so two other things keep a server behind its schema:
+
+- **The pipeline pins a server only after its migrations.** When a commit brings
+  a new migration, `scripts/wait-for-migration-pin.sh` holds the pin of every
+  database-backed server until `deploy/postgres` pins an image that carries it.
+  It gives up after 15 minutes, and the server keeps its old pin.
+- **A server waits at startup until no migration it was built with is pending**
+  (`SchemaReadinessService`), because Argo may still sync the server first. It
+  only reads which migrations were applied. Where the rollout surges, the old pod
+  serves meanwhile; the gameplay servers are `Recreate`, so for them the wait is
+  downtime, which is what the pipeline's half keeps short.
+
+A pod that logs `Waiting for N migrations to be applied` is held by this: look at
+the `mgo2-migrate` Job and at the Migration bundle workflow. The startup probe
+restarts it after ten minutes, and it waits again.
+
+The database does not restart for a schema change, and a sync
 with no new migration is a no-op. The postgres pipeline pins the Job's image
 beside `compose.yaml`, to the commit that built the bundle, and moves the
 `mgo2.dev/migration-bundle` annotation of the database Service with it: Argo

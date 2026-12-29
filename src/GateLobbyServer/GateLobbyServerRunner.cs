@@ -2,6 +2,7 @@ using Mgo2Server.GateLobbyServer.Commands;
 using Mgo2Server.Shared.Domain.Lobbies;
 using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Persistence.Entities;
+using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Tcp;
 using Mgo2Server.Shared.Telemetry;
 using Mgo2Server.Shared.Utils;
@@ -29,9 +30,8 @@ public sealed class GateLobbyServerRunner(
     private GateServer? server;
 
     /// <summary>
-    /// Registers the gate and starts its listener. The schema is not this
-    /// process's business: the deployment applies the migrations before any
-    /// server starts.
+    /// Registers the gate and starts its listener. The schema is not changed
+    /// here: the deployment applies the migrations, and this waits for them.
     /// </summary>
     /// <param name="cancellationToken">
     /// Token that stops the listener. The call returns once the connections that
@@ -40,6 +40,8 @@ public sealed class GateLobbyServerRunner(
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         GateCommandHandlerRegistration.RegisterCommandHandlers(serviceProvider.GetRequiredService<CommandRegistry>());
+
+        await serviceProvider.GetRequiredService<SchemaReadinessService>().WaitUntilReadyAsync(cancellationToken);
 
         var lobbyService = serviceProvider.GetRequiredService<LobbyService>();
         var lobby = await StartupUtils.RetryAsync(

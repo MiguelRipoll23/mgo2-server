@@ -10,6 +10,7 @@ using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Infrastructure.DependencyInjection;
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Options;
+using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Telemetry;
 using Mgo2Server.Shared.Udp;
 using Mgo2Server.Shared.Utils;
@@ -174,6 +175,10 @@ logger.LogInformation("Spawns: {StageCount} stages", MapSpawnUtils.Load());
 // Both are refused here, before a peer is answered, rather than by a round that
 // never opens: a named fault, in a process that has served nothing yet.
 MatchSettingsUtils.Validate(options);
+
+// The settings below are the first thing read from the database, so the schema has
+// to be in place by now.
+await app.Services.GetRequiredService<SchemaReadinessService>().WaitUntilReadyAsync();
 
 // The settings players changed from the web are applied before any service reads
 // the room's settings, and only when they pass the same validation.
