@@ -23,6 +23,7 @@ GameLobbyServer (one per lobby)                  Http (one)
 
       Discord ──(gateway events)──▶ DiscordCommandService
         ├─ /flash   ──▶ FlashNewsDispatcherService
+        ├─ /patriot ──▶ GlobalSettingsService (patriotForEveryone)
         └─ /official-message ──▶ IDiscordMessageService (channel message over REST)
 ```
 
@@ -118,7 +119,7 @@ Channel*, *Send Messages*, *Embed Links* and *Manage Channels* permissions there
 
 ### The staff commands
 
-Four commands are registered, all of them gated on the moderator or manager
+Five commands are registered, all of them gated on the moderator or manager
 role:
 
 | Command | What it does |
@@ -127,6 +128,13 @@ role:
 | `/maintenance <hours> <minutes>` | Tells every lobby when the maintenance begins, counted from now. |
 | `/official-message <body>` | Sends an official channel message. |
 | `/event <action> …` | Schedules, changes, lists or withdraws a Survival or Tournament event. |
+| `/patriot <enabled>` | Enables or disables the Patriot for every player. |
+
+#### `/patriot`
+
+`enabled` is written to the global setting `patriotForEveryone`, the one the web's admin page also
+changes. Players get it the next time they enter a lobby. A Discord member is not an account of the
+game, so the change is stored without one.
 
 #### `/event`
 
@@ -198,8 +206,8 @@ token.
    `DISCORD_GUILD_ID`.
 3. Set `DISCORD_MODERATOR_ROLE_ID` and `DISCORD_MANAGER_ROLE_ID` to the roles
    that may use the staff commands. Without them nobody may use them.
-4. Start the deployment. The API registers `/flash`, `/official-message` and
-   `/event` in the guild, removes any command of this application that the build
+4. Start the deployment. The API registers `/flash`, `/maintenance`,
+   `/official-message`, `/event` and `/patriot` in the guild, removes any command of this application that the build
    no longer defines, connects the bot to the gateway and finds or creates the
    channel of the player count.
 

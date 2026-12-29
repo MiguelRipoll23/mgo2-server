@@ -142,6 +142,7 @@ builder.Services.AddHostedService(provider => provider.GetRequiredService<Discor
 builder.Services.AddSingleton<DiscordEventScheduleCommandService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MaintenanceCommandService>();
+builder.Services.AddSingleton<PatriotCommandService>();
 builder.Services.AddSingleton<DiscordCommandService>();
 builder.Services.AddSingleton<DiscordGatewayClientService>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<DiscordGatewayClientService>());

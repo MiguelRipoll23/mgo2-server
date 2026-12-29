@@ -24,6 +24,9 @@ public sealed class DiscordOptions
     /// <summary>Name of the command the moderators schedule events with.</summary>
     public const string ScheduleCommandName = "event";
 
+    /// <summary>Name of the command the moderators switch the Patriot of every player with.</summary>
+    public const string PatriotCommandName = "patriot";
+
     /// <summary>
     /// Every command this build defines. This is the whole vocabulary, and it is
     /// what a command sitting in Discord under some other name is measured
@@ -44,6 +47,7 @@ public sealed class DiscordOptions
             MaintenanceCommandName,
             MessageCommandName,
             ScheduleCommandName,
+            PatriotCommandName,
         };
 
     /// <summary>Gateway the client connects to by default.</summary>

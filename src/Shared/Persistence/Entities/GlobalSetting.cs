@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Mgo2Server.Shared.Persistence.Entities;
 
 /// <summary>
-/// One setting of the whole game that the staff changed from the web. A setting with no
+/// One setting of the whole game that the staff changed from the web or Discord. A setting with no
 /// row here keeps the default the server is built with.
 /// </summary>
 [Table("global_settings")]
@@ -20,9 +20,9 @@ public sealed class GlobalSetting
     [Column("enabled")]
     public bool Enabled { get; set; }
 
-    /// <summary>Account that last changed the setting.</summary>
+    /// <summary>Account that last changed the setting, or null when it was changed from Discord.</summary>
     [Column("updated_by_account_id")]
-    public int UpdatedByAccountIdentifier { get; set; }
+    public int? UpdatedByAccountIdentifier { get; set; }
 
     /// <summary>When the setting was last changed.</summary>
     [Column("updated_at")]
