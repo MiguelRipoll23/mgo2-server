@@ -16,6 +16,10 @@ internal static class ShopFailureUtils
     public static ServerException NotForSale() =>
         new("not_for_sale", "This item is not for sale", 409);
 
+    /// <summary>The item no longer costs what the client showed.</summary>
+    public static ServerException PriceChanged() =>
+        new("price_changed", "The price of this item has changed", 409);
+
     /// <summary>The account has the item already.</summary>
     public static ServerException AlreadyOwned() =>
         new("already_owned", "This item is already owned", 409);
