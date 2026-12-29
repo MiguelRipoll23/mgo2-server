@@ -1,4 +1,6 @@
+using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.Shared.Utils;
+
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
@@ -62,6 +64,11 @@ public sealed partial class MatchScoreService
     /// <returns><c>true</c> when the round's score changed.</returns>
     public bool NoteKill(byte killerSlot, byte victimSlot, bool countDeath = true, bool headshot = false)
     {
+        if (IsPractice)
+        {
+            return false;
+        }
+
         // A feed for a death the simulation already counted is the same kill,
         // not another one. The report carries no event id, so the pair and a
         // beat-sized window are the identity: the same victim cannot go down
@@ -216,4 +223,7 @@ public sealed partial class MatchScoreService
             Queue(slot, MatchScoreboardFramesUtils.StreakBit, streak);
         }
     }
+
+    /// <summary>Whether the round's rule neither kills nor knocks out, so there is nothing to count.</summary>
+    private bool IsPractice => roundState.RoundSettings is { } round && MatchRuleUtils.IsPractice(round.Rule);
 }

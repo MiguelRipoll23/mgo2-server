@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Gameplay;
+using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.MatchRecords;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Interfaces;
@@ -85,6 +86,12 @@ public sealed class PlayerVitalsHandler(
                 context.Remote);
             await RelayAsync(context);
             return;
+        }
+
+        // Practice kills nobody, so an empty bar there is not a death to keep or count.
+        if (value.IsDead && roundState.RoundSettings is { } round && MatchRuleUtils.IsPractice(round.Rule))
+        {
+            value = value with { Health = ActorHealthUtils.MinimumPracticeHealth };
         }
 
         var character = context.Session.CharacterId;

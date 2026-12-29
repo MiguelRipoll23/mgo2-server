@@ -103,7 +103,7 @@ public sealed partial class GameplayServerService
         // held bot's answer — its pose, place and the choke's drain — is this
         // host's to write (`Bots.CqcGrabUtils`).
         if (message.Flags == Bots.BotActorRecordUtils.PositionAttributeClass &&
-            Bots.CqcGrabUtils.Read(message.Body) is { } grab)
+            ReadGrab(message.Body, remoteAddress) is { } grab)
         {
             NoteGrab(grab, remoteAddress);
         }
@@ -179,15 +179,16 @@ public sealed partial class GameplayServerService
     }
 
     /// <summary>
-    /// Follows a player's spawn protection and counted actions through its own state and
-    /// position records.
+    /// Follows a player's spawn protection, counted actions and waking through its own state,
+    /// position and condition records.
     /// </summary>
     /// <param name="message">The record as it arrived.</param>
     /// <param name="session">Session of the peer that wrote it.</param>
     private void NoteOwnActor(UdpMessage message, PeerSession session)
     {
         if (message.Flags is not (Bots.BotActorRecordUtils.StateAttributeClass
-                or Bots.BotActorRecordUtils.PositionAttributeClass)
+                or Bots.BotActorRecordUtils.PositionAttributeClass
+                or Bots.BotActorRecordUtils.ConditionAttributeClass)
             || roster.Find(session.RemoteAddress)?.SessionSlot is not { } slot
             || slot == 0)
         {
@@ -197,6 +198,16 @@ public sealed partial class GameplayServerService
         // The class byte is an ordinal on other records, so the identifier decides.
         var state = Bots.BotActorRecordUtils.StateIdentifierOf(MatchRecordGenerationUtils.First, slot);
         var type = message.Type;
+        if (message.Flags == Bots.BotActorRecordUtils.ConditionAttributeClass)
+        {
+            if (IsOwnChannel(type, (ushort)(state + 4)))
+            {
+                botActors.NoteCondition(slot, message.Body);
+            }
+
+            return;
+        }
+
         if (message.Flags == Bots.BotActorRecordUtils.StateAttributeClass)
         {
             if (IsOwnChannel(type, state))
@@ -217,8 +228,30 @@ public sealed partial class GameplayServerService
     }
 
     /// <summary>
-    /// Applies a client's position grab to the bot it names, or lets go of the
-    /// bots it held when the grab is a release.
+    /// The grab a client's position record carries. Liquid Ocelot's electric knife leaves
+    /// the held slot out, so it goes to whom the client held already.
+    /// </summary>
+    /// <param name="body">The position body.</param>
+    /// <param name="remoteAddress">Endpoint of the peer that wrote it, which is the holder.</param>
+    /// <returns>The grab, or <c>null</c> for an ordinary position.</returns>
+    private Bots.CqcGrab? ReadGrab(byte[] body, string remoteAddress)
+    {
+        if (!Bots.ElectricKnifeUtils.IsKnife(body))
+        {
+            return Bots.CqcGrabUtils.Read(body);
+        }
+
+        return roster.Find(remoteAddress)?.SessionSlot is { } holder
+            && holder > 0
+            && (botSimulation.SlotHeldBy(holder)
+                ?? botActors.PlayerHeldBy(holder, GameClockUtils.NowMilliseconds)) is { } heldSlot
+                ? Bots.ElectricKnifeUtils.Read(body, heldSlot)
+                : null;
+    }
+
+    /// <summary>
+    /// Applies a client's position grab to the bot or player it names, or lets go of
+    /// whom it held when the grab is a release.
     /// </summary>
     /// <param name="grab">The grab as read.</param>
     /// <param name="remoteAddress">Endpoint of the peer that wrote it, which is the holder.</param>
@@ -233,6 +266,7 @@ public sealed partial class GameplayServerService
         if (grab.HeldSlot == Bots.BotBodyState.NoTarget)
         {
             botSimulation.ReleaseGrabsBy(holder);
+            botActors.ReleasePlayersHeldBy(holder);
             return;
         }
 
@@ -266,7 +300,12 @@ public sealed partial class GameplayServerService
             botActors.NoteScoreChanged();
         }
 
-        var outcome = botSimulation.GrabSlot(grab, holder, GameClockUtils.NowMilliseconds);
+        var now = GameClockUtils.NowMilliseconds;
+        var strength = botActors.CqcStrengthOf(holder);
+        var isPlayer = botActors.IsPlayer(grab.HeldSlot);
+        var outcome = isPlayer
+            ? botActors.GrabPlayer(grab, holder, strength, now)
+            : botSimulation.GrabSlot(grab, holder, strength, now);
         if (outcome == Bots.BotGrabOutcome.KnockedOut && score.NoteKnockout(holder, grab.HeldSlot))
         {
             botActors.NoteScoreChanged();
@@ -275,7 +314,11 @@ public sealed partial class GameplayServerService
         // The cut's blow goes to the room as any client's killing blow does.
         if (outcome == Bots.BotGrabOutcome.ThroatCut)
         {
-            botActors.NoteThroatCut(grab, holder);
+            if (!isPlayer)
+            {
+                botActors.NoteThroatCut(grab, holder);
+            }
+
             rules.NoteHit(holder, grab.HeldSlot, Bots.ThroatCutUtils.Weapon, headshot: false);
             NoteDiscovery(holder, grab.HeldSlot);
         }

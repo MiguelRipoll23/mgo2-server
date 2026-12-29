@@ -41,6 +41,9 @@ public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y
     /// </summary>
     public bool ShrugsOffHeadshots { get; init; }
 
+    /// <summary>The unique character it plays, or <c>null</c>.</summary>
+    public byte? Role { get; init; }
+
     /// <summary>Which way it faces, in one turn of 65 536.</summary>
     public ushort Yaw { get; init; }
 

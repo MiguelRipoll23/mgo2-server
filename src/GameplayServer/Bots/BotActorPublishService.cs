@@ -42,6 +42,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="adaptiveDifficulty">How well each bot does against the players.</param>
 /// <param name="traps">The traps the bots set down.</param>
+/// <param name="skillLevels">The players' skills, which set their CQC and how fast they come round.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class BotActorPublishService(
     BotPopulationService bots,
@@ -65,6 +66,7 @@ public sealed partial class BotActorPublishService(
     GameTickService ticks,
     BotAdaptiveDifficultyService adaptiveDifficulty,
     BotTrapService traps,
+    PlayerSkillLevelService skillLevels,
     ILogger<BotActorPublishService> logger)
 {
     /// <summary>Milliseconds between bot actor frames on the match beat.</summary>

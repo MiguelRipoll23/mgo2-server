@@ -62,7 +62,7 @@ public sealed partial class BotSimulationService
         // The blow that kills waits for its echo, with the body as it was: the
         // reference writes the victim alive until then, and its echo is the
         // headshot the client draws (`BotSimulationService.PendingDeaths`).
-        if (!hit.IsKnockout && ActorHealthUtils.Apply(body.Health, hit.Damage, hit.TakesWholeBar).Fatal)
+        if (!hit.IsKnockout && Wound(body, hit.Damage, hit.TakesWholeBar).Fatal)
         {
             HoldDeath(body, ActorKillUtils.CreditSlot(shooterSlot), hit.IsHeadshot, now);
             return true;
@@ -171,21 +171,26 @@ public sealed partial class BotSimulationService
 
         // A blow wakes a body out of a magazine's catch: the stun's pose is the one drawn.
         EndMagazineTrap(body);
-        body.Stamina = ActorStaminaUtils.Spend(body.Stamina, points);
-        body.LastStaminaRecoveryMilliseconds = now;
-        body.StaminaRecoveryCredit = 0;
+        var emptied = TakeStamina(body, points, now);
+        if (body.StaminaPace == StaminaPace.Practice)
+        {
+            BotLocomotionService.NoteHit(body, now);
+            return;
+        }
 
         // The blow that empties the bar decides what the body is; the shared rule
         // keeps the last such blow's choice for a bot and a player alike. A
         // tranquilliser sleeps until its bar is full; CQC and the knife hold the
         // stun animation for the same recovery time.
-        var emptied = body.Stamina == 0;
         var stunMilliseconds = emptied && stunPose
-            ? ActorStaminaUtils.RecoveryMilliseconds(body.Stamina)
+            ? KnockOutMilliseconds(body, sleeping: false)
             : ActorStunUtils.StunMilliseconds;
-        var sleepMilliseconds = deviceSleep
-            ? ActorStunUtils.SleepDeviceMilliseconds
-            : ActorStaminaUtils.RecoveryMilliseconds(body.Stamina);
+        var sleepMilliseconds = KnockOutMilliseconds(body, sleeping: true);
+        if (deviceSleep)
+        {
+            sleepMilliseconds = ActorStaminaRecoveryUtils.DeviceSleepMilliseconds(sleepMilliseconds, body.StaminaPace);
+        }
+
         var stun = ActorStunUtils.Apply(
             body.Stamina,
             body.Sleeping,
@@ -210,7 +215,6 @@ public sealed partial class BotSimulationService
         body.TargetSlot = BotBodyState.NoTarget;
         body.ShotThisBeat = false;
 
-        body.NextVitalsMilliseconds = 0;
         BotLocomotionService.NoteHit(body, now);
 
         // A stun takes the body up for as long as it lasts, rather than the two
@@ -227,10 +231,10 @@ public sealed partial class BotSimulationService
             "Bot in slot {BotSlot} was stunned with {Stamina} stamina and gets up in {StunMilliseconds} ms",
             body.SessionSlot,
             body.Stamina,
-            ActorStunUtils.StunMilliseconds);
+            body.StunnedUntilMilliseconds - now);
     }
 
-    /// <summary>Ends a stun, leaving stamina to recover at its measured rate.</summary>
+    /// <summary>Ends a stun, leaving whatever stamina came back.</summary>
     /// <param name="body">The body whose stun has expired.</param>
     public void EndStun(BotBodyState body)
     {
@@ -238,46 +242,6 @@ public sealed partial class BotSimulationService
         body.StunAnimation = false;
         body.ThrownDown = false;
         body.NextVitalsMilliseconds = 0;
-    }
-
-    /// <summary>
-    /// Refills a body's stamina at the capture's rate, rather than resetting it
-    /// when a stun ends.
-    /// </summary>
-    /// <param name="body">The body recovering.</param>
-    /// <param name="now">Monotonic milliseconds.</param>
-    public static void RecoverStamina(BotBodyState body, long now)
-    {
-        if (body.IsDead)
-        {
-            return;
-        }
-
-        if (body.LastStaminaRecoveryMilliseconds == 0)
-        {
-            body.LastStaminaRecoveryMilliseconds = now;
-            return;
-        }
-
-        var elapsed = now - body.LastStaminaRecoveryMilliseconds;
-        if (elapsed <= 0)
-        {
-            return;
-        }
-
-        body.LastStaminaRecoveryMilliseconds = now;
-        // A body on its feet creeps back; only a knocked-out one refills at the
-        // capture's eighteen a second (ActorStaminaUtils.StandingRecoveryPerSecond).
-        var knockedOut = body.Sleeping || body.StunnedUntilMilliseconds > now;
-        var recovery = ActorStaminaUtils.Recover(
-            body.Stamina,
-            body.StaminaRecoveryCredit,
-            elapsed,
-            knockedOut
-                ? ActorStaminaUtils.RecoveryPerSecond
-                : ActorStaminaUtils.StandingRecoveryPerSecond);
-        body.Stamina = recovery.Stamina;
-        body.StaminaRecoveryCredit = recovery.Credit;
     }
 
     /// <summary>
@@ -343,7 +307,8 @@ public sealed partial class BotSimulationService
 
         // A wound or a death is drawn in its own pose, not the magazine's catch.
         EndMagazineTrap(body);
-        var change = ActorHealthUtils.Apply(body.Health, damage, takesWholeBar);
+        var change = Wound(body, damage, takesWholeBar);
+        body.HealthRefill.NoteWound(now);
         body.Health = change.Health;
         if (!change.Fatal)
         {

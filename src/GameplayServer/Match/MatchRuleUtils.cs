@@ -181,6 +181,15 @@ public static class MatchRuleUtils
     public static bool Respawns(int rule) =>
         rule is not (Rescue or TeamSneaking or StealthDeathmatch);
 
+    /// <summary>Whether a rule is practice: nobody dies or is knocked out, and both bars refill.</summary>
+    /// <remarks>
+    /// <c>PlayerHealth_IsPracticeRule</c> (ELF <c>0x823428</c>) answers for Interval, and for
+    /// the opening phase of officer training, rule 10, which no rotation can carry.
+    /// </remarks>
+    /// <param name="rule">Rule id from a rotation triple.</param>
+    /// <returns><c>true</c> for Interval.</returns>
+    public static bool IsPractice(int rule) => rule is Interval;
+
     /// <summary>
     /// Whether a round played under a rule counts toward a player's statistics.
     /// </summary>

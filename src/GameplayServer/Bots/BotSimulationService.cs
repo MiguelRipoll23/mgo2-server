@@ -105,7 +105,8 @@ public sealed partial class BotSimulationService(
         body.Tactics.WearsStealth = WearsStealth(bot, briefing);
         var botsPaused = pause.IsPaused;
         var canShoot = !botsPaused && allowShooting;
-        RecoverStamina(body, now);
+        RecoverStamina(body, bot, rule, actors, now);
+        RecoverHealth(body, now);
         DropActionWhenOut(body, now);
         DropInfiltrationWhenOut(body, canShoot, now);
         actors = SeenBy(bot, body, actors);

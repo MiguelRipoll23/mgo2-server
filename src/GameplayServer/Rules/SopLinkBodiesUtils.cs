@@ -57,12 +57,12 @@ public static class SopLinkBodiesUtils
 
     /// <summary>
     /// Whether a position body plays the motion that links,
-    /// <see cref="ActorMotion.SopLinkHold"/>: the pair <c>01 08</c>.
+    /// <see cref="ActorMotion.SopLinkHold"/>: the pair <c>01 08</c>. Raiden has its own.
     /// </summary>
     /// <param name="body">The class-<c>0x02</c> body.</param>
     /// <returns><c>true</c> when it is.</returns>
     public static bool IsHeldPose(ReadOnlySpan<byte> body) =>
-        ActorPoseUtils.Decode(body)?.Motion is ActorMotion.SopLinkHold;
+        ActorPoseUtils.Decode(body)?.Motion is ActorMotion.SopLinkHold or ActorMotion.RaidenSopLinkHold;
 
     /// <summary>Builds the list.</summary>
     /// <param name="links">Each slot's link, indexed by slot; a slot on its own holds its own number.</param>

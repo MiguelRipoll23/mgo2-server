@@ -228,7 +228,7 @@ public sealed partial class MatchRecordService
 
     /// <summary>
     /// The vitals body this peer's beat carries: the health a hit of this host's
-    /// left, or the constant <c>fa fa</c> the capture always writes.
+    /// left and the stamina it holds, or the constant <c>fa fa</c> the capture always writes.
     /// </summary>
     /// <remarks>
     /// <b>The beat's vitals record is the player's own actor identifier in this
@@ -248,7 +248,7 @@ public sealed partial class MatchRecordService
             ?? roster.Find(context.Session.DialBackAddress);
         if (member is null
             || !playerVitals.TryGet(member.CharacterId, out var held)
-            || held.Health >= PlayerVitals.MaximumValue)
+            || (held.Health >= PlayerVitals.MaximumValue && held.Stamina >= PlayerVitals.MaximumValue))
         {
             return MatchRecordBodiesUtils.Vitals();
         }
