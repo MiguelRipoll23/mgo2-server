@@ -59,6 +59,18 @@ manifest change is ArgoCD's to reconcile rather than a reason to rebuild an
 image, and it keeps the tag-bump commit each pipeline pushes to `main` from
 starting another run.
 
+## How an image is built for two architectures
+
+Every image is published for amd64 and for arm64, which is what the Raspberry Pi
+runs. The runners are amd64, and `docker/Dockerfile` compiles on the runner's own
+architecture (`FROM --platform=$BUILDPLATFORM`) for both. The servers are
+architecture-neutral assemblies, so one publish serves both images; the migration
+bundle is an executable and is cross-compiled with `--target-runtime`. Only the
+runtime stage's few `RUN` lines are emulated, and those layers are cached.
+
+Keep it that way: a compile inside an emulated arm64 stage takes over five
+minutes instead of twenty seconds, in every pipeline.
+
 ## What reclaims the registry
 
 Publishing adds a version and nothing takes one away. Every commit that reaches
@@ -167,8 +179,11 @@ dotnet affected --from <baseline> --to HEAD --format json --output-name affected
 ```
 
 and looks for the service's project in `affected.json`. The baseline is the
-target branch for a pull request and the pushed-before commit for a push,
-falling back to `HEAD~1` when the event payload does not carry one. Exit code
+target branch for a pull request. For a push it is the commit the service is
+pinned to in `deploy/`, the last one published, so a run that was cancelled by a
+newer push or that failed is made up for by the next one. If that pin is not an
+ancestor of the pushed commit, the baseline is the pushed-before commit, or
+`HEAD~1` when the event payload does not carry one. Exit code
 `166` is the tool's "nothing changed" answer and is read as *not affected*
 rather than as a failure; any other non-zero code stops the run.
 
@@ -232,7 +247,7 @@ public sealed class SomeTimingDependentTests
 ```
 
 Nothing is quarantined at the moment. The trait is kept documented because the
-job below is what a quarantined test needs, and the way out of quarantine is
+step below is what a quarantined test needs, and the way out of quarantine is
 worth writing down while it is fresh.
 
 ### The quarantine this had, and how it was left
@@ -259,9 +274,9 @@ bound on a wall-clock gap has no such refuge.
 
 The service category decides *which* pipelines run the test; the `Flaky`
 category decides that it never gates one. Each pipeline's `test` job excludes
-them (`--filter "<service> & Category!=Flaky"`), and a separate, non-blocking
-`flaky` job runs only them (`--filter "Category=Flaky"`) with
-`continue-on-error: true`. That job reports; it does not fail the run, and it
+them (`--filter "<service> & Category!=Flaky"`), and a last, non-blocking step
+of the same job runs only them (`--filter "Category=Flaky"`) with
+`continue-on-error: true`. That step reports; it does not fail the run, and it
 cannot stop a deploy.
 
 To quarantine a test, add the trait. To release one, remove it and let it run in

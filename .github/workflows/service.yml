@@ -10,9 +10,8 @@
 #             `on.push.paths` only decides whether the pipeline is started, and
 #             deliberately over-triggers on shared paths so this step can prune.
 #   test      build the solution and run this service's tests, with the
-#             flaky-tagged ones excluded.
-#   flaky     the flaky-tagged tests on their own, and non-blocking: they
-#             report, they never gate.
+#             flaky-tagged ones excluded. Those run afterwards in a step of
+#             their own that is non-blocking: they report, they never gate.
 #   publish   one image, tagged with the commit SHA — the only name a manifest
 #             ever records — plus the moving names the docker-compose install
 #             path pulls, which no manifest in deploy/ names.
@@ -110,6 +109,8 @@ jobs:
           BEFORE: ${{ github.event.before }}
           BASE_REF: ${{ github.base_ref }}
           SERVICE: ${{ inputs.service }}
+          MANIFESTS: ${{ inputs.manifests }}
+          IMAGE: ${{ inputs.image }}
         run: |
           set -euo pipefail
 
@@ -120,15 +121,29 @@ jobs:
           fi
 
           # Where the diff starts. A pull request compares against the branch it
-          # targets; a push compares against the commit that was there before,
-          # falling back to HEAD~1 when that is unavailable (a new branch, or a
-          # push this event payload does not carry the previous head for).
+          # targets. A push compares against the commit this service is pinned
+          # to, which is the last one that was published: a newer push cancels
+          # the run before it, and comparing only against the previous push would
+          # lose the cancelled run's change until something else touched the
+          # service. When the pin is not a commit behind this one, the baseline is
+          # the commit that was there before the push, falling back to HEAD~1
+          # when that is unavailable (a new branch, or a push this event payload
+          # does not carry the previous head for).
           case "$EVENT" in
             pull_request)
               base="origin/$BASE_REF"
               ;;
             *)
-              base="$BEFORE"
+              # The same two places the gitops job writes the pin to.
+              if [ -f "deploy/${MANIFESTS}/migrate-job.yaml" ]; then
+                base="$(sed -n "s|^ *image: .*/${IMAGE}:\(.*\)$|\1|p" "deploy/${MANIFESTS}/migrate-job.yaml" | head -n 1)"
+              else
+                base="$(sed -n 's/^ *newTag: *//p' "deploy/${MANIFESTS}/kustomization.yaml" | head -n 1)"
+              fi
+              if ! git merge-base --is-ancestor "${base:-none}" HEAD 2>/dev/null; then
+                echo "The pin '$base' is not a commit behind this one; comparing against the previous push."
+                base="$BEFORE"
+              fi
               if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
                 base="HEAD~1"
               fi
@@ -230,32 +245,12 @@ jobs:
             --no-build \
             --filter "${{ inputs.test_filter }} & Category!=Flaky"
 
-  # The quarantined tests on their own. They are reported and never gate: a
-  # known-flaky test that fails here has told the pipeline nothing about the
-  # service, and letting it stop a deploy is the behaviour this job exists to
-  # remove.
-  flaky:
-    name: Flaky tests (non-blocking)
-    needs: affected
-    if: needs.affected.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v7
-
-      - name: Install the .NET SDK
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Restore
-        run: dotnet restore Mgo2Server.slnx
-
-      - name: Build
-        run: dotnet build Mgo2Server.slnx --configuration Release --no-restore
-
-      - name: Run the quarantined tests
+      # The quarantined tests on their own. They are reported and never gate: a
+      # known-flaky test that fails here has told the pipeline nothing about the
+      # service, and it must not stop a deploy. It is a step rather than a job so
+      # that it reuses the build above.
+      - name: Run the quarantined tests (non-blocking)
+        continue-on-error: true
         run: |
           dotnet test Mgo2Server.slnx \
             --configuration Release \
@@ -346,8 +341,11 @@ jobs:
           build-args: |
             PROJECT=${{ inputs.project }}
             ASSEMBLY=${{ inputs.assembly }}
+          # Only the runtime stage's layers are cached. The build stage is
+          # invalidated by any source change, and `mode=max` spent a minute per
+          # image uploading it and kept the repository over its cache limit.
           cache-from: type=gha,scope=${{ inputs.image }}
-          cache-to: type=gha,mode=max,scope=${{ inputs.image }}
+          cache-to: type=gha,mode=min,scope=${{ inputs.image }}
 
   # The pipeline's last step, and the only thing it does to the world outside
   # the registry: it records the image it just published in this service's
