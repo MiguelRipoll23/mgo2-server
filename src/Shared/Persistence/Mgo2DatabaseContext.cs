@@ -15,6 +15,9 @@ public sealed class Mgo2DatabaseContext(DbContextOptions<Mgo2DatabaseContext> op
     /// <summary>The game settings of each dedicated gameplay server.</summary>
     public DbSet<GameplayServerSettings> GameplayServerSettings => Set<GameplayServerSettings>();
 
+    /// <summary>The settings of the whole game the staff changed.</summary>
+    public DbSet<GlobalSetting> GlobalSettings => Set<GlobalSetting>();
+
     /// <summary>Accounts.</summary>
     public DbSet<Account> Accounts => Set<Account>();
 

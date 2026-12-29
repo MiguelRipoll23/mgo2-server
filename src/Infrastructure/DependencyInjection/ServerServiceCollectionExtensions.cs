@@ -270,6 +270,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<GameRosterChangeQueueService>();
         services.AddSingleton<GameService>();
         services.AddSingleton<Mgo2Server.Shared.Domain.GameplayServers.GameplayServerSettingsService>();
+        services.AddSingleton<Mgo2Server.Shared.Domain.GlobalSettings.GlobalSettingsService>();
         services.AddSingleton<RoundReportService>();
         services.AddSingleton<ClanService>();
         services.AddSingleton<MailService>();

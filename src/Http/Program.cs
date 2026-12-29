@@ -226,6 +226,7 @@ app.MapPublicEndpoints();
 // The web's routes: it signs its players in itself and calls these with a key
 // the two share, so they are left out of the published reference.
 app.MapWebEndpoints();
+app.MapGlobalSettingsEndpoints();
 app.MapGrpcService<LobbyCoordinationGrpcService>();
 app.MapGrpcService<GameplayCoordinationGrpcService>();
 
