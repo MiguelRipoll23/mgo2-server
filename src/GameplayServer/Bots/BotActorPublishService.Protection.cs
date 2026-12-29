@@ -34,6 +34,11 @@ public sealed partial class BotActorPublishService
     /// <returns><c>true</c> when the grab is refused.</returns>
     public bool RefusesGrab(byte slot) => IsPlayerProtected(slot, GameClockUtils.NowMilliseconds);
 
+    /// <summary>Whether a GOP's hit names an actor that is still protected, and so takes no SOP down.</summary>
+    /// <param name="slot">Slot the hit names.</param>
+    /// <returns><c>true</c> when the hit is refused.</returns>
+    public bool RefusesOutage(byte slot) => IsPlayerProtected(slot, GameClockUtils.NowMilliseconds);
+
     /// <summary>Whether the player holding a slot is still protected.</summary>
     /// <param name="slot">Slot to test.</param>
     /// <param name="now">Monotonic milliseconds.</param>

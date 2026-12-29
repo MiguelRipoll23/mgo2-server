@@ -75,6 +75,7 @@ public static class BotPositionBodiesUtils
     /// <item><b>Stunned, <c>C1 1A</c></b> for a CQC or knife knock-out, and
     /// <c>01 1B</c> for the whole of a knock-out by a throw
     /// (<c>stun-by-throwing-to-ground</c> t+60.07).</item>
+    /// <item><b>Staggering</b> while its SOP is down (<see cref="BotOutageState"/>).</item>
     /// <item><b>Crouched, <c>41 00</c>.</b> A bot keeps its head down after a near miss
     /// (<c>BotTacticsState.Crouched</c>) and does not walk while it does. <c>61 00</c> is
     /// flat on the stomach: a bot that wrote it to take cover was drawn lying down.</item>
@@ -118,6 +119,11 @@ public static class BotPositionBodiesUtils
         if (body.StunAnimation)
         {
             return new(body.ThrownDown ? ActorMotion.StunnedOnBack : ActorMotion.StunThrown);
+        }
+
+        if (body.Tactics.Outage.Motion is { } stagger)
+        {
+            return new(stagger);
         }
 
         if (BotObjectiveBodiesUtils.MotionOf(body, GameClockUtils.NowMilliseconds) is { } action)

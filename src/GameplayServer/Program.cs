@@ -116,6 +116,7 @@ builder.Services.AddSingleton<BotPopulationService>();
 // applied to.
 builder.Services.AddSingleton<BotLocomotionService>();
 builder.Services.AddSingleton<BotPauseService>();
+builder.Services.AddSingleton<BotOutageService>();
 builder.Services.AddSingleton<BotSimulationService>();
 builder.Services.AddSingleton<BotTrapService>();
 builder.Services.AddSingleton<BotActorPublishService>();
