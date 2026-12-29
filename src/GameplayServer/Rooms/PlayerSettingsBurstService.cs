@@ -146,6 +146,7 @@ public sealed partial class PlayerSettingsBurstService(
     /// <param name="uniqueCharacters">
     /// Whether the room assigns the unique characters this round.
     /// </param>
+    /// <param name="uniquePicks">The unique characters the room asks for.</param>
     public List<RosterRecord> BuildSettingsBurst(
         IReadOnlyList<MatchRotationEntry>? rotation,
         IReadOnlyList<LobbyLoadout>? loadouts,
@@ -159,13 +160,15 @@ public sealed partial class PlayerSettingsBurstService(
         byte settingsGeneration = MatchSettingsService.SettingsGenerationSeed,
         byte sneakingDogTags = 2,
         byte checkpoints = 5,
-        bool uniqueCharacters = false)
+        bool uniqueCharacters = false,
+        UniqueCharacterPicks uniquePicks = default)
     {
         var unique = UniqueCharacterAssignmentUtils.Assign(
             rotation,
             currentRotationIndex,
             uniqueCharacters,
-            settingsGeneration);
+            settingsGeneration,
+            uniquePicks);
 
         var rotationBody = rotation is null
             ? RoomRotationBodiesUtils.DefaultRotationBody(
@@ -194,6 +197,7 @@ public sealed partial class PlayerSettingsBurstService(
     /// <param name="uniqueCharacters">
     /// Whether the room assigns the unique characters this round.
     /// </param>
+    /// <param name="uniquePicks">The unique characters the room asks for.</param>
     /// <returns>The records in send order, each with the type it travels as.</returns>
     public List<RosterRecord> BuildSettingsBurst(
         IReadOnlyList<MatchRotationEntry> rotation,
@@ -209,13 +213,15 @@ public sealed partial class PlayerSettingsBurstService(
         byte settingsGeneration = MatchSettingsService.SettingsGenerationSeed,
         byte sneakingDogTags = 2,
         byte checkpoints = 5,
-        bool uniqueCharacters = false)
+        bool uniqueCharacters = false,
+        UniqueCharacterPicks uniquePicks = default)
     {
         var unique = UniqueCharacterAssignmentUtils.Assign(
             rotation,
             currentRotationIndex,
             uniqueCharacters,
-            settingsGeneration);
+            settingsGeneration,
+            uniquePicks);
 
         var rotationBody = RoomRotationPayloadUtils.Build(
             rotation,

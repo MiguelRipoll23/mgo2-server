@@ -73,6 +73,11 @@ public static class MatchMapUtils
         (22, "n020a", "Eastern Europe"),
         (23, "n025a", "Turmoil Town"),
         (24, "n026a", "Nuclear Nival"),
+
+        // Added maps. Only a client with the files and the patcher that
+        // docs/custom-maps.md of mgo2-patcher describes can load them.
+        (25, "s01a60l", "Advent Palace"),
+        (26, "s04a70l", "Port Area"),
     ];
 
     /// <summary>The name a map is known by, or <c>null</c> when the id is no map.</summary>

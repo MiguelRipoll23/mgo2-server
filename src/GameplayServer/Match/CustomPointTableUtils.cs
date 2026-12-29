@@ -264,6 +264,24 @@ public static class CustomPointTableUtils
             Bomb: [new(595, 2403, -3575)],
             SneakingCapture: [new(-425, 2402, 775)],
             Race: [new(1075, 3294, -4525), new(525, 2400, 5375)]),
+
+        // s01a60l — Advent Palace
+        [25] = new(
+            Capture: [new(-2475, 900, 225), new(3125, 900, 25)],
+            Rescue: [new(-2175, 900, 375)],
+            TeamSneaking: [new(-1475, 900, 1575), new(-1225, 900, -275)],
+            Bomb: [new(-2275, 900, -775)],
+            SneakingCapture: [new(425, 900, 75)],
+            Race: [new(-2875, 900, -775), new(3125, 900, -475)]),
+
+        // s04a70l — Port Area
+        [26] = new(
+            Capture: [new(-2925, 1153, 475), new(4375, 1306, -925)],
+            Rescue: [new(-2375, 1534, 475)],
+            TeamSneaking: [new(-1375, 900, 1575), new(-1275, 900, -1475)],
+            Bomb: [new(-2675, 1465, -2875)],
+            SneakingCapture: [new(625, 1502, -875)],
+            Race: [new(-3775, 1446, -2925), new(4075, 1562, -1125)]),
     };
 
     /// <summary>The points a map states, or <c>false</c> when the table has no row for it.</summary>

@@ -47,6 +47,12 @@ public static class GameplayServerSettingsUtils
     /// <summary>The most rounds the game takes for a mode (<c>CreateGame_ClampSettings</c>, ELF <c>0x99fb64</c>).</summary>
     private const int MaximumRounds = 20;
 
+    /// <summary>The unique character number that leaves the choice to the game's own draw.</summary>
+    private const int AutomaticCharacter = -1;
+
+    /// <summary>The highest unique character number a room can ask for.</summary>
+    private const int LastCharacter = 10;
+
     /// <summary>The bot difficulties in the order the web numbers them, from one.</summary>
     private static readonly string[] BotDifficulties =
         [BotOptions.EasyDifficulty, BotOptions.MediumDifficulty, BotOptions.HardDifficulty, BotOptions.AdaptiveDifficulty];
@@ -89,6 +95,8 @@ public static class GameplayServerSettingsUtils
         Flag("captureExtraTime", options => options.GameplayServerCaptureExtraTime, (options, value) => options.GameplayServerCaptureExtraTime = value),
         Text("weaponRestrictions", options => options.GameplayServerWeaponRestrictions, (options, value) => options.GameplayServerWeaponRestrictions = value, 1024, allowEmpty: true),
         Flag("uniqueCharacters", options => options.GameplayServerUniqueCharacters, (options, value) => options.GameplayServerUniqueCharacters = value),
+        Number("uniqueCharacterRed", AutomaticCharacter, LastCharacter, options => options.GameplayServerUniqueCharacterRed, (options, value) => options.GameplayServerUniqueCharacterRed = value),
+        Number("uniqueCharacterBlue", AutomaticCharacter, LastCharacter, options => options.GameplayServerUniqueCharacterBlue, (options, value) => options.GameplayServerUniqueCharacterBlue = value),
     ];
 
     /// <summary>The settings as they stand on the options, as a stored JSON object.</summary>

@@ -160,7 +160,8 @@ public sealed class LobbySlotService(
             matchSettings.FindPublished()?.Rotation,
             matchSettings.CurrentRotationIndex,
             matchSettings.UniqueCharacters,
-            generation);
+            generation,
+            matchSettings.UniqueCharacterPicks);
         var rule = roundState.RoundSettings?.Rule ?? matchSettings.CurrentRule;
         slots = uniqueHolders.Apply(
             slots,
