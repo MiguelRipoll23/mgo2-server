@@ -9,7 +9,8 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 
 /// <summary>
 /// Answers the HUD channel (<see cref="HudRecordType"/>): confirms a client's chat macro
-/// and chat text in the host's form, counts its text messages and passes the rest on.
+/// and chat text in the host's form, counts its text messages, takes its streaks for the
+/// room and passes the rest on.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -48,12 +49,14 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Gameplay;
 /// <param name="audience">Chooser of the peers a confirmed macro is for.</param>
 /// <param name="score">The round's counters, which count the message.</param>
 /// <param name="snakeMusic">The music Snake plays for the room.</param>
+/// <param name="streaks">The streak notices the room is shown.</param>
 /// <param name="roster">The room's players, which name the sender's slot.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class HudChannelHandler(
     ChatMacroAudienceService audience,
     MatchScoreService score,
     SnakeMusicService snakeMusic,
+    StreakNoticeService streaks,
     RoomRosterService roster,
     ILogger<HudChannelHandler> logger) : IPeerCommandHandler
 {
@@ -86,6 +89,13 @@ public sealed class HudChannelHandler(
                     slot,
                     body[1],
                     accepted ? "played" : "refused, because the player is not Snake");
+                return;
+            }
+
+            // The rule's next beat shows the streak to the room, its own player included.
+            if (HudRecordBodiesUtils.IsStreakRequest(body))
+            {
+                streaks.NoteRequest(roster.Find(context.Remote.ToString())?.SessionSlot, body);
                 return;
             }
 

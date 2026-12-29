@@ -101,9 +101,9 @@ public enum HudRecordType : byte
     /// <summary><c>&lt;slot&gt;</c>: the player sent a text message, which the host counts.</summary>
     TextMessageSent = 0x27,
 
-    /// <summary><c>&lt;slot&gt; &lt;kind&gt; &lt;count&gt;</c>: a streak notice.</summary>
-    Streak = 0x28,
+    /// <summary>A client asks for <see cref="Streak"/> about its own player.</summary>
+    StreakRequest = 0x28,
 
-    /// <summary>The older form of <see cref="Streak"/>.</summary>
-    StreakRequest = 0x29,
+    /// <summary><c>&lt;slot&gt; &lt;kind&gt; &lt;count&gt;</c>: a streak notice of kills (1), headshots (2) or deaths (3).</summary>
+    Streak = 0x29,
 }

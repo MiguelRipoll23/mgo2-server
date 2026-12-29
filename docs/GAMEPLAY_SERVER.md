@@ -856,6 +856,10 @@ record should be sent.
 * **A knock-out is the blow that empties the stamina bar.** Every knock-out the captured
   hosts count rides the beat the victim's bar reaches zero; the hits before it count
   nothing.
+* **Streak notices are asked for and shown by the host.** A client counts its own
+  player's runs and sends `28 <slot> <kind> <count>` at a threshold; the room shows the
+  streak once the host writes the same bytes back as `29`. Bots have no client, so
+  `StreakNoticeService` counts theirs the way `HudStreak_NoteKill` (`0xB2EF10`) does.
 * **The `0x0e` round-over record says how a Base or Bomb round ended.** The judges
   call `P2P_PublishOpcode0E` (`0x754F18`) with a literal: `0` a side has nobody left in the room (`0x7749F8`, `0x7748B8`); Base's `1` clock and `2` all bases held (`0x7A58D0`, `0x7A5EF0`); Bomb's `4` clock, `5` bomb gone off, `6` bombs lost and `7` last bomb defused (`0x762F38`, `0x764228`).
   Team Deathmatch's clock and tickets, and Race's, Capture's, Rescue's and Team

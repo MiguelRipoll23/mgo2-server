@@ -68,6 +68,7 @@ public sealed partial class BotActorPublishService
                     now);
                 if (landed && score.NoteKnockout(holder, victim))
                 {
+                    rules.NoteKnockout(holder, victim);
                     NoteScoreChanged();
                 }
 
@@ -147,6 +148,7 @@ public sealed partial class BotActorPublishService
             records.Add(GasRecord(pulse, generation, StageOriginUtils.For(map)));
             if (pulse.IsLast && score.NoteKnockout(pulse.OwnerSlot, pulse.VictimSlot))
             {
+                rules.NoteKnockout(pulse.OwnerSlot, pulse.VictimSlot);
                 NoteScoreChanged();
             }
         }
