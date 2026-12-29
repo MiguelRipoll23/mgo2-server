@@ -202,8 +202,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// The seats are the room's, not the channel's: a room the client browses as
     /// eight holds eight, and a population sized from the roster's twenty-three
     /// filled seats the briefing's own list treats as unplaced. A Free Battle room
-    /// is published at <c>GameplayServerMaxPlayers</c>, so the row and the settings
-    /// row state one size. The protocol's own limit is the fallback for the window
+    /// seats <c>GameplayServerMaxPlayers</c> players beside its host. The protocol's own limit is the fallback for the window
     /// before this instance has published a room.
     /// <para>
     /// <b>The number is the players' and the host's seat is outside it.</b>
@@ -373,7 +372,7 @@ public sealed partial class BotPopulationService : PeriodicWorker
     /// <summary>Restates every bot's readiness for the briefing that is open.</summary>
     /// <remarks>
     /// <b>A bot is a ready state and not a report.</b> The recorded hosts' bots are
-    /// ready in the record that adds them and never send the map-loaded report a
+    /// ready in the record that adds them and never send the synced-table request a
     /// client sends, which is what this writes. The report was tried here once and
     /// taken back out: with the bots in the room's publication the client stopped
     /// readying at all in the run of 03:17, where at 03:06 — bots a ready state

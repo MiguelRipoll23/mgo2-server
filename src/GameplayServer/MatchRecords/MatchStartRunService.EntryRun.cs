@@ -109,7 +109,7 @@ public sealed partial class MatchStartRunService
             // **The stage-end briefing is paced by its opening and then follows
             // the initial briefing's own path.** The opening states the room and
             // holds the count before any peer reports; the report that arrives
-            // while it is being paced is the client's map-loaded state and not the
+            // while it is being paced is the client's synced-table request and not the
             // round's request. Once the opening is out, the run, the room state
             // behind it and the count's own zero are the ones a room's first
             // briefing writes, and the round opens on that zero — never on the
@@ -236,6 +236,7 @@ public sealed partial class MatchStartRunService
                 // because it is the client's and not the report's.
                 if (!countdown.HasEnded)
                 {
+                    StartBriefingCountWhenDue();
                     await ticks.DelayAsync(MatchRoundStateService.BriefingRunPollMilliseconds);
                     continue;
                 }

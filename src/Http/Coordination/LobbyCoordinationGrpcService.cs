@@ -17,10 +17,12 @@ namespace Mgo2Server.Http.Coordination;
 /// </remarks>
 /// <param name="registry">Registry the open streams are held in.</param>
 /// <param name="notifications">Service the presence events are applied to.</param>
+/// <param name="rosterNotifications">Service the room changes are handed to.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyCoordinationGrpcService(
     LobbyConnectionRegistryService registry,
     PlayerPresenceNotificationService notifications,
+    GameRosterNotificationService rosterNotifications,
     ILogger<LobbyCoordinationGrpcService> logger)
     : LobbyCoordination.LobbyCoordinationBase
 {
@@ -121,6 +123,10 @@ public sealed class LobbyCoordinationGrpcService(
                         cancellationToken);
                 }
 
+                break;
+
+            case LobbyEvent.EventOneofCase.GameRoster:
+                rosterNotifications.Apply(message.GameRoster);
                 break;
 
             default:

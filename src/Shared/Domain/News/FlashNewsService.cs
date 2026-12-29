@@ -37,9 +37,9 @@ public enum FlashNewsNoticeCode : uint
 
     /// <summary>
     /// Emergency maintenance. The maintenance case at <c>0xC59E60</c> never
-    /// copies the packet text into the display buffer: the display is the clock,
-    /// formatted as <c>%02d:%02d</c> by <c>0xC08E48</c> (hours first, minutes
-    /// below 60). The message is read by the parser and then ignored.
+    /// copies the packet text into the display buffer: the display is the first
+    /// argument, a Unix timestamp shown as <c>%02d:%02d</c> in the console's time zone.
+    /// The message is read by the parser and then ignored.
     /// </summary>
     EmergencyMaintenance = 0x4a71,
 
@@ -99,13 +99,12 @@ public enum FlashNewsTextLength : byte
 /// so <see cref="FlashNewsTextLength.Long"/> always sends 256 bytes.
 /// </param>
 /// <param name="ArgumentA">
-/// First argument. For the maintenance notices it is the **minutes** half of the
-/// clock the client renders (<c>%02d:%02d</c>, hours first). For every other
+/// First argument. For the maintenance notices it is the Unix timestamp, in seconds, of
+/// the moment the client shows; zero shows the notice without a time. For every other
 /// notice it is stored in the record and has no traced reader.
 /// </param>
 /// <param name="ArgumentB">
-/// Second argument. For the maintenance notices it is the **hours** half of that
-/// clock. For <see cref="FlashNewsNoticeCode.ListValue"/> it is a packed value:
+/// Second argument. The maintenance notices do not read it. For <see cref="FlashNewsNoticeCode.ListValue"/> it is a packed value:
 /// the high sixteen bits are the value added to the client's 128-entry list, the
 /// low sixteen bits replace this argument in the record.
 /// </param>

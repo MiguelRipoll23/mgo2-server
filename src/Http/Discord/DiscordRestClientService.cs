@@ -216,6 +216,22 @@ public sealed partial class DiscordRestClientService(
             $"write in channel {channelIdentifier}",
             cancellationToken) is not null;
 
+    /// <summary>Writes a card in a channel.</summary>
+    /// <param name="channelIdentifier">Identifier of the channel.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether Discord accepted the card.</returns>
+    public async Task<bool> SendChannelCardAsync(
+        string channelIdentifier,
+        DiscordEmbed card,
+        CancellationToken cancellationToken) =>
+        await SendAsync(
+            HttpMethod.Post,
+            $"channels/{channelIdentifier}/messages",
+            new DiscordChannelCardBody([card], new DiscordAllowedMentions(Parse: [])),
+            $"write a card in channel {channelIdentifier}",
+            cancellationToken) is not null;
+
     /// <inheritdoc />
     public async Task<bool> RespondAsync(
         string interactionIdentifier,

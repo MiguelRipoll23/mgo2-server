@@ -3,7 +3,7 @@ using Mgo2Server.GameplayServer.MatchRecords;
 namespace Mgo2Server.GameplayServer.Rooms;
 
 /// <summary>
-/// The states a briefing is made of: the map-loaded report each client sends,
+/// The states a briefing is made of: the synced-table request each client sends,
 /// the ready record each player sends, and the publication the room answers
 /// both with.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed partial class BriefingStateService
     }
 
     /// <summary>
-    /// Records a player's map-loaded report, and reports whether that is news to
+    /// Records a player's synced-table request, and reports whether that is news to
     /// the room.
     /// </summary>
     /// <remarks>
@@ -57,7 +57,7 @@ public sealed partial class BriefingStateService
             if (existing.Value == value)
             {
                 logger.LogDebug(
-                    "Character {CharacterId} re-reported map-loaded state {Value}; the room already has it",
+                    "Character {CharacterId} repeated its synced-table request with {Value}; the room already has it",
                     characterId,
                     value);
                 return false;
@@ -65,7 +65,7 @@ public sealed partial class BriefingStateService
 
             syncedTableRequests[characterId] = existing with { Value = value };
             logger.LogInformation(
-                "Character {CharacterId} changed its map-loaded state from {PreviousValue} to {Value}",
+                "Character {CharacterId} changed the byte of its synced-table request from {PreviousValue} to {Value}",
                 characterId,
                 existing.Value,
                 value);
@@ -76,7 +76,7 @@ public sealed partial class BriefingStateService
         var state = new SyncedTableRequest(characterId, rosterIndex, value, nextPublicationIndex++);
         syncedTableRequests[characterId] = state;
         logger.LogInformation(
-            "Character {CharacterId} reports its map-loaded state with {Value}: {ReportedCount} of {PlayerCount} "
+            "Character {CharacterId} sends its synced-table request with {Value}: {ReportedCount} of {PlayerCount} "
             + "players have reported, at publication index {PublicationIndex}",
             characterId,
             value,

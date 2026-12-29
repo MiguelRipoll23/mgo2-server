@@ -5,7 +5,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 
 /// <summary>
 /// Tracks the room's players and the two states a briefing hears from each of
-/// them — the map-loaded report and the ready record — and answers the one
+/// them — the synced-table request and the ready record — and answers the one
 /// question the round opener asks: is everyone ready?
 /// </summary>
 /// <remarks>
@@ -58,7 +58,7 @@ public sealed partial class BriefingStateService(
     ILogger<BriefingStateService> logger)
 {
     /// <summary>
-    /// One player's map-loaded report: the byte it reported and its place in the
+    /// One player's synced-table request: the byte it reported and its place in the
     /// publication.
     /// </summary>
     /// <param name="CharacterId">Character of the player that reported.</param>

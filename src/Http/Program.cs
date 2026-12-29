@@ -89,6 +89,7 @@ var discordOptions = new DiscordOptions
         : DiscordOptions.DefaultGatewayUrl,
     GuildIdentifier = builder.Configuration["DISCORD_GUILD_ID"] ?? string.Empty,
     PlayerCountChannelIdentifier = builder.Configuration["DISCORD_PLAYER_COUNT_CHANNEL_ID"] ?? string.Empty,
+    GamesChannelIdentifier = builder.Configuration["DISCORD_GAMES_CHANNEL_ID"] ?? string.Empty,
     ModeratorRoleIdentifier = builder.Configuration["DISCORD_MODERATOR_ROLE_ID"] ?? string.Empty,
     ManagerRoleIdentifier = builder.Configuration["DISCORD_MANAGER_ROLE_ID"] ?? string.Empty,
 };
@@ -113,6 +114,7 @@ builder.Services.AddSingleton<LobbyPresenceService>();
 builder.Services.AddSingleton<LobbyConnectionRegistryService>();
 builder.Services.AddSingleton<GameplayConnectionRegistryService>();
 builder.Services.AddSingleton<PlayerPresenceNotificationService>();
+builder.Services.AddSingleton<GameRosterNotificationService>();
 builder.Services.AddSingleton<FlashNewsDispatcherService>();
 builder.Services.AddSingleton<GameplayServerControlClientService>();
 builder.Services.AddSingleton<GameplayServerSettingsUpdateService>();
@@ -130,7 +132,15 @@ builder.Services.AddSingleton<DiscordPlayerCountService>();
 builder.Services.AddSingleton<IPlayerPresenceObserver>(
     provider => provider.GetRequiredService<DiscordPlayerCountService>());
 builder.Services.AddSingleton<DiscordChannelRenameService>();
+// A rename service governs one channel, so the games channel has one of its own.
+builder.Services.AddSingleton(provider => ActivatorUtilities.CreateInstance<DiscordGameChannelService>(
+    provider,
+    ActivatorUtilities.CreateInstance<DiscordChannelRenameService>(provider)));
+builder.Services.AddSingleton<IGameRosterObserver>(
+    provider => provider.GetRequiredService<DiscordGameChannelService>());
+builder.Services.AddHostedService(provider => provider.GetRequiredService<DiscordGameChannelService>());
 builder.Services.AddSingleton<DiscordEventScheduleCommandService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MaintenanceCommandService>();
 builder.Services.AddSingleton<DiscordCommandService>();
 builder.Services.AddSingleton<DiscordGatewayClientService>();

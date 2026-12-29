@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package mgo2.internal.v1;
 
+import "game_roster.proto";
+
 option csharp_namespace = "Mgo2Server.Shared.InternalGrpc.Contracts";
 
 // The channel between the HTTP API and every gameplay lobby. It is hosted by
@@ -25,6 +27,8 @@ message LobbyEvent {
   oneof event {
     LobbyRegistration registration = 1;
     PlayerPresenceChange player_presence = 2;
+    // A room change this process wrote to the database.
+    GameRosterNotice game_roster = 4;
   }
 }
 

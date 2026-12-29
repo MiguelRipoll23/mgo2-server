@@ -1,3 +1,5 @@
+using Mgo2Server.Shared.Utils;
+
 namespace Mgo2Server.GameplayServer.MatchRecords;
 
 /// <summary>
@@ -14,6 +16,21 @@ public sealed partial class MatchRoundStateService
     private bool skipsScreens;
 
     /// <summary>
+    /// Whether the round is open but has not started: the room is on
+    /// <see cref="Rooms.RoomState.Transition"/>, its clock stands and its players wait to
+    /// spawn (<see cref="RoundSetUtils.StartWaitMilliseconds"/>).
+    /// </summary>
+    public bool IsStarting => StartsInMilliseconds > 0;
+
+    /// <summary>Milliseconds until the open round starts, or zero once it has.</summary>
+    public int StartsInMilliseconds =>
+        isOpen && openedAt is { } opened
+            ? (int)Math.Max(
+                0,
+                opened + RoundSetUtils.StartDelayMilliseconds(isSolo) - GameClockUtils.Now.ToUnixTimeMilliseconds())
+            : 0;
+
+    /// <summary>
     /// Whether the playing round is set, so a player who joins waits for the next one
     /// (<see cref="RoundSetUtils"/>).
     /// </summary>
@@ -25,6 +42,7 @@ public sealed partial class MatchRoundStateService
         isOpen
         && roundSettings is { } round
         && playingSince is { } since
+        && !IsStarting
         && ClockNow - since >= RoundSetUtils.StartWaitMilliseconds
         && RoundSetUtils.IsSet(round, RoundClockUtils.RemainingUnits(round, clockStartsAt, ClockNow));
 

@@ -44,7 +44,7 @@ public sealed partial class MatchStartRunService
     /// <remarks>
     /// <b>The opening is paced, and the client's report can beat it.</b> The
     /// stage end confirms the array exchange, waits for the result screens' pace
-    /// and then states the briefing, so the map-loaded report that arrives inside
+    /// and then states the briefing, so the synced-table request that arrives inside
     /// those three seconds is not a request for the round. What the report is owed
     /// is the briefing's own run, and the round waits for the briefing's count to
     /// close — the same count a room of one's round opens on. Opening on the
@@ -183,6 +183,7 @@ public sealed partial class MatchStartRunService
             stageOpeningEchoes.Clear();
         }
 
+        teamArrays.HoldTeams(isNewStage: afterStageScreens);
         stageBriefingArmed = afterStageScreens;
         stageBriefingGeneration = null;
         briefingNumber++;
@@ -348,8 +349,7 @@ public sealed partial class MatchStartRunService
     /// they are the same room setting.
     /// </para>
     /// </remarks>
-    /// <param name="briefing">The briefing the count belongs to.</param>
-    private void StartBriefingCount(int briefing)
+    private void StartBriefingCount()
     {
         var settings = matchSettings.FindPublished();
         if (settings is null)

@@ -55,8 +55,8 @@ public sealed partial class DiscordRestClientService
 
     /// <summary>
     /// Registers the maintenance command. It is its own command because the
-    /// maintenance notice is a clock: the client renders its two arguments as
-    /// <c>%02d:%02d</c>, so the command asks for the two halves directly.
+    /// maintenance notice is a clock: the client shows the moment it is given as
+    /// <c>hh:mm</c>, so the command asks how long is left until then.
     /// </summary>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>Whether Discord accepted the command.</returns>
@@ -74,23 +74,23 @@ public sealed partial class DiscordRestClientService
         var command = new
         {
             name = DiscordOptions.MaintenanceCommandName,
-            description = "Announces a maintenance window in every game lobby.",
+            description = "Announces in every game lobby when the maintenance begins.",
             options = new object[]
             {
                 new
                 {
                     type = IntegerOptionType,
                     name = FlashNewsCommandOptionsService.HoursOptionName,
-                    description = "Hours of the maintenance window the client shows as HH:MM.",
+                    description = "Hours from now. Players see the time of day in their own time zone.",
                     required = true,
                     min_value = 0,
-                    max_value = 99,
+                    max_value = FlashNewsCommandOptionsService.MaximumHours,
                 },
                 new
                 {
                     type = IntegerOptionType,
                     name = FlashNewsCommandOptionsService.MinutesOptionName,
-                    description = "Minutes of the maintenance window, 0 to 59.",
+                    description = "Minutes from now, on top of the hours (0 to 59).",
                     required = true,
                     min_value = 0,
                     max_value = 59,

@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package mgo2.internal.v1;
+
+option csharp_namespace = "Mgo2Server.Shared.InternalGrpc.Contracts";
+
+// One change of a room, sent once by the process that wrote it to the database.
+// It names the change and nothing of the room, which is read from the database.
+message GameRosterNotice {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_PLAYER_JOINED = 1;
+    KIND_PLAYER_LEFT = 2;
+    KIND_CLOSED = 3;
+  }
+
+  int32 game_identifier = 1;
+  Kind kind = 2;
+
+  // Character that joined or left; 0 when the room closed.
+  int32 character_identifier = 3;
+}

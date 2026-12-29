@@ -22,11 +22,14 @@ public sealed class GetGameListHandler(
     /// <summary>Size of one room-list entry.</summary>
     private const int GameElementSize = 55;
 
-    /// <summary>Player cap the browser's entry can carry.</summary>
-    private const int MaximumPlayers = 16;
-
     /// <summary>Bit marking a password-locked room.</summary>
     private const int HostPasswordBit = 0b1;
+
+    /// <summary>
+    /// Bit marking a room on a dedicated host. The client then takes the host's seat off
+    /// both the player count and the maximum.
+    /// </summary>
+    private const int DedicatedHostBit = 0b10;
 
     /// <summary>
     /// Bit marking a room that records no stats: the browser draws its own icon for it and
@@ -57,17 +60,20 @@ public sealed class GetGameListHandler(
         {
             var writer = new PacketWriter();
             var settings = hostSettings.GetValueOrDefault(game.HostIdentifier);
+            var isDedicated = dedicatedHosts.Contains(game.HostIdentifier);
             var hostOptions = (game.Password.Length > 0 ? HostPasswordBit : 0)
+                | (isDedicated ? DedicatedHostBit : 0)
                 | (settings is { NonStat: true } ? NonStatBit : 0);
 
-            // A dedicated host's own room hosts without playing, so its roster
-            // holds the host's seat, which is not a participant. Reporting that
-            // seat would read as a room somebody is already in.
+            // Both numbers count a dedicated host's own seat, which the client takes
+            // off again because of the bit above: the recorded dedicated rooms state
+            // 17 seats and one occupant when nobody is playing in them.
+            var maximumPlayers = GameRosterUtils.StatedSeats(game.MaximumPlayers);
             var playerCount = Math.Min(
-                GameRosterUtils.ReportedParticipants(
-                    dedicatedHosts.Contains(game.HostIdentifier),
+                GameRosterUtils.StatedOccupants(
+                    isDedicated,
                     await gameService.CountPlayersAsync(game.Identifier, cancellationToken)),
-                Math.Min(game.MaximumPlayers, MaximumPlayers));
+                maximumPlayers);
             var rating = ratings.TryGetValue(game.HostIdentifier, out var summary) ? summary : default;
 
             writer.WriteUInt32((uint)game.Identifier);
@@ -78,7 +84,7 @@ public sealed class GetGameListHandler(
             writer.WriteUInt8(currentRound is { Length: > 0 } ? currentRound[0] : 0);
             writer.WriteUInt8(currentRound is { Length: > 1 } ? currentRound[1] : 0);
             writer.WriteUInt8(currentRound is { Length: > 2 } ? currentRound[2] : 0);
-            writer.WriteUInt8(Math.Min(game.MaximumPlayers, MaximumPlayers));
+            writer.WriteUInt8(maximumPlayers);
             writer.WriteUInt8(game.Stance);
             writer.WriteUInt8(RoomCommonSettingsUtils.CommonA(settings));
             writer.WriteUInt8(RoomCommonSettingsUtils.CommonB(settings));

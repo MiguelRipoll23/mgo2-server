@@ -113,7 +113,7 @@ public sealed partial class BotActorPublishService
         foreach (var bot in bots.Bots.OrderBy(participant => participant.SessionSlot))
         {
             simulation.BodyOf(bot, map).StaminaPace = PaceOf(rule, bot.Team);
-            var advance = simulation.Advance(bot, map, rule, now, views, allowShooting: allowCombat, briefing);
+            var advance = simulation.Advance(bot, map, rule, now, views, allowShooting: allowCombat, briefing, roundState.IsStarting);
 
             // The vitals record rides on a change and once a second, except while
             // the body is knocked out: then the reference writes it continuously as

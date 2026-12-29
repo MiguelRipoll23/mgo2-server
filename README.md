@@ -113,7 +113,9 @@ docker compose -f compose.dev.yaml up --build
 
 Every gameplay lobby opens one persistent, bidirectional gRPC connection to the
 HTTP API: the lobby reports the players that connect and disconnect, and the API
-pushes flash news back down the same connection.
+pushes flash news back down the same connection. The dedicated gameplay servers
+keep one too. Both report the players that join and leave a game, which is what
+the game cards in Discord are written from.
 
 ### Telemetry
 

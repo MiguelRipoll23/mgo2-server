@@ -90,6 +90,10 @@ public sealed partial class BotSimulationService(
     /// Whether a bot may fire this beat. The result screens keep the bodies moving
     /// and hold the trigger, so the client still sees the room it played.
     /// </param>
+    /// <param name="briefing">What the round's rule asks of the bots, if anything.</param>
+    /// <param name="isRoundStarting">
+    /// Whether the round has not started yet: the bot stands at its spawn, as the players do.
+    /// </param>
     /// <returns>Its body, whether it fired, and the hit it landed.</returns>
     public BotAdvance Advance(
         BotParticipant bot,
@@ -98,12 +102,13 @@ public sealed partial class BotSimulationService(
         long now,
         IReadOnlyList<BotActorView> actors,
         bool allowShooting = true,
-        Rules.RuleObjectiveBriefing? briefing = null)
+        Rules.RuleObjectiveBriefing? briefing = null,
+        bool isRoundStarting = false)
     {
         var body = locomotion.BodyOf(bot, map);
         body.StruckThisBeat = false;
         body.Tactics.WearsStealth = WearsStealth(bot, briefing);
-        var botsPaused = pause.IsPaused;
+        var botsPaused = pause.IsPaused || isRoundStarting;
         var canShoot = !botsPaused && allowShooting;
         RecoverStamina(body, bot, rule, actors, now);
         RecoverHealth(body, now);

@@ -77,7 +77,11 @@ public sealed partial class MatchStartRunService
 
         while (roundState.RoundNumber == round && roundState.IsOpen)
         {
-            await ticks.DelayAsync(PhasePeriodMilliseconds);
+            // The start is stated on time and not on the next tick: it is what the
+            // players waiting to spawn are waiting for.
+            await ticks.DelayAsync(roundState.StartsInMilliseconds is > 0 and var startsIn
+                ? Math.Min(startsIn, PhasePeriodMilliseconds)
+                : PhasePeriodMilliseconds);
 
             if (roundState.RoundNumber != round || !roundState.IsOpen)
             {
@@ -129,7 +133,7 @@ public sealed partial class MatchStartRunService
     {
         while (roundState.RoundNumber == round && HoldsClockTick())
         {
-            await ticks.DelayAsync(MatchRecordTimingUtils.ClockPeriodMilliseconds);
+            await ticks.DelayAsync(roundState.StartsInMilliseconds + MatchRecordTimingUtils.ClockPeriodMilliseconds);
 
             if (roundState.RoundNumber != round || !HoldsClockTick())
             {

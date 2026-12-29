@@ -48,10 +48,12 @@ public readonly record struct TrainingSeconds(long TrainingMode, long Instructor
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="metricsService">Service the new match total is reported to.</param>
+/// <param name="rosterChanges">Queue the seats taken, given up and closed are reported to.</param>
 /// <param name="options">Server options, for the stale window a room is listed within.</param>
 public sealed partial class GameService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     ServerMetricsService metricsService,
+    GameRosterChangeQueueService rosterChanges,
     IOptions<ServerOptions> options)
     : DomainService(contextFactory)
 {
@@ -211,6 +213,7 @@ public sealed partial class GameService(
 
         if (lobbyIdentifier is { } lobby)
         {
+            rosterChanges.Report(new GameRosterChange(gameIdentifier, GameRosterChangeKind.Closed));
             await ReportLobbyMatchesAsync(lobby, cancellationToken);
         }
     }
@@ -234,6 +237,7 @@ public sealed partial class GameService(
 
         await transaction.CommitAsync(cancellationToken);
 
+        ReportClosed(gameIdentifiers);
         await ReportLobbyMatchesAsync(lobbyIdentifier, cancellationToken);
     }
 

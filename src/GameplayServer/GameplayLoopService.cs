@@ -36,12 +36,23 @@ namespace Mgo2Server.GameplayServer;
 /// intake, the intake fills, and the receive side waits, which leaves datagrams in
 /// the socket's own buffer: the same back-pressure a single queue applied.
 /// </para>
+/// <para>
+/// <b>What is waiting is handled in pool order.</b> The client's own host empties its socket
+/// once per tick (<c>receive_p2p_datagrams</c>, <c>0x2620D8</c>), files each datagram with the
+/// peer it is from, and then drains the peers in the order of their pool slots
+/// (<c>P2P_EventList_DrainSlotQueues</c>, <c>0x27AD98</c>), the order it also sends in. The
+/// game thread sleeps between ticks, so what this dispatcher finds waiting is what arrived
+/// since the last one; it is handed out by pool slot, each peer's own in arrival order, and
+/// an endpoint without a slot comes last, as a handshake does there.
+/// </para>
 /// </remarks>
 /// <param name="handleDatagram">Handler a queued datagram is given to.</param>
+/// <param name="poolSlotOf">Pool slot of the peer a lane belongs to, or <c>null</c> when it has none.</param>
 /// <param name="logger">Logger of the host.</param>
 /// <param name="logPrefix">Prefix of the server, so a line names its port.</param>
 public sealed class GameplayLoopService(
     Func<byte[], IPEndPoint, Task> handleDatagram,
+    Func<string, int?> poolSlotOf,
     ILogger logger,
     string logPrefix)
 {
@@ -95,15 +106,26 @@ public sealed class GameplayLoopService(
     /// <summary>Hands queued work to the lanes until <see cref="Complete"/> is called.</summary>
     public async Task RunAsync()
     {
-        await foreach (var item in intake.Reader.ReadAllAsync())
+        var waiting = new List<GameplayWorkItem>();
+        while (await intake.Reader.WaitToReadAsync())
         {
-            if (pending >= Capacity)
+            waiting.Clear();
+            while (waiting.Count < Capacity && intake.Reader.TryRead(out var item))
             {
-                spaceFreed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                await spaceFreed.Task;
+                waiting.Add(item);
             }
 
-            Enqueue(item);
+            // The sort keeps the arrival order of the items it finds equal.
+            foreach (var item in waiting.OrderBy(item => poolSlotOf(item.Lane) ?? int.MaxValue))
+            {
+                if (pending >= Capacity)
+                {
+                    spaceFreed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    await spaceFreed.Task;
+                }
+
+                Enqueue(item);
+            }
         }
 
         if (pending > 0)

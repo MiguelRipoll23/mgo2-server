@@ -250,7 +250,7 @@ public sealed class PlayerSettingsBurstSchedulerService(
             await RosterRunSendUtils.SendAsync(context, seatRows);
         }
         // No closing control follows. `briefing-then-solo-game` writes its `0xd001 08`
-        // only as the answer to the client's own `9001 00`, after the map-loaded report
+        // only as the answer to the client's own `9001 00`, after the synced-table request
         // (t+9.496); an unasked one is an "advance" token the client takes on its
         // loading screen (PeerControlByteService).
         logger.LogDebug(

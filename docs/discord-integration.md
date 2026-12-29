@@ -4,7 +4,7 @@ The HTTP API is the coordinator of the deployment. Every gameplay lobby opens
 one persistent gRPC connection to it, the lobby reports its players up that
 connection, and the API pushes flash news back down the same connection. Discord
 is an optional observer of the API: it relays the flash command and publishes
-the global player count. None of it touches the MGO2 protocol, and none of it is
+the global player count and the open games. None of it touches the MGO2 protocol, and none of it is
 a dependency of a lobby or of a game.
 
 ## The shape of it
@@ -42,7 +42,14 @@ GameLobbyServer (one per lobby)                  Http (one)
   coordinator starts from the truth instead of from the deltas it missed.
 * **The contract** is `src/Shared/InternalGrpc/Protos/lobby_coordination.proto`,
   compiled into the shared assembly so both sides speak exactly the same
-  messages.
+  messages. The dedicated gameplay servers keep a stream of their own
+  (`gameplay_coordination.proto`).
+
+### What changes in a game
+
+`GameRosterNotice` (`game_roster.proto`) travels on both streams: a player joined, a player left, or
+the game closed, with the game and the character. It is sent by the process that wrote the change to
+the database, so a joiner that both a lobby and a gameplay server add is reported once.
 
 ### What a lobby reports
 
@@ -75,10 +82,11 @@ the long text block. The other notice codes of the client's parser are reachable
 through `FlashNewsDispatcherService.Dispatch(FlashNewsAnnouncement)`, which
 `/maintenance` uses.
 
-`/maintenance` takes `hours` (0 to 99) and `minutes` (0 to 59) as required
-options and nothing else. The client formats those two arguments as `%02d:%02d`
-and never displays the packet text for a maintenance notice, so there is no
-message or text-width option to offer. The values they map to live together in
+`/maintenance` takes `hours` (0 to 23) and `minutes` (0 to 59) as required
+options and nothing else: how long is left until the maintenance. The server sends
+the moment as a Unix timestamp, and every client shows it as `hh:mm` in its own
+time zone. The client never displays the packet text for a maintenance notice, so
+there is no message or text-width option to offer. The values they map to live together in
 `FlashNewsCommandOptionsService`.
 
 There is no HTTP route for it. The API publishes no administrative surface at
@@ -94,6 +102,20 @@ lobby holds 64 announcements.
 
 ## Discord
 
+### The games channel
+
+`DISCORD_GAMES_CHANNEL_ID` names the channel the open games are published in; left empty, they are
+not. `DiscordGameChannelService` writes a card each time somebody creates, joins or leaves one, and when
+one closes. Nothing is polled: `GameService` queues each change it writes
+(`GameRosterChangeQueueService`), and the process that made it, a gameplay server or a game lobby,
+sends it as a `GameRosterNotice` up the coordination stream it already keeps open. The API then reads
+the room from the database for the card, which holds what the games page of the website shows.
+Changes that arrive together share one card per game. A change waits in its server while the stream
+is down. A game whose server crashed reports nothing, so its closing is published with the next
+change of any game. The channel is named `games-<number of open games>`, and Discord
+allows two renames in ten minutes, so the name can lag behind the cards. The bot needs the *View
+Channel*, *Send Messages*, *Embed Links* and *Manage Channels* permissions there.
+
 ### The staff commands
 
 Four commands are registered, all of them gated on the moderator or manager
@@ -102,7 +124,7 @@ role:
 | Command | What it does |
 | --- | --- |
 | `/flash <message>` | Relays a ticker notice to every lobby. |
-| `/maintenance <hours> <minutes>` | Relays the maintenance clock to every lobby. |
+| `/maintenance <hours> <minutes>` | Tells every lobby when the maintenance begins, counted from now. |
 | `/official-message <body>` | Sends an official channel message. |
 | `/event <action> …` | Schedules, changes, lists or withdraws a Survival or Tournament event. |
 
@@ -146,8 +168,8 @@ requirement of anything:
   whether or not Discord answers.
 * A gameplay lobby knows nothing about Discord. The integration lives in the
   HTTP API because the global player count is what it publishes, and no lobby
-  has that count. The lobby reports a game over its coordination stream and the
-  API writes it down, and it does not carry a project reference to the API that
+  has that count. A lobby or gameplay server reports what changed in a game over
+  its coordination stream and the API writes the card, and it does not carry a project reference to the API that
   would let it reach past that.
 
 ### Settings

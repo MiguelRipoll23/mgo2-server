@@ -136,6 +136,9 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     /// </summary>
     public int? LateForRound { get; set; }
 
+    /// <summary>How far the player is from being on a team (<see cref="TeamPlacementService"/>).</summary>
+    public TeamPlacement Placement { get; set; }
+
     /// <summary>
     /// Character identifier of the player, written at offset <c>0x08</c> of its
     /// roster entry. It is the identifier from the player's handshake, which is

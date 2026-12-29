@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mgo2Server.Shared.Domain.GameplayServers;
+using Mgo2Server.Shared.Domain.Games;
 using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Persistence.Entities;
 
@@ -146,7 +147,7 @@ public static class MatchSettingsUtils
             Name = options.GameplayServerRoomName,
             Comment = options.GameplayServerGameComment,
             Stance = (short)options.GameplayServerHostStance,
-            MaxPlayers = (short)options.GameplayServerMaxPlayers,
+            MaxPlayers = (short)GameRosterUtils.SeatsOfDedicatedRoom(options.GameplayServerMaxPlayers),
             CaptureExtraTime = options.GameplayServerCaptureExtraTime,
             TeamKillKick = (short)options.GameplayServerTeamKillKick,
             IdleKick = (short)options.GameplayServerIdleKickMinutes,

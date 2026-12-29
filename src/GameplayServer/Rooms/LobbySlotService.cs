@@ -37,6 +37,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="uniqueHolders">The players who play each team's unique character.</param>
 /// <param name="sneaking">Sneaking's rule, which seats the Snake and Mk. II on the third side.</param>
 /// <param name="lateJoiners">The players waiting for the next round, who are named on no slot.</param>
+/// <param name="placement">Says whether the teams are still held.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbySlotService(
     RoomRosterService roster,
@@ -48,6 +49,7 @@ public sealed class LobbySlotService(
     UniqueCharacterHolderService uniqueHolders,
     Rules.SneakingRuleService sneaking,
     LateJoinerService lateJoiners,
+    TeamPlacementService placement,
     ILogger<LobbySlotService> logger)
 {
     /// <summary>The value a team-change vote gives for the spectators.</summary>
@@ -123,7 +125,12 @@ public sealed class LobbySlotService(
         // them; their roster rows hold no team, because a bot has no row there. A
         // player waiting for the next round holds no slot of this one: a slot with a
         // side, or with the no-side mark the client balances, would put it in the map.
-        var players = members.Where(member => !member.IsBot && !lateJoiners.IsWaiting(member)).ToList();
+        // A player still loading holds none yet either, which is the briefing's WAIT row.
+        var players = members
+            .Where(member => !member.IsBot
+                && member.Placement != TeamPlacement.Loading
+                && !lateJoiners.IsWaiting(member))
+            .ToList();
         foreach (var member in players)
         {
             var lineupSide = lineup?.SideOf(member.CharacterId);
@@ -134,6 +141,13 @@ public sealed class LobbySlotService(
                 ?? (votedSides.TryGetValue(member.CharacterId, out var voted)
                     ? voted
                     : teams.TryGetValue(member.CharacterId, out var stored) ? stored : (short?)null);
+            if (member.Placement == TeamPlacement.Waiting)
+            {
+                // The teams are held until every player has asked for one.
+                slots.Add(new LobbyTeamSlot(member.SessionSlot, null));
+                continue;
+            }
+
             if (!RoomSideUtils.IsSide(team))
             {
                 // A side the match does not have — including the 0xFE the client
@@ -163,16 +177,21 @@ public sealed class LobbySlotService(
             generation,
             matchSettings.UniqueCharacterPicks);
         var rule = roundState.RoundSettings?.Rule ?? matchSettings.CurrentRule;
-        slots = uniqueHolders.Apply(
-            slots,
-            playerSlots,
-            pair,
-            generation,
-            matchSettings.UniqueCharacters && MatchRuleUtils.AllowsUniqueCharacters(rule));
+        // The unique characters go to players of a team, so they are chosen once the teams
+        // are out: chosen before, they would go to nobody for the whole round.
+        if (!placement.IsHeld)
+        {
+            slots = uniqueHolders.Apply(
+                slots,
+                playerSlots,
+                pair,
+                generation,
+                matchSettings.UniqueCharacters && MatchRuleUtils.AllowsUniqueCharacters(rule));
+        }
         slots = sneaking.Apply(
             slots,
             rule == MatchRuleUtils.Sneaking,
-            playerSlots,
+            placement.IsHeld ? [] : playerSlots,
             roundState.IsOpen ? roundState.RoundNumber : null);
 
         logger.LogDebug(

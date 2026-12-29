@@ -94,7 +94,11 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         this.logger = logger;
         this.options = options.Value;
         port = this.options.GameplayServerPort;
-        loop = new GameplayLoopService(HandleDatagramAsync, logger, $"udp:{port}");
+        loop = new GameplayLoopService(
+            HandleDatagramAsync,
+            lane => sessions!.Get(lane)?.PoolSlot,
+            logger,
+            $"udp:{port}");
 
         // What the reaper drops is the peer's room state, so the drop runs on that
         // peer's own lane, between two of its datagrams (GameplayLoopService).

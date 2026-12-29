@@ -78,7 +78,7 @@ public sealed partial class BriefingStateService
         // counted: the client is in the room's channel, and dropping its state
         // would leave the room waiting on a player that has already answered.
         logger.LogWarning(
-            "Map-loaded state from character {CharacterId} has no roster entry; it is counted but its slot is "
+            "Synced-table request from character {CharacterId} has no roster entry; it is counted but its slot is "
             + "unknown",
             characterId);
         return null;
