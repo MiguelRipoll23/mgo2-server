@@ -160,8 +160,12 @@ public sealed partial class MatchScoreService
         Set(RoundDetailCounter.BoxUses, row.BoxUses);
         Set(RoundDetailCounter.ComboPoints, row.Combo);
         Set(RoundDetailCounter.Scans, row.Scans);
+        Set(RoundDetailCounter.Assists, row.Assists);
         switch (PlayedRule)
         {
+            case MatchRuleUtils.TeamDeathmatch:
+                Set(RoundDetailCounter.TeamDeathmatchSurvivals, row.BestSurvivals);
+                break;
             case MatchRuleUtils.Base:
                 Set(RoundDetailCounter.DestabilizerUses, row.DestabilizerUses);
                 Set(RoundDetailCounter.BasesConquered, row.BasesConquered);

@@ -54,6 +54,19 @@ public sealed partial class BotActorPublishService
             : StaminaOf(slot);
     }
 
+    /// <summary>Scores a knock-out one of the room's bots landed with a weapon.</summary>
+    /// <param name="attacker">The bot's slot.</param>
+    /// <param name="victim">The victim's slot.</param>
+    /// <param name="headshot">Whether the blow hit the head.</param>
+    private void NoteBotKnockout(byte attacker, byte victim, bool headshot)
+    {
+        if (score.NoteKnockout(attacker, victim, headshot))
+        {
+            rules.NoteKnockout(attacker, victim, headshot);
+            NoteScoreChanged();
+        }
+    }
+
     /// <summary>
     /// Queues the damage record of a cut throat. The grabber's client leaves it to the
     /// victim's host, which is this one for a bot (<see cref="ThroatCutUtils"/>).

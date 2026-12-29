@@ -59,8 +59,8 @@ public sealed partial class MatchScoreService
     /// reference writes <c>{152: 0, 153: 0}</c> for every seated slot as the next round
     /// opens — <c>pcapng2</c> at t+376.224, fourteen records in one burst. A replayed
     /// round also restates the counters it took back, which no other record tells the
-    /// client; a new game does not, because the briefing in front of it already wrote them
-    /// at zero (<see cref="Rooms.StageEndTransferBodiesUtils.PlayerResetBody"/>).
+    /// client. So does a new game: the briefing in front of it wrote only some of them at zero
+    /// (<see cref="Rooms.StageEndTransferBodiesUtils.PlayerResetBody"/>).
     /// </remarks>
     public void BeginRound()
     {
@@ -105,7 +105,7 @@ public sealed partial class MatchScoreService
 
         foreach (var (slot, row) in shown)
         {
-            if (opening == NextRoundScore.ReplaysRound)
+            if (opening != NextRoundScore.Continues)
             {
                 QueueRestored(slot, row, rows.GetValueOrDefault(slot) ?? new Row());
             }
@@ -152,6 +152,22 @@ public sealed partial class MatchScoreService
         Restate(MatchScoreboardFramesUtils.ScoreBit, shown.Score, restored.Score);
         Restate(MatchScoreboardFramesUtils.HeadshotsBit, shown.Headshots, restored.Headshots);
         Restate(MatchScoreboardFramesUtils.ComboBit, shown.Combo, restored.Combo);
+        Restate(MatchScoreboardFramesUtils.KnockoutsDealtBit, shown.KnockoutsDealt, restored.KnockoutsDealt);
+        Restate(MatchScoreboardFramesUtils.KnockoutsReceivedBit, shown.KnockoutsReceived, restored.KnockoutsReceived);
+        Restate(MatchScoreboardFramesUtils.HeadshotDeathsBit, shown.HeadshotDeaths, restored.HeadshotDeaths);
+        Restate(MatchScoreboardFramesUtils.HeadshotKnockoutsBit, shown.HeadshotKnockouts, restored.HeadshotKnockouts);
+        Restate(
+            MatchScoreboardFramesUtils.HeadshotKnockoutsReceivedBit,
+            shown.HeadshotKnockoutsReceived,
+            restored.HeadshotKnockoutsReceived);
+        Restate(MatchScoreboardFramesUtils.RoundsPlayedBit, shown.RoundsPlayed, restored.RoundsPlayed);
+        Restate(MatchScoreboardFramesUtils.FlawlessRoundsBit, shown.FlawlessRounds, restored.FlawlessRounds);
+        Restate(MatchScoreboardFramesUtils.SuicidesBit, shown.Suicides, restored.Suicides);
+        Restate(MatchScoreboardFramesUtils.SelfKnockoutsBit, shown.SelfKnockouts, restored.SelfKnockouts);
+        Restate(MatchScoreboardFramesUtils.FriendlyKillsBit, shown.FriendlyKills, restored.FriendlyKills);
+        Restate(MatchScoreboardFramesUtils.FriendlyStunsBit, shown.FriendlyStuns, restored.FriendlyStuns);
+        Restate(MatchScoreboardFramesUtils.AssistsBit, shown.Assists, restored.Assists);
+        Restate(MatchScoreboardFramesUtils.SurvivalsBit, shown.BestSurvivals, restored.BestSurvivals);
         Restate(MatchScoreboardFramesUtils.DestabilizerUsesBit, shown.DestabilizerUses, restored.DestabilizerUses);
         Restate(MatchScoreboardFramesUtils.BasesConqueredBit, shown.BasesConquered, restored.BasesConquered);
         Restate(MatchScoreboardFramesUtils.BaseCaptureTimeBit, shown.BaseCaptureTime, restored.BaseCaptureTime);

@@ -52,6 +52,7 @@ public sealed partial class RuleEngineService(
     DrebinPointService drebinPoints,
     HudNoticeService hudNotices,
     StreakNoticeService streaks,
+    AssistService assists,
     SneakingDiscoveryService discoveries,
     UniqueCharacterEndingService endings,
     SnakeMusicService snakeMusic,
@@ -128,6 +129,7 @@ public sealed partial class RuleEngineService(
                 .GroupBy(player => player.Slot)
                 .ToDictionary(group => group.Key, group => group.First().Team);
             sopLinks.Advance(players, now);
+            assists.Advance(players, now);
             AdvanceBots(players, now);
             targets.Advance(players, GoalOf, now);
             LogCaptureCarriers(players, now);
@@ -229,6 +231,7 @@ public sealed partial class RuleEngineService(
         drebinPoints.Reset();
         hudNotices.Reset();
         streaks.Reset();
+        assists.Reset();
         discoveries.Reset();
         endings.Begin(0);
         snakeMusic.Reset();

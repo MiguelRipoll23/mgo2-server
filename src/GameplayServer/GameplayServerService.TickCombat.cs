@@ -101,7 +101,7 @@ public sealed partial class GameplayServerService
             // seat and never a player of the round.
             if (applied && hit.IsKnockout && shooter is { } stunShooter && stunShooter > 0
                 && staminaBefore > 0 && botActors.ActorStaminaOf(hit.VictimSlot) == 0
-                && score.NoteKnockout(stunShooter, hit.VictimSlot))
+                && score.NoteKnockout(stunShooter, hit.VictimSlot, hit.Zone == HitZone.Head))
             {
                 rules.NoteKnockout(stunShooter, hit.VictimSlot, hit.Zone == HitZone.Head);
                 botActors.NoteScoreChanged();

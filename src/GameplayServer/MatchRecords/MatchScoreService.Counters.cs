@@ -67,15 +67,16 @@ public sealed partial class MatchScoreService
     /// for.</b> The client's table pays knock-outs dealt and charges knock-outs
     /// received — <c>−2</c> in DM, <c>−1</c> in TDM and Sneaking, zero elsewhere
     /// (<c>docs/PROTOCOL.md</c>, "SETTLED 2026-07-27") — so both sides of one blow
-    /// move. A blow a slot lands on itself is not a knock-out anybody is credited
-    /// for and is refused here.
+    /// move. A blow a slot lands on itself is its own knock-out and nobody's credit. The
+    /// counters are the ones the image's knock-out scorer steps (ELF <c>0x74BE98</c>).
     /// </remarks>
     /// <param name="attackerSlot">Slot the reporting peer holds, or zero when it names none.</param>
     /// <param name="victimSlot">Slot of the knocked-out player or bot.</param>
+    /// <param name="headshot">Whether the blow hit the head.</param>
     /// <returns><c>true</c> when this blow was the first report of the knock-out.</returns>
-    public bool NoteKnockout(byte attackerSlot, byte victimSlot)
+    public bool NoteKnockout(byte attackerSlot, byte victimSlot, bool headshot = false)
     {
-        if (attackerSlot == 0 || attackerSlot == victimSlot || IsPractice)
+        if (attackerSlot == 0 || IsPractice)
         {
             return false;
         }
@@ -91,6 +92,15 @@ public sealed partial class MatchScoreService
         var attacker = RowOf(attackerSlot);
         var victim = RowOf(victimSlot);
         victim.KnockoutsReceived++;
+        Queue(victimSlot, MatchScoreboardFramesUtils.KnockoutsReceivedBit, victim.KnockoutsReceived);
+        if (attackerSlot == victimSlot)
+        {
+            victim.SelfKnockouts++;
+            Queue(victimSlot, MatchScoreboardFramesUtils.SelfKnockoutsBit, victim.SelfKnockouts);
+            QueueScore(victimSlot, victim);
+            return true;
+        }
+
         QueueScore(victimSlot, victim);
 
         // A team stun is the victim's knock-out and nothing of the attacker's
@@ -98,11 +108,24 @@ public sealed partial class MatchScoreService
         if (!AreTeammates(attackerSlot, victimSlot))
         {
             attacker.KnockoutsDealt++;
+            Queue(attackerSlot, MatchScoreboardFramesUtils.KnockoutsDealtBit, attacker.KnockoutsDealt);
+            if (headshot)
+            {
+                attacker.HeadshotKnockouts++;
+                victim.HeadshotKnockoutsReceived++;
+                Queue(attackerSlot, MatchScoreboardFramesUtils.HeadshotKnockoutsBit, attacker.HeadshotKnockouts);
+                Queue(
+                    victimSlot,
+                    MatchScoreboardFramesUtils.HeadshotKnockoutsReceivedBit,
+                    victim.HeadshotKnockoutsReceived);
+            }
+
             QueueScore(attackerSlot, attacker);
         }
         else
         {
             attacker.FriendlyStuns++;
+            Queue(attackerSlot, MatchScoreboardFramesUtils.FriendlyStunsBit, attacker.FriendlyStuns);
         }
 
         logger.LogDebug(

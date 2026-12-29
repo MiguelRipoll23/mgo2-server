@@ -38,6 +38,7 @@ public sealed partial class RuleEngineService
         sopHacks.Reset();
         hudNotices.Reset();
         streaks.Reset();
+        assists.Reset();
         drebinPoints.Reset();
         discoveries.Reset();
         endings.Begin(round);

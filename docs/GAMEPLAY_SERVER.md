@@ -735,7 +735,7 @@ record should be sent.
    disc (`PROTOCOL.md`, "SETTLED 2026-07-27") and the client's `[0, 65535]` clamp
    is applied (`MatchScoreRulesUtils`, `MatchScoreCounterUtils`). SOP hacks and
    Base's captures and capture time are counted too. What is still not counted:
-   wakes, assists, some of the rules' own objective counters and the off-wire
+   wakes, some of the rules' own objective counters and the off-wire
    `OTHER` counter at column 36. The value is therefore exact for a round in which
    nothing else scored, and a floor in Rescue, Capture and Team Sneaking, where
    `OTHER` pays and cannot be seen.
@@ -860,6 +860,19 @@ record should be sent.
   player's runs and sends `28 <slot> <kind> <count>` at a threshold; the room shows the
   streak once the host writes the same bytes back as `29`. Bots have no client, so
   `StreakNoticeService` counts theirs the way `HudStreak_NoteKill` (`0xB2EF10`) does.
+* **An assist is a knock-out or a hold somebody else finishes.** When an enemy is
+  killed or knocked out, the player whose knock-out it was still in, and the player who
+  had it in a CQC hold, each earn one unless they dealt the blow
+  (`Supervisor_CreditKillAssists` `0x75D6A0`; `AssistService`). A client reports the
+  assist of a SOP hack with `24 <slot>`, which only the host reads.
+* **The scoreboard also carries** knock-outs dealt and taken (bits 9, 10), headshot
+  deaths and knock-outs (12-14), rounds played and flawless ones (18, 19), suicides,
+  self and team defeats (25-28), assists (48) and Team Deathmatch's best run of rounds
+  survived (55). A round survived counts for the losing side too: the round ends of
+  `spawnpoints-maps` step 19 and 55 for players who get no 20.
+* **Three score columns:** 4 pays headshot kills and headshot knock-outs alike, 6 charges
+  5 for a team kill in Rescue and Base, and 10 pays the assists
+  (`Match_RecomputePlayerScores` `0x7619F0`).
 * **The `0x0e` round-over record says how a Base or Bomb round ended.** The judges
   call `P2P_PublishOpcode0E` (`0x754F18`) with a literal: `0` a side has nobody left in the room (`0x7749F8`, `0x7748B8`); Base's `1` clock and `2` all bases held (`0x7A58D0`, `0x7A5EF0`); Bomb's `4` clock, `5` bomb gone off, `6` bombs lost and `7` last bomb defused (`0x762F38`, `0x764228`).
   Team Deathmatch's clock and tickets, and Race's, Capture's, Rescue's and Team

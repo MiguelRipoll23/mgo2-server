@@ -308,6 +308,7 @@ public sealed partial class MatchResultService(
             // A round Snake takes is credited to nobody: Sneaking's round end awards the
             // two sides alone (Sneaking_OnRoundEndAwardWin, 0x7A65D0).
             var slots = await lobbySlots.ReadAsync(CancellationToken.None);
+            score.NoteRoundPlayed(slots);
             if (MatchRecordBodiesUtils.TeamOfResult(roundResult) is { } winningTeam and (0 or 1))
             {
                 var winners = slots

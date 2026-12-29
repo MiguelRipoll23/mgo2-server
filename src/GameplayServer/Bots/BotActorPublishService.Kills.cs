@@ -118,6 +118,11 @@ public sealed partial class BotActorPublishService
     private List<(byte Victim, UdpMessage Record)> DrainKills(MatchRecordGenerationUtils generation)
     {
         var now = GameClockUtils.NowMilliseconds;
+        foreach (var knockout in simulation.DrainKnockouts())
+        {
+            NoteBotKnockout(knockout.KillerSlot, knockout.VictimSlot, knockout.Headshot);
+        }
+
         foreach (var kill in simulation.DrainKills())
         {
             pendingFeeds.Add((now + FeedDelayMilliseconds, kill.KillerSlot, kill.VictimSlot, kill.Headshot));
