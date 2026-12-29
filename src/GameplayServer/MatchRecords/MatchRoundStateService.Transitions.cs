@@ -214,6 +214,8 @@ public sealed partial class MatchRoundStateService
         openedAt = null;
         clockStartsAt = 0;
         isSolo = false;
+        playingSince = null;
+        skipsScreens = false;
         clockFrozenAt = null;
         clockRefillsAt = null;
         objectiveClockEndsAt = null;

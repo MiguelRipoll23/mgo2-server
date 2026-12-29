@@ -14,9 +14,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <c>Vote_ApplyNextStage</c> (<c>0x77A8D8</c>) only when <c>P2P_IsHost</c>. Each ends
 /// the playing round early (phase <c>9</c>, or <c>8</c> for the skip) and leaves an
 /// "after this round" code at <c>+0xA8</c>: <c>1</c> plays the round again, <c>2</c>
-/// plays the stage again from its first round, <c>4</c> goes to the next stage. A
-/// dedicated room has no client host, so this host does it, and the peers follow the
-/// rounds it opens.
+/// returns the stage to its briefing and first round, <c>4</c> goes to the next stage's
+/// briefing (<see cref="RoundEndKind"/>). A dedicated room has no client host, so this host
+/// does it, and the peers follow the rounds it opens.
 /// </para>
 /// <para>
 /// <b>The round count only moves forward.</b> The settings generation and the record
@@ -26,7 +26,9 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// screens read already names the round that follows.
 /// </para>
 /// <para>
-/// A round ended by a vote has no result: no side is credited with it.
+/// A round ended by a vote has no result and no result screens: no side is credited with
+/// it, and what follows opens at once. Both ways to a briefing start the stage's rounds won
+/// over; only the replayed round keeps them.
 /// </para>
 /// </remarks>
 public sealed partial class MatchStartRunService
@@ -41,7 +43,7 @@ public sealed partial class MatchStartRunService
         }
 
         matchSettings.ShiftPlan(-1);
-        if (!End("a restart-round vote passed", closesStage: false))
+        if (!End("a restart-round vote passed", kind: RoundEndKind.RestartRound))
         {
             matchSettings.ShiftPlan(1);
             return false;
@@ -53,7 +55,7 @@ public sealed partial class MatchStartRunService
         return true;
     }
 
-    /// <summary>Ends the playing round and plays its stage again from its first round.</summary>
+    /// <summary>Ends the playing round and returns its stage to the briefing of its first round.</summary>
     /// <returns><c>true</c> when a round was playing and has ended.</returns>
     public bool RestartStage()
     {
@@ -64,22 +66,21 @@ public sealed partial class MatchStartRunService
 
         var roundsIntoStage = matchSettings.RoundsInGame(roundState.RoundNumber);
         matchSettings.ShiftPlan(-roundsIntoStage);
-        if (!End("a restart-stage vote passed", closesStage: false))
+        if (!End("a restart-stage vote passed", kind: RoundEndKind.RestartStage))
         {
             matchSettings.ShiftPlan(roundsIntoStage);
             return false;
         }
 
-        roundState.DiscardStageRounds(roundsIntoStage);
-        score.ReplayGame();
+        score.ResetRoundWins();
         logger.LogInformation(
-            "A restart-stage vote passed: the stage is played again from its first round, "
+            "A restart-stage vote passed: the stage returns to the briefing of its first round, "
             + "{RoundCount} round(s) back",
             roundsIntoStage);
         return true;
     }
 
-    /// <summary>Ends the playing round as its stage's last, so the next stage follows.</summary>
+    /// <summary>Ends the playing round and its stage, so the next stage's briefing follows.</summary>
     /// <returns><c>true</c> when a round was playing and has ended.</returns>
     public bool SkipToNextStage()
     {
@@ -93,12 +94,13 @@ public sealed partial class MatchStartRunService
         // next stage's first round.
         var roundsLeft = matchSettings.RoundsLeftInStage(roundState.RoundNumber);
         matchSettings.ShiftPlan(roundsLeft);
-        if (!End("a next-stage vote passed", closesStage: true))
+        if (!End("a next-stage vote passed", kind: RoundEndKind.NextStage))
         {
             matchSettings.ShiftPlan(-roundsLeft);
             return false;
         }
 
+        score.ResetRoundWins();
         logger.LogInformation(
             "A next-stage vote passed: the stage ends {RoundCount} round(s) early",
             roundsLeft);

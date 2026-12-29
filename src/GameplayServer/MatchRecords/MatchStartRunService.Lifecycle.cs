@@ -136,22 +136,28 @@ public sealed partial class MatchStartRunService
     /// dedicated host keeps the classification and does not send the <c>0x0e</c>
     /// record (<see cref="MatchResultService.WriteResultAsync"/>).
     /// </param>
-    /// <param name="closesStage">
-    /// Whether the round ends its stage, when the caller decides it rather than the
-    /// rotation: a restart vote ends a round that is not the stage's end.
+    /// <param name="kind">
+    /// What ended the round. A vote's end says itself whether the stage is over, and it
+    /// leaves no result, no round report and no result screens.
     /// </param>
     /// <returns><c>true</c> when a round was playing and has now ended.</returns>
     public bool End(
         string reason,
         byte? roundResult = null,
         RoundOverReason roundOverReason = RoundOverReason.None,
-        bool? closesStage = null)
+        RoundEndKind kind = RoundEndKind.Played)
     {
         // The rotation is what says how many rounds a game is, and the count only
         // moves when the next round opens: the round now playing is the one that
         // ends, so it is read before the close names it.
         var playing = roundState.RoundNumber;
-        var closesGame = closesStage ?? matchSettings.IsLastRoundOfGame(playing);
+        var closesGame = kind switch
+        {
+            RoundEndKind.Played => matchSettings.IsLastRoundOfGame(playing),
+            RoundEndKind.RestartRound => false,
+            _ => true,
+        };
+        var isVoted = kind != RoundEndKind.Played;
         var round = roundState.RoundSettings;
         var openedAt = roundState.OpenedAt;
 
@@ -165,15 +171,20 @@ public sealed partial class MatchStartRunService
         // A round that is its game's last states the game's result as well, in the
         // round's own write — `02 02 02 02 02` is "state[2] = 2, state[3] = 2"
         // (docs/protocol/STATE_VECTOR.md §3).
-        var ended = roundState.Close(roundResult, closesGame, roundOverVerdict);
+        var ended = roundState.Close(roundResult, closesGame, roundOverVerdict, isVoted);
         if (ended is null)
         {
             return false;
         }
 
         // The round's rows are written before its report screens and before the
-        // next open moves the score on.
-        RecordClosedRound(round, openedAt, roundResult);
+        // next open moves the score on. The client's host commits nothing for a round a
+        // vote ended, so it has no rows.
+        if (!isVoted)
+        {
+            RecordClosedRound(round, openedAt, roundResult);
+        }
+
         if (closesGame)
         {
             score.EndGame();
@@ -205,11 +216,12 @@ public sealed partial class MatchStartRunService
             _ = ReleaseRoundScreensAsync(roundState.RoundScreensVersion, ended.Value);
             logger.LogInformation(
                 "Round {RoundNumber} ended because {Reason}; its stage has another round, so the room "
-                + "runs no briefing, holds its result screens for their measured "
-                + "{ScreensMilliseconds} ms pace and then opens the next round",
+                + "runs no briefing, waits up to {ScreensMilliseconds} ms and then opens the next round",
                 ended,
                 reason,
-                MatchScreenTimingsUtils.RoundEndScreensMilliseconds);
+                isVoted
+                    ? MatchScreenTimingsUtils.VotedEndMilliseconds
+                    : MatchScreenTimingsUtils.RoundEndScreensMilliseconds);
             return true;
         }
 
@@ -220,14 +232,19 @@ public sealed partial class MatchStartRunService
         // result (`MatchScreenTimingsUtils.StageEndMilliseconds`).
         stageBriefingPending = true;
 
-        _ = ReleaseStageEndAsync(roundState.StageEndVersion, ended.Value);
+        var hold = isVoted ? MatchScreenTimingsUtils.VotedEndMilliseconds : MatchScreenTimingsUtils.StageEndMilliseconds;
+        _ = ReleaseStageEndAsync(
+            roundState.StageEndVersion,
+            ended.Value,
+            hold,
+            endsMatch: eventEnding.EndsWithStage && kind != RoundEndKind.RestartStage);
 
         logger.LogInformation(
-            "Round {RoundNumber} ended because {Reason}; its stage is over, so its result screens run for "
-            + "{StageEndMilliseconds} ms and the next briefing begins after them",
+            "Round {RoundNumber} ended because {Reason}; the room goes to a briefing in "
+            + "{StageEndMilliseconds} ms",
             ended,
             reason,
-            MatchScreenTimingsUtils.StageEndMilliseconds);
+            hold);
         return true;
     }
 
@@ -244,12 +261,14 @@ public sealed partial class MatchStartRunService
     /// </remarks>
     /// <param name="version">The stage end's version, as the close numbered it.</param>
     /// <param name="roundNumber">The stage's last round, for the log.</param>
-    private async Task ReleaseStageEndAsync(int version, int roundNumber)
+    /// <param name="holdMilliseconds">How long the briefing is held: the result screens' length, or a vote's short hold.</param>
+    /// <param name="endsMatch">Whether an event room's match ends here instead of going on to a briefing.</param>
+    private async Task ReleaseStageEndAsync(int version, int roundNumber, int holdMilliseconds, bool endsMatch)
     {
         try
         {
-            await ticks.DelayAsync(MatchScreenTimingsUtils.StageEndMilliseconds);
-            if (eventEnding.EndsWithStage)
+            await ticks.DelayAsync(holdMilliseconds);
+            if (endsMatch)
             {
                 await EndEventMatchAsync(version, roundNumber);
                 return;
@@ -272,8 +291,7 @@ public sealed partial class MatchStartRunService
             await PublishBriefingStageAsync(roundNumber);
 
             logger.LogInformation(
-                "The stage that closed with round {RoundNumber} has shown its result screens, so the "
-                + "next briefing begins",
+                "The stage that closed with round {RoundNumber} is over, so the next briefing begins",
                 roundNumber);
         }
         catch (Exception exception)
@@ -317,7 +335,18 @@ public sealed partial class MatchStartRunService
             // (`mgo2-started-on-game-round1` round 2, t+215.632). Waiting here, with
             // the screens still armed so those reports are the screens' own, is the
             // same gate without a fixed hold in front of it.
-            await WaitForRoundReportsAsync(roundNumber);
+            //
+            // A round a vote ended has no screens: its clients are still playing, and they
+            // report only once the open has moved them to the next set.
+            if (roundState.SkipsScreens)
+            {
+                await ticks.DelayAsync(MatchScreenTimingsUtils.VotedEndMilliseconds);
+            }
+            else
+            {
+                await WaitForRoundReportsAsync(roundNumber);
+            }
+
             if (!roundState.EndRoundScreens(version) || roundState.IsOpen || !roundState.HasRoundEnded)
             {
                 return;

@@ -23,17 +23,12 @@ public sealed partial class MatchRoundStateService
     /// <see cref="Rooms.RoomState"/>'s.
     /// </para>
     /// <para>
-    /// <b>The screens between two rounds of one game are not a briefing.</b> A game
-    /// of several rounds is stated as consecutive identical rotation entries, and the
-    /// captures play those rounds back to back with no briefing between them
-    /// (<c>docs/protocol/MATCH_FLOW.md</c> §5), so the room states the boundary it is
-    /// passing through — <see cref="Rooms.RoomState.Transition"/>, the value the
-    /// reference writes as a round closes, in front of the next round's own — and not
-    /// <see cref="Rooms.RoomState.Briefing"/>. Read as a briefing there, the room body
-    /// a peer joining across that stretch is answered with tells its client the room
-    /// is on the screen a round is briefed on, which is the screen this host's
-    /// between-rounds briefing used to draw. A round that was its game's last is the
-    /// case that does brief, and it keeps <see cref="Rooms.RoomState.Briefing"/>.
+    /// <b>The result screens are a state of their own.</b> The client's host states
+    /// <see cref="Rooms.RoomState.RoundResult"/> from the verdict until the room reloads, for
+    /// a round inside a stage and for a stage's last (<c>Match_HostTickDecideMatchResult</c>,
+    /// <c>0x783400</c>). A client that joins on it waits, sees the screens and enters with
+    /// the round or the briefing that follows. A round that a vote ended has no screens and
+    /// is already <see cref="Rooms.RoomState.Reloading"/>.
     /// </para>
     /// </remarks>
     /// <param name="solo">
@@ -44,9 +39,19 @@ public sealed partial class MatchRoundStateService
     {
         if (!isOpen)
         {
+            if (IsRoundEnding || IsStageEnding)
+            {
+                return skipsScreens ? Rooms.RoomState.Reloading : Rooms.RoomState.RoundResult;
+            }
+
             return hasRoundEnded && !lastRoundClosedGame
                 ? Rooms.RoomState.Transition
                 : Rooms.RoomState.Briefing;
+        }
+
+        if (IsRoundSet)
+        {
+            return Rooms.RoomState.RoundSet;
         }
 
         return solo ? Rooms.RoomState.RoundStartSolo : Rooms.RoomState.RoundStart;
@@ -106,6 +111,7 @@ public sealed partial class MatchRoundStateService
             clockFrozenAt = null;
         }
 
+        ResumePlay(now);
         logger.LogInformation(
             "The room holds more than its one player now, so round {RoundNumber}'s clock counts "
             + "again from where it was held",

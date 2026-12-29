@@ -159,7 +159,9 @@ public sealed partial class MatchRoundStateService
         {
             roundScreensAt = null;
             roundScreensVersion++;
-            stageEndAt = closedAt + MatchScreenTimingsUtils.StageEndMilliseconds;
+            stageEndAt = closedAt + (skipsScreens
+                ? MatchScreenTimingsUtils.VotedEndMilliseconds
+                : MatchScreenTimingsUtils.StageEndMilliseconds);
             stageEndClockUnits = clockAtClose;
             briefingClockUnits = clockAtClose;
             return;
@@ -168,7 +170,9 @@ public sealed partial class MatchRoundStateService
         stageEndAt = null;
         stageEndClockUnits = 0;
         briefingClockUnits = 0;
-        roundScreensAt = closedAt + MatchScreenTimingsUtils.RoundEndScreensMilliseconds;
+        roundScreensAt = closedAt + (skipsScreens
+            ? MatchScreenTimingsUtils.VotedEndMilliseconds
+            : MatchScreenTimingsUtils.RoundEndScreensMilliseconds);
         roundScreensVersion++;
     }
 }

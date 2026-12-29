@@ -73,6 +73,7 @@ namespace Mgo2Server.GameplayServer.Commands.Peer.Room;
 /// <param name="bots">The room's bots, which give up a seat before a player is answered.</param>
 /// <param name="seats">What each peer has been told of the room's seats.</param>
 /// <param name="hudNotices">The kill log's line for a player who joined.</param>
+/// <param name="lateJoiners">The players who joined too late for the round and wait for the next.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed partial class RoomRecordHandler(
     RoomRosterService roster,
@@ -91,6 +92,7 @@ public sealed partial class RoomRecordHandler(
     BotPopulationService bots,
     BotSeatAnnouncementService seats,
     Hud.HudNoticeService hudNotices,
+    LateJoinerService lateJoiners,
     ILogger<RoomRecordHandler> logger) : IPeerCommandHandler
 {
     /// <inheritdoc />
@@ -225,12 +227,18 @@ public sealed partial class RoomRecordHandler(
         // to fetch and the row draws no emblem at all. The profile was read when the
         // handshake arrived (CharacterProfileCacheService).
         var clanIdentifier = (await profiles.GetAsync((int)context.Session.PeerIdentifier)).ClanIdentifier;
+        var joinsLate = lateJoiners.JoinsLate(context.Remote.ToString());
         var member = roster.Register(
             context.Remote,
             profile,
             context.Session.PeerIdentifier,
             context.Session.PeerAddressData,
             clanIdentifier);
+        if (joinsLate)
+        {
+            lateJoiners.Hold(member);
+        }
+
         score.SeatPlayer(member);
         logger.LogDebug(
             "UDP {LocalPort}: registered roster entry for {RemoteAddress}: character {CharacterId}, "

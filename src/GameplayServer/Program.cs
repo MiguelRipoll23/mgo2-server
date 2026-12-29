@@ -40,6 +40,7 @@ builder.Services.AddSingleton<GameplayCoordinationClientService>();
 builder.Services.AddSingleton<RoomRosterService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Votes.RoomVoteService>();
 builder.Services.AddSingleton<RoomSideCacheService>();
+builder.Services.AddSingleton<LateJoinerService>();
 builder.Services.AddSingleton<LobbySlotService>();
 builder.Services.AddSingleton<EventRoomService>();
 builder.Services.AddSingleton<EventRoomReleaseService>();

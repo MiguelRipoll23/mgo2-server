@@ -14,11 +14,17 @@ public sealed partial class MatchStartRunService
     /// and a client that joined a round in progress was served that round at 1 324
     /// of 2 400 units with no briefing (<c>mgo2-joined-game-in-progress-last-round</c>
     /// t+59.200, <c>docs/protocol/MATCH_FLOW.md</c> §5).
+    /// <para>
+    /// The close decides it and not the rotation: a restart vote moves the plan under the
+    /// round that ended, and reading the plan there took a replayed first round for a fresh
+    /// briefing. The replay then opened on the set it had just been played on, which the
+    /// client never enters.
+    /// </para>
     /// </remarks>
     private bool IsBetweenRoundsOfGame =>
         roundState.HasRoundEnded
         && !roundState.IsOpen
-        && !matchSettings.IsLastRoundOfGame(roundState.RoundNumber);
+        && !roundState.LastRoundClosedGame;
 
     /// <summary>
     /// Whether a report arrived on the closed round's set while a stage-end briefing,

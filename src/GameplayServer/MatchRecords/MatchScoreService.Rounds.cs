@@ -34,9 +34,6 @@ public sealed partial class MatchScoreService
 
         /// <summary>A vote plays the round again, from the counters it opened on.</summary>
         ReplaysRound,
-
-        /// <summary>A vote plays the stage again, from nothing.</summary>
-        ReplaysGame,
     }
 
     /// <summary>The counters each player opened the round now playing on.</summary>
@@ -53,13 +50,6 @@ public sealed partial class MatchScoreService
     /// </summary>
     public void ReplayRound() => nextRound = NextRoundScore.ReplaysRound;
 
-    /// <summary>Notes that the stage is played again from its first round.</summary>
-    public void ReplayGame()
-    {
-        ResetRoundWins();
-        nextRound = NextRoundScore.ReplaysGame;
-    }
-
     /// <summary>
     /// Opens a round's score: the counters go on, start over or go back as the last
     /// round's end asked, and every streak starts again.
@@ -68,8 +58,8 @@ public sealed partial class MatchScoreService
     /// <b>The client's last-result code and streak are reset explicitly.</b> The
     /// reference writes <c>{152: 0, 153: 0}</c> for every seated slot as the next round
     /// opens — <c>pcapng2</c> at t+376.224, fourteen records in one burst. A replayed
-    /// round or stage also restates the counters it took back, which no other record
-    /// tells the client; a new game does not, because its stage end already wrote them
+    /// round also restates the counters it took back, which no other record tells the
+    /// client; a new game does not, because the briefing in front of it already wrote them
     /// at zero (<see cref="Rooms.StageEndTransferBodiesUtils.PlayerResetBody"/>).
     /// </remarks>
     public void BeginRound()
@@ -115,14 +105,9 @@ public sealed partial class MatchScoreService
 
         foreach (var (slot, row) in shown)
         {
-            if (opening is NextRoundScore.ReplaysRound or NextRoundScore.ReplaysGame)
+            if (opening == NextRoundScore.ReplaysRound)
             {
                 QueueRestored(slot, row, rows.GetValueOrDefault(slot) ?? new Row());
-            }
-
-            if (opening == NextRoundScore.ReplaysGame)
-            {
-                Queue(slot, MatchScoreboardFramesUtils.RoundsWonBit, 0);
             }
 
             Queue(slot, MatchScoreboardFramesUtils.LastResultBit, 0);

@@ -300,7 +300,7 @@ public sealed partial class MatchStartRunService
     /// <param name="context">Context the record is written through.</param>
     private async Task WriteRoomStateAsync(PeerContext context)
     {
-        roundState.NoteSolo(roster.IsSolo);
+        roundState.NoteSolo(lateJoiners.HoldsClock);
 
         // **The screens between two rounds are held on the stopped clock and on no
         // room state at all.** `rounded-ended-by-reaching-tickets-limit` writes no

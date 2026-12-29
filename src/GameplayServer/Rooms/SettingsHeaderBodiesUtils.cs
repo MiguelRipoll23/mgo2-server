@@ -163,15 +163,20 @@ public static class SettingsHeaderBodiesUtils
     /// (<c>PlayerEntry_SetTeamByte</c>, <c>0x275050</c>) and <c>0xFE</c> is a
     /// spectator's, so a seat with a side states it: <c>2</c> is a sneaker, orange.
     /// </param>
+    /// <param name="isWaiting">
+    /// Whether the player waits for the next round. Its client waits only while its team is
+    /// <c>0xFF</c> (<c>0x75AC20</c>), so the seat must not state a spectator's <c>0xFE</c>.
+    /// </param>
     /// <returns>The record body.</returns>
-    public static byte[] BuildJoin(byte slot, short? side = null)
+    public static byte[] BuildJoin(byte slot, short? side = null, bool isWaiting = false)
     {
         var body = new byte[JoinPayloadLength];
         body[0] = SettingsPayloadType;
         body[SlotIndex] = slot;
         body[MapOffset + (CarriedFieldIndex / 8)] = (byte)(1 << (CarriedFieldIndex % 8));
         body[MapOffset + (JoinSecondFieldIndex / 8)] = (byte)(1 << (JoinSecondFieldIndex % 8));
-        body[ValueOffset] = RoomSideUtils.IsSide(side) ? (byte)side!.Value : JoinCarriedValue;
+        body[ValueOffset] = RoomSideUtils.IsSide(side) ? (byte)side!.Value
+            : isWaiting ? LoadoutFramesUtils.NoTeamValue : JoinCarriedValue;
         body[ValueOffset + 1] = JoinSecondValue;
         return body;
     }

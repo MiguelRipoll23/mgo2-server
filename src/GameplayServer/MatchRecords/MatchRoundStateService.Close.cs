@@ -29,8 +29,13 @@ public sealed partial class MatchRoundStateService
     /// Verdict the close is classified with (<see cref="MatchRoundOverBodiesUtils"/>);
     /// the dedicated host keeps it off the wire.
     /// </param>
+    /// <param name="skipsResultScreens">Whether a vote ended the round, so no result screens follow it.</param>
     /// <returns>The round that ended, or <c>null</c> when none was playing.</returns>
-    public int? Close(byte? roundResult, bool closesGame = false, RoundOverVerdict roundOverVerdict = RoundOverVerdict.None)
+    public int? Close(
+        byte? roundResult,
+        bool closesGame = false,
+        RoundOverVerdict roundOverVerdict = RoundOverVerdict.None,
+        bool skipsResultScreens = false)
     {
         if (!isOpen)
         {
@@ -46,6 +51,7 @@ public sealed partial class MatchRoundStateService
         lastRoundResult = roundResult;
         lastRoundOverVerdict = roundOverVerdict;
         lastRoundClosedGame = closesGame;
+        skipsScreens = skipsResultScreens;
         roundsClosed++;
         roundSettings = null;
         openedAt = null;
@@ -69,7 +75,9 @@ public sealed partial class MatchRoundStateService
             "Round {RoundNumber} ended{Result}{StageEnd}",
             roundNumber,
             roundResult is { } result ? $" with result code {result}" : " with no result to write",
-            closesGame
+            skipsResultScreens
+                ? "; a vote ended it, so no result screens follow"
+                : closesGame
                 ? $"; its stage's result screens hold the next briefing for "
                     + $"{MatchScreenTimingsUtils.StageEndMilliseconds} ms"
                 : string.Empty);
