@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Combat;
 using Mgo2Server.GameplayServer.Gameplay;
 using Mgo2Server.GameplayServer.Rules;
 
@@ -8,9 +9,6 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 public sealed partial class BotActorPublishService
 {
-    /// <summary>Role byte of the player who plays Liquid Ocelot.</summary>
-    private const byte LiquidOcelotRole = 4;
-
     /// <summary>
     /// Every actor the bots can place against: the room's bots at their simulated
     /// positions, and the players at the positions their clients reported.
@@ -22,6 +20,7 @@ public sealed partial class BotActorPublishService
     private async Task<List<BotActorView>> ActorViewsAsync(int map, RuleObjectiveBriefing? briefing, long now)
     {
         var views = new List<BotActorView>();
+        var sides = await HumanSidesAsync(now);
         foreach (var bot in bots.Bots)
         {
             var body = simulation.BodyOf(bot, map);
@@ -44,12 +43,12 @@ public sealed partial class BotActorPublishService
                 Motion = motion,
                 IsCamouflaged = body.Tactics.WearsStealth,
                 Yaw = body.Yaw,
+                Role = RoleOf(bot.SessionSlot),
                 TargetSlot = body.TargetSlot,
                 IsProtected = IsPlayerProtected(bot.SessionSlot, now),
             });
         }
 
-        var sides = await HumanSidesAsync(now);
         foreach (var member in roster.Snapshot().Where(member => !member.IsBot && member.SessionSlot > 0))
         {
             // The position is the member's own, read at its own endpoint. Reading
@@ -85,12 +84,17 @@ public sealed partial class BotActorPublishService
                     || (briefing is { IsAlert: false } && briefing.Snake == member.SessionSlot),
                 IsProtected = spawnProtection.IsProtected(member.CharacterId, now),
                 IsGuarding = equipment.IsGuardingWithBlade(member.CharacterId),
-                ShrugsOffHeadshots = humanRoles.GetValueOrDefault(member.SessionSlot) == LiquidOcelotRole,
+                Role = RoleOf(member.SessionSlot),
+                ShrugsOffHeadshots = RoleOf(member.SessionSlot) == CqcStrengthUtils.LiquidOcelotRole,
             });
         }
 
         return views;
     }
+
+    /// <summary>The unique character a slot plays, or <c>null</c>.</summary>
+    /// <param name="slot">The slot.</param>
+    private byte? RoleOf(byte slot) => humanRoles.TryGetValue(slot, out var role) ? role : null;
 
     /// <summary>
     /// The side and role each player in the room holds, re-read once a second so the beat
@@ -106,8 +110,9 @@ public sealed partial class BotActorPublishService
         }
 
         nextSideRead = now + 1000;
+        var slots = await lobbySlots.ReadAsync();
         humanRoles.Clear();
-        foreach (var slot in await lobbySlots.ReadAsync())
+        foreach (var slot in slots)
         {
             if (slot.Role is { } role)
             {

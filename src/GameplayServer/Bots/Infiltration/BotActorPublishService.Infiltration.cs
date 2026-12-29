@@ -100,6 +100,7 @@ public sealed partial class BotActorPublishService
         MatchRecordGenerationUtils generation,
         long now)
     {
+        var stamina = StaminaOf(grab.HeldSlot);
         if (!TakePlayerHealth(
                 grab.HeldSlot,
                 BotBodyState.MaximumVitals,
@@ -123,7 +124,7 @@ public sealed partial class BotActorPublishService
                 PlayerVitalsFramesUtils.IdentifierFor(generation, grab.HeldSlot),
                 3,
                 BotActorRecordUtils.VitalsAttributeClass,
-                [(byte)health, (byte)ActorStaminaUtils.MaximumStamina]),
+                [(byte)health, (byte)stamina]),
             now);
         return true;
     }

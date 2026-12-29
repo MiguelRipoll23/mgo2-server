@@ -40,7 +40,7 @@ public sealed record CqcGrab(
 /// The grabber's motion picks the answer, over the capture's seven grabs: a catch or a
 /// pull is answered <see cref="ActorMotion.Caught"/>, a choke
 /// <see cref="ActorMotion.Choked"/> while the victim's stamina falls <c>0x18</c> a beat to
-/// zero and then <see cref="ActorMotion.StunFallFromHold"/>, a throw
+/// zero, at the grabber's own <see cref="Combat.CqcStrength"/>, and then <see cref="ActorMotion.StunFallFromHold"/>, a throw
 /// <see cref="ActorMotion.Thrown"/> turned about, a carry the matching carried motion
 /// turned about, and the crouched forms of each the crouched answers.
 /// </para>
@@ -74,16 +74,6 @@ public static class CqcGrabUtils
     /// in milliseconds: the working host writes the old pose for two or three beats.
     /// </summary>
     public const int PoseLagMilliseconds = 90;
-
-    /// <summary>Stamina a choke takes off the held body on each of the grabber's beats.</summary>
-    public const int ChokeStaminaPerBeat = 0x18;
-
-    /// <summary>
-    /// Stamina a throw to the ground takes, once: <c>stun-by-throwing-to-ground</c>
-    /// slot 5 falls <c>fa</c> to <c>1f</c> on the first throw at t+52.62, and the
-    /// second, before it has refilled, empties the bar and leaves <c>c1 1a</c>.
-    /// </summary>
-    public const int ThrowStamina = 219;
 
     /// <summary>
     /// How long after a throw picks the body up it hits the floor and the stamina
@@ -214,6 +204,12 @@ public static class CqcGrabUtils
             return (stunned ? ActorMotion.StunThrown : ActorMotion.Thrown, true);
         }
 
+        // The victim keeps the knife's motion to its end, long after its bar is empty.
+        if (ElectricKnifeUtils.Shocks(grab))
+        {
+            return (ElectricKnifeUtils.VictimMotionOf(grab.Motion), false);
+        }
+
         if (stunned)
         {
             return (ActorMotion.StunFallFromHold, false);
@@ -279,6 +275,7 @@ public static class CqcGrabUtils
             ? FrontHoldDistance
             : HoldDistance;
         var bearing = motion is ActorMotion.Held or ActorMotion.Choked or ActorMotion.FinishedInHold
+            or ActorMotion.ElectrocutedInHold
             ? ChokeBearingDegrees
             : 0f;
         var angle = (grab.Heading / 65536f * 2f * MathF.PI) + (bearing * MathF.PI / 180f);

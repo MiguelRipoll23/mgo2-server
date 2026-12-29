@@ -79,7 +79,7 @@ public sealed partial class BotSimulationService
             BotActorRecordUtils.ToTenths(body.Z),
             body.Yaw);
         var outcome = victim.IsBot
-            ? GrabSlot(grab, body.SessionSlot, now)
+            ? GrabSlot(grab, body.SessionSlot, Combat.CqcStrengthUtils.Extended, now)
             : state.GrabLandedMilliseconds != 0
                 ? BotGrabOutcome.Held
                 : BotInfiltrationUtils.PlayerOutcomeAt(elapsed, state.GrabCuts);

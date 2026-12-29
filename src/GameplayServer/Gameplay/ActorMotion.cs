@@ -314,8 +314,12 @@ public enum ActorMotion : ushort
     MagazineNoticeSecond = 0x183,
     /// <summary>Reading a magazine: <c>A1 30</c>.</summary>
     MagazineRead = 0x185,
+    /// <summary>Reading a magazine, a second form. Read from the client.</summary>
+    MagazineReadSecond = 0x186,
     /// <summary>Getting up from a magazine: <c>E1 30</c>.</summary>
     MagazineLeave = 0x187,
+    /// <summary>Reading a magazine, a third form. Read from the client.</summary>
+    MagazineReadThird = 0x18b,
 
     // CQC, on the target.
 
@@ -353,6 +357,10 @@ public enum ActorMotion : ushort
     CrouchedFinishedInHold = 0x1b9,
     /// <summary>Caught and pulled into a hold: <c>41 37</c>.</summary>
     Caught = 0x1ba,
+    /// <summary>Stunned in the hold by <see cref="CqcElectricKnife"/>. Read from the client.</summary>
+    ElectrocutedInHold = 0x1c0,
+    /// <summary>Stunned in the hold by <see cref="CqcCrouchedElectricKnife"/>. Read from the client.</summary>
+    CrouchedElectrocutedInHold = 0x1c1,
     /// <summary>Shaken by a CQC blow.</summary>
     CqcStruck = 0x1c4,
     /// <summary>Lifted by a carrier: <c>01 3A</c>.</summary>
@@ -377,4 +385,10 @@ public enum ActorMotion : ushort
     ScanStart = 0x20e,
     /// <summary>Scanning a stunned enemy, which hacks its SOP: <c>E1 41</c>.</summary>
     Scan = 0x20f,
+    /// <summary>Liquid Ocelot's electric knife on the held target: <c>01 58</c>. Read from the client.</summary>
+    CqcElectricKnife = 0x2c0,
+    /// <summary>The same crouched: <c>21 58</c>. Read from the client.</summary>
+    CqcCrouchedElectricKnife = 0x2c1,
+    /// <summary>Raiden holding a SOP link: <c>C1 59</c>. Read from the client.</summary>
+    RaidenSopLinkHold = 0x2ce,
 }

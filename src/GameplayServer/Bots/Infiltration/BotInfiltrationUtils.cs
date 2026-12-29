@@ -117,7 +117,8 @@ public static class BotInfiltrationUtils
     /// <summary>Whether a player's own record says it is held, which only its client decides.</summary>
     /// <param name="motion">The motion it reports.</param>
     /// <returns><c>true</c> for a held or knocked-out body.</returns>
-    public static bool IsCaptured(ActorMotion motion) => motion is >= ActorMotion.Thrown and <= ActorMotion.Caught;
+    public static bool IsCaptured(ActorMotion motion) =>
+        motion is >= ActorMotion.Thrown and <= ActorMotion.CrouchedElectrocutedInHold;
 
     /// <summary>What a body setting a trap down plays.</summary>
     /// <param name="elapsed">Milliseconds since it bent down.</param>

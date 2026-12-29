@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Combat;
 using Mgo2Server.GameplayServer.Gameplay;
 using Mgo2Server.Shared.Utils;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,7 @@ public enum BotGrabOutcome
     /// <summary>The bot is held.</summary>
     Held,
 
-    /// <summary>The grab's choke emptied the bot's stamina and knocked it out.</summary>
+    /// <summary>The hold emptied the bot's stamina and knocked it out.</summary>
     KnockedOut,
 
     /// <summary>The grab cut the bot's throat: its death is on its way.</summary>
@@ -83,11 +84,13 @@ public sealed partial class BotSimulationService
     /// </remarks>
     /// <param name="grab">The grab, which names the held slot.</param>
     /// <param name="holder">Slot of the client that wrote it.</param>
+    /// <param name="strength">The holder's CQC, which sets what the hold takes.</param>
     /// <param name="now">Monotonic milliseconds.</param>
     /// <returns>What the grab did.</returns>
-    public BotGrabOutcome GrabSlot(CqcGrab grab, byte holder, long now)
+    public BotGrabOutcome GrabSlot(CqcGrab grab, byte holder, CqcStrength strength, long now)
     {
         ArgumentNullException.ThrowIfNull(grab);
+        ArgumentNullException.ThrowIfNull(strength);
 
         if (Bodies().FirstOrDefault(candidate => candidate.SessionSlot == grab.HeldSlot) is not { } body
             || body.IsDead)
@@ -100,6 +103,7 @@ public sealed partial class BotSimulationService
         var opening = body.HeldBySlot != holder || body.HeldPose is null;
         if (opening)
         {
+            body.HoldDrain = null;
             LogGrabOpening(body, grab, holder);
         }
         else if (grab.Motion != body.LastGrabMotion)
@@ -131,43 +135,36 @@ public sealed partial class BotSimulationService
         var stunned = body.StunnedUntilMilliseconds > now;
         body.LandingStartedMilliseconds = 0;
 
-        // A throw keeps where the body lands for the release, and spends its
-        // stamina once, when the body hits the floor and not when it is picked up:
-        // `stun-by-throwing-to-ground` holds `21 33` and full stamina for 0.7 s
-        // after each grab (t+52.62 → 53.32, t+58.49 → 59.18), then writes the
-        // spent bar, and `c1 1a` only if that emptied it.
+        // A throw keeps where the body lands for the release.
         if (CqcGrabUtils.Throws(grab) && body.ThrowLanding is null)
         {
             body.ThrowLanding = CqcGrabUtils.LandingOf(grab);
-            body.ThrowStartedMilliseconds = now;
         }
 
-        if (body.ThrowStartedMilliseconds != 0
-            && now - body.ThrowStartedMilliseconds >= CqcGrabUtils.ThrowImpactMilliseconds)
+        // The choke, the throw's fall and the electric knife all end in the stun, and only
+        // a body that is awake loses anything to them.
+        var drain = body.HoldDrain ??= new CqcHoldDrain();
+        var points = drain.Take(grab, strength, now);
+        if (points > 0 && !stunned && !body.Sleeping && SpendGrabStamina(body, points, now))
         {
-            body.ThrowStartedMilliseconds = 0;
-            if (!stunned && !body.Sleeping && SpendGrabStamina(body, CqcGrabUtils.ThrowStamina, now))
-            {
-                body.ThrownDown = true;
-                stunned = true;
-                outcome = BotGrabOutcome.KnockedOut;
-            }
-        }
-
-        if (CqcGrabUtils.Chokes(grab) && !stunned && !body.Sleeping)
-        {
-            if (SpendGrabStamina(body, CqcGrabUtils.ChokeStaminaPerBeat, now))
-            {
-                stunned = true;
-                outcome = BotGrabOutcome.KnockedOut;
-            }
+            body.ThrownDown = CqcGrabUtils.Throws(grab);
+            stunned = true;
+            outcome = BotGrabOutcome.KnockedOut;
         }
 
         // The blow waits for its record like any killing blow (`PendingDeaths`), and a
-        // hold broken before it lands kills nobody.
-        if (!body.DeathPending && ThroatCutUtils.Lands(grab, now - body.GrabStepStartedMilliseconds))
+        // hold broken before it lands kills nobody. Practice only empties the bar.
+        if (!body.DeathPending && drain.Cuts(grab, now))
         {
-            HoldDeath(body, holder, headshot: false, now);
+            if (body.StaminaPace == StaminaPace.Practice)
+            {
+                ApplyDamage(body, BotBodyState.MaximumVitals, holder, takesWholeBar: true, headshot: false, now);
+            }
+            else
+            {
+                HoldDeath(body, holder, headshot: false, now);
+            }
+
             outcome = BotGrabOutcome.ThroatCut;
         }
 
@@ -193,6 +190,12 @@ public sealed partial class BotSimulationService
 
         return outcome;
     }
+
+    /// <summary>The bot a client holds, or <c>null</c>.</summary>
+    /// <param name="holder">Slot of the client.</param>
+    /// <returns>The bot's slot.</returns>
+    public byte? SlotHeldBy(byte holder) =>
+        Bodies().FirstOrDefault(body => body.HeldBySlot == holder && body.HeldPose is not null)?.SessionSlot;
 
     /// <summary>
     /// Lets go of every bot a client holds: its grab record's trailing <c>ff</c>.
@@ -237,7 +240,7 @@ public sealed partial class BotSimulationService
         }
 
         body.ThrowLanding = null;
-        body.ThrowStartedMilliseconds = 0;
+        body.HoldDrain = null;
         body.HeldUntilMilliseconds = 0;
         body.HeldBySlot = BotBodyState.NoTarget;
         body.HeldPose = null;
@@ -281,11 +284,7 @@ public sealed partial class BotSimulationService
     /// <returns><c>true</c> when the body is knocked out.</returns>
     private bool SpendGrabStamina(BotBodyState body, int points, long now)
     {
-        body.Stamina = ActorStaminaUtils.Spend(body.Stamina, points);
-        body.LastStaminaRecoveryMilliseconds = now;
-        body.StaminaRecoveryCredit = 0;
-        body.NextVitalsMilliseconds = 0;
-        if (body.Stamina != 0)
+        if (!TakeStamina(body, points, now))
         {
             return false;
         }

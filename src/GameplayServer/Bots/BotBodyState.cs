@@ -83,7 +83,16 @@ public sealed class BotBodyState
     /// <summary>Last time stamina recovery was ticked, in monotonic milliseconds.</summary>
     public long LastStaminaRecoveryMilliseconds { get; set; }
 
-    /// <summary>Fractional stamina recovery carried between ticks, in point-milliseconds.</summary>
+    /// <summary>When something last took stamina, in monotonic milliseconds.</summary>
+    public long StaminaTakenMilliseconds { get; set; }
+
+    /// <summary>How the round's rule has the stamina recover.</summary>
+    public StaminaPace StaminaPace { get; set; }
+
+    /// <summary>How its health fills again under practice.</summary>
+    public HealthRefill HealthRefill { get; } = new();
+
+    /// <summary>Fractional stamina recovery, out of <see cref="ActorStaminaUtils.CreditPerPoint"/>.</summary>
     public long StaminaRecoveryCredit { get; set; }
 
     /// <summary>Where the bot is looking, in stage units.</summary>
@@ -299,11 +308,8 @@ public sealed class BotBodyState
     /// </summary>
     public long LandingStartedMilliseconds { get; set; }
 
-    /// <summary>
-    /// When a throw picked this body up, in monotonic milliseconds, until its
-    /// impact spends the stamina; zero otherwise.
-    /// </summary>
-    public long ThrowStartedMilliseconds { get; set; }
+    /// <summary>What the hold this body is in takes off its stamina, or <c>null</c> outside one.</summary>
+    public CqcHoldDrain? HoldDrain { get; set; }
 
     /// <summary>
     /// When a magazine on the floor caught this body, in monotonic milliseconds;

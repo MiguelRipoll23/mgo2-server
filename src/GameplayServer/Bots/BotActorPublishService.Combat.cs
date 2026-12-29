@@ -112,6 +112,7 @@ public sealed partial class BotActorPublishService
 
         foreach (var bot in bots.Bots.OrderBy(participant => participant.SessionSlot))
         {
+            simulation.BodyOf(bot, map).StaminaPace = PaceOf(rule, bot.Team);
             var advance = simulation.Advance(bot, map, rule, now, views, allowShooting: allowCombat, briefing);
 
             // The vitals record rides on a change and once a second, except while
@@ -219,7 +220,8 @@ public sealed partial class BotActorPublishService
         }
 
         records.AddRange(PlayerRespawns(generation, rule, now));
-        records.AddRange(RecoverPlayerStamina(generation, now));
+        records.AddRange(RecoverPlayerHealth(generation, now));
+        records.AddRange(RecoverPlayerStamina(generation, rule, views, now));
 
         // The copies that follow a player's changed health, which the working host
         // writes four of for one change (BotActorPublishService.Players.cs).

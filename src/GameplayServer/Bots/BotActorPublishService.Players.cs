@@ -56,6 +56,7 @@ public sealed partial class BotActorPublishService
             return PlayerStun(shot, killerSlot, generation, now);
         }
 
+        var stamina = StaminaOf(shot.VictimSlot);
         if (!TakePlayerHealth(
                 shot.VictimSlot,
                 shot.Damage,
@@ -72,7 +73,7 @@ public sealed partial class BotActorPublishService
             PlayerVitalsFramesUtils.IdentifierFor(generation, shot.VictimSlot),
             3,
             BotActorRecordUtils.VitalsAttributeClass,
-            [(byte)health, (byte)ActorStaminaUtils.MaximumStamina]);
+            [(byte)health, (byte)stamina]);
         QueueVitalsRepeats(vitalsRecord, now);
 
         return
@@ -130,6 +131,8 @@ public sealed partial class BotActorPublishService
         {
             return StunPlayer(hit, shooterSlot, now);
         }
+
+        var stamina = StaminaOf(hit.VictimSlot);
         if (!TakePlayerHealth(
                 hit.VictimSlot,
                 hit.Damage,
@@ -147,7 +150,7 @@ public sealed partial class BotActorPublishService
                 PlayerVitalsFramesUtils.IdentifierFor(roundState.Generation, hit.VictimSlot),
                 3,
                 BotActorRecordUtils.VitalsAttributeClass,
-                [(byte)health, (byte)ActorStaminaUtils.MaximumStamina]),
+                [(byte)health, (byte)stamina]),
             now);
         return true;
     }
@@ -190,7 +193,7 @@ public sealed partial class BotActorPublishService
             return false;
         }
 
-        var change = ActorHealthUtils.Apply(held, damage, takesWholeBar);
+        var change = WoundPlayer(slot, held, damage, takesWholeBar, now);
         health = change.Health;
         humanHealth[slot] = health;
 
@@ -200,6 +203,7 @@ public sealed partial class BotActorPublishService
         // moves, which is the room of 2026-11-11.
         if (HumanCharacter(slot) is { } hitCharacter)
         {
+            // The stamina is kept beside it (`PlayerVitalsService.NoteStamina`).
             vitals.NoteDamage(
                 hitCharacter,
                 new PlayerVitals(health, ActorStaminaUtils.MaximumStamina));

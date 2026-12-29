@@ -75,7 +75,7 @@ public sealed partial class MatchScoreService
     /// <returns><c>true</c> when this blow was the first report of the knock-out.</returns>
     public bool NoteKnockout(byte attackerSlot, byte victimSlot)
     {
-        if (attackerSlot == 0 || attackerSlot == victimSlot)
+        if (attackerSlot == 0 || attackerSlot == victimSlot || IsPractice)
         {
             return false;
         }

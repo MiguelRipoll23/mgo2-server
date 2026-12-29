@@ -44,6 +44,9 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// </summary>
     private readonly HashSet<int> held = [];
 
+    /// <summary>Stamina of the players whose bar this host has spent.</summary>
+    private readonly Dictionary<int, short> heldStamina = [];
+
     /// <summary>
     /// Records a player's vitals, and reports whether that is news.
     /// </summary>
@@ -119,13 +122,44 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     }
 
     /// <summary>
+    /// Raises a player's held health as it fills by itself (<see cref="HealthRefill"/>).
+    /// </summary>
+    /// <param name="characterId">Character of the player.</param>
+    /// <param name="health">The health; a full bar gives the value back to the player's own reports.</param>
+    public void NoteHealthRefill(int characterId, short health)
+    {
+        lastReported[characterId] = PlayerVitals.Full with { Health = health };
+        if (health >= PlayerVitals.MaximumValue)
+        {
+            held.Remove(characterId);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the stamina this host has left a player, which the player's own reports do not
+    /// change: the host is the one that counts it.
+    /// </summary>
+    /// <param name="characterId">Character of the player.</param>
+    /// <param name="stamina">The stamina; a full bar drops the value.</param>
+    public void NoteStamina(int characterId, short stamina)
+    {
+        if (stamina >= PlayerVitals.MaximumValue)
+        {
+            heldStamina.Remove(characterId);
+            return;
+        }
+
+        heldStamina[characterId] = stamina;
+    }
+
+    /// <summary>
     /// Clears a held hit, because the player has stood up again at full health.
     /// </summary>
     /// <param name="characterId">Character of the player that respawned.</param>
     public void Restore(int characterId)
     {
-
         held.Remove(characterId);
+        heldStamina.Remove(characterId);
         lastReported[characterId] = PlayerVitals.Full;
     }
 
@@ -149,6 +183,7 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
         }
 
         held.Clear();
+        heldStamina.Clear();
     }
 
     /// <summary>
@@ -156,10 +191,17 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     /// </summary>
     /// <param name="characterId">Character of the player.</param>
     /// <param name="vitals">The value held, when there is one.</param>
-    /// <returns><c>true</c> when the player has reported vitals.</returns>
+    /// <returns><c>true</c> when the player has reported vitals, or this host has spent its stamina.</returns>
     public bool TryGet(int characterId, out PlayerVitals vitals)
     {
-        return lastReported.TryGetValue(characterId, out vitals!);
+        var isKnown = lastReported.TryGetValue(characterId, out vitals!);
+        if (!heldStamina.TryGetValue(characterId, out var stamina))
+        {
+            return isKnown;
+        }
+
+        vitals = (vitals ?? PlayerVitals.Full) with { Stamina = stamina };
+        return true;
     }
 
     /// <summary>Drops every player's vitals, because the room has emptied.</summary>
@@ -167,6 +209,7 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     {
         lastReported.Clear();
         held.Clear();
+        heldStamina.Clear();
     }
 
     /// <summary>
@@ -178,6 +221,7 @@ public sealed class PlayerVitalsService(ILogger<PlayerVitalsService> logger)
     public bool Forget(int characterId)
     {
         held.Remove(characterId);
+        heldStamina.Remove(characterId);
         if (!lastReported.Remove(characterId))
         {
             return false;
