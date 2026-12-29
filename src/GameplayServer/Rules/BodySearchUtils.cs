@@ -35,7 +35,7 @@ public static class BodySearchUtils
     /// <returns>The milliseconds, or <c>null</c> when it takes none.</returns>
     public static int? TagMillisecondsOf(CqcGrab partner, bool isSnake) => partner.Motion switch
     {
-        ActorMotion.WakeTeamMate => KeyframeMilliseconds,
+        ActorMotion.WakeUpCall => KeyframeMilliseconds,
         ActorMotion.ShakeDown when isSnake => ShakeDownMilliseconds,
         ActorMotion.ShakeDownReverse when isSnake => ShakeDownReverseMilliseconds,
         _ => null,
@@ -45,7 +45,7 @@ public static class BodySearchUtils
     /// <param name="partner">The partner motion.</param>
     /// <returns><c>true</c> for the waking motions.</returns>
     public static bool IsWakeOrSearch(CqcGrab partner) =>
-        partner.Motion is ActorMotion.WakeTeamMateStart or ActorMotion.WakeTeamMate or ActorMotion.WakeTeamMateEnd;
+        partner.Motion is ActorMotion.WakeTeamMateStart or ActorMotion.WakeUpCall or ActorMotion.WakeTeamMateEnd;
 
     /// <summary>Whether a partner motion puts a carried body down, which Snake's victims also drop on.</summary>
     /// <param name="partner">The partner motion.</param>

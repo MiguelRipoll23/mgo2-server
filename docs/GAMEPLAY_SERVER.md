@@ -865,8 +865,8 @@ record should be sent.
   had it in a CQC hold, each earn one unless they dealt the blow
   (`Supervisor_CreditKillAssists` `0x75D6A0`; `AssistService`). A client reports the
   assist of a SOP hack with `24 <slot>`, which only the host reads.
-* **The wake-up animation fills a knocked-out player's stamina bar.** Kneeling down (motion
-  `0x050`) does nothing by itself. The shake and call after it, motion `0x051`, name the
+* **The wake-up call fills a knocked-out player's stamina bar.** Kneeling down (motion
+  `0x050`) does nothing by itself. The call after it, motion `0x051`, names the
   player, and from a third of a second in the host adds 150, 225 or 450 points a second
   by the waker's Recover skill, or the whole bar at level 3
   (`PlayerAwake_WakeOrSearchState` `0x878DE0`; `WakeService`). Several wakers add up, and

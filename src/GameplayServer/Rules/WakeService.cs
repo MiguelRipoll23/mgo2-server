@@ -3,12 +3,12 @@ using Mgo2Server.GameplayServer.Gameplay;
 namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
-/// Who plays the waking animation on whom, from the wakers' own position records.
+/// Who gives whom the wake-up call, from the wakers' own position records.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Kneeling down (motion <c>0x50</c>) wakes nobody by itself: it takes the shake and the call
-/// that follow it, motion <c>0x51</c>.
+/// Kneeling down (motion <c>0x50</c>) wakes nobody by itself: it takes the wake-up call that
+/// follows, motion <c>0x51</c>, which the client plays with its voice line.
 /// </para>
 /// <para>
 /// <c>PlayerAwake_WakeOrSearchState</c> (ELF <c>0x878DE0</c>) counts the time its motion
@@ -57,7 +57,7 @@ public sealed class WakeService
             var standing = held is not null && now - held.SeenAt <= SilenceMilliseconds ? held : null;
             switch (pose.Motion)
             {
-                case ActorMotion.WakeTeamMate when partner is { } woken:
+                case ActorMotion.WakeUpCall when partner is { } woken:
                     wakes[waker] = standing is { RisingAt: null } && standing.Woken == woken
                         ? standing with { SeenAt = now }
                         : new Wake(woken, now, now);

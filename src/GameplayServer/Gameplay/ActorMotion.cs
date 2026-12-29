@@ -112,8 +112,8 @@ public enum ActorMotion : ushort
     Detonate = 0x04f,
     /// <summary>Bending down to a team mate to wake them.</summary>
     WakeTeamMateStart = 0x050,
-    /// <summary>Waking a team mate, or searching a knocked-out enemy.</summary>
-    WakeTeamMate = 0x051,
+    /// <summary>The wake-up call to a team mate, or searching a knocked-out enemy.</summary>
+    WakeUpCall = 0x051,
     /// <summary>Rising after waking a team mate.</summary>
     WakeTeamMateEnd = 0x052,
 
