@@ -207,7 +207,8 @@ public sealed class PlayerSettingsBurstSchedulerService(
                 matchSettings.SettingsGeneration,
                 matchSettings.SneakingDogTags,
                 matchSettings.Checkpoints,
-                matchSettings.UniqueCharacters)
+                matchSettings.UniqueCharacters,
+                matchSettings.UniqueCharacterPicks)
             : burst.BuildSettingsBurst(
                 rotation,
                 loadouts,
@@ -222,7 +223,8 @@ public sealed class PlayerSettingsBurstSchedulerService(
                 matchSettings.SettingsGeneration,
                 matchSettings.SneakingDogTags,
                 matchSettings.Checkpoints,
-                matchSettings.UniqueCharacters);
+                matchSettings.UniqueCharacters,
+                matchSettings.UniqueCharacterPicks);
 
         lastRoomRotationBody = settingsBurst
             .FirstOrDefault(record => record.Body.Length == RoomRotationPayloadUtils.PayloadLength

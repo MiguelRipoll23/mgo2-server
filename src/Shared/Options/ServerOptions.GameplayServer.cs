@@ -119,6 +119,12 @@ public sealed partial class ServerOptions
     /// </remarks>
     public bool GameplayServerUniqueCharacters { get; set; }
 
+    /// <summary>Red's unique character by its number, or <c>-1</c> for the game's own draw.</summary>
+    public int GameplayServerUniqueCharacterRed { get; set; } = -1;
+
+    /// <summary>Blue's unique character by its number, or <c>-1</c> for the game's own draw.</summary>
+    public int GameplayServerUniqueCharacterBlue { get; set; } = -1;
+
     /// <summary>
     /// The weapons the room locks, as a comma list of the keys
     /// <see cref="Domain.GameplayServers.WeaponRestrictionUtils"/> names, mgo2pc.com's own (<c>knife, svd</c>);

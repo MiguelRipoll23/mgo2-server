@@ -22,6 +22,8 @@ MAPS = {
     7: "n007a", 8: "n008a", 9: "n009a", 10: "n010a", 11: "n018a", 12: "n012a",
     13: "n013a", 14: "n014a", 15: "n015a", 17: "sm_dd", 18: "sm_ll", 19: "n024a",
     20: "n022a", 21: "n023a", 22: "n020a", 23: "n025a", 24: "n026a",
+    # Added maps, which docs/custom-maps.md of mgo2-patcher makes.
+    25: "s01a60l", 26: "s04a70l",
 }
 
 
@@ -32,7 +34,7 @@ def name_hash(name):
     return value
 
 
-def read_markers(path):
+def read_markers(path, convert=round):
     """Position and heading of every effect in a GEOM, by name hash."""
     with open(path, "rb") as file:
         data = file.read()
@@ -58,7 +60,7 @@ def read_markers(path):
             heading = (
                 struct.unpack_from("<h", data, base + record + rotation * 8 + 2)[0]
                 if rotation else 0)
-            markers[name & 0xFFFFFF] = (heading, *(round(value) for value in point))
+            markers[name & 0xFFFFFF] = (heading, *(convert(value) for value in point))
         if child > 0:
             pending.append(record + child)
         if following:

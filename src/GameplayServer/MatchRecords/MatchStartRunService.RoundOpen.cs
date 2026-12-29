@@ -134,7 +134,8 @@ public sealed partial class MatchStartRunService
                 matchSettings.FindPublished()?.Rotation,
                 matchSettings.CurrentRotationIndex,
                 enabled: true,
-                matchSettings.SettingsGeneration)
+                matchSettings.SettingsGeneration,
+                matchSettings.UniqueCharacterPicks)
             : null;
         var transfers = Rooms.RoundStateBodiesUtils.RoundOpenTransfers(
             stageRound,

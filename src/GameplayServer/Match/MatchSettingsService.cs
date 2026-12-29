@@ -223,11 +223,12 @@ public sealed class MatchSettingsService(
     public void IncreaseCheckpoints(byte amount = 1) =>
         SetCheckpoints((byte)Math.Clamp(Checkpoints + amount, 0, byte.MaxValue));
 
-    /// <summary>
-    /// Whether the room assigns the unique characters — Snake and Metal Gear Mk.II —
-    /// at the start of a Sneaking or Team Sneaking round.
-    /// </summary>
+    /// <summary>Whether a player of each team plays a unique character.</summary>
     public bool UniqueCharacters => options.GameplayServerUniqueCharacters;
+
+    /// <summary>The unique characters the room asks for.</summary>
+    public UniqueCharacterPicks UniqueCharacterPicks =>
+        UniqueCharacterPicks.Of(options.GameplayServerUniqueCharacterRed, options.GameplayServerUniqueCharacterBlue);
 
     /// <summary>
     /// Whether the room puts joiners on a side itself. Clear is the room whose

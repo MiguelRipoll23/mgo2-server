@@ -202,6 +202,9 @@ of `docs/analysis/custom-points.md` §5. Each row also carries the stage's Bomb
 (`node .gametools/gcl-vscode-0.1.7/bin/gcx.js decompile <stage>/scenerio.gcx <out> --key stage/<stage>`,
 then the `[79146e]` line).
 
+For a map that is not in the tables yet, `tools/extract_stage_tables.py` prints these rows and those of the area tables
+below from the stage folder and its decompiled script.
+
 **The bomb is planted in an area, not where it lies.** `PRP_TGT_BOMB` is the bomb's
 start beside the attackers' spawn on every stage; the Bomb setup proc raises a
 `NewRepressBase` (`Gcl_NewRepressBase` `0x73F950`) on `PRP_BOMB_AREA01` and on

@@ -77,6 +77,8 @@ public static class UniqueCharacterAssignmentUtils
     // from its first six entries, which is the switch this server writes.
     private static readonly byte[] Candidates = [2, 3, 4, 5, 6, 9];
 
+    private const byte OldSnake = 0;
+
     // Old Snake, the seventh candidate the extended switch allows when content bit 0x11
     // is owned and neither this round nor the next is Sneaking.
     private static readonly byte[] CandidatesWithOldSnake = [2, 3, 4, 5, 6, 9, 0];
@@ -96,12 +98,17 @@ public static class UniqueCharacterAssignmentUtils
     /// <param name="currentRotationIndex">Slot of the round being briefed or played.</param>
     /// <param name="enabled">Whether the room's unique-character setting is on.</param>
     /// <param name="settingsGeneration">The room's settings generation at body <c>0x9d</c>.</param>
+    /// <param name="picks">
+    /// The characters the room asks for. A team without a pick takes a draw, and so does
+    /// one whose pick is Old Snake around a Sneaking round or the other team's character.
+    /// </param>
     /// <returns>The pair to write.</returns>
     public static UniqueCharacterSlots Assign(
         IReadOnlyList<MatchRotationEntry>? rotation,
         int currentRotationIndex,
         bool enabled,
-        byte settingsGeneration)
+        byte settingsGeneration,
+        UniqueCharacterPicks picks = default)
     {
         if (!enabled || rotation is not { Count: > 0 })
         {
@@ -119,17 +126,17 @@ public static class UniqueCharacterAssignmentUtils
                 return last.Pair;
             }
 
-            var candidates = OldSnakeUnlocked && !IsSneakingAround(rotation, slot)
+            var isSneakingAround = IsSneakingAround(rotation, slot);
+            var candidates = OldSnakeUnlocked && !isSneakingAround
                 ? CandidatesWithOldSnake
                 : Candidates;
 
-            var first = Draw(candidates, settingsGeneration);
-            byte second;
-            do
-            {
-                second = Draw(candidates, settingsGeneration);
-            }
-            while (second == first);
+            var red = picks.Red == OldSnake && isSneakingAround ? null : picks.Red;
+            var blue = picks.Blue == OldSnake && isSneakingAround ? null : picks.Blue;
+            var first = red ?? DrawOtherThan(blue, candidates, settingsGeneration);
+            var second = blue is { } pick && pick != first
+                ? pick
+                : DrawOtherThan(first, candidates, settingsGeneration);
 
             var pair = new UniqueCharacterSlots(first, second);
             lastDraw = (settingsGeneration, pair);
@@ -145,6 +152,18 @@ public static class UniqueCharacterAssignmentUtils
     private static bool IsSneakingAround(IReadOnlyList<MatchRotationEntry> rotation, int slot) =>
         rotation[slot].Rule == MatchRuleUtils.Sneaking
         || rotation[(slot + 1) % rotation.Count].Rule == MatchRuleUtils.Sneaking;
+
+    private static byte DrawOtherThan(byte? taken, byte[] candidates, byte settingsGeneration)
+    {
+        byte character;
+        do
+        {
+            character = Draw(candidates, settingsGeneration);
+        }
+        while (character == taken);
+
+        return character;
+    }
 
     private static byte Draw(byte[] candidates, byte settingsGeneration)
     {
