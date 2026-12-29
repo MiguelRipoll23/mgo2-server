@@ -37,6 +37,7 @@ public sealed partial class RuleEngineService
         sopLinks.Begin(roundRule);
         sopHacks.Reset();
         hudNotices.Reset();
+        drebinPoints.Reset();
         discoveries.Reset();
         endings.Begin(round);
         BeginDogTags();

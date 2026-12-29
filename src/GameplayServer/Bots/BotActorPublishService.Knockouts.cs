@@ -1,4 +1,5 @@
 using Mgo2Server.GameplayServer.Combat;
+using Mgo2Server.GameplayServer.Gameplay;
 
 namespace Mgo2Server.GameplayServer.Bots;
 
@@ -40,6 +41,17 @@ public sealed partial class BotActorPublishService
             bot.SessionSlot == slot
             && simulation.BodyOf(bot, map) is { } body
             && (body.Sleeping || body.StunnedUntilMilliseconds > now));
+    }
+
+    /// <summary>The stamina a player or a bot holds.</summary>
+    /// <param name="slot">The actor's slot.</param>
+    /// <returns>The stamina, zero for a bar a blow has just emptied.</returns>
+    public short ActorStaminaOf(byte slot)
+    {
+        var map = roundState.RoundSettings?.Map ?? matchSettings.Map;
+        return bots.Bots.FirstOrDefault(bot => bot.SessionSlot == slot) is { } bot
+            ? simulation.BodyOf(bot, map)?.Stamina ?? ActorStaminaUtils.MaximumStamina
+            : StaminaOf(slot);
     }
 
     /// <summary>
