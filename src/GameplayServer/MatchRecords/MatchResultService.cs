@@ -1,3 +1,4 @@
+using Mgo2Server.GameplayServer.Hud;
 using Mgo2Server.GameplayServer.Match;
 using Mgo2Server.GameplayServer.Rooms;
 using Mgo2Server.Shared.Types;
@@ -163,8 +164,13 @@ public sealed partial class MatchResultService(
     /// the decoder's own coding (<c>docs/protocol/BRIEFING_FLOW.md</c> §4, measured
     /// at every round end of `joined-when-red-team`). No result byte is written
     /// when the round ended with no result, which leaves the state block's own
-    /// <c>0xff</c> where it stands. The dedicated host writes no <c>0x0e</c>
-    /// round-over record; see the note in <see cref="WriteResultAsync"/>.
+    /// <c>0xff</c> where it stands.
+    /// </para>
+    /// <para>
+    /// <b>Base and Bomb say how they ended.</b> Their round-over record leaves ahead of the
+    /// result and the banner's text behind it: a reader words the text for its own side
+    /// from the result it holds (<c>HudNotice_ShowBaseOutcomeLine</c>, ELF <c>0xB9C090</c>),
+    /// and without one every side would read that the enemy took the bases.
     /// </para>
     /// <para>
     /// <b>The game's result rides the round's when the round decides it.</b> A
@@ -180,13 +186,6 @@ public sealed partial class MatchResultService(
     /// <param name="generation">Identifier set the round played under.</param>
     public async Task WriteResultAsync(PeerContext context, MatchRecordGenerationUtils generation)
     {
-        // No `0x0e` round-over record here. The image's `P2P_PublishOpcode0E`
-        // dispatches script event `0x160023` to the *sender's own* stage scripts;
-        // a dedicated host has none, and the reference ticket-limit host writes no
-        // `0x0e` at all. Peer clients run that same event when the record arrives,
-        // which hides the actor and leaves the result screen waiting for a host
-        // script sequence this server never plays. The result state write below is
-        // what the client's result screens read, as it is in the capture.
         if (roundState.LastRoundResult is not { } result)
         {
             logger.LogDebug(
@@ -215,6 +214,15 @@ public sealed partial class MatchResultService(
             records.Add(new(generation.Operations, changes, sequences.Take(generation.Operations)));
         }
 
+        var verdict = roundState.LastRoundOverVerdict;
+        if (verdict is { } announced)
+        {
+            records.Add(new(
+                generation.Operations,
+                MatchRoundOverBodiesUtils.RoundOver(announced),
+                sequences.Take(generation.Operations)));
+        }
+
         var ordinal = sequences.Take(generation.Operations);
         var record = new MatchRecordFramesUtils.RecordMessage(
             generation.Operations,
@@ -238,7 +246,16 @@ public sealed partial class MatchResultService(
                 ? $", state[{MatchRecordBodiesUtils.StateMatchResultIndex}] = {matchCode}"
                 : string.Empty);
 
-        await MatchRecordSendUtils.SendAsync(context, [.. records, record]);
+        records.Add(record);
+        if (verdict is { } shown && MatchRoundOverBodiesUtils.HudTextOf(shown) is { } text)
+        {
+            records.Add(new(
+                generation.HudChannel,
+                HudRecordBodiesUtils.RoundOverReason(text),
+                sequences.Take(generation.HudChannel)));
+        }
+
+        await MatchRecordSendUtils.SendAsync(context, [.. records]);
         // Result first: reference state[2] at t+154.244, scoreboard at t+198.680.
         await publisher.PublishAsync(context);
 

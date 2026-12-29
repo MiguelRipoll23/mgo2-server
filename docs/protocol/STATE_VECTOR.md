@@ -42,7 +42,7 @@ Every record on the operations identifiers (`0x1254`, `0x1a54`, `0x9254`,
 | `0x05` | `[slot]` | names one player; **[U]** |
 | `0x09` | killer, victim | the kill feed |
 | `0x0b` | 7 bytes | the briefing countdown: seconds left and the room's reporting set (§4) |
-| `0x0e` | `[verdict]` | **round over**, with the verdict that ended it: `0` none; BASE's `1` clock and `2` all bases captured; the side judge's `4` clock and `5` ticket pool; `6`/`7` one of the two sides. The byte is a code, not a counter: the match code calls `P2P_PublishOpcode0E` with the literals `0`, `4`, `5`, `6` and `7` (`0x762F38`, `0x764228`, `0x7748B8`), and `0x7A58D0` with `1` and `2`. Both the sender and the queued handler (`0x75715C`) dispatch script event `0x160023` with it |
+| `0x0e` | `[verdict]` | **round over**, how it ended: `0` a side has nobody left in the room (`0x7749F8`, `0x7748B8`); Base's `1` clock and `2` all bases held (`0x7A58D0`, `0x7A5EF0`); Bomb's `4` clock, `5` bomb gone off, `6` bombs lost and `7` last bomb defused (`0x762F38`, `0x764228`). Both the sender and the queued handler (`0x75715C`) post HUD message `0x160023` with it |
 | `0x0f` | 2 bytes | the writer's **owner identifier**, low byte first: the client takes the word at `+0x128` of its own entry (`0x754710`'s only caller is `0x7A2F90`, and `0x2753C8` writes that word from record `+0x0C` to group the entries sharing an owner). Sent between the `00` state block and the two 24-byte per-slot tables |
 | `0x13` | array | per-player rating |
 | `0x1d`, `0x1f`, `0x22` | varies | the **joiner's own** operations; **[U]** |
@@ -96,29 +96,16 @@ whether the wire's records are the ones that queue carries
 and `0x22` say is therefore **[U]** on both counts, and a server body for them stays the
 recorded one.
 
-**`0x0e` is measured as the round's own verdict, and it is worth having.** In
-`mgo2-game1` the round that ends with no result sends `0e 00` at t+352.007, and
-`state[2..3] = 06 01` lands at the same instant; the round a side takes sends
-`0e 07` at t+688.753 and `state[2] = 03` 2.1 s later. The record is the host
-announcing that the round is over, and its byte is a **verdict**: `0` none; BASE's
-`1` clock and `2` all bases captured; the side judge's `4` clock and `5` ticket
-pool; `6`/`7` a side. The image's
-match code calls `P2P_PublishOpcode0E` with those literals (`0x7748B8`, `0x7A58D0`,
-`0x762F38`, `0x764228`), and both the sender and the receive handler `0x75715C`
-dispatch script event `0x160023` with the byte. The `instance + 0xC06` counter the
-per-phase tick sends is only the pending fallback
-(`docs/analysis/udp-handlers-and-senders.md` §5.2, §5.3). The two samples are then
-`0x00` and `0x07` as verdicts, not as a count. This host does **not** write the
-record: the image publishes it from a *client host* and dispatches it to that
-host's own stage scripts, while a dedicated host has none, and the ticket-limit
-and swap-spawn captures from dedicated hosts contain no `0x0e`. A peer that
-receives it runs the same script event, which hides its actor and leaves the
-result screen waiting for a host sequence the server never plays. The verdict
-mapping (`MatchRoundOverBodiesUtils.VerdictFor`) is kept as protocol reading:
-BASE's clock `0x01`; TDM's clock `0x04` and its ticket pool `0x05`; a rule or
-reason with no measured code `0x00`. It deliberately does not map `0x02`, the
-BASE judge's "all the bases are captured" verdict, which shows that message over
-TDM.
+**`0x0e` says how a Base or Bomb round ended.** In `mgo2-game1` the round that ends
+with no result sends `0e 00` at t+352.007, and `state[2..3] = 06 01` lands at the same
+instant; the round a side takes sends `0e 07` at t+688.753 and `state[2] = 03` 2.1 s
+later. `base-enemy-won-first-round` sends `0e 02` and HUD record `1d fa` at t+256.69
+and `state[2] = 03` at t+257.19. The round ends of the Team Deathmatch, Race and
+Capture recordings have none. The byte picks the banner a reader draws once it has the
+result, and nothing else: `0x160023` is the HUD's own message, not a stage script. The
+`instance + 0xC06` counter the per-phase tick sends is only the pending fallback
+(`docs/analysis/udp-handlers-and-senders.md` §5.2, §5.3). This host sends it for the
+rules whose judge does (`MatchRoundOverBodiesUtils.VerdictFor`).
 
 **Resolved 2026-11-27: the numbers in this file are write offsets, and the 00 vector is two bytes behind them.** The image's `02` handler copies `count` bytes to `state_block + offset` (`P2P_HandleQueuedOpcode02`, `0x756CF4`), and the block's own differ sends offset `index + 2` for a change at `state_block + 2 + index` (`P2P_PublishOpcode02WritesSecond`, `0x7579F8`). The full vector is `00` + `block[2..88]` + `block[0..1]` (`P2P_PublishOpcode00StateBlock`, `0x756070`), so **vector byte `i` is block byte `i + 2`**. The result write `02 02` therefore lands in vector byte `0`, not byte `2`; the sections below keep the offset names they were measured with, and the box in §3 gives the mapping.
 
@@ -358,7 +345,7 @@ a client display matter, not something the clock or the feed withholds.
 ## 6. Open
 
 * **`state[0..1]` and `state[4..6]`** — one decided match. §3.
-* **`0x0e`'s reason byte** — two samples, `0x00` and `0x07`. §1.
+* **`0x0e`'s reason byte** — closed, §1.
 * **Which player is which bit in `0x0b`'s reporting set** — §1.
 * **What `0x18` is: the client's player-slot count.** The entry table is twenty-four
   records of `0x74` bytes at `instance + 0xD4`, and every walker loops twenty-four

@@ -83,6 +83,9 @@ public sealed class BombRuleService(ILogger<BombRuleService> logger)
         }
     }
 
+    /// <summary>Whether every bomb was lost, none of them defused.</summary>
+    public bool AllLost => lost >= BombsPerRound;
+
     /// <summary>Opens a round: every bomb in hand, no defuse, nothing planted.</summary>
     /// <returns>The opening record.</returns>
     public RuleRecord Begin()

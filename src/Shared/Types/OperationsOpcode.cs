@@ -94,12 +94,8 @@ public enum OperationsOpcode : byte
     BriefingCountdown = 0x0b,
 
     /// <summary>
-    /// The end of a round, with the verdict that ended it. The image's
-    /// <c>P2P_PublishOpcode0E</c> (<c>0x754F18</c>) dispatches script event
-    /// <c>0x160023</c> with the byte. That call belongs to a client host's own
-    /// stage scripts; this dedicated host does not send the record, and the
-    /// reference ticket-limit and swap-spawn captures have none. The codes are
-    /// <see cref="MatchRecords.MatchRoundOverBodiesUtils"/>.
+    /// How a Base or Bomb round ended, which the client draws a banner from once it has
+    /// the round's result (<c>P2P_PublishOpcode0E</c>, ELF <c>0x754F18</c>).
     /// </summary>
     RoundOver = 0x0e,
 

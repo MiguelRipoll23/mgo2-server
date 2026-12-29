@@ -35,6 +35,7 @@ public readonly record struct RuleExtraTime(bool Capture, bool Race, bool Playin
 
 /// <summary>The state of the rules whose objective is not a carried target alone.</summary>
 /// <param name="BombsLeft">Bombs the round still has.</param>
+/// <param name="BombsLost">Whether the bombs lost to their return timer alone used the round's bombs up.</param>
 /// <param name="BombPlanted">Whether a bomb is planted and burning.</param>
 /// <param name="BombDetonated">Whether a planted bomb has gone off.</param>
 /// <param name="RaceFinished">The side that scored its last Race goal, or <c>null</c>.</param>
@@ -44,6 +45,7 @@ public readonly record struct RuleExtraTime(bool Capture, bool Race, bool Playin
 /// <param name="SnakeDefeatedBy">The side that defeated Snake as often as the room asks, or <c>null</c>.</param>
 public sealed record RuleModeState(
     int BombsLeft,
+    bool BombsLost,
     bool BombPlanted,
     bool BombDetonated,
     short? RaceFinished,
@@ -91,10 +93,10 @@ public static class RuleJudgeUtils
             // Bomb_TickAndJudge (ELF 0x764228): the bomb that goes off is the
             // attackers' round; a round whose bombs are all used up, none burning,
             // is the defenders'.
-            MatchRuleUtils.Bomb when input.Modes.BombDetonated => Side(input.Attacker, RoundOverReason.SideWin, "the planted bomb went off"),
+            MatchRuleUtils.Bomb when input.Modes.BombDetonated => Side(input.Attacker, RoundOverReason.BombDetonated, "the planted bomb went off"),
             MatchRuleUtils.Bomb when input.Modes is { BombsLeft: <= 0, BombPlanted: false } => Side(
                 RuleObjectiveUtils.OpponentOf(input.Attacker),
-                RoundOverReason.SideWin,
+                input.Modes.BombsLost ? RoundOverReason.BombsLost : RoundOverReason.BombsDefused,
                 "every bomb of the round was used up"),
 
             // Race_TickAndJudge (0x7719C8): the side through its goals first, or
