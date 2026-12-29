@@ -33,6 +33,12 @@ public sealed partial class GameplayServerService
         var answered = false;
         NoteOwnActor(message, session);
 
+        // Read before the hits: its flags can look like a tranquilliser's.
+        if (NoteOutageRecord(message, session) is { } isDropped)
+        {
+            return isDropped;
+        }
+
         // A client's hit is a class-0x00 damage record: the identifier names the
         // victim's slot and the subtype says what the blow is — a body hit, a
         // headshot, a stun, a knife, CQC or a grenade's blast (`Combat.DamageRecordUtils`). The

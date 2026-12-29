@@ -29,11 +29,13 @@ public static class ActorMotionUtils
             or ActorMotion.CrouchedHeld or ActorMotion.CrouchedReleased
             or ActorMotion.CrouchedChoked or ActorMotion.CrouchedChokedPause
             or ActorMotion.CrouchedFinishedInHold or ActorMotion.CrouchedElectrocutedInHold
+            or (>= ActorMotion.OutageStaggerCrouched and <= ActorMotion.OutageStaggerCrouchedSecond + 1)
             => ActorPosture.Crouched,
         ActorMotion.Prone or ActorMotion.ProneHold or ActorMotion.CrouchToProne
             or ActorMotion.Crawl or ActorMotion.ForwardRollEndProne
             or ActorMotion.BackToProne or ActorMotion.BlastProne
             or ActorMotion.FlinchProne
+            or ActorMotion.OutageStaggerProne or ActorMotion.OutageStaggerProne + 1
             => ActorPosture.Prone,
         ActorMotion.ProneRollOntoBack or ActorMotion.RollOntoBack or ActorMotion.LieOnBack
             or ActorMotion.BackCrawlStart or ActorMotion.BackCrawl
@@ -42,6 +44,7 @@ public static class ActorMotionUtils
             or ActorMotion.StunThrown or ActorMotion.StunnedProne or ActorMotion.StunnedOnBack
             or ActorMotion.StunRecoverProne or ActorMotion.StunRecoverOnBack
             or ActorMotion.Asleep or ActorMotion.WakeUp
+            or ActorMotion.OutageStaggerOnBack or ActorMotion.OutageStaggerOnBack + 1
             => ActorPosture.Lying,
         _ => ActorPosture.Standing,
     };

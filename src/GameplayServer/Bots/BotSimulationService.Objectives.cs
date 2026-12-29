@@ -147,10 +147,11 @@ public sealed partial class BotSimulationService
         _ => false,
     };
 
-    /// <summary>A bot that is down, asleep, stunned or held has its hands on nothing.</summary>
+    /// <summary>A bot that is down, asleep, stunned, held or staggering has its hands on nothing.</summary>
     private static void DropActionWhenOut(BotBodyState body, long now)
     {
-        if (body.IsDead || body.Sleeping || body.StunnedUntilMilliseconds > now || body.HeldUntilMilliseconds > now)
+        if (body.IsDead || body.Sleeping || body.StunnedUntilMilliseconds > now || body.HeldUntilMilliseconds > now
+            || body.Tactics.Outage.IsActive(now))
         {
             body.Tactics.Action = RuleBotAction.None;
         }

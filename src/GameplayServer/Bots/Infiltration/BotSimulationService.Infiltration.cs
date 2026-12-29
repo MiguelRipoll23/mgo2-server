@@ -33,7 +33,7 @@ public sealed partial class BotSimulationService
         var state = body.Infiltration;
         if (canAct && !body.IsDead && !body.Sleeping && !body.HitReacting && body.StunnedUntilMilliseconds <= now
             && body.HeldUntilMilliseconds <= now && body.MagazineTrapStartedMilliseconds == 0
-            && body.Tactics.Action == Rules.RuleBotAction.None)
+            && body.Tactics.Action == Rules.RuleBotAction.None && !body.Tactics.Outage.IsActive(now))
         {
             return;
         }

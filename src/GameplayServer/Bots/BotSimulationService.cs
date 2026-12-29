@@ -109,6 +109,7 @@ public sealed partial class BotSimulationService(
         RecoverHealth(body, now);
         DropActionWhenOut(body, now);
         DropInfiltrationWhenOut(body, canShoot, now);
+        DropOutageWhenOut(body, now);
         actors = SeenBy(bot, body, actors);
 
         // A body over a ledge or a drop lands, dead or stunned as it may be by then.
@@ -186,7 +187,7 @@ public sealed partial class BotSimulationService(
         }
 
         body.ShotThisBeat = false;
-        if (isHopping)
+        if (isHopping || AdvanceOutage(body, now))
         {
             return new BotAdvance(body, false, null);
         }

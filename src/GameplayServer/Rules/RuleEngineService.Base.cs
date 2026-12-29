@@ -58,6 +58,7 @@ public sealed partial class RuleEngineService
                 RuleRecordStream.HomeBase,
                 RuleObjectiveUtils.OpponentOf(detonation.Team),
                 RuleRecordBodiesUtils.HomeBaseAttacked(detonation.Planter)));
+            StartBotOutages(players, RuleObjectiveUtils.OpponentOf(detonation.Team), now);
             scoreChanged |= score.NoteDestabilizer(detonation.Planter);
         }
 

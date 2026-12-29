@@ -100,9 +100,13 @@ public sealed class BotTacticsState
     /// <summary>Whether the bot wears the stealth camouflage.</summary>
     public bool WearsStealth { get; set; }
 
+    /// <summary>The SOP outage that has the bot staggering.</summary>
+    public BotOutageState Outage { get; } = new();
+
     /// <summary>Forgets the fight and the walk, because the body has respawned.</summary>
     public void Reset()
     {
+        Outage.Reset();
         Order = null;
         OrderStamp = 0;
         NextOrderMilliseconds = 0;

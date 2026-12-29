@@ -56,6 +56,7 @@ public sealed partial class RuleEngineService(
     SopLinkService sopLinks,
     SopHackService sopHacks,
     BotObjectiveActionService botActions,
+    Bots.BotOutageService botOutages,
     DogTagService dogTags,
     StageObjects.StageObjectService stageObjects,
     MatchRecordSequenceService sequences,

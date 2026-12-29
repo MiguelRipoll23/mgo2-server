@@ -12,7 +12,7 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 /// <c>behind</c> <c>0x53</c>, <c>jump</c> <c>0x8E</c>, <c>ladder</c> <c>0x9A</c>,
 /// <c>elude</c> <c>0xAA</c>, <c>damage</c> <c>0xBC</c>, <c>cqc</c> <c>0xF9</c>,
 /// <c>cbox</c> <c>0x144</c>, <c>carry</c> <c>0x154</c>, <c>book</c> <c>0x182</c>,
-/// <c>captured</c> <c>0x199</c> and <c>carried</c> <c>0x1CD</c>.
+/// <c>captured</c> <c>0x199</c>, <c>carried</c> <c>0x1CD</c> and <c>gunpat</c> <c>0x1DF</c>.
 /// </para>
 /// <para>
 /// The names are ours, read off <c>.pcapngs/actions</c>: how long a motion lasts, what
@@ -26,7 +26,6 @@ public enum ActorMotion : ushort
     None = 0x000,
 
     // Moving about.
-
     /// <summary>Standing still, aiming and firing included: <c>21 00</c>.</summary>
     Stand = 0x001,
     /// <summary>Crouched and still: <c>41 00</c>.</summary>
@@ -103,7 +102,6 @@ public enum ActorMotion : ushort
     SopLinkEnd = 0x041,
 
     // Setting things down and waking a team mate.
-
     /// <summary>Setting a mine, a magazine or C4 down.</summary>
     PlaceItemStart = 0x046,
     /// <summary>The beat between setting an item down and rising.</summary>
@@ -120,7 +118,6 @@ public enum ActorMotion : ushort
     WakeTeamMateEnd = 0x052,
 
     // Wall cover.
-
     /// <summary>Backing onto a wall standing.</summary>
     CoverEnter = 0x054,
     /// <summary>Backing onto a wall crouched.</summary>
@@ -139,7 +136,6 @@ public enum ActorMotion : ushort
     CoverLean = 0x062,
 
     // Climbing, falling, ladders and hanging.
-
     /// <summary>Climbing up onto something.</summary>
     ClimbUp = 0x08e,
     /// <summary>Falling.</summary>
@@ -176,7 +172,6 @@ public enum ActorMotion : ushort
     HangDrop = 0x0b9,
 
     // Taking damage.
-
     /// <summary>Flinching from a hit standing.</summary>
     Flinch = 0x0bc,
     /// <summary>Flinching from a hit crouched.</summary>
@@ -223,7 +218,6 @@ public enum ActorMotion : ushort
     StunHitCrouched = 0x0f0,
 
     // CQC, on the attacker.
-
     /// <summary>Reaching for a target: <c>21 1F</c>.</summary>
     CqcReach = 0x0f9,
     /// <summary>A punch or kick: <c>41 1F</c>.</summary>
@@ -286,7 +280,6 @@ public enum ActorMotion : ushort
     ShakeDown = 0x141,
 
     // The cardboard box, and carrying a body.
-
     /// <summary>Still inside the cardboard box: <c>81 28</c>.</summary>
     BoxStill = 0x144,
     /// <summary>Moving inside the cardboard box: <c>A1 28</c>.</summary>
@@ -307,7 +300,6 @@ public enum ActorMotion : ushort
     CarryPutDown = 0x15a,
 
     // Caught by a magazine.
-
     /// <summary>Drawn to a magazine: <c>41 30</c>.</summary>
     MagazineNotice = 0x182,
     /// <summary>Drawn to a magazine, a second form.</summary>
@@ -322,7 +314,6 @@ public enum ActorMotion : ushort
     MagazineReadThird = 0x18b,
 
     // CQC, on the target.
-
     /// <summary>Thrown to the ground: <c>21 33</c>.</summary>
     Thrown = 0x199,
     /// <summary>Caught by <see cref="CqcPullSecond"/>.</summary>
@@ -372,15 +363,27 @@ public enum ActorMotion : ushort
     /// <summary>Put down by a carrier.</summary>
     CarriedPutDown = 0x1d3,
 
-    // Surrendering at gunpoint.
+    // Staggering while SOP is down, read from the client: each one's end is the number after it.
+    /// <summary>Staggering standing: <c>E1 3B</c>.</summary>
+    OutageStagger = 0x1df,
+    /// <summary>Staggering standing, the other form: <c>21 3C</c>.</summary>
+    OutageStaggerSecond = 0x1e1,
+    /// <summary>Staggering crouched: <c>61 3C</c>.</summary>
+    OutageStaggerCrouched = 0x1e3,
+    /// <summary>Staggering crouched, the other form: <c>A1 3C</c>.</summary>
+    OutageStaggerCrouchedSecond = 0x1e5,
+    /// <summary>Writhing on the stomach: <c>E1 3C</c>.</summary>
+    OutageStaggerProne = 0x1e7,
+    /// <summary>Writhing on the back: <c>21 3D</c>.</summary>
+    OutageStaggerOnBack = 0x1e9,
 
+    // Surrendering at gunpoint.
     /// <summary>Standing with the hands up. Read from the client.</summary>
     HandsUp = 0x1ec,
     /// <summary>Hands up, the other pose. Read from the client.</summary>
     HandsUpLow = 0x1f1,
 
     // Scanning a stunned enemy.
-
     /// <summary>Getting down to a stunned enemy to scan it. Read from the client.</summary>
     ScanStart = 0x20e,
     /// <summary>Scanning a stunned enemy, which hacks its SOP: <c>E1 41</c>.</summary>
