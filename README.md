@@ -101,6 +101,13 @@ scripts/build-linux-macos.sh             # Build every project
 scripts/run-linux-macos.sh               # Run the whole deployment
 ```
 
+The launcher files served from `src/Http/Static/files` are copies of the ones on
+mgo2pc.com. Refresh them with:
+
+```sh
+scripts/download-launcher-files.sh       # Download latest.txt and mgo.zip
+```
+
 To run the whole stack in containers from the source tree instead, build the
 images locally with `compose.dev.yaml` (the production `compose.yaml` only
 pulls them):
