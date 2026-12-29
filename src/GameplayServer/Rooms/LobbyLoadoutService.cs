@@ -45,6 +45,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="lobbySlots">The room's slots and sides, the read the lobby-slot arrays are written from.</param>
 /// <param name="profiles">The characters' saved appearances, skills and experience, kept in memory.</param>
 /// <param name="botDifficulty">The bots' difficulty, which their announced level shows.</param>
+/// <param name="lateJoiners">The players waiting for the next round.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyLoadoutService(
     RoomRosterService roster,
@@ -54,6 +55,7 @@ public sealed class LobbyLoadoutService(
     LobbySlotService lobbySlots,
     CharacterProfileCacheService profiles,
     Bots.BotDifficultyService botDifficulty,
+    LateJoinerService lateJoiners,
     ILogger<LobbyLoadoutService> logger)
 {
     /// <summary>
@@ -133,10 +135,14 @@ public sealed class LobbyLoadoutService(
                 cancellationToken));
         }
 
+        var waiting = members.Where(lateJoiners.IsWaiting).Select(member => member.SessionSlot).ToHashSet();
         List<LobbyLoadout> loadouts =
         [
-            .. (await Task.WhenAll(reads)).Select(loadout =>
-                sides.TryGetValue(loadout.Slot, out var seatSide) ? loadout with { SeatSide = seatSide } : loadout),
+            .. (await Task.WhenAll(reads)).Select(loadout => loadout with
+            {
+                SeatSide = sides.TryGetValue(loadout.Slot, out var seatSide) ? seatSide : loadout.SeatSide,
+                IsWaiting = waiting.Contains(loadout.Slot),
+            }),
         ];
 
         logger.LogDebug(

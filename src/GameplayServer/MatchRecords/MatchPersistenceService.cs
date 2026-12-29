@@ -42,6 +42,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="titles">The characters domain's service that latches the titles a round earns.</param>
 /// <param name="hostIdentity">Identity the room is hosted under.</param>
 /// <param name="eventRooms">The sides of the event match the room hosts, if any.</param>
+/// <param name="lateJoiners">The players who only waited while the round played.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchPersistenceService(
     GameService gameService,
@@ -55,6 +56,7 @@ public sealed partial class MatchPersistenceService(
     CharacterTitleService titles,
     HostIdentityService hostIdentity,
     EventRoomService eventRooms,
+    LateJoinerService lateJoiners,
     ILogger<MatchPersistenceService> logger)
 {
     /// <summary>
@@ -156,7 +158,8 @@ public sealed partial class MatchPersistenceService(
     }
 
     /// <summary>
-    /// Writes one round report for every human player the round was played with.
+    /// Writes one round report for every human player the round was played with, which a
+    /// player still waiting for the next round is not.
     /// </summary>
     /// <remarks>
     /// The score, the roster and the rounds-won counters are copied before the
@@ -181,7 +184,7 @@ public sealed partial class MatchPersistenceService(
         }
 
         var members = roster.Snapshot()
-            .Where(member => !member.IsBot && member.CharacterId > 0)
+            .Where(member => !member.IsBot && member.CharacterId > 0 && !lateJoiners.IsWaiting(member))
             .ToArray();
         if (members.Length == 0)
         {

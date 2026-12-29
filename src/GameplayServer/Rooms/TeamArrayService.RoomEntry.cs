@@ -171,9 +171,10 @@ public sealed partial class TeamArrayService
             {
                 var side = slots.Find(slot => slot.Slot == player.SessionSlot);
                 player.SpawnEntryWritten = true;
-                if (side is { IsSpectator: true })
+                if (side is { IsSpectator: true } || lateJoiners.IsWaiting(player))
                 {
-                    // The host spawns no body for a spectator (0x7A3728).
+                    // The host spawns no body for a spectator (0x7A3728), nor for a player
+                    // who waits for the next round (LateJoinerService).
                     player.SpawnIndex = null;
                     continue;
                 }

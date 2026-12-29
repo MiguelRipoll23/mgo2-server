@@ -231,6 +231,7 @@ public sealed partial class MatchRoundStateService(GameTickService ticks, ILogge
         stageEndClockUnits = 0;
         stageEndVersion++;
         ClearRoundScreens();
+        skipsScreens = false;
         vitalsArrived = false;
         var now = GameClockUtils.Now.ToUnixTimeMilliseconds();
         openedAt = now;
@@ -240,6 +241,7 @@ public sealed partial class MatchRoundStateService(GameTickService ticks, ILogge
         // held: the first player is the only player, and the timer does not
         // move until somebody else is in the room with them.
         clockFrozenAt = isSolo ? now : null;
+        BeginPlay(now);
         clockRefillsAt = null;
         objectiveClockEndsAt = null;
         writtenRuns.Clear();

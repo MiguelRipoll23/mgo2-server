@@ -120,7 +120,7 @@ public sealed partial class PlayerSettingsBurstService
     public List<RosterRecord> BuildSeatRows(IReadOnlyList<LobbyLoadout>? loadouts)
     {
         List<RosterRecord> rows = [];
-        var sides = (loadouts ?? []).ToDictionary(loadout => loadout.Slot, loadout => loadout.SeatSide);
+        var seats = (loadouts ?? []).ToDictionary(loadout => loadout.Slot);
 
         foreach (var member in roster.Snapshot().OrderBy(member => member.RosterIndex))
         {
@@ -131,11 +131,13 @@ public sealed partial class PlayerSettingsBurstService
                 continue;
             }
 
+            var seat = seats.GetValueOrDefault(member.SessionSlot);
             rows.Add(new(
                 UdpCommandConstants.RoomRecord,
                 SettingsHeaderBodiesUtils.BuildJoin(
                     (byte)(member.SessionSlot + 1),
-                    sides.GetValueOrDefault(member.SessionSlot)),
+                    seat?.SeatSide,
+                    seat?.IsWaiting ?? false),
                 roster.TakeRunOrdinal()));
         }
 

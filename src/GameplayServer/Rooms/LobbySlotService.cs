@@ -36,6 +36,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <param name="roundState">The round being played, whose rule it is.</param>
 /// <param name="uniqueHolders">The players who play each team's unique character.</param>
 /// <param name="sneaking">Sneaking's rule, which seats the Snake and Mk. II on the third side.</param>
+/// <param name="lateJoiners">The players waiting for the next round, who are named on no slot.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbySlotService(
     RoomRosterService roster,
@@ -46,6 +47,7 @@ public sealed class LobbySlotService(
     MatchRecords.MatchRoundStateService roundState,
     UniqueCharacterHolderService uniqueHolders,
     Rules.SneakingRuleService sneaking,
+    LateJoinerService lateJoiners,
     ILogger<LobbySlotService> logger)
 {
     /// <summary>The value a team-change vote gives for the spectators.</summary>
@@ -81,8 +83,9 @@ public sealed class LobbySlotService(
     /// </summary>
     /// <param name="cancellationToken">Token that cancels the read of the sides.</param>
     /// <returns>
-    /// One entry per player in the room, in no order the caller depends on, or an
-    /// empty list while this host has published no room.
+    /// One entry per player in the round, in no order the caller depends on, or an
+    /// empty list while this host has published no room. A player waiting for the next
+    /// round is left out (<see cref="LateJoinerService"/>).
     /// </returns>
     public async Task<List<LobbyTeamSlot>> ReadAsync(CancellationToken cancellationToken = default)
     {
@@ -117,8 +120,11 @@ public sealed class LobbySlotService(
         }
 
         // Bots are named by the population service with the side it resolved for
-        // them; their roster rows hold no team, because a bot has no row there.
-        foreach (var member in members.Where(member => !member.IsBot))
+        // them; their roster rows hold no team, because a bot has no row there. A
+        // player waiting for the next round holds no slot of this one: a slot with a
+        // side, or with the no-side mark the client balances, would put it in the map.
+        var players = members.Where(member => !member.IsBot && !lateJoiners.IsWaiting(member)).ToList();
+        foreach (var member in players)
         {
             var lineupSide = lineup?.SideOf(member.CharacterId);
             var isSpectator = lineupSide is null
@@ -148,7 +154,7 @@ public sealed class LobbySlotService(
         // Sneaking's check runs after it (P2P_HostPlacePlayer, 0x7A3728): one player
         // is Snake, on raw side 2 with role 0, and at twelve players another is Mk. II
         // with role 1, in every table built from this read (Rules.SneakingRuleService).
-        HashSet<byte> playerSlots = [.. members.Where(member => !member.IsBot).Select(member => member.SessionSlot)];
+        HashSet<byte> playerSlots = [.. players.Select(member => member.SessionSlot)];
         var generation = matchSettings.SettingsGeneration;
         var pair = UniqueCharacterAssignmentUtils.Assign(
             matchSettings.FindPublished()?.Rotation,

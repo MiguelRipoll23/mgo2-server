@@ -25,7 +25,7 @@ The 161-byte room-state body carries three fields this file reads:
 | --- | --- | --- |
 | `0x4e` | **number of rounds** | `2` (`joined-on-game-solo`, `started-on-solo-game`), `3` (eleven captures), `6` (`mgo2-game2`) |
 | `0x55` | **current rotation slot** | `0`–`14` across the corpus |
-| `0x09` | phase | `2` briefing, `3` playing, `4`, `5` |
+| `0x09` | room state | `2` briefing, `3` playing alone, `4` playing, `5` round set (late joiners wait), `6` result screens; `0`, `1` and `7` between rounds |
 | `0x1a` | the sixteen rotation triples, three bytes each | rule, map, flags |
 
 The corpus, one row per capture (slot and phase as the host first states them):
@@ -214,7 +214,13 @@ The model this file supports, and that the host now follows:
   `MatchScreenTimingsUtils.StageEndMilliseconds` (44.8 s, again a measured client pace,
   not a reference timer) and only then arms it; the clock
   it is held on is `0` once one has played, and the briefing precedes the next
-  map's first round.
+  map's first round;
+- a round a **restart vote** ends (`RoundEndKind`) has no result and no screens.
+  After `MatchScreenTimingsUtils.VotedEndMilliseconds` the room opens the same round
+  again on the sibling set, or goes to the briefing of the same or the next stage;
+- a player who joins once the round is **set** (`RoundSetUtils`, room state `5` or
+  above) waits for the next round (`LateJoinerService`): the arrays leave the slot
+  empty and no spawn entry is written for it.
 
 ## 7. Open
 

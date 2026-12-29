@@ -15,13 +15,13 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// <para>
 /// <b>The values are the ones <c>.pcapngs/</c> carries.</b> Decoding every
 /// gameplay datagram of those captures with <c>tools/udp_frame.py</c> and reading
-/// state <c>0x00</c>'s field 0 yields exactly <c>0</c> to <c>5</c>; the three with
-/// a measured meaning are <see cref="Briefing"/> (<c>2</c>, the room body of every
-/// briefing), <see cref="RoundStartSolo"/> (<c>3</c>, the whole round of
-/// <c>briefing-then-solo-game</c>, whose room holds one player and no bots) and
-/// <see cref="RoundStart"/> (<c>4</c>, the round of every room with somebody else
-/// in it). The rest keep their wire value behind an <c>Unknown</c> name, because
-/// no capture says what they state.
+/// state <c>0x00</c>'s field 0 yields <c>0</c> to <c>7</c>, and the client's own host
+/// writes the same eight (<c>Match_HostWriteRoomState</c>, <c>0x780810</c>). A room is in
+/// <see cref="Briefing"/> (<c>2</c>) in every briefing's room body, in
+/// <see cref="RoundStartSolo"/> (<c>3</c>) for the whole round of
+/// <c>briefing-then-solo-game</c>, whose room holds one player and no bots, and in
+/// <see cref="RoundStart"/> (<c>4</c>) in every room with somebody else in it, until the
+/// round is set (<see cref="RoundSet"/>).
 /// </para>
 /// <para>
 /// <b>The round itself is not stated here.</b> The reference writes it as a
@@ -83,12 +83,22 @@ public enum RoomState : byte
     RoundStart = 4,
 
     /// <summary>
-    /// Body value <c>5</c>: not a round-end marker, and not written once per round.
-    /// <c>game-with-bots-workingserver</c> writes it eleven times in its one
-    /// gameplay flow — once inside the first round, then a run of ten through the
-    /// second — where the round boundary itself is <see cref="Transition"/>. What it
-    /// states is not established, and no capture in this repository holds one of
-    /// those writes, so it keeps its wire value as its name.
+    /// Body value <c>5</c>: the round is set. It still plays, but a player who joins now
+    /// sees "ROUND SET (PLEASE WAIT)" and enters with the next round
+    /// (<see cref="LateJoinerService"/>). When a round becomes set is its rule's
+    /// (<see cref="MatchRecords.RoundSetUtils"/>).
     /// </summary>
-    Unknown5 = 5,
+    RoundSet = 5,
+
+    /// <summary>
+    /// Body value <c>6</c>: the round has its result and the result screens run. A player
+    /// who joins on it waits as on <see cref="RoundSet"/>.
+    /// </summary>
+    RoundResult = 6,
+
+    /// <summary>
+    /// Body value <c>7</c>: the room is reloading into its next round. It is the other
+    /// value, beside <see cref="NotReady"/>, that the client's placement machine waits on.
+    /// </summary>
+    Reloading = 7,
 }

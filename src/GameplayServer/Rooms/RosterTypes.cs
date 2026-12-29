@@ -106,6 +106,12 @@ public sealed record LobbyLoadout(
     /// team array gives the slot: a header without one shows the player as a spectator.
     /// </summary>
     public short? SeatSide { get; init; } = Side;
+
+    /// <summary>
+    /// Whether the player waits for the next round (<see cref="LateJoinerService"/>), whose
+    /// seat row states no team at all rather than the marker of a player on no side.
+    /// </summary>
+    public bool IsWaiting { get; init; }
 }
 
 /// <summary>One joining player on the room roster.</summary>
@@ -123,6 +129,12 @@ public sealed record RosterMember(string RemoteAddress, sbyte RosterIndex)
     /// so this server takes the lowest free one.
     /// </summary>
     public byte SessionSlot { get; init; }
+
+    /// <summary>
+    /// The round the player joined too late to play, or <c>null</c>
+    /// (<see cref="LateJoinerService"/>).
+    /// </summary>
+    public int? LateForRound { get; set; }
 
     /// <summary>
     /// Character identifier of the player, written at offset <c>0x08</c> of its

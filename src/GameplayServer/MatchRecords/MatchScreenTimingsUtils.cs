@@ -64,6 +64,13 @@ public static class MatchScreenTimingsUtils
     public const int StageEndMilliseconds = 44_800;
 
     /// <summary>
+    /// How long a round a vote ended is held before what follows it opens. It shows no
+    /// screens (<see cref="RoundEndKind"/>); the hold only lets every peer's writer see the
+    /// close, which they look for every 250 ms.
+    /// </summary>
+    public const int VotedEndMilliseconds = 500;
+
+    /// <summary>
     /// Gap between a round's announcement (<c>81 NN</c>) and the transfers that
     /// follow it at the open, measured at 0.35 s.
     /// </summary>

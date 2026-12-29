@@ -124,8 +124,9 @@ public sealed partial class MatchStartRunService
                 // The result is written behind the round, on the set it played
                 // under. The close is checked and not assumed: the wait also
                 // returns when the peer goes idle, and a round that never closed
-                // has no result of its own — only the one before it.
-                if (!roundState.IsOpen)
+                // has no result of its own — only the one before it. A round a vote
+                // ended has none either, and goes straight to what follows it.
+                if (!roundState.IsOpen && !roundState.SkipsScreens)
                 {
                     // The result, and the two state-0 transfers the capture writes
                     // behind it: field 19 cleared with the round-over records and

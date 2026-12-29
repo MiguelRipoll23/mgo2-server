@@ -61,6 +61,7 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// (<see cref="BriefingCountdownService.AnswerRecord"/>).
 /// </param>
 /// <param name="spawnPoints">Says where each member's entry puts it.</param>
+/// <param name="lateJoiners">The players waiting for the next round, who are written no entry.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class TeamArrayService(
     LobbySlotService lobbySlots,
@@ -68,6 +69,7 @@ public sealed partial class TeamArrayService(
     MatchRoundStateService roundState,
     MatchRecords.BriefingCountdownService countdowns,
     SpawnPointService spawnPoints,
+    LateJoinerService lateJoiners,
     ILogger<TeamArrayService> logger)
 {
     /// <summary>

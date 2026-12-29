@@ -55,13 +55,11 @@ public static class RoundStateBodiesUtils
     public const int RoomStateFieldIndex = 0;
 
     /// <summary>
-    /// The value a round's open holds field 0 at: <c>7</c>, the client's other
-    /// retry value beside <c>0</c> (<c>0x288160</c>:
-    /// <c>if (field0 == 0 || field0 == 7) retry</c>). It is not a
-    /// <see cref="RoomState"/>: no room body carries it, and it exists only on the
-    /// transfer a round's open writes ahead of the phase.
+    /// The value a round's open holds field 0 at: <see cref="RoomState.Reloading"/>, the
+    /// client's other retry value beside <c>0</c> (<c>0x288160</c>:
+    /// <c>if (field0 == 0 || field0 == 7) retry</c>).
     /// </summary>
-    public const int PlacementHoldValue = 7;
+    public const int PlacementHoldValue = (int)RoomState.Reloading;
 
     /// <summary>
     /// A side's tickets as its ticket field carries them: the count in the field's
@@ -75,12 +73,11 @@ public static class RoundStateBodiesUtils
     public static int TicketsValue(int tickets) => Math.Clamp(tickets, 0, byte.MaxValue) << 8;
 
     /// <summary>
-    /// Field 0 at a round's result: <c>6</c>. Every result transfer of
-    /// <c>rounded-ended-by-reaching-tickets-limit</c> states it — t+74.571 behind
-    /// round 1 and t+163.597 behind round 2 — and no room body carries the value,
-    /// so it is the result screen's phase and not a <see cref="RoomState"/>.
+    /// Field 0 at a round's result: <see cref="RoomState.RoundResult"/>. Every result
+    /// transfer of <c>rounded-ended-by-reaching-tickets-limit</c> states it — t+74.571
+    /// behind round 1 and t+163.597 behind round 2.
     /// </summary>
-    public const int RoundEndStateValue = 6;
+    public const int RoundEndStateValue = (int)RoomState.RoundResult;
 
     /// <summary>
     /// Builds one state-<c>0x00</c> transfer from the fields it carries.

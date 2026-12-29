@@ -107,6 +107,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// Race's rule, whose sides' spawns a run joined into a playing Race round writes as
 /// the sides' team areas.
 /// </param>
+/// <param name="lateJoiners">Says whether a lone player is in the round or only waits for the next.</param>
 /// <param name="ticks">The room's tick clock its waits are counted on.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class MatchStartRunService(
@@ -128,6 +129,7 @@ public sealed partial class MatchStartRunService(
     Rooms.SpawnPointService spawnPoints,
     Bots.BotSimulationService botSimulation,
     Rules.RaceRuleService race,
+    Rooms.LateJoinerService lateJoiners,
     GameTickService ticks,
     ILogger<MatchStartRunService> logger)
 {
@@ -198,7 +200,7 @@ public sealed partial class MatchStartRunService(
     /// given back (<see cref="MatchRoundStateService.NoteSolo"/>,
     /// <see cref="Rooms.RoomState"/>).
     /// </remarks>
-    private Rooms.RoomState CurrentRoomState => roundState.State(roster.IsSolo);
+    private Rooms.RoomState CurrentRoomState => roundState.State(lateJoiners.HoldsClock);
 
     /// <summary>
     /// The peers a run worker is already running for.
