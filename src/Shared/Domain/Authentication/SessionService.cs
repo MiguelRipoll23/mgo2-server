@@ -1,5 +1,6 @@
 using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Persistence.Entities;
+using Mgo2Server.Shared.Utils;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mgo2Server.Shared.Domain.Authentication;
@@ -21,6 +22,25 @@ public sealed class SessionService(IDbContextFactory<Mgo2DatabaseContext> contex
         return await context.UserSessions
             .AsNoTracking()
             .FirstOrDefaultAsync(session => session.Token == token, cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether an account's session belongs to the login token that starts with the
+    /// given characters, which is all the custom client presents over HTTP.
+    /// </summary>
+    /// <param name="accountIdentifier">Account the client claims.</param>
+    /// <param name="tokenPrefix">First eight characters of the login token.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<bool> MatchesTokenPrefixAsync(
+        int accountIdentifier,
+        string tokenPrefix,
+        CancellationToken cancellationToken = default)
+    {
+        var storedPrefix = CryptoUtility.StoreSessionFieldPrefix(tokenPrefix);
+        await using var context = await CreateContextAsync(cancellationToken);
+        return await context.UserSessions.AnyAsync(
+            session => session.AccountIdentifier == accountIdentifier && session.Token.StartsWith(storedPrefix),
+            cancellationToken);
     }
 
     /// <summary>Stores the session field for an account, replacing any existing row.</summary>

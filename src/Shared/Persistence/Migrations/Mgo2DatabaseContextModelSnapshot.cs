@@ -1170,6 +1170,27 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.ToTable("character_presence");
                 });
 
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.CharacterShopSkin", b =>
+                {
+                    b.Property<int>("CharacterIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("character_id");
+
+                    b.Property<int>("SkinIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("skin_index");
+
+                    b.Property<int>("ItemIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("item_id");
+
+                    b.HasKey("CharacterIdentifier", "SkinIndex");
+
+                    b.HasIndex("ItemIdentifier");
+
+                    b.ToTable("character_shop_skins");
+                });
+
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.CharacterSkillSet", b =>
                 {
                     b.Property<int>("Identifier")
@@ -2647,6 +2668,108 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.ToTable("round_weapon_stats");
                 });
 
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.ShopItem", b =>
+                {
+                    b.Property<int>("Identifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Color")
+                        .HasColumnType("integer")
+                        .HasColumnName("color");
+
+                    b.Property<int>("Cost")
+                        .HasColumnType("integer")
+                        .HasColumnName("cost");
+
+                    b.Property<int>("GearSlot")
+                        .HasColumnType("integer")
+                        .HasColumnName("gear_slot");
+
+                    b.Property<int>("Icon")
+                        .HasColumnType("integer")
+                        .HasColumnName("icon");
+
+                    b.Property<string>("Info")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("info");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("GearSlot", "Color")
+                        .IsUnique();
+
+                    b.ToTable("shop_items");
+                });
+
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.ShopPurchase", b =>
+                {
+                    b.Property<int>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Identifier"));
+
+                    b.Property<int>("AccountIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Cost")
+                        .HasColumnType("integer")
+                        .HasColumnName("cost");
+
+                    b.Property<int>("ItemIdentifier")
+                        .HasColumnType("integer")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateTimeOffset>("PurchasedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purchased_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("ItemIdentifier");
+
+                    b.HasIndex("AccountIdentifier", "ItemIdentifier")
+                        .IsUnique();
+
+                    b.ToTable("shop_purchases");
+                });
+
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.ShopSlot", b =>
+                {
+                    b.Property<int>("GearSlot")
+                        .HasColumnType("integer")
+                        .HasColumnName("gear_slot");
+
+                    b.Property<string>("Info")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("info");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.HasKey("GearSlot");
+
+                    b.ToTable("shop_slots");
+                });
+
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.TournamentBracket", b =>
                 {
                     b.Property<int>("EventIdentifier")
@@ -3040,6 +3163,25 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.Navigation("Lobby");
                 });
 
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.CharacterShopSkin", b =>
+                {
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.Character", "Character")
+                        .WithMany()
+                        .HasForeignKey("CharacterIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.ShopItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Character");
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.CharacterSkillSet", b =>
                 {
                     b.HasOne("Mgo2Server.Shared.Persistence.Entities.Character", "Character")
@@ -3308,6 +3450,25 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                     b.Navigation("Character");
 
                     b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.ShopPurchase", b =>
+                {
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mgo2Server.Shared.Persistence.Entities.ShopItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("Item");
                 });
 
             modelBuilder.Entity("Mgo2Server.Shared.Persistence.Entities.TournamentRosterMember", b =>

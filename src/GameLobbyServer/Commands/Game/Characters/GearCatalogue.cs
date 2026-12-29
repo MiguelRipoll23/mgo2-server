@@ -1,10 +1,12 @@
+using Mgo2Server.Shared.Domain.Shop;
 using Mgo2Server.Shared.Utils;
 
 namespace Mgo2Server.GameLobbyServer.Commands.Game.Characters;
 
 /// <summary>
-/// The item catalogue every character may use: the read payload and the reply
-/// to an outfit commit share it, because the client applies both to one table.
+/// The item catalogue a character may use: what every character has, and what its
+/// account bought in the shop. The read payload and the reply to an outfit commit
+/// share it, because the client applies both to one table.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -47,11 +49,22 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Characters;
 /// count are unreadable and harmless. Widening every mask therefore offers
 /// every colour and every attachment the item has, and no more.
 /// </para>
+/// <para>
+/// <b>The shop adds what the list above lacks, and only the colours bought.</b>
+/// The beret (<c>146</c>) and the masks (<c>245</c>–<c>250</c>) exist only in the
+/// custom builds, so they are sent to the accounts that own them. Everything else
+/// the shop sells as gear is an id already in the list with every bit set. A mask
+/// has thirty-two bits, so a bought colour above 31 cannot be named here. Wearing one
+/// still works, because the appearance carries the colour as a byte.
+/// </para>
 /// </remarks>
 public static class GearCatalogue
 {
     /// <summary>
-    /// Bytes of zeroes the payload opens with, before the count.
+    /// Bytes the payload opens with, before the count: the skins the character has
+    /// on, one byte per position of the custom client's skin table
+    /// (<c>savemgo.dll</c>, <c>0x101a0d00</c>). Zero is no skin, which is all the
+    /// retail game was ever sent.
     /// <para>
     /// The client's parser reaches the count thirty-two bytes into the payload,
     /// not at its first byte, which the measurement above shows directly: the
@@ -60,10 +73,13 @@ public static class GearCatalogue
     /// the wardrobe comes up broken.
     /// </para>
     /// </summary>
-    private const int ReservedBytes = 32;
+    private const int SkinTableLength = 32;
 
     /// <summary>Mask written for every item: every colour and attachment it has.</summary>
     private const uint AllMask = 0xffffffff;
+
+    /// <summary>Colours a mask can name.</summary>
+    private const int MaskBits = 32;
 
     /// <summary>Number of colour-highlight slots closing the records.</summary>
     private const int HighlightSlots = 16;
@@ -97,9 +113,6 @@ public static class GearCatalogue
     /// </remarks>
     private static readonly int[] Items = BuildItemList();
 
-    /// <summary>The pre-built catalogue payload, which is static.</summary>
-    public static readonly byte[] Payload = BuildPayload();
-
     /// <summary>Builds the id list: the whole recordable space, then the tail.</summary>
     /// <returns>The ids, ascending within each part.</returns>
     private static int[] BuildItemList()
@@ -114,17 +127,28 @@ public static class GearCatalogue
         return [.. items];
     }
 
-    /// <summary>Builds the catalogue payload.</summary>
-    public static byte[] BuildPayload()
+    /// <summary>Builds the catalogue payload of a character.</summary>
+    /// <param name="unlocks">What the shop adds for the character.</param>
+    public static byte[] BuildPayload(ShopGearUnlocks unlocks)
     {
         var writer = new PacketWriter();
+        for (var index = 0; index < SkinTableLength; index++)
+        {
+            writer.WriteUInt8((byte)unlocks.SkinValues.GetValueOrDefault(index));
+        }
 
-        writer.WritePadding(ReservedBytes);
-        writer.WriteUInt32((uint)Items.Length);
+        var boughtMasks = BuildBoughtMasks(unlocks.Owned);
+        writer.WriteUInt32((uint)(Items.Length + boughtMasks.Count));
         foreach (var identifier in Items)
         {
             writer.WriteUInt8((byte)identifier);
             writer.WriteUInt32(AllMask);
+        }
+
+        foreach (var (identifier, mask) in boughtMasks)
+        {
+            writer.WriteUInt8((byte)identifier);
+            writer.WriteUInt32(mask);
         }
 
         // The sixteen {item, bit} highlight pairs: with everything unlocked there
@@ -137,5 +161,27 @@ public static class GearCatalogue
 
         writer.WritePadding(UnreadPadding);
         return writer.Build();
+    }
+
+    /// <summary>
+    /// The records for bought gear the list does not carry: one per item, with the
+    /// bits of the colours owned. Slots above a byte are the shop's own inventions —
+    /// voices, faces, skins — and have no record.
+    /// </summary>
+    /// <param name="owned">Gear the account has bought.</param>
+    private static SortedDictionary<int, uint> BuildBoughtMasks(IReadOnlyList<ShopGear> owned)
+    {
+        var masks = new SortedDictionary<int, uint>();
+        foreach (var gear in owned)
+        {
+            if (gear.GearSlot > byte.MaxValue || gear.Color >= MaskBits || Items.Contains(gear.GearSlot))
+            {
+                continue;
+            }
+
+            masks[gear.GearSlot] = masks.GetValueOrDefault(gear.GearSlot) | (1u << gear.Color);
+        }
+
+        return masks;
     }
 }

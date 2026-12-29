@@ -22,6 +22,7 @@ internal static partial class EntityModelConfiguration
         ConfigureMatchHistory(modelBuilder);
         ConfigureInstructors(modelBuilder);
         ConfigureEvents(modelBuilder);
+        ConfigureShop(modelBuilder);
         ColumnDefaultConfiguration.Apply(modelBuilder);
     }
 }

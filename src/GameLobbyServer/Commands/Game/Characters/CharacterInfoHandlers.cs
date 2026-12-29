@@ -1,6 +1,7 @@
 using Mgo2Server.Shared.Constants;
 using Mgo2Server.Shared.Domain.Characters;
 using Mgo2Server.Shared.Domain.Instructors;
+using Mgo2Server.Shared.Domain.Shop;
 using Mgo2Server.Shared.Interfaces;
 using Mgo2Server.Shared.Types;
 using Mgo2Server.Shared.Utils;
@@ -15,12 +16,14 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Characters;
 /// <param name="characterService">Service that owns the character records.</param>
 /// <param name="titleService">Service that latches the titles the character has earned.</param>
 /// <param name="instructorService">Service that owns the saved instructor, which the payload announces.</param>
+/// <param name="shopInventoryService">Service that knows what the shop adds to the gear catalogue.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class GetCharacterInfoHandler(
     CharacterService characterService,
     CharacterTitleService titleService,
     InstructorService instructorService,
+    ShopInventoryService shopInventoryService,
     SessionHelper sessionHelper,
     ILogger<GetCharacterInfoHandler> logger) : ICommandHandler
 {
@@ -136,10 +139,16 @@ public sealed class GetCharacterInfoHandler(
 
         await SendPersonalInfoAsync(session, characterIdentifier, character, cancellationToken);
 
+        // The custom client asks for this burst again after every shop action, so the
+        // catalogue is read each time rather than once per login.
+        var unlocks = await shopInventoryService.GetGearUnlocksAsync(
+            character.AccountIdentifier,
+            characterIdentifier,
+            cancellationToken);
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.GetGear,
-            GearCatalogue.Payload,
+            GearCatalogue.BuildPayload(unlocks),
             cancellationToken);
 
         await sessionHelper.SendPacketAsync(

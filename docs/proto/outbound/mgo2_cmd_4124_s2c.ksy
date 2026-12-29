@@ -48,6 +48,10 @@ seq:
   - id: reserved
     size: 32
     doc: |
+      The custom PC builds (`savemgo.dll` 0x101a0d00) read these as a skin table, one byte per
+      position, and the server fills it for them. The retail client skips them, so what follows
+      describes the retail protocol.
+
       Zeroes, and the count does not begin until after them. Captured from the working server's
       `0x4124` 2026-11-13 (`.pcapngs/character-gears.pcapng`): 750 bytes = these 32, a `u32` count
       of 130, its records, the sixteen-pair tail, and 32 bytes past the tail the client never reads.
