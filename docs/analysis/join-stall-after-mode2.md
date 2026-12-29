@@ -6495,9 +6495,39 @@ the rows.
 not published yet. `MatchStartRunService.OperationsRowsRunDwellMilliseconds` is 150. Both are
 short allowances of this host, where the binary has none.
 
-**The cause of the fade is open.** The first reading blamed the client's own limit: `Hud_Tick`
-(`0xB2DEF0`) fades the map in by itself after 18 000 time units, 6 s. The recordings do not
-support it. The loading screen lasts about 3 s in both, the bad join's fade-out starts 0.06 s
-after it closes and before this host's opening run, and the good join was answered no faster
-than the bad one. The two joins also differ in map and in host. A join on the deployed host has
-to show whether the shorter waits remove it.
+**The shorter waits did not remove it, and the cause is open.** The fade came back on the local
+host with both changes in place (29 December, 20:36:55). The joins on record are:
+
+| Host | Build | Map | Extra fade |
+| --- | --- | --- | --- |
+| Local, 19:33 to 19:36 | before the change | 7 | 0 of 6 |
+| Local, 20:36:55 | after the change | 7 | 1 of 1 |
+| Raspberry Pi, 19:37 to 19:38 | before the change | 23 | 3 of 3 |
+
+The seven local joins were sent the same records, by identifier, size and count, up to the
+opening run. That rules out a missing or different record, not a difference in when one arrives.
+
+**Two things have to happen.** The black screen has to lift before the loading screen closes, and
+a fade-out has to start after it. On a good join the screen is still black, so a fade-out would
+not be seen.
+
+**What lifts the black screen.** `Hud_Tick` (PS3 `0xB2DEF0`, PC `0x101B6230`) serves the pending
+fade-in when the player's lifecycle leaves state 0, or after 18 000 time units. The lifecycle
+leaves state 0 (`PlayerLifecycle_ChooseInitialState`, `0x75AEE0`) only when the host's team and
+role arrays have arrived (`PlayerLifecycle_HasTeamAndRoleArrays`, `0x7A41A8`), so the host's
+timing takes part. The PC clock counts 2 997 units per second of real time, so the limit is 6 s
+at any frame rate. Counted from the connection it does not separate the joins: the first good
+one took at least 7.8 s to load the map, the three bad ones on the Pi 6.7 s. Counted from the
+settings burst no join reaches 6 s. What lifts it early on the bad joins is not known.
+
+**What may start the fade-out.** These sessions run the PC build (`system.dll`, image base
+`0x10000000`). When the spectator camera changes to another actor, both builds start a fade-out
+and ask for a fade-in (`SpectatorCamera_ViewTopScorer`, PS3 `0xE8DE80`, PC `0x103A40E0`). The PS3
+tick (`SpectatorCamera_Tick`, `0xE8EEC0`) returns in room state 2, the briefing, unless the local
+player's team is `0xFE`. The PC tick (`0x103A46A0`) has no such check. This is read from the code
+and was not observed at run time. The briefing countdown (PC `0x1035E040`) also starts a fade at
+zero, but this host first writes the countdown after the run.
+
+**To settle it.** The local log has whole seconds only, which is too coarse for these intervals:
+it needs milliseconds, and several joins on one build and one map on each host. Joins with
+`BOT_TEAM=NONE` test the camera (`BOT_COUNT=0` fills the room): there is no team-mate to view.
