@@ -37,6 +37,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="EnemiesSpotted">Enemies the player discovered in Team Sneaking: column 21.</param>
 /// <param name="FriendlyKills">Team mates the player killed: column 6.</param>
 /// <param name="Assists">The player's assists: column 10.</param>
+/// <param name="Wakes">Team mates the player woke after an enemy's knock-out: column 8.</param>
 public readonly record struct MatchScoreCounters(
     int Kills = 0,
     int Deaths = 0,
@@ -55,7 +56,8 @@ public readonly record struct MatchScoreCounters(
     int Scans = 0,
     int EnemiesSpotted = 0,
     int FriendlyKills = 0,
-    int Assists = 0);
+    int Assists = 0,
+    int Wakes = 0);
 
 /// <summary>
 /// The client's 37-column coefficient table, for the rules the stage scripts
@@ -81,7 +83,7 @@ public readonly record struct MatchScoreCounters(
 /// it, but a column with no counter contributes nothing. The mapped counters
 /// are kills, deaths, team wins, knock-outs dealt and received, headshots,
 /// combo, checkpoints, body searches, dog tags, hold-ups, hacks and Base's captures,
-/// capture time and destabilizers, team kills and assists. Wakes, the other per-mode
+/// capture time and destabilizers, team kills, assists and wakes. The other per-mode
 /// objective counters and the off-wire <c>OTHER</c> column are not counted by this host
 /// yet.
 /// </para>
@@ -121,6 +123,12 @@ public static class MatchScoreCounterUtils
 
     /// <summary>Column of the assists: 3 in TDM, CAP, SNE and BASE, 5 in RES.</summary>
     private const int AssistsColumn = 10;
+
+    /// <summary>
+    /// Column of the wakes, live counter <c>+0x4c</c>: 2 in TDM and SNE, 3 in BASE, 5 in CAP
+    /// and TSNE.
+    /// </summary>
+    private const int WakesColumn = 8;
 
     /// <summary>Column of the body searches.</summary>
     private const int BodySearchesColumn = 28;
@@ -241,6 +249,7 @@ public static class MatchScoreCounterUtils
             + (long)row[HeadshotsColumn] * counters.Headshots
             + (long)row[FriendlyKillsColumn] * counters.FriendlyKills
             + (long)row[AssistsColumn] * counters.Assists
+            + (long)row[WakesColumn] * counters.Wakes
             + (long)Math.Min(row[ComboColumn], 1) * counters.Combo
             + (long)row[CheckpointsColumn] * counters.Checkpoints
             + (long)row[BodySearchesColumn] * counters.BodySearches

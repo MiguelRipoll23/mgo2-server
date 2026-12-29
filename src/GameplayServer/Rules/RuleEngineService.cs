@@ -53,6 +53,7 @@ public sealed partial class RuleEngineService(
     HudNoticeService hudNotices,
     StreakNoticeService streaks,
     AssistService assists,
+    WakeService wakes,
     SneakingDiscoveryService discoveries,
     UniqueCharacterEndingService endings,
     SnakeMusicService snakeMusic,
@@ -129,6 +130,7 @@ public sealed partial class RuleEngineService(
                 .GroupBy(player => player.Slot)
                 .ToDictionary(group => group.Key, group => group.First().Team);
             sopLinks.Advance(players, now);
+            var hasWakes = CreditWakes(players, now);
             assists.Advance(players, now);
             AdvanceBots(players, now);
             targets.Advance(players, GoalOf, now);
@@ -136,7 +138,7 @@ public sealed partial class RuleEngineService(
             owed.AddRange(DropCarriedItems(players));
             var (targetRecords, events) = targets.Drain();
             owed.AddRange(targetRecords);
-            var scoreChanged = Note(events, players, now, owed);
+            var scoreChanged = Note(events, players, now, owed) || hasWakes;
 
             endings.Note(rule, players);
             owed.AddRange(endings.Drain());
@@ -232,6 +234,7 @@ public sealed partial class RuleEngineService(
         hudNotices.Reset();
         streaks.Reset();
         assists.Reset();
+        wakes.Reset();
         discoveries.Reset();
         endings.Begin(0);
         snakeMusic.Reset();

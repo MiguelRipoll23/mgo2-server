@@ -109,7 +109,7 @@ public sealed partial class BotActorPublishService
             var isKnockedOut = humanKnockedOut.Contains(slot);
             var isSleeping = humanSleepUntil.ContainsKey(slot);
             var perMinute = isKnockedOut
-                ? KnockOutRateOf(slot, isSleeping)
+                ? KnockOutRateOf(slot, isSleeping) + WakingRateOf(slot, rule, now)
                 : AwakeRateOf(slot, rule, actors);
             if (PlayerPaceOf(slot) == StaminaPace.Practice)
             {
@@ -163,6 +163,12 @@ public sealed partial class BotActorPublishService
 
         return records;
     }
+
+    /// <summary>What the players waking a downed player or bot give it, zero without one.</summary>
+    private int WakingRateOf(byte slot, int rule, long now) => wakes.WakersOf(slot, now)
+        .Sum(waker => ActorStaminaRecoveryUtils.WakingPerMinute(
+            skillLevels.LevelOf(waker, SkillIdentifier.Recover),
+            rule == MatchRuleUtils.Sneaking && RoleOf(waker) == Rules.SneakingRuleService.SnakeRole));
 
     private int AwakeRateOf(byte slot, int rule, IReadOnlyList<BotActorView> actors)
     {

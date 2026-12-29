@@ -64,7 +64,7 @@ public sealed partial class BotSimulationService
         // headshot the client draws (`BotSimulationService.PendingDeaths`).
         if (!hit.IsKnockout && Wound(body, hit.Damage, hit.TakesWholeBar).Fatal)
         {
-            HoldDeath(body, ActorKillUtils.CreditSlot(shooterSlot), hit.IsHeadshot, now);
+            HoldDeath(body, ActorKillUtils.CreditSlot(shooterSlot), hit.IsHeadshot, now, hit.IsLockOn);
             return true;
         }
 
@@ -87,7 +87,7 @@ public sealed partial class BotSimulationService
         // Slot zero is this host's own seat, which is not a player of the round: a
         // hit credited to it would put the kill on server-99999's row.
         var killer = ActorKillUtils.CreditSlot(shooterSlot);
-        ApplyDamage(body, hit.Damage, killer, hit.TakesWholeBar, hit.IsHeadshot, now);
+        ApplyDamage(body, hit.Damage, killer, hit.TakesWholeBar, hit.IsHeadshot, now, hit.IsLockOn);
         return true;
     }
 
@@ -270,8 +270,9 @@ public sealed partial class BotSimulationService
     /// <param name="killerSlot">Slot the kill is credited to, or zero for nobody.</param>
     /// <param name="victimSlot">Slot that went down.</param>
     /// <param name="headshot">Whether the blow that ended it was a headshot.</param>
-    public void NoteKill(byte killerSlot, byte victimSlot, bool headshot = false) =>
-        kills.Enqueue(new BotKill(killerSlot, victimSlot, headshot));
+    /// <param name="lockOn">Whether the blow that ended it was landed with lock-on.</param>
+    public void NoteKill(byte killerSlot, byte victimSlot, bool headshot = false, bool lockOn = false) =>
+        kills.Enqueue(new BotKill(killerSlot, victimSlot, headshot, lockOn));
 
     /// <summary>
     /// Takes the deaths the room owes a kill-feed record for, oldest first.
@@ -306,6 +307,7 @@ public sealed partial class BotSimulationService
     /// <param name="takesWholeBar">Whether the blow ends the body whatever it held.</param>
     /// <param name="headshot">Whether the blow is a headshot.</param>
     /// <param name="now">Monotonic milliseconds.</param>
+    /// <param name="lockOn">Whether the blow was landed with lock-on.</param>
     /// <returns><c>true</c> when the hit was the last of the body's health.</returns>
     private bool ApplyDamage(
         BotBodyState body,
@@ -313,7 +315,8 @@ public sealed partial class BotSimulationService
         byte killerSlot,
         bool takesWholeBar,
         bool headshot,
-        long now)
+        long now,
+        bool lockOn = false)
     {
         if (body.IsDead)
         {
@@ -336,7 +339,7 @@ public sealed partial class BotSimulationService
         body.HeldUntilMilliseconds = 0;
         body.HeldBySlot = BotBodyState.NoTarget;
 
-        kills.Enqueue(new BotKill(killerSlot, body.SessionSlot, headshot));
+        kills.Enqueue(new BotKill(killerSlot, body.SessionSlot, headshot, lockOn));
         body.Downs++;
         body.RespawnMilliseconds = now + RespawnMilliseconds;
         body.StunnedUntilMilliseconds = 0;

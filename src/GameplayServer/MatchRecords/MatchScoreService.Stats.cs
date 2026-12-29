@@ -13,6 +13,13 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <param name="HeadshotKills">Kills the round credited as headshots.</param>
 /// <param name="KnockoutsDealt">Knock-outs (stuns) the player landed.</param>
 /// <param name="KnockoutsReceived">Knock-outs (stuns) the player took.</param>
+/// <param name="HeadshotDeaths">Deaths to an enemy's headshot.</param>
+/// <param name="HeadshotKnockouts">Knock-outs the player landed on the head.</param>
+/// <param name="HeadshotKnockoutsReceived">Knock-outs the player took on the head.</param>
+/// <param name="LockOnKills">Enemies the player killed with lock-on.</param>
+/// <param name="LockOnDeaths">Deaths to an enemy's lock-on.</param>
+/// <param name="LockOnKnockouts">Knock-outs the player landed with lock-on.</param>
+/// <param name="LockOnKnockoutsReceived">Knock-outs the player took from lock-on.</param>
 /// <param name="Details">
 /// The detail counters in <see cref="RoundDetailCounter"/> order, <c>null</c> for each one
 /// this host does not count.
@@ -24,6 +31,13 @@ public sealed record PlayerRoundStats(
     int HeadshotKills,
     int KnockoutsDealt,
     int KnockoutsReceived,
+    int HeadshotDeaths,
+    int HeadshotKnockouts,
+    int HeadshotKnockoutsReceived,
+    int LockOnKills,
+    int LockOnDeaths,
+    int LockOnKnockouts,
+    int LockOnKnockoutsReceived,
     int?[] Details)
 {
     /// <summary>Longest consecutive kill run the player had.</summary>
@@ -122,6 +136,13 @@ public sealed partial class MatchScoreService
             Math.Max(0, current.HeadshotKills - baseline.HeadshotKills),
             Math.Max(0, current.KnockoutsDealt - baseline.KnockoutsDealt),
             Math.Max(0, current.KnockoutsReceived - baseline.KnockoutsReceived),
+            Math.Max(0, current.HeadshotDeaths - baseline.HeadshotDeaths),
+            Math.Max(0, current.HeadshotKnockouts - baseline.HeadshotKnockouts),
+            Math.Max(0, current.HeadshotKnockoutsReceived - baseline.HeadshotKnockoutsReceived),
+            Math.Max(0, current.LockOnKills - baseline.LockOnKills),
+            Math.Max(0, current.LockOnDeaths - baseline.LockOnDeaths),
+            Math.Max(0, current.LockOnKnockouts - baseline.LockOnKnockouts),
+            Math.Max(0, current.LockOnKnockoutsReceived - baseline.LockOnKnockoutsReceived),
             [
                 .. current.Details.Select((value, index) =>
                     value is null || RoundDetailCounterUtils.IsBest((RoundDetailCounter)index)
@@ -138,6 +159,13 @@ public sealed partial class MatchScoreService
             row.Headshots,
             row.KnockoutsDealt,
             row.KnockoutsReceived,
+            row.HeadshotDeaths,
+            row.HeadshotKnockouts,
+            row.HeadshotKnockoutsReceived,
+            row.LockOnKills,
+            row.LockOnDeaths,
+            row.LockOnKnockouts,
+            row.LockOnKnockoutsReceived,
             DetailsOf(row));
 
     /// <summary>
@@ -158,6 +186,7 @@ public sealed partial class MatchScoreService
         Set(RoundDetailCounter.TextMessages, row.TextMessages);
         Set(RoundDetailCounter.Rolls, row.Rolls);
         Set(RoundDetailCounter.BoxUses, row.BoxUses);
+        Set(RoundDetailCounter.TeamMatesWoken, row.Wakes);
         Set(RoundDetailCounter.ComboPoints, row.Combo);
         Set(RoundDetailCounter.Scans, row.Scans);
         Set(RoundDetailCounter.Assists, row.Assists);

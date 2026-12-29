@@ -51,6 +51,14 @@ public static class ActorStaminaRecoveryUtils
     /// <summary>The Recover skill's factor by its level, in tenths (ELF <c>0xFDCBC0</c>).</summary>
     private static readonly int[] RecoverSkillTenths = [10, 15, 20, 25];
 
+    /// <summary>What a waker gives a second by its Recover skill (ELF <c>0xFDCDF0</c>).</summary>
+    private static readonly int[] WakingPerSecond = [150, 225, 450];
+
+    /// <summary>A rate that fills the whole bar within a millisecond.</summary>
+    private const int WholeBarPerMinute = 1_000 * 60_000;
+
+    private const int SnakeWakingDivisor = 5;
+
     /// <summary>The rate of a body that is awake.</summary>
     /// <param name="stamina">Stamina it holds.</param>
     /// <param name="motion">What it plays.</param>
@@ -103,6 +111,24 @@ public static class ActorStaminaRecoveryUtils
         var perFrame = (Math.Clamp(level, 0, ActorConditionUtils.MaximumLevel) + baseLevel)
             * RecoverSkillTenths[Math.Clamp(recoverSkillLevel, 0, RecoverSkillTenths.Length - 1)] / 10;
         return perFrame * FramesPerMinute / framesPerPoint;
+    }
+
+    /// <summary>
+    /// What a player's wake-up call adds to a downed body's bar
+    /// (<c>PlayerAwake_WakeOrSearchState</c>, ELF <c>0x878DE0</c>): 150, 225 and 450 points a
+    /// second by the waker's Recover skill, and the whole bar at once at its third level.
+    /// </summary>
+    /// <param name="recoverSkillLevel">Level of the waker's Recover skill, zero without it.</param>
+    /// <param name="isSnake">Whether the waker is Sneaking's Snake, who gives a fifth of it.</param>
+    /// <returns>Client points a minute.</returns>
+    public static int WakingPerMinute(int recoverSkillLevel, bool isSnake)
+    {
+        if (recoverSkillLevel >= WakingPerSecond.Length)
+        {
+            return WholeBarPerMinute;
+        }
+
+        return WakingPerSecond[Math.Max(recoverSkillLevel, 0)] * 60 / (isSnake ? SnakeWakingDivisor : 1);
     }
 
     /// <summary>How long a sleeping device keeps a body down.</summary>

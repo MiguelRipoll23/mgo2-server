@@ -142,6 +142,7 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleServic
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.FriendlyFireService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.DrebinPointService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.AssistService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.WakeService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Hud.HudNoticeService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Hud.StreakNoticeService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Hud.SnakeMusicService>();

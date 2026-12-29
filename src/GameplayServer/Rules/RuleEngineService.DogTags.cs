@@ -14,6 +14,12 @@ public sealed partial class RuleEngineService
 
     private readonly Dictionary<byte, (byte Victim, ActorMotion Motion, long StartedAt, long SeenAt)> bodySearches = [];
 
+    /// <summary>Follows a player's own position records for the wake it may be giving.</summary>
+    /// <param name="slot">Slot of the player that wrote it.</param>
+    /// <param name="body">The position body.</param>
+    public void NoteOwnPosition(byte slot, ReadOnlySpan<byte> body) =>
+        wakes.Note(slot, body, GameClockUtils.NowMilliseconds);
+
     /// <summary>
     /// Reads a player's partner motion for a body search.
     /// </summary>

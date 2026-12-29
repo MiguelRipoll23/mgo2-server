@@ -4,8 +4,8 @@ using Mgo2Server.Shared.Utils;
 namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
-/// What a kill or a knock-out earns beside the score: Drebin points, streaks and other
-/// players' assists.
+/// What a kill or a knock-out earns beside the score: Drebin points, streaks, other
+/// players' assists and the wake of a team mate.
 /// </summary>
 /// <remarks>Split from <c>RuleEngineService.Modes.cs</c> for the size rule.</remarks>
 public sealed partial class RuleEngineService
@@ -64,6 +64,28 @@ public sealed partial class RuleEngineService
         {
             score.NoteAssist(slot);
         }
+    }
+
+    /// <summary>
+    /// Credits the wakes that have just succeeded: of a team mate, and only when an enemy had
+    /// knocked it out (<c>Supervisor_HostScoreWake</c>, ELF <c>0x74B670</c>). It has to run
+    /// before the assists forget a knock-out its victim has recovered from.
+    /// </summary>
+    /// <returns><c>true</c> when a score moved.</returns>
+    private bool CreditWakes(IReadOnlyList<RuleParticipant> players, long now)
+    {
+        var hasCredited = false;
+        foreach (var (waker, woken) in wakes.Take(players, now))
+        {
+            if (AreTeamMates(waker, woken)
+                && assists.AttackerOf(woken) is { } attacker
+                && AreEnemies(attacker, woken))
+            {
+                hasCredited |= score.NoteWake(waker);
+            }
+        }
+
+        return hasCredited;
     }
 
     private void NoteStreaks(byte attacker, byte victim, bool headshot, bool knockout)

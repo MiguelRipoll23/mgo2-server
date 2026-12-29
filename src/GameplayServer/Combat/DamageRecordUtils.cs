@@ -150,6 +150,15 @@ public static class DamageRecordUtils
     /// <summary>Every flag bit a blow is known to carry; any other makes the record not a hit.</summary>
     private const int KnownFlags = 0x07FF;
 
+    /// <summary>
+    /// The two flags that say how the blow was aimed. Only the first one alone is a lock-on
+    /// (<c>PlayerHealth_AnnounceDowned</c>, ELF <c>0x823D18</c>).
+    /// </summary>
+    private const int AimMask = 0x0180;
+
+    /// <summary>The aim flags of a blow landed with lock-on.</summary>
+    private const int LockOnAim = 0x0080;
+
     /// <summary>Flag of a blow that takes health.</summary>
     private const int HealthFlag = 0x10;
 
@@ -206,8 +215,11 @@ public static class DamageRecordUtils
                 ? (Tenths(body, 5) + origin.X, Tenths(body, 7) + origin.Y, Tenths(body, 9) + origin.Z)
                 : null,
             IgnoresProtection = (body[1] & IgnoresProtectionBit) != 0,
+            IsLockOn = IsLockOn(body[0] | (body[1] << 8)),
         };
     }
+
+    private static bool IsLockOn(int flags) => (flags & BlowMask) != HeadBlow && (flags & AimMask) == LockOnAim;
 
     /// <summary>
     /// The kind of blow a record is, from its subtype, marker and length.

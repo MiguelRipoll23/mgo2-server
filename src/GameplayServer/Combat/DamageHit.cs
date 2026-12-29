@@ -148,6 +148,12 @@ public sealed record DamageHit(
     /// </summary>
     public bool IgnoresProtection { get; init; }
 
+    /// <summary>
+    /// Whether a locked-on weapon landed the blow. A headshot never counts as one
+    /// (<see cref="DamageRecordUtils"/>).
+    /// </summary>
+    public bool IsLockOn { get; init; }
+
     /// <summary>Where the blow landed.</summary>
     public HitZone Zone => Kind switch
     {

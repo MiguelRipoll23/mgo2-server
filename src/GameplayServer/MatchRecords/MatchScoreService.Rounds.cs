@@ -160,6 +160,14 @@ public sealed partial class MatchScoreService
             MatchScoreboardFramesUtils.HeadshotKnockoutsReceivedBit,
             shown.HeadshotKnockoutsReceived,
             restored.HeadshotKnockoutsReceived);
+        Restate(MatchScoreboardFramesUtils.LockOnKillsBit, shown.LockOnKills, restored.LockOnKills);
+        Restate(MatchScoreboardFramesUtils.LockOnDeathsBit, shown.LockOnDeaths, restored.LockOnDeaths);
+        Restate(MatchScoreboardFramesUtils.LockOnKnockoutsBit, shown.LockOnKnockouts, restored.LockOnKnockouts);
+        Restate(
+            MatchScoreboardFramesUtils.LockOnKnockoutsReceivedBit,
+            shown.LockOnKnockoutsReceived,
+            restored.LockOnKnockoutsReceived);
+        Restate(MatchScoreboardFramesUtils.WakesBit, shown.Wakes, restored.Wakes);
         Restate(MatchScoreboardFramesUtils.RoundsPlayedBit, shown.RoundsPlayed, restored.RoundsPlayed);
         Restate(MatchScoreboardFramesUtils.FlawlessRoundsBit, shown.FlawlessRounds, restored.FlawlessRounds);
         Restate(MatchScoreboardFramesUtils.SuicidesBit, shown.Suicides, restored.Suicides);

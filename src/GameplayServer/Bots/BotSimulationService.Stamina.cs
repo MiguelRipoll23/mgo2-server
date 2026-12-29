@@ -74,6 +74,48 @@ public sealed partial class BotSimulationService
         body.StaminaRecoveryCredit = recovery.Credit;
     }
 
+    /// <summary>
+    /// Adds what a player waking a downed body gives it, before the body's own
+    /// recovery of the beat, and gets it up as soon as its bar is full.
+    /// </summary>
+    /// <param name="body">The body.</param>
+    /// <param name="perMinute">Client points a minute the player gives.</param>
+    /// <param name="now">Monotonic milliseconds.</param>
+    public static void Rouse(BotBodyState body, int perMinute, long now)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var isStunned = body.StunAnimation && body.StunnedUntilMilliseconds > now;
+        if (perMinute <= 0
+            || body.IsDead
+            || body.LastStaminaRecoveryMilliseconds == 0
+            || !(body.Sleeping || isStunned))
+        {
+            return;
+        }
+
+        var recovery = ActorStaminaUtils.Recover(
+            body.Stamina,
+            body.StaminaRecoveryCredit,
+            Math.Max(0, now - body.LastStaminaRecoveryMilliseconds),
+            perMinute);
+        body.Stamina = recovery.Stamina;
+        body.StaminaRecoveryCredit = recovery.Credit;
+
+        var until = now + ActorStaminaUtils.RecoveryMilliseconds(
+            body.Stamina,
+            KnockOutRate(body, body.Sleeping) + perMinute);
+        if (body.Sleeping)
+        {
+            body.SleepUntilMilliseconds = until;
+        }
+
+        body.StunnedUntilMilliseconds = until;
+        if (body.HitReacting)
+        {
+            body.HitReactUntilMilliseconds = until;
+        }
+    }
+
     /// <summary>What a blow would leave of a body's health, which practice never lets run out.</summary>
     private static ActorHealthUtils.Change Wound(BotBodyState body, int damage, bool takesWholeBar) =>
         ActorHealthUtils.Apply(body.Health, damage, takesWholeBar, body.StaminaPace != StaminaPace.Practice);

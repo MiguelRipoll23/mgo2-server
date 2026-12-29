@@ -61,8 +61,14 @@ public sealed partial class MatchScoreService
     /// time.
     /// </param>
     /// <param name="headshot">Whether the blow that ended the victim was a headshot.</param>
+    /// <param name="lockOn">Whether that blow was landed with lock-on, which a headshot never is.</param>
     /// <returns><c>true</c> when the round's score changed.</returns>
-    public bool NoteKill(byte killerSlot, byte victimSlot, bool countDeath = true, bool headshot = false)
+    public bool NoteKill(
+        byte killerSlot,
+        byte victimSlot,
+        bool countDeath = true,
+        bool headshot = false,
+        bool lockOn = false)
     {
         if (IsPractice)
         {
@@ -150,6 +156,13 @@ public sealed partial class MatchScoreService
             victim.HeadshotDeaths++;
             Queue(victimSlot, MatchScoreboardFramesUtils.HeadshotDeathsBit, victim.HeadshotDeaths);
             Queue(killerSlot, MatchScoreboardFramesUtils.HeadshotsBit, killer.Headshots);
+        }
+        else if (lockOn)
+        {
+            killer.LockOnKills++;
+            victim.LockOnDeaths++;
+            Queue(killerSlot, MatchScoreboardFramesUtils.LockOnKillsBit, killer.LockOnKills);
+            Queue(victimSlot, MatchScoreboardFramesUtils.LockOnDeathsBit, victim.LockOnDeaths);
         }
 
         Queue(killerSlot, MatchScoreboardFramesUtils.KillsBit, killer.Kills);

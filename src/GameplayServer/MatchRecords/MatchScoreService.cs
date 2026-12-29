@@ -279,6 +279,7 @@ public sealed partial class MatchScoreService(
             Headshots: row.Headshots + row.HeadshotKnockouts,
             FriendlyKills: row.FriendlyKills,
             Assists: row.Assists,
+            Wakes: row.Wakes,
             Combo: row.Combo,
             BodySearches: row.BodySearches,
             DogTags: row.DogTags,

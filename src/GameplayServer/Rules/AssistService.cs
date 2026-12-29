@@ -54,6 +54,17 @@ public sealed class AssistService
         }
     }
 
+    /// <summary>The enemy whose knock-out a player is in, or has only just recovered from.</summary>
+    /// <param name="victim">The player's slot.</param>
+    /// <returns>The enemy's slot, or <c>null</c>.</returns>
+    public byte? AttackerOf(byte victim)
+    {
+        lock (gate)
+        {
+            return knockouts.TryGetValue(victim, out var knockout) ? knockout.Attacker : null;
+        }
+    }
+
     /// <summary>Takes the assists a defeat pays.</summary>
     /// <param name="attacker">Slot of the player who killed or knocked the victim out.</param>
     /// <param name="victim">The victim's slot.</param>
