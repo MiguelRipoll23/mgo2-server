@@ -246,6 +246,7 @@ public static class ServerServiceCollectionExtensions
                 });
         });
 
+        services.AddSingleton<SchemaReadinessService>();
         services.AddSingleton<CryptographyService>();
         services.AddSingleton<AuthenticationService>();
         services.AddSingleton<SessionService>();

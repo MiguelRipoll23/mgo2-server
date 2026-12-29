@@ -10,6 +10,7 @@ using Mgo2Server.Http.Services;
 using Mgo2Server.Http.Tls;
 using Mgo2Server.Infrastructure.DependencyInjection;
 using Mgo2Server.Shared.Constants;
+using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Telemetry;
 using Mgo2Server.Shared.Utils;
 using Microsoft.AspNetCore.Http;
@@ -230,6 +231,9 @@ app.MapWebEndpoints();
 app.MapGlobalSettingsEndpoints();
 app.MapGrpcService<LobbyCoordinationGrpcService>();
 app.MapGrpcService<GameplayCoordinationGrpcService>();
+
+// Nothing is served, and nothing is read, until the schema is in place.
+await app.Services.GetRequiredService<SchemaReadinessService>().WaitUntilReadyAsync();
 
 // The API is where accounts are created, so it publishes the account total. The
 // provider is built here because the API is the only entry point that starts

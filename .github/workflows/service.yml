@@ -15,7 +15,8 @@
 #   publish   one image, tagged with the commit SHA — the only name a manifest
 #             ever records — plus the moving names the docker-compose install
 #             path pulls, which no manifest in deploy/ names.
-#   gitops    rewrite the image tag in this service's manifests folder and
+#   gitops    wait until the migrations this commit needs are pinned, then
+#             rewrite the image tag in this service's manifests folder and
 #             commit it. ArgoCD reconciles from there. The pipeline applies
 #             nothing to the cluster itself: there is no kubectl here, and no
 #             step depends on what a previous run did or did not finish.
@@ -371,6 +372,13 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+
+      # A server that reads the database is not pinned before the migrations it was
+      # built with are. The other three have nothing to wait for: the name server
+      # and STUN hold no data, and the postgres pipeline is the one waited for.
+      - name: Wait for the migrations to be pinned
+        if: ${{ !contains(fromJSON('["dns", "stun", "postgres"]'), inputs.manifests) }}
+        run: bash scripts/wait-for-migration-pin.sh "$GITHUB_SHA"
 
       - name: Pin the published image
         shell: bash

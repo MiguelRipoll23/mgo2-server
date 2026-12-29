@@ -322,7 +322,8 @@ The five checks that matter, and how to run each:
   (which rebuilds the bundle and re-pins `deploy/postgres/compose.yaml` and
   `deploy/postgres/migrate-job.yaml`). Argo runs the `mgo2-migrate` PreSync Job
   before it syncs the database's Application; its logs show the applied
-  migrations, and the wave-2 services roll out only after it succeeds. The
+  migrations. The servers' pipelines wait for that pin before writing their own,
+  and a server that still starts first waits for the schema. The
   database container is not restarted.
 - **The purge keeps what it should.** Dispatch `purge-images.yml` with
   `dry_run: true`, and read the log: every `newTag` in `deploy/` and the last
