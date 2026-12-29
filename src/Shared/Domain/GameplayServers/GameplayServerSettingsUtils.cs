@@ -51,7 +51,7 @@ public static class GameplayServerSettingsUtils
     private const int AutomaticCharacter = -1;
 
     /// <summary>The highest unique character number a room can ask for.</summary>
-    private const int LastCharacter = 10;
+    private const int LastCharacter = 11;
 
     /// <summary>The bot difficulties in the order the web numbers them, from one.</summary>
     private static readonly string[] BotDifficulties =
