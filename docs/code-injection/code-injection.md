@@ -5,6 +5,9 @@ the game (`MGO2.ELF`, the MGO2PC EBOOT for `NPMG00020`), and the runtime plugin
 (`plugin.sprx`, module name `MGOPlugin`).*
 
 Companion doc: [`code-injection-fingerprint.md`](code-injection-fingerprint.md) covers what each component collects/transmits.
+The tables here were read from plugin 2.18.0. The installed plugin has since moved to 2.19.3, which adds
+a reward shop with HTTP requests of its own:
+see [§12 there](code-injection-fingerprint.md#12-addendum-3--plugin-2193-the-reward-shop-and-its-own-http-requests).
 This doc explains the *mechanism* of code injection. All addresses are virtual addresses in the
 respective binary. Artifacts referenced at the bottom.
 

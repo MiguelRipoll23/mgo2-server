@@ -14,7 +14,7 @@ collects from the console, and what actually leaves the device.
 | Component | Identifiers collected | Transmitted? |
 |---|---|---|
 | **Launcher** `EBOOT.ELF` (v00.30, `NPMG00010`) | Console **IDPS** (LV2 syscall 867 `sys_ss_appliance_info_manager`), console-ID syscall 870, PSN `act.dat` | **No.** IDPS/act.dat only feed *local* ECDSA/RIF license generation under `/dev_hdd0/exdata`. Network is GET-only file downloads. |
-| **Game plugin** `plugin.sprx` ("MGOPlugin") | Console **MAC address** (`cellNetCtl`), **media ID** (syscall 879 `sys_ss_media_id`), embedded key material | **Not directly.** The plugin has *zero* `sys_net` syscalls. It bakes MAC+media-ID+keys into a Salsa20-derived token and **patches the running game** so the game's own sockets send it. |
+| **Game plugin** `plugin.sprx` ("MGOPlugin") | Console **MAC address** (`cellNetCtl`), **media ID** (syscall 879 `sys_ss_media_id`), embedded key material | **Not directly.** The plugin has *zero* `sys_net` syscalls (2.19.3 does send the reward shop's requests, through `cellHttp`, see §12). It bakes MAC+media-ID+keys into a Salsa20-derived token and **patches the running game** so the game's own sockets send it. |
 | **Game** `MGO2.SELF` / `MGO2.ELF` (`NPMG00020`) | Runs the original Konami MGO2 login/network client (`?rule=`, `&gid=`, `&password=`, `&pid=%u`, HTTP engine) | **Yes** — this is where the actual login/auth bytes go to the MGO2PC servers. Exact packet format not yet extracted (game-side analysis outstanding). |
 
 Server-visible, in any case: your **IP** and the fixed User-Agent
@@ -72,6 +72,9 @@ custom maps (22 names + rule descriptions), replay viewer
 and the online-client bits (`client`, `2.18.0`, `Ver.2.18.0`, `SaveMGO`, `auth`).
 
 ### 4.2 Complete syscall list (the plugin has NO network syscalls)
+
+Still true of 2.19.3, but that version reaches the network through the `cellHttp` library: see §12.
+
 | Syscall | Number | Use |
 |---|---|---|
 | `sys_ss_media_id` | 879 | Read console/media ID into a buffer (×2 sites) |
@@ -448,3 +451,50 @@ string moved 2.18.0 → 2.18.7. The additions are local, user-facing features.**
   local `settings.bin`. Exfil path is still the game's own login/HTTP code, and the
   transmitted credential is the same MAC+media-ID+keys Salsa20 token (now labelled
   `client` 2.18.7).
+
+---
+
+## 12. Addendum 3 — plugin 2.19.3: the reward shop and its own HTTP requests
+
+Read on 2026-12-30 from the `plugin.sprx` the launcher installed for RPCS3: md5
+`e0f55ce5349776daf6a26305d101c74e`, 99,323 B signed, 361,200 B decrypted (with RPCS3's own
+`--decrypt`). Offsets are module addresses, `vaddr = file - 0xf0`. Static analysis, plus the emulator's
+log of two attempts to open the shop.
+
+**The plugin now talks to the server itself.** It has no more syscalls than before (879 ×2, 904, 905,
+8 ×2, 141, 1), but it carries `cellHttp` and sends three requests from a thread of its own, named
+`SaveMGO API`:
+
+| Request | Body | When |
+|---|---|---|
+| `GET /api/v2/shop/ps3?character=<id>` | none | the shop is opened |
+| `POST /api/v2/shop/purchase` | `{"itemId":n,"price":n}` | the player buys |
+| `POST /api/v2/shop/equip` | `{"itemId":n,"characterId":n}` | the player puts an item on or takes it off |
+
+- **These are all of them.** The request function (`0x3CCC`) is called from three places, all in
+  `0xF3CC`, and no other API path is in the module.
+- **Host.** Scheme and host are cut from an address the game already holds (`0x3860`), then `/api/v2`
+  is added. The log shows `mgo2pc.com` on port 80, resolved through the emulator's DNS setting.
+- **Signature.** `Authorization: MGO-Game <account id>.<8 characters>`, the header the PC client sends.
+  The eight characters are deciphered from the session field the game keeps (`0x39AC`).
+- **What leaves the console.** Account id, start of the login token, character id, item id and price.
+  No MAC, media ID or other device identifier is in these requests.
+- **Replies.** The first is a binary table, at most `0xC000` bytes; of the others only the first 1,024
+  bytes are read. Both are described in
+  [GEAR.md](../GEAR.md#the-shop-table-of-the-playstation-3-plugin).
+- **Difference from PC.** `savemgo.dll` reads `/api/v2/shop` and `/api/v2/shop/inventory` as JSON.
+  The plugin never calls either, so a server with only those answers 404 and the game shows "The Reward
+  Shop can't be reached."
+
+The plugin logs its side to the TTY, which is `TTY.log` in RPCS3:
+
+| Line | Meaning |
+|---|---|
+| `shop: open, layout <address>` | the screen opened and the table was asked for |
+| `shop: %d items of %d kinds, %d bytes` | the table was accepted |
+| `shop: refused, status %d, error %d` | error 1 unreachable or malformed, 2 sign-in expired, 3 not enough points, 4 the offer changed |
+| `api: failed %08X` | the `cellHttp` error, when no reply came |
+
+It also reads custom gear from `/dev_hdd0/game/NPMG00020/USRDIR/o/online/gear.bin`, falling back to a
+built-in list when the file is damaged. The rest of 2.19.3 was not compared with 2.18.7, so the hook
+and patch tables in the companion docs still describe the older versions.

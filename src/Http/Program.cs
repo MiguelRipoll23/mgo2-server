@@ -173,7 +173,7 @@ builder.Services.AddOpenApi(options =>
                 "The dashboards and the moderator tooling read the same database from " +
                 "outside this service, so no administrative surface is published here.\n\n" +
                 $"The routes grouped under **{ShopEndpoints.Tag}** are not part of the official game: " +
-                "they serve the reward shop of the custom PC builds.",
+                "they serve the reward shop of the custom PC and PlayStation 3 builds.",
         };
 
         // The tag names are collected from the routes before this runs; the one that

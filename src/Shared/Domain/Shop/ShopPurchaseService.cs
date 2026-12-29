@@ -37,17 +37,24 @@ public sealed class ShopPurchaseService(
     /// <param name="accountIdentifier">Account buying.</param>
     /// <param name="itemIdentifier">Item to buy.</param>
     /// <param name="equipOn">Character to put the item on, if any.</param>
+    /// <param name="expectedPrice">Price the player agreed to, when the client sends it.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task PurchaseAsync(
         int accountIdentifier,
         int itemIdentifier,
         int? equipOn,
+        int? expectedPrice = null,
         CancellationToken cancellationToken = default)
     {
         var item = await catalogueService.FindItemAsync(itemIdentifier, cancellationToken);
         if (!ShopSlotUtils.IsForSale(item))
         {
             throw ShopFailureUtils.NotForSale();
+        }
+
+        if (expectedPrice is { } price && price != item.Cost)
+        {
+            throw ShopFailureUtils.PriceChanged();
         }
 
         // Tested before anything is paid, so a refusal here costs nothing.

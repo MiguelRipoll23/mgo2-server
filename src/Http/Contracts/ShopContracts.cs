@@ -62,9 +62,11 @@ public sealed record ShopInventoryContract(
 /// <summary>Body of a purchase.</summary>
 /// <param name="ItemIdentifier">Item to buy.</param>
 /// <param name="EquipOn">Character to put the item on at once, if any.</param>
+/// <param name="Price">Price the player was shown, which the console plugin sends.</param>
 public sealed record ShopPurchaseRequest(
     [property: JsonPropertyName("itemId")] int ItemIdentifier,
-    int? EquipOn = null);
+    int? EquipOn = null,
+    int? Price = null);
 
 /// <summary>Body of a gender change.</summary>
 /// <param name="CharacterIdentifier">Character to change.</param>

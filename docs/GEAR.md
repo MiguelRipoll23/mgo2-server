@@ -174,8 +174,10 @@ The 8-slot row differs because its ordinal list skips Green, shifting everything
 
 ## The reward shop of the custom builds
 
-**Unofficial.** The retail client has none of this; it belongs to the custom PC builds, whose
-`savemgo.dll` draws the shop and calls `/api/v2/shop`, `/inventory`, `/purchase` and `/equip`.
+**Unofficial.** The retail client has none of this; it belongs to the custom builds. On PC
+`savemgo.dll` draws the shop and calls `/api/v2/shop`, `/inventory`, `/purchase` and `/equip`. On the
+PlayStation 3 and RPCS3 `plugin.sprx` draws it and calls `/api/v2/shop/ps3?character=<id>`,
+`/purchase` and `/equip`; see [the table it reads](#the-shop-table-of-the-playstation-3-plugin).
 `/gender` is this server's own, for the two gender changes on the list (slots 3000 and 3001): the
 dll files them under no category, so the game never offers them. The
 "Put it on now?" question after a purchase is the client's own, and a yes calls `/equip`.
@@ -393,3 +395,27 @@ semantically). Upper body and feet were confirmed by observing the fallback rend
 **Hands, chest and waist remain ordering-derived** — counts match and colour signatures are
 consistent, but the flat string dump's group boundaries are unreliable. The fallback trick would
 settle each of them.
+
+### The shop table of the PlayStation 3 plugin
+
+`GET /api/v2/shop/ps3?character=<id>` answers catalogue, balance, owned and worn gear in one
+big-endian table, at most `0xC000` bytes. Read from the decrypted `plugin.sprx` (SHA-1 `894fbe50…`,
+module offsets): the request is built at `0xF3CC`, the table is checked at `0xF78C` and any reply
+is handled at `0x10184`.
+
+| part | size | holds |
+| --- | --- | --- |
+| header | 16 | `u8` version, always 1; `u8` unread; `u16` slots, items, names, prices; `u16` unread; `u32` reward points |
+| prices | 4 × prices | `u32` price |
+| items | 4 × items | bits 24–31 colour, 16–23 price index, 13 worn, 12 owned, 0–11 name index |
+| slots | 12 × slots | `u16` slot, first item, item count, name offset, description offset, unread; ascending, covering every item |
+| names | 2 × names | `u16` text offset |
+| identifiers | 2 × items | `u16` item identifier, sent back to buy or equip |
+| text | the rest | zero-ended strings; the last byte has to be zero |
+
+* A wrong count, index or last byte, and any status other than 200 or 401, shows "The Reward Shop can't be reached."
+* A 401 asks the player to log in again.
+* The plugin has no notion of an item that is not for sale, so those are left out unless owned.
+* A purchase sends the `price` that was shown. `price_changed`, `not_for_sale` and `item_not_found` show
+  "What's for sale has changed."
+* Only the first 1,024 bytes of the reply to a purchase or an equip are read, for `"rp":`, so that field stays first.
