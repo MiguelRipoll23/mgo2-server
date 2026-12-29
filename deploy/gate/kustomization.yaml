@@ -10,4 +10,4 @@ resources:
 # GitOps was adopted; while it still reads `latest`, no sync is trustworthy.
 images:
   - name: ghcr.io/miguelripoll23/mgo2-server/mgo2-gate-lobby-server
-    newTag: 6a5ac0ff2e89329a61f356b9bae340aae9a86d65
+    newTag: 1b8e72e01f2e75bab5805b66edb20a353e4ef341
