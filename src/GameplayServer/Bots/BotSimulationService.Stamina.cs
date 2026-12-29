@@ -75,7 +75,7 @@ public sealed partial class BotSimulationService
     }
 
     /// <summary>
-    /// Adds what a player kneeling over a downed body gives it, before the body's own
+    /// Adds what a player waking a downed body gives it, before the body's own
     /// recovery of the beat, and gets it up as soon as its bar is full.
     /// </summary>
     /// <param name="body">The body.</param>

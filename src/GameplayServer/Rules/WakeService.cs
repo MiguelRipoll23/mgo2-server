@@ -3,9 +3,13 @@ using Mgo2Server.GameplayServer.Gameplay;
 namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
-/// Who kneels over whom to wake them, from the wakers' own position records.
+/// Who plays the waking animation on whom, from the wakers' own position records.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Kneeling down (motion <c>0x50</c>) wakes nobody by itself: it takes the shake and the call
+/// that follow it, motion <c>0x51</c>.
+/// </para>
 /// <para>
 /// <c>PlayerAwake_WakeOrSearchState</c> (ELF <c>0x878DE0</c>) counts the time its motion
 /// <c>0x51</c> has played. From a third of a second on, each frame gives the body it names
@@ -127,13 +131,13 @@ public sealed class WakeService
         }
     }
 
-    /// <summary>One player kneeling over another.</summary>
+    /// <summary>One player waking another.</summary>
     /// <param name="Woken">Slot of the body.</param>
     /// <param name="StartedAt">When the waking motion began.</param>
     /// <param name="SeenAt">When a record last carried it.</param>
     private sealed record Wake(byte Woken, long StartedAt, long SeenAt)
     {
-        /// <summary>When the waker began to get up, or <c>null</c> while it kneels.</summary>
+        /// <summary>When the waker began to get up, or <c>null</c> while it still wakes.</summary>
         public long? RisingAt { get; init; }
 
         /// <summary>Whether the wake was taken already.</summary>

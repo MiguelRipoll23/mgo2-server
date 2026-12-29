@@ -164,7 +164,7 @@ public sealed partial class BotActorPublishService
         return records;
     }
 
-    /// <summary>What the players kneeling over a downed player or bot give it, zero without one.</summary>
+    /// <summary>What the players waking a downed player or bot give it, zero without one.</summary>
     private int WakingRateOf(byte slot, int rule, long now) => wakes.WakersOf(slot, now)
         .Sum(waker => ActorStaminaRecoveryUtils.WakingPerMinute(
             skillLevels.LevelOf(waker, SkillIdentifier.Recover),

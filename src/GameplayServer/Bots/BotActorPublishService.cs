@@ -43,7 +43,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <param name="adaptiveDifficulty">How well each bot does against the players.</param>
 /// <param name="traps">The traps the bots set down.</param>
 /// <param name="skillLevels">The players' skills, which set their CQC and how fast they come round.</param>
-/// <param name="wakes">Who kneels over whom to wake them.</param>
+/// <param name="wakes">Who plays the waking animation on whom.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class BotActorPublishService(
     BotPopulationService bots,

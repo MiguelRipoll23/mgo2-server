@@ -114,7 +114,7 @@ public static class ActorStaminaRecoveryUtils
     }
 
     /// <summary>
-    /// What a player kneeling over a downed body adds to its bar
+    /// What a player playing the waking animation on a downed body adds to its bar
     /// (<c>PlayerAwake_WakeOrSearchState</c>, ELF <c>0x878DE0</c>): 150, 225 and 450 points a
     /// second by the waker's Recover skill, and the whole bar at once at its third level.
     /// </summary>
