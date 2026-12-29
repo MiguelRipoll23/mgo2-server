@@ -9,6 +9,7 @@ public static class HudRecordBodiesUtils
     public const int TextLength = 1 + 0x80 + 1;
 
     private const int NameLength = 16;
+    private const int StreakLength = 4;
 
     /// <summary>A record that names one player.</summary>
     /// <param name="type">The record's type.</param>
@@ -20,6 +21,19 @@ public static class HudRecordBodiesUtils
     /// <param name="text">The HUD text's id.</param>
     /// <returns>The body.</returns>
     public static byte[] RoundOverReason(byte text) => [(byte)HudRecordType.RoundOverReason, text];
+
+    /// <summary>Whether a body is a client's request for its player's streak notice.</summary>
+    /// <param name="body">The body.</param>
+    /// <returns><c>true</c> when it is.</returns>
+    public static bool IsStreakRequest(ReadOnlySpan<byte> body) =>
+        body.Length == StreakLength && body[0] == (byte)HudRecordType.StreakRequest;
+
+    /// <summary>A streak notice.</summary>
+    /// <param name="slot">The player's slot.</param>
+    /// <param name="kind">What the streak is of.</param>
+    /// <param name="count">Its length.</param>
+    /// <returns>The body.</returns>
+    public static byte[] Streak(byte slot, byte kind, byte count) => [(byte)HudRecordType.Streak, slot, kind, count];
 
     /// <summary>The line for a player who left. It names the player, whose slot is empty by then.</summary>
     /// <param name="name">The player's name.</param>

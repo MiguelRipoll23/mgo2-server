@@ -51,6 +51,7 @@ public sealed partial class RuleEngineService(
     FriendlyFireService friendlyFire,
     DrebinPointService drebinPoints,
     HudNoticeService hudNotices,
+    StreakNoticeService streaks,
     SneakingDiscoveryService discoveries,
     UniqueCharacterEndingService endings,
     SnakeMusicService snakeMusic,
@@ -145,6 +146,8 @@ public sealed partial class RuleEngineService(
             owed.AddRange(friendlyFire.Drain(seated));
             owed.AddRange(drebinPoints.Drain(players.Where(player => !player.IsBot).Select(player => player.Slot).ToHashSet()));
             standings = score.Scores();
+            owed.AddRange(streaks.Drain(players.Where(player => player.IsBot).Select(player => player.Slot).ToHashSet())
+                .Select(body => new RuleRecord(RuleRecordStream.HudAnnouncement, 0, body)));
             owed.AddRange(hudNotices.Drain(seated, now).Select(body => new RuleRecord(RuleRecordStream.HudAnnouncement, 0, body)));
 
             if (now >= nextRestateAt)
@@ -225,6 +228,7 @@ public sealed partial class RuleEngineService(
         friendlyFire.Reset();
         drebinPoints.Reset();
         hudNotices.Reset();
+        streaks.Reset();
         discoveries.Reset();
         endings.Begin(0);
         snakeMusic.Reset();

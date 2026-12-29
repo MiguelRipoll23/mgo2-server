@@ -185,7 +185,7 @@ record streams, not separate UDP command IDs.
 |---|---|
 | Low `vid=0x254` (operations) | Payload byte 0 is the opcode; remaining bytes are opcode-specific. See [operation opcodes](#operation-opcodes). |
 | Low `vid=0x250` / `0x25a` (world objects) | Groups same-tick records: type 0 length 6 head, type 1 length 6 item, type 2 length 10 position, type 3 length 9 tail. Position uses signed `i16` LE X/Y/Z at `+1,+3,+5`; X/Z scale by 10, Y is millimetres. `0x1250` covers item boxes/dropped things; `0x125a` covers the bomb/device. |
-| Low `vid=0x258`, payload type `0x28` or `0x29`, length 4 | Notice fields `[type, slot, kind, count]`; newer recordings use `0x28`, older ones `0x29`. The parser associates these with streak notices. |
+| Low `vid=0x258`, payload type `0x28` or `0x29`, length 4 | Notice fields `[type, slot, kind, count]`; `0x28` is a client's request about its own player and `0x29` the host's notice to the room (`HudStreak_OnRecord`, `0xB50F70`). Kind 1 is kills (at 5, 10, 25), 2 headshots (3, 10, 30), 3 deaths (5, 10, 25). |
 | Low `vid=0x258`, payload type `0x13` or `0x16`, length 2 | Type and lobby slot; parser treats them as destabilizer-bought / destabilizer-gone announcements. |
 | Low `vid=0x256` / `0x257` (targets) | Payload type 0, length 2: slot/take event. Type 1, length 9: dropped target coordinates; X/Z are signed `i16` LE scaled by 10, Y is millimetres. |
 | Low `vid=0x001`, payload type `0x03`, length 2; low `vid=0x267`–`0x26b` | One-byte gauge value at payload `+1`. |

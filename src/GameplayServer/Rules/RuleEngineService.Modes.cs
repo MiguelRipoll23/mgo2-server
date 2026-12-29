@@ -151,6 +151,7 @@ public sealed partial class RuleEngineService
         }
 
         AwardPoints(killer, victim, headshot, knockout: false);
+        NoteStreaks(killer, victim, headshot, knockout: false);
     }
 
     /// <summary>

@@ -3,7 +3,7 @@ using Mgo2Server.Shared.Types;
 namespace Mgo2Server.GameplayServer.Rules;
 
 /// <summary>
-/// The kills and knock-outs a Drebin Points round pays for.
+/// What a kill or a knock-out earns beside the score: Drebin points and streaks.
 /// </summary>
 /// <remarks>Split from <c>RuleEngineService.Modes.cs</c> for the size rule.</remarks>
 public sealed partial class RuleEngineService
@@ -14,12 +14,26 @@ public sealed partial class RuleEngineService
     /// </summary>
     private IReadOnlyDictionary<byte, int> standings = new Dictionary<byte, int>();
 
-    /// <summary>A player knocked an enemy out, which a Drebin Points round pays for.</summary>
+    /// <summary>
+    /// A player knocked another out, which ends the victim's streaks and which a Drebin
+    /// Points round pays for.
+    /// </summary>
     /// <param name="attacker">The attacker's slot.</param>
     /// <param name="victim">The victim's slot.</param>
     /// <param name="headshot">Whether the blow hit the head.</param>
-    public void NoteKnockout(byte attacker, byte victim, bool headshot = false) =>
+    public void NoteKnockout(byte attacker, byte victim, bool headshot = false)
+    {
         AwardPoints(attacker, victim, headshot, knockout: true);
+        NoteStreaks(attacker, victim, headshot, knockout: true);
+    }
+
+    private void NoteStreaks(byte attacker, byte victim, bool headshot, bool knockout)
+    {
+        if (roundState.IsOpen)
+        {
+            streaks.NoteDefeat(attacker, victim, headshot, knockout, attacker != victim && !AreEnemies(attacker, victim));
+        }
+    }
 
     private void AwardPoints(byte attacker, byte victim, bool headshot, bool knockout)
     {
