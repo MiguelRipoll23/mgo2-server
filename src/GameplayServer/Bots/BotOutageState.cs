@@ -8,10 +8,10 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The stagger is the client's own</b> (plug-in <c>gunpat</c>, started at ELF
-/// <c>0x8932D0</c>). **[V]** It picks a motion for the body's posture, loops it until the
-/// outage is over, waits up to half a second more and plays the motion's end. Only then
-/// may the player move or act again. A blow or a hold that takes the body out of it draws
+/// <b>The stagger is the client's own</b> (plug-in <c>gunpat</c>,
+/// <c>OutageStagger_TryStart</c>, ELF <c>0x8932D0</c>). **[V]** It picks a motion for the
+/// body's posture, loops it until the outage is over, waits up to half a second more and
+/// plays the motion's end. Only then may the player move or act again. A blow or a hold that takes the body out of it draws
 /// its own pose, and the stagger starts over if the outage still runs.
 /// </para>
 /// <para>
