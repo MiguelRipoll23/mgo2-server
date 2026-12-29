@@ -13,4 +13,4 @@ resources:
 # deploy/README.md for the seed value and why it must not survive a sync.
 images:
   - name: ghcr.io/miguelripoll23/mgo2-server/mgo2-gameplay-server
-    newTag: dae6572f8f390b83387821846ec007d0d909f60b
+    newTag: 24bd8e9cd9e48ea2518ca645fb243718209804de
