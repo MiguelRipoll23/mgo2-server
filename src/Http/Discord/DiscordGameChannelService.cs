@@ -23,7 +23,6 @@ namespace Mgo2Server.Http.Discord;
 /// <param name="renames">Renames of this channel, which has a limit of its own.</param>
 /// <param name="gameService">Service the rooms are read from.</param>
 /// <param name="characterService">Service that says which hosts are dedicated and names who left.</param>
-/// <param name="timeProvider">Clock the cards are stamped with.</param>
 /// <param name="options">Options of the integration.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class DiscordGameChannelService(
@@ -31,7 +30,6 @@ public sealed class DiscordGameChannelService(
     DiscordChannelRenameService renames,
     GameService gameService,
     CharacterService characterService,
-    TimeProvider timeProvider,
     IOptions<DiscordOptions> options,
     ILogger<DiscordGameChannelService> logger) : BackgroundService, IGameRosterObserver
 {
@@ -222,8 +220,7 @@ public sealed class DiscordGameChannelService(
             game.IsDedicated,
             change,
             joined,
-            left,
-            timeProvider.GetUtcNow());
+            left);
         await restClient.SendChannelCardAsync(options.GamesChannelIdentifier, card, cancellationToken);
         await Task.Delay(CardInterval, cancellationToken);
     }

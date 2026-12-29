@@ -14,15 +14,11 @@ public sealed record DiscordChannelCardBody(
 /// <param name="Description">Text under the title.</param>
 /// <param name="Color">Color of its edge, as 0xRRGGBB.</param>
 /// <param name="Fields">Labelled values.</param>
-/// <param name="Footer">Small text at its foot.</param>
-/// <param name="Timestamp">Moment shown beside the footer, in ISO 8601.</param>
 public sealed record DiscordEmbed(
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("description")] string Description,
     [property: JsonPropertyName("color")] int Color,
-    [property: JsonPropertyName("fields")] List<DiscordEmbedField> Fields,
-    [property: JsonPropertyName("footer")] DiscordEmbedFooter Footer,
-    [property: JsonPropertyName("timestamp")] DateTimeOffset Timestamp);
+    [property: JsonPropertyName("fields")] List<DiscordEmbedField> Fields);
 
 /// <summary>One labelled value of a card.</summary>
 /// <param name="Name">Label.</param>
@@ -32,7 +28,3 @@ public sealed record DiscordEmbedField(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("value")] string Value,
     [property: JsonPropertyName("inline")] bool Inline = true);
-
-/// <summary>Small text at the foot of a card.</summary>
-/// <param name="Text">The text.</param>
-public sealed record DiscordEmbedFooter([property: JsonPropertyName("text")] string Text);
