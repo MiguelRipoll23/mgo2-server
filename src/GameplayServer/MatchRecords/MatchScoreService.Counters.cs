@@ -8,8 +8,8 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <remarks>
 /// <para>
 /// <b>The counters are the client's table's, and each one is an event this host
-/// saw.</b> A knock-out is an applied stun-family damage record
-/// (<c>DamageRecordUtils.KindOf</c>); a hold-up is a CQC hold
+/// saw.</b> A knock-out is the blow that empties the victim's
+/// stamina bar; a hold-up is a CQC hold
 /// (<c>CqcHoldUtils.HeldSlotOf</c>); a body search and a dog tag are what the
 /// round's tags say of them (<c>DogTagService</c>). The coefficients and the clamping live in
 /// <see cref="MatchScoreCounterUtils"/>.

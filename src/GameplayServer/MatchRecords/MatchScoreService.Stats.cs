@@ -85,6 +85,10 @@ public sealed partial class MatchScoreService
         return report;
     }
 
+    /// <summary>The score of every slot that has a row, as the room was last told it.</summary>
+    /// <returns>The scores by slot.</returns>
+    public IReadOnlyDictionary<byte, int> Scores() => rows.ToDictionary(entry => entry.Key, entry => entry.Value.Score);
+
     /// <summary>
     /// What a player has scored since the round opened, or since it took its slot; the
     /// rating pass ranks the round's players by it.

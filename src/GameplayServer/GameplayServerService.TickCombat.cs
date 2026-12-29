@@ -80,6 +80,7 @@ public sealed partial class GameplayServerService
             // a live run whose player held another slot credited that player's kills
             // to slot 16. A placed device is not worth guessing the field for.
             var shooter = roster.Find(remoteAddress)?.SessionSlot;
+            var staminaBefore = botActors.ActorStaminaOf(hit.VictimSlot);
             var applied = botSimulation.NoteIncomingDamage(hit, shooter);
             if (!applied)
             {
@@ -93,13 +94,16 @@ public sealed partial class GameplayServerService
             }
 
             // A knock-out is a score event: the client's ComputeScore counts the
-            // ones a player lands and charges the ones it takes, and the stun
-            // family of a damage record is the only place the host sees either.
+            // ones a player lands and charges the ones it takes. It is the blow that
+            // empties the stamina bar and no other: every knock-out the captured hosts
+            // count rides the beat the victim's bar reaches zero.
             // The reporting peer is the shooter; slot zero is this host's own
             // seat and never a player of the round.
             if (applied && hit.IsKnockout && shooter is { } stunShooter && stunShooter > 0
+                && staminaBefore > 0 && botActors.ActorStaminaOf(hit.VictimSlot) == 0
                 && score.NoteKnockout(stunShooter, hit.VictimSlot))
             {
+                rules.NoteKnockout(stunShooter, hit.VictimSlot, hit.Zone == HitZone.Head);
                 botActors.NoteScoreChanged();
             }
         }
@@ -314,6 +318,7 @@ public sealed partial class GameplayServerService
             : botSimulation.GrabSlot(grab, holder, strength, now);
         if (outcome == Bots.BotGrabOutcome.KnockedOut && score.NoteKnockout(holder, grab.HeldSlot))
         {
+            rules.NoteKnockout(holder, grab.HeldSlot);
             botActors.NoteScoreChanged();
         }
 

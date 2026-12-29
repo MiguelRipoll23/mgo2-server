@@ -149,6 +149,8 @@ public sealed partial class RuleEngineService
         {
             friendlyFire.NoteKill(killer);
         }
+
+        AwardPoints(killer, victim, headshot, knockout: false);
     }
 
     /// <summary>

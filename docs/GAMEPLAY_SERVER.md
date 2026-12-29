@@ -844,6 +844,18 @@ record should be sent.
   a round does not stop, and not the one-per-second timer it was read as.
   `STATE_VECTOR.md` §4.
 
+* **A Drebin Points round pays for kills and knock-outs with `26 <slot> <amount>`.**
+  A kill of an enemy pays 3, one more for a headshot; a knock-out pays 6, one more for
+  the head. The first, second and third of the victim's side by score, before the blow,
+  add 3, 2 and 1, except in Capture, Base, Bomb and Race. One point is 250 DP on screen
+  (`Supervisor_HostScoreKill` `0x74CF80`, the knock-out scorer `0x74BE98`,
+  `Points_ApplyAward` `0x744208`; amounts from the stage script's `DP_SetActionPoint`,
+  matched against `hitting-with-weapon-short-and-long` and
+  `base-enemy-won-first-round`). Base captures, attacks on the main base and respawns
+  are paid by each client to itself (`DrebinPointService`).
+* **A knock-out is the blow that empties the stamina bar.** Every knock-out the captured
+  hosts count rides the beat the victim's bar reaches zero; the hits before it count
+  nothing.
 * **The `0x0e` round-over record says how a Base or Bomb round ended.** The judges
   call `P2P_PublishOpcode0E` (`0x754F18`) with a literal: `0` a side has nobody left in the room (`0x7749F8`, `0x7748B8`); Base's `1` clock and `2` all bases held (`0x7A58D0`, `0x7A5EF0`); Bomb's `4` clock, `5` bomb gone off, `6` bombs lost and `7` last bomb defused (`0x762F38`, `0x764228`).
   Team Deathmatch's clock and tickets, and Race's, Capture's, Rescue's and Team

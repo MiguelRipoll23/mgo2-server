@@ -140,6 +140,7 @@ builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.BombRuleService>()
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rooms.UniqueCharacterHolderService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingRuleService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.FriendlyFireService>();
+builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.DrebinPointService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Hud.HudNoticeService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Hud.SnakeMusicService>();
 builder.Services.AddSingleton<Mgo2Server.GameplayServer.Rules.SneakingDiscoveryService>();
