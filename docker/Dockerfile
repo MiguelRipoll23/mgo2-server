@@ -1,7 +1,12 @@
 # Build stage. The whole source tree is copied so one Dockerfile can build any
 # of the standalone servers; the project to publish and the assembly to run are
 # supplied as build arguments.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+#
+# It runs on the builder's own architecture whatever the image is for. The
+# output is architecture-neutral assemblies, so one native publish serves every
+# platform; compiling for arm64 under emulation instead takes over five minutes
+# where the native compile takes twenty seconds.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 
 ARG PROJECT
 ARG ASSEMBLY
@@ -13,16 +18,22 @@ COPY src/ src/
 
 RUN dotnet restore "$PROJECT"
 
+# No apphost: it would be a native executable for the builder's architecture, and
+# the entrypoint starts the assembly through `dotnet` anyway.
 RUN dotnet publish "$PROJECT" \
     --configuration Release \
     --no-restore \
+    -p:UseAppHost=false \
     --output /app
 
 # Migration bundle stage. The schema is applied by a migration bundle instead of
 # by the servers, so the bundle is built here and no server image ever carries
 # the ability to change the schema. It needs the SDK, the tool manifest and the
 # Entity Framework tools, none of which reach a runtime image.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS bundle
+#
+# Native to the builder like the stage above, but the bundle is an executable,
+# so it is cross-compiled for the platform the image is for.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS bundle
 
 WORKDIR /source
 
@@ -34,9 +45,15 @@ RUN dotnet restore src/Shared/Mgo2Server.Shared.csproj
 
 RUN dotnet tool restore
 
+# Declared here and not above, so the platforms share every step before this one.
+ARG TARGETARCH
+
+# Docker calls the architecture amd64 where .NET calls it x64; arm64 is arm64 to
+# both.
 RUN dotnet ef migrations bundle \
     --project src/Shared/Mgo2Server.Shared.csproj \
     --configuration Release \
+    --target-runtime "linux-$(echo "$TARGETARCH" | sed 's/^amd64$/x64/')" \
     --output /bundle/efbundle
 
 # Migration stage. The database is the stock postgres image and carries nothing
