@@ -28,9 +28,14 @@
                       LogicalName="botnav/%(Filename)" />
   </ItemGroup>
 
-  <!-- Each rule's spawn points on each stage, written by tools/extract_spawn_points.py. -->
+  <!--
+    The spawn points, one JSON file per stage, written by tools/extract_spawn_points.py and
+    embedded under spawns/<stage>. The Web SDK would publish them as loose content as well.
+  -->
   <ItemGroup>
-    <EmbeddedResource Include="Match\Data\spawn-points.txt" LogicalName="match/spawn-points" />
+    <Content Remove="Match\Data\Spawns\*.json" />
+    <EmbeddedResource Include="Match\Data\Spawns\*.json"
+                      LogicalName="spawns/%(Filename)" />
   </ItemGroup>
 
 </Project>

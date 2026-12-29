@@ -50,14 +50,15 @@ public sealed class SpawnPointService(MatchSettingsService matchSettings, MatchR
             return InitialPointOf(member.SessionSlot, RoomPlayerEntryBodiesUtils.TeamByteOf(seat?.Team));
         }
 
+        var markers = MapSpawnUtils.SneakingMarkersOf(Map, SneakingRuleService.IsMarkTwo(seat));
         var round = roundState.RoundNumber;
         if (member.SneakingSpawn is not { } drawn || drawn.Round != round)
         {
-            drawn = (round, Random.Shared.Next(SneakingSpawnUtils.PointsPerRole));
+            drawn = (round, Random.Shared.Next(markers.Count));
             member.SneakingSpawn = drawn;
         }
 
-        return SneakingSpawnUtils.PointOf(Map, SneakingRuleService.IsMarkTwo(seat), drawn.Pick);
+        return markers[drawn.Pick].ToEntryPoint();
     }
 
     /// <summary>The point a slot starts this round on.</summary>
@@ -67,13 +68,13 @@ public sealed class SpawnPointService(MatchSettingsService matchSettings, MatchR
     public MapEntryPoint InitialPointOf(byte slot, byte team)
     {
         var round = (roundState.RoundNumber, Map, Rule, matchSettings.ActiveSidesSwapped);
-        var points = MapSpawnUtils.InitialPointsOf(round.Map, round.Rule, team, round.ActiveSidesSwapped);
+        var markers = MapSpawnUtils.InitialMarkersOf(round.Map, round.Rule, team, round.ActiveSidesSwapped);
         var isShared = MapSpawnUtils.IsShared(round.Rule);
         if (dealtFor != round)
         {
             dealtFor = round;
             dealt.Clear();
-            shuffled = [.. Enumerable.Range(0, points.Count)];
+            shuffled = [.. Enumerable.Range(0, markers.Count)];
             Random.Shared.Shuffle(shuffled);
         }
 
@@ -85,8 +86,8 @@ public sealed class SpawnPointService(MatchSettingsService matchSettings, MatchR
             dealt[(side, slot)] = place;
         }
 
-        place %= points.Count;
-        return points[isShared ? shuffled[place] : place];
+        place %= markers.Count;
+        return markers[isShared ? shuffled[place] : place].ToEntryPoint();
     }
 
     /// <summary>A point for a bot to come back on after a death, drawn at random.</summary>
@@ -94,8 +95,8 @@ public sealed class SpawnPointService(MatchSettingsService matchSettings, MatchR
     /// <returns>The point.</returns>
     public MapEntryPoint DrawRespawnPoint(byte team)
     {
-        var points = MapSpawnUtils.RespawnPointsOf(Map, Rule, team, matchSettings.ActiveSidesSwapped);
-        return points[Random.Shared.Next(points.Count)];
+        var markers = MapSpawnUtils.RespawnMarkersOf(Map, Rule, team, matchSettings.ActiveSidesSwapped);
+        return markers[Random.Shared.Next(markers.Count)].ToEntryPoint();
     }
 
     private int Map => roundState.RoundSettings?.Map ?? matchSettings.Map;

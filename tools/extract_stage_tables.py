@@ -1,8 +1,8 @@
 """Prints the rows of the gameplay host's stage tables for maps that are not in them yet.
 
 Every row is read from the stage's own props and script, as the remarks of each table and
-docs/protocol/RULE_HOST_OBJECTIVES.md section 6 say. The spawns have tools of their own
-(extract_spawn_points.py, extract_sneaking_spawns.py).
+docs/protocol/RULE_HOST_OBJECTIVES.md section 6 say. The spawns have a tool of their own
+(extract_spawn_points.py).
 
 Usage: python3 tools/extract_stage_tables.py <stage directory> <map id>=<stage>=<script.gcl> ...
 """
@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from extract_sneaking_spawns import name_hash, read_markers
+from stage_markers import find_marker, read_markers
 
 GATES = ["PRP_HOMEGATE_A", "PRP_HOMEGATE_B"] + [f"PRP_GATE{number:02d}" for number in range(1, 11)]
 BASES = [f"PRP_BASE{number:02d}" for number in range(1, 6)]
@@ -32,7 +32,7 @@ class Stage:
             self.script = file.read()
 
     def point(self, prop):
-        return tuple(map(truncate, self.markers[name_hash(prop)][1:]))
+        return tuple(map(truncate, find_marker(self.markers, prop)[1:]))
 
     def positions(self, props):
         return ", ".join(f"new({x}, {y}, {z})" for x, y, z in map(self.point, props))

@@ -1,61 +1,128 @@
-"""Writes the spawn table the gameplay host embeds, from the client's stages.
+"""Writes the spawn points the gameplay host embeds, one JSON file per client stage.
 
 Every stage's script hands `ComNetPlayerSetArgs` (ELF 0x759558) one marker list per rule
-and side: `-off_init`/`-def_init` for a round's first spawn and `-off_resp`/`-def_resp`
-for a respawn. The lists name the same marker families on every stage, so the families
-are stated here and their points are read from each stage's GEOM.
+and side: `-off_init`/`-def_init` for a round's first spawn, `-off_resp`/`-def_resp` for a
+respawn, and `-sne_init` for Sneaking's Snake and Mk. II. The lists name the same marker
+families on every stage, so the families are stated here and their points are read from
+each stage's GEOM, in the script's order.
 
-A line is `<map> <set> <heading,x,y,z> ...`: the set is the marker name without `PRP_`
-and its number, and the points are in the script's order.
+A rule with no `respawn` comes back on its `initial` points. The host's reader is
+StageSpawnFileUtils, which refuses a file that does not have this shape.
 
-Usage: python3 tools/extract_spawn_points.py [stage directory] > \
-    src/GameplayServer/Match/Data/spawn-points.txt
+Stages saved by the Haven editor are read as they are: a marker moved, turned or added
+there comes with the next run. A marker that is gone or is in two places stops the run,
+because the game's script still names it once.
+
+Usage: python3 tools/extract_spawn_points.py [--stages <directory>] [--output <directory>] [stage ...]
+With no stage named, every stage is written.
 """
 
-import glob
-import os
+import argparse
+import json
 import sys
+from pathlib import Path
 
-from extract_sneaking_spawns import MAPS, STAGE_DIRECTORY, name_hash, read_markers
+from stage_markers import MAPS, STAGE_DIRECTORY, find_marker, read_markers, stage_path
 
-SHARED_FAMILIES = ("DEATHMATCH", "SDM", "SCAP")
-SHARED_POINTS = 32
+OUTPUT = Path(__file__).parent.parent / "src/GameplayServer/Match/Data/Spawns"
 SIDE_POINTS = 16
-# Each side family's respawn set: its prefix and its number of points.
-SIDE_FAMILIES = {
-    "TEAM_DEATHMATCH": ("RES_", 16),
-    "KEROTAN_RUGBY": ("RES_", 16),
-    "BOMB": ("RES_", 16),
-    "COMBAT_TRAINING": ("RES_", 16),
-    "HOMEBASE": ("RES_", 4),
-    "HOMEGATE": ("RES_", 4),
-    "RESCUE": None,
-    "TEAM_SNEAKING": None,
+# The rules both sides share the points of: JSON name, marker prefix, number of points.
+SHARED_RULES = {
+    "deathmatch": ("DEATHMATCH_", 32),
+    "stealthDeathmatch": ("SDM_", 32),
+    "sneakingCapture": ("SCAP_", 32),
+}
+# The rules with sides: JSON name, marker family, number of respawn points.
+SIDE_RULES = {
+    "teamDeathmatch": ("TEAM_DEATHMATCH", 16),
+    "rescue": ("RESCUE", 0),
+    "capture": ("KEROTAN_RUGBY", 16),
+    "base": ("HOMEBASE", 4),
+    "bomb": ("BOMB", 16),
+    "teamSneaking": ("TEAM_SNEAKING", 0),
+    "interval": ("COMBAT_TRAINING", 16),
+    "race": ("HOMEGATE", 4),
 }
 
 
-def sets():
-    """Every set's name with its number of points."""
-    for family in SHARED_FAMILIES:
-        yield f"{family}_", SHARED_POINTS
-    for family, respawn in SIDE_FAMILIES.items():
-        for side in "AB":
-            yield f"{family}_{side}", SIDE_POINTS
-            if respawn:
-                yield f"{respawn[0]}{family}_{side}", respawn[1]
+def spawns(map_id, stage, markers):
+    """A stage's document, or a ValueError with every marker that has not one place."""
+    faults = []
+
+    def points(prefix, count):
+        found = []
+        for number in range(1, count + 1):
+            try:
+                found.append(find_marker(markers, f"PRP_{prefix}{number:02d}"))
+            except ValueError as fault:
+                faults.append(str(fault))
+        return [dict(zip(("heading", "x", "y", "z"), point)) for point in found]
+
+    def side(family, letter, respawns):
+        lists = {"initial": points(f"{family}_{letter}", SIDE_POINTS)}
+        if respawns:
+            lists["respawn"] = points(f"RES_{family}_{letter}", respawns)
+        return lists
+
+    document = {
+        "map": map_id,
+        "stage": stage,
+        **{rule: points(*shared) for rule, shared in SHARED_RULES.items()},
+        **{
+            rule: {"sideA": side(family, "A", respawns), "sideB": side(family, "B", respawns)}
+            for rule, (family, respawns) in SIDE_RULES.items()
+        },
+        "sneaking": {
+            "snake": points("SNEAKING_SNA_", SIDE_POINTS),
+            "markTwo": points("SNEAKING_OTA_", SIDE_POINTS),
+        },
+    }
+    if faults:
+        raise ValueError("\n  ".join([f"{stage} cannot be written:", *faults]))
+    return document
+
+
+def render(value, indent=""):
+    """JSON with one point per line, so a moved marker is a one-line diff."""
+    if not isinstance(value, (dict, list)):
+        return json.dumps(value)
+    if isinstance(value, dict) and "heading" in value:
+        return "{ " + ", ".join(f"{json.dumps(key)}: {number}" for key, number in value.items()) + " }"
+    inner = indent + "  "
+    if isinstance(value, dict):
+        lines = [f"{json.dumps(key)}: {render(item, inner)}" for key, item in value.items()]
+        opening, closing = "{}"
+    else:
+        lines = [render(item, inner) for item in value]
+        opening, closing = "[]"
+    return f"{opening}\n{inner}" + f",\n{inner}".join(lines) + f"\n{indent}{closing}"
 
 
 def main():
-    directory = sys.argv[1] if len(sys.argv) > 1 else STAGE_DIRECTORY
-    print("# Generated by tools/extract_spawn_points.py; do not edit.")
-    for map_id, stage in MAPS.items():
-        path = os.path.join(directory, stage, stage + ".geom")
-        if not os.path.exists(path):
-            path = glob.glob(os.path.join(directory, stage, "*.geom"))[0]
-        markers = read_markers(path)
-        for name, count in sets():
-            points = (markers[name_hash(f"PRP_{name}{number:02d}")] for number in range(1, count + 1))
-            print(map_id, name.rstrip("_"), *("{},{},{},{}".format(*point) for point in points))
+    parser = argparse.ArgumentParser(description="Writes the host's spawn points from the client's stages.")
+    parser.add_argument("--stages", default=STAGE_DIRECTORY, help="the client's stage directory")
+    parser.add_argument("--output", type=Path, default=OUTPUT, help="where to write the files")
+    parser.add_argument("stage", nargs="*", help="stages to write, such as n007a; all when none is named")
+    arguments = parser.parse_args()
+    unknown = set(arguments.stage) - set(MAPS.values())
+    if unknown:
+        parser.error(f"no map uses {', '.join(sorted(unknown))}")
+
+    # Every stage is read before one is written, so a fault leaves the files as they were.
+    try:
+        documents = [
+            spawns(map_id, stage, read_markers(stage_path(arguments.stages, stage)))
+            for map_id, stage in MAPS.items()
+            if not arguments.stage or stage in arguments.stage
+        ]
+    except ValueError as fault:
+        sys.exit(str(fault))
+
+    arguments.output.mkdir(parents=True, exist_ok=True)
+    for document in documents:
+        path = arguments.output / f"{document['stage']}.json"
+        path.write_text(render(document) + "\n", encoding="utf-8")
+        print(path)
 
 
 if __name__ == "__main__":
