@@ -70,6 +70,22 @@ public sealed partial class CharacterService
             .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.Rank, rank), cancellationToken);
     }
 
+    /// <summary>
+    /// Reward points the characters of an account have earned together, deleted ones
+    /// included: deleting a character does not take back what it earned.
+    /// </summary>
+    /// <param name="accountIdentifier">Identifier of the account.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<long> SumTotalRewardsAsync(
+        int accountIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        return await context.Characters
+            .Where(character => character.AccountIdentifier == accountIdentifier)
+            .SumAsync(character => (long)character.TotalRewards, cancellationToken);
+    }
+
     /// <summary>Returns the clan of a character, when it belongs to one.</summary>
     /// <param name="characterIdentifier">Identifier of the character.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>

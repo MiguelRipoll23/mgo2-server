@@ -119,6 +119,15 @@ public static class CryptoUtility
     public static string StoreSessionField(string token) =>
         Convert.ToHexStringLower(DeriveSessionField(token));
 
+    /// <summary>
+    /// Derives the start of the stored session field from the first eight characters
+    /// of a login token, for a client that presents only those. The first block of the
+    /// field depends on them alone.
+    /// </summary>
+    /// <param name="tokenPrefix">First eight characters of the token.</param>
+    public static string StoreSessionFieldPrefix(string tokenPrefix) =>
+        StoreSessionField(tokenPrefix + tokenPrefix)[..(BlowfishBlockSize * 2)];
+
     /// <summary>Renders a field taken off the wire into the stored hexadecimal form.</summary>
     /// <param name="field">Field bytes received from the client.</param>
     public static string StoredSessionFieldFromWire(ReadOnlySpan<byte> field) =>

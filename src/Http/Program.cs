@@ -103,6 +103,7 @@ builder.Services.AddSingleton<PolicyService>();
 builder.Services.AddSingleton<HelpService>();
 builder.Services.AddSingleton<VersionService>();
 builder.Services.AddSingleton<RankingResponseService>();
+builder.Services.AddSingleton<GameRequestAuthenticationService>();
 
 // The coordination the HTTP API owns: the streams of the gameplay lobbies, the
 // global player count they feed and the flash news that is relayed back down
@@ -158,8 +159,16 @@ builder.Services.AddOpenApi(options =>
                 "Provides the endpoints a game client needs: player authentication, " +
                 "account management, rankings, patch distribution and server policy. " +
                 "The dashboards and the moderator tooling read the same database from " +
-                "outside this service, so no administrative surface is published here.",
+                "outside this service, so no administrative surface is published here.\n\n" +
+                $"The routes grouped under **{ShopEndpoints.Tag}** are not part of the official game: " +
+                "they serve the reward shop of the custom PC builds.",
         };
+
+        // The tag names are collected from the routes before this runs; the one that
+        // marks the unofficial routes is given its explanation here.
+        document.Tags ??= new HashSet<OpenApiTag>();
+        document.Tags.Remove(document.Tags.FirstOrDefault(tag => tag.Name == ShopEndpoints.Tag)!);
+        document.Tags.Add(new OpenApiTag { Name = ShopEndpoints.Tag, Description = ShopEndpoints.TagDescription });
 
         return Task.CompletedTask;
     });

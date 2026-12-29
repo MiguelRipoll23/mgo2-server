@@ -478,6 +478,9 @@ wardrobe grew.
 
 ## The gear reward system — post-launch, and the reason v1 grants nothing
 
+> The reward shop this server now has is the **custom PC builds'**, not Konami's reward system. See
+> "The reward shop of the custom builds" in `GEAR.md`. What follows is about the original.
+
 **A character owns only what it chose at creation.** On the original service the sole route to any
 further item or colour was a **reward system added after launch**.
 

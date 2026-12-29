@@ -13,6 +13,26 @@ public sealed class UserService(
     ServerMetricsService metricsService)
     : DomainService(contextFactory)
 {
+    /// <summary>Characters the client's character list has room for.</summary>
+    public const int MaximumCharacterSlots = 8;
+
+    /// <summary>Gives an account room for one more character, up to what the client can list.</summary>
+    /// <param name="accountIdentifier">Identifier of the account.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether the account had room to grow.</returns>
+    public async Task<bool> AddCharacterSlotAsync(
+        int accountIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        var updated = await context.Accounts
+            .Where(user => user.Identifier == accountIdentifier && user.Slots < MaximumCharacterSlots)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(user => user.Slots, user => user.Slots + 1),
+                cancellationToken);
+        return updated > 0;
+    }
+
     /// <summary>Finds an account by its login name.</summary>
     /// <param name="displayName">Login name of the account.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>

@@ -172,6 +172,36 @@ three different masks:
 
 The 8-slot row differs because its ordinal list skips Green, shifting everything after it.
 
+## The reward shop of the custom builds
+
+**Unofficial.** The retail client has none of this; it belongs to the custom PC builds, whose
+`savemgo.dll` draws the shop and calls `/api/v2/shop`, `/inventory`, `/purchase` and `/equip`. The
+"Put it on now?" question after a purchase is the client's own, and a yes calls `/equip`.
+
+| table | holds |
+| --- | --- |
+| `shop_slots`, `shop_items` | the catalogue, seeded by the `RewardShop` migration |
+| `shop_purchases` | what an account bought and paid; the primary record of ownership |
+| `character_shop_skins` | the weapon and cardboard box skins a character has on |
+
+The balance is `characters.total_rewards` summed over the account, deleted characters included, less
+what `shop_purchases` paid. `total_rewards` is never reduced, because the game shows it as earned.
+
+After a shop action the client sends `0x4100` again and applies the `0x4124` it gets back, which is
+how a purchase reaches a player who is already in the lobby. That packet carries two shop things:
+
+- **Items the catalogue below lacks**: `146` (beret) and `245`-`250` (masks), sent only to accounts
+  that bought them, with only the colours bought. Every other gear id
+  is already sent to everyone with every bit set, so buying one of its colours below 32 (168 of the
+  items for sale) adds nothing the wardrobe did not offer.
+- **The skin table**: the first 32 bytes, zero in the retail protocol. One byte per position, zero
+  for no skin. A weapon's value is the item's colour; position 24 is the cardboard box, where `1` is
+  the Tank Box and `2` the Love Box. The positions are in `ShopSlotUtils`.
+
+**Open:** a mask has 32 bits and 952 of the gear items for sale are colours above 31. Those can be worn through
+`/equip`, since the appearance holds the colour as a byte, but whether the wardrobe lists them is
+not established.
+
 ## What a character owns
 
 **Exactly what it chose at character creation, each in the single colour it chose. Nothing else.**

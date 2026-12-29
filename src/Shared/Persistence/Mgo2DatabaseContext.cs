@@ -144,6 +144,18 @@ public sealed class Mgo2DatabaseContext(DbContextOptions<Mgo2DatabaseContext> op
     /// <summary>Played Tournament fixtures.</summary>
     public DbSet<TournamentResult> TournamentResults => Set<TournamentResult>();
 
+    /// <summary>Gear slots of the reward shop.</summary>
+    public DbSet<ShopSlot> ShopSlots => Set<ShopSlot>();
+
+    /// <summary>Items of the reward shop.</summary>
+    public DbSet<ShopItem> ShopItems => Set<ShopItem>();
+
+    /// <summary>Items bought by accounts.</summary>
+    public DbSet<ShopPurchase> ShopPurchases => Set<ShopPurchase>();
+
+    /// <summary>Weapon and cardboard box skins characters have on.</summary>
+    public DbSet<CharacterShopSkin> CharacterShopSkins => Set<CharacterShopSkin>();
+
     /// <summary>Maps every entity onto its table.</summary>
     /// <param name="modelBuilder">Model being built.</param>
     protected override void OnModelCreating(ModelBuilder modelBuilder)

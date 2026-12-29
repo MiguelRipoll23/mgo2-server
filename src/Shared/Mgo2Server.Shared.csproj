@@ -37,6 +37,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Rows a migration inserts, embedded so the migration bundle carries them. -->
+    <EmbeddedResource Include="Persistence/Migrations/Seeds/*.json" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The internal server-to-server contract, compiled into this assembly so
          every server sees the same messages and only the two servers that
          speak the protocol reference the gRPC transport. -->
