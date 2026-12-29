@@ -41,9 +41,6 @@ public enum TournamentSubmitOutcome
     /// <summary>No such team, or the character is not its leader.</summary>
     NotTheLeader,
 
-    /// <summary>The field is frozen and can no longer accept a team.</summary>
-    BracketFrozen,
-
     /// <summary>A member already plays for another team in another event.</summary>
     MemberRegisteredElsewhere,
 

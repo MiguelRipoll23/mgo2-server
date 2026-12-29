@@ -142,7 +142,69 @@ public sealed class EventBracketPushService(
         return delivered;
     }
 
-    private byte[] BuildRoundPayload(
+    /// <summary>
+    /// Pushes the result of a Tournament match no bracket drew, which is a final of its
+    /// own. The client reads "won the tournament" or "placed second" from this row.
+    /// </summary>
+    /// <param name="firstTeamIdentifier">First team, row 0 of the entrant table the match was announced with.</param>
+    /// <param name="secondTeamIdentifier">Second team, row 1 of that table.</param>
+    /// <param name="winnerTeamIdentifier">Team that won.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task PushSingleMatchAsync(
+        int firstTeamIdentifier,
+        int secondTeamIdentifier,
+        int winnerTeamIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        int[] entrants = [firstTeamIdentifier, secondTeamIdentifier];
+        var tree = new TournamentBracketTree(entrants);
+        tree.RecordWinner(node: 1, winnerTeamIdentifier);
+        var statuses = await BuildEntrantStatusesAsync(entrants, cancellationToken);
+
+        foreach (var teamIdentifier in entrants)
+        {
+            var sessions = sessionDirectory.TeamSessions(teamIdentifier, excludedSession: null);
+            if (sessions.Count == 0
+                || await teamService.FindAsync(teamIdentifier, cancellationToken) is not { } team)
+            {
+                continue;
+            }
+
+            var payload = BuildRoundPayload(
+                EventTeamService.BuildSnapshot(team),
+                tree,
+                entrants,
+                statuses,
+                tree.RoundCount);
+            foreach (var session in sessions)
+            {
+                await sessionHelper.SendPacketAsync(
+                    session,
+                    CommandConstants.EventRoundResult,
+                    payload,
+                    cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The phase the recipient's waiting room prints its status from. A round still being
+    /// played keeps the battling phase: with one winner known, the client would announce
+    /// a win by default.
+    /// </summary>
+    private static int PhaseOf(TournamentBracketTree tree, int teamIdentifier, int round)
+    {
+        if (tree.IsFinished(teamIdentifier))
+        {
+            return EventConstants.TournamentFinishedPhase;
+        }
+
+        return tree.IsRoundComplete(round)
+            ? EventConstants.TournamentQualifiedPhase
+            : EventConstants.ActiveEventAssignedState;
+    }
+
+    private static byte[] BuildRoundPayload(
         EventSnapshot snapshot,
         TournamentBracketTree tree,
         IReadOnlyList<int> seeds,
@@ -156,7 +218,7 @@ public sealed class EventBracketPushService(
             snapshot.Sequence,
             snapshot.EventIdentifier,
             TeamStateByte(snapshot),
-            EventConstants.ActiveEventAssignedState,
+            PhaseOf(tree, snapshot.SnapshotIdentifier, round),
             round,
             EventBracketUtils.BuildRoundBitmap(tree, seeds, round),
             statuses);

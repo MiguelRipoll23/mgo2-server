@@ -252,6 +252,9 @@ public static partial class CommandConstants
     /// <summary>Pushes a changed participant decision to every member.</summary>
     public const ushort EventParticipantDecision = 0x4932;
 
+    /// <summary>Warns a member that its team is about to go: "Team will be disbanded shortly."</summary>
+    public const ushort EventTeamDisbandNotice = 0x49B5;
+
     /// <summary>Clears the active team on every remaining member.</summary>
     public const ushort EventTeamCleared = 0x491A;
 

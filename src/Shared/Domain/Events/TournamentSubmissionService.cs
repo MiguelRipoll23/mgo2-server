@@ -77,13 +77,6 @@ public sealed class TournamentSubmissionService(
             return TournamentSubmitOutcome.NotTheLeader;
         }
 
-        if (await context.TournamentBrackets
-                .AnyAsync(bracket => bracket.EventIdentifier == eventIdentifier, cancellationToken))
-        {
-            // Once the field is frozen a new team cannot be seeded into it.
-            return TournamentSubmitOutcome.BracketFrozen;
-        }
-
         var members = team.Members.OrderBy(member => member.Slot).ToList();
         var memberIdentifiers = members
             .Select(member => member.CharacterIdentifier)

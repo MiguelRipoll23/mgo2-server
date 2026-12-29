@@ -15,9 +15,10 @@ public sealed partial class EventOutcomeService
     /// out the placing its "finished all of its matches" modal prints from the
     /// bracket it holds. The outcome goes last (<see cref="EventOutcomePushService"/>).
     /// Then each team is moved on: a Survival winner goes back to the queue for its
-    /// next opponent, and a team whose run is over (a loser, or the winner of the
-    /// run's final match) is released to enter again, with its streak and reward
-    /// reset.
+    /// next opponent, and a Survival team whose run is over (a loser, or the winner of
+    /// the run's final match) is released to enter again, with its streak and reward
+    /// reset. A Tournament team with no match left is disbanded instead
+    /// (<see cref="TournamentTeamFinishService"/>).
     /// </para>
     /// <para>
     /// A completion that pays nothing was already finished by the other decision
@@ -78,12 +79,22 @@ public sealed partial class EventOutcomeService
 
         // A Tournament match with no bracket behind it was queued like a Survival
         // one and is a single match: its winner is the champion of it, so both
-        // teams are told they finished and both may enter again.
-        var isQueuedTournament = loser?.MatchType == EventConstants.TournamentSelector
-            && bracket is null;
+        // teams are told they finished and both are disbanded.
+        // The mode is the match's: a loser that quit has no team row left to read it from.
+        var match = await matchService.FindAsync(matchIdentifier, cancellationToken);
+        var isTournament = match?.MatchType == EventConstants.TournamentSelector;
+        var isQueuedTournament = isTournament && bracket is null;
         if (isQueuedTournament)
         {
             winnerIsChampion = true;
+            if (match is not null)
+            {
+                await bracketPushService.PushSingleMatchAsync(
+                    match.FirstTeamIdentifier,
+                    match.SecondTeamIdentifier,
+                    winnerTeamIdentifier,
+                    cancellationToken);
+            }
         }
 
         var winnerRunComplete = (isSurvival && runLength > 0 && winnerStreak >= runLength)
@@ -114,6 +125,16 @@ public sealed partial class EventOutcomeService
             if (winnerRunComplete)
             {
                 await rewardService.EndRunAsync(winnerTeamIdentifier, cancellationToken);
+            }
+        }
+
+        // Last, because a team nobody is attached to is deleted at once.
+        if (isTournament)
+        {
+            await teamFinishService.ScheduleAsync(loserTeamIdentifier, cancellationToken);
+            if (winnerIsChampion)
+            {
+                await teamFinishService.ScheduleAsync(winnerTeamIdentifier, cancellationToken);
             }
         }
 

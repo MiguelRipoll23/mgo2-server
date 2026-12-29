@@ -30,6 +30,7 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// <param name="loneEntryService">Service that queues a player nobody joined in a Tournament.</param>
 /// <param name="loneTeamService">Service that queues a Tournament team no other team came to play.</param>
 /// <param name="disbandService">Service that releases the members of an entered Tournament team.</param>
+/// <param name="finishService">Service that disbands the Tournament teams with no match left.</param>
 /// <param name="sweepSignal">Signal that wakes the sweep when a team enters.</param>
 /// <param name="options">Event configuration, which sets the tick interval.</param>
 /// <param name="logger">Logger of the worker.</param>
@@ -38,6 +39,7 @@ public sealed class EventPairingTickerService(
     TournamentLoneEntryService loneEntryService,
     TournamentLoneTeamService loneTeamService,
     TournamentTeamDisbandService disbandService,
+    TournamentTeamFinishService finishService,
     EventSweepSignalService sweepSignal,
     IOptions<EventOptions> options,
     ILogger<EventPairingTickerService> logger)
@@ -90,6 +92,7 @@ public sealed class EventPairingTickerService(
             TimeSpan.FromMilliseconds(options.Value.BotFallbackMilliseconds));
 
         var isAnyoneOnEntryScreen = await disbandService.ReleaseDueAsync(timing.PhraseGap, cancellationToken);
+        var isAnyoneFinishing = await finishService.ReleaseDueAsync(timing.PhraseGap, cancellationToken);
 
         // A player who holds a Tournament place without a team is not in the queue
         // yet; one nobody joined is put in it before the queue is paired.
@@ -113,6 +116,7 @@ public sealed class EventPairingTickerService(
         // A team still waiting — for its phrase gap, an opponent or the bot
         // fallback — is a deadline this sweep has to meet on its fast cadence.
         if (isAnyoneOnEntryScreen
+            || isAnyoneFinishing
             || isAnyoneWaitingAlone
             || isTeamWaitingAlone
             || matchmakingService.HasWaitingTeams(lobbyIdentifier))

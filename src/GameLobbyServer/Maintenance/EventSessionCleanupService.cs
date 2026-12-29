@@ -24,6 +24,7 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// <param name="invitationService">Service that owns the pending invitations.</param>
 /// <param name="matchmakingService">Service that owns the waiting teams.</param>
 /// <param name="disbandService">Service that knows the teams between entering and playing.</param>
+/// <param name="finishService">Service that knows the Tournament teams with no match left.</param>
 /// <param name="logger">Logger of the service.</param>
 public sealed class EventSessionCleanupService(
     EventTeamService teamService,
@@ -32,6 +33,7 @@ public sealed class EventSessionCleanupService(
     EventInvitationService invitationService,
     EventMatchmakingService matchmakingService,
     TournamentTeamDisbandService disbandService,
+    TournamentTeamFinishService finishService,
     ILogger<EventSessionCleanupService> logger)
 {
     /// <summary>Releases everything the session held.</summary>
@@ -60,8 +62,9 @@ public sealed class EventSessionCleanupService(
             var teamIdentifier = session.EventTeamIdentifier.Value;
 
             // An entered team is about to be disbanded until it is played, so leaving
-            // the lobby takes nobody out of it.
-            if (disbandService.IsPending(teamIdentifier))
+            // the lobby takes nobody out of it. A finished team is on its way out, and
+            // its leader leaving must not clear the members still coming back.
+            if (disbandService.IsPending(teamIdentifier) || finishService.IsPending(teamIdentifier))
             {
                 return;
             }

@@ -36,6 +36,8 @@ prints all six languages. How the lookup works, and the in-game HUD notices, are
 | `0x4A00` | `Parse_4A00_ActiveEventStart` 0xF21A5C | 25 | opens the event; stores the event id at `session+0x22CF8`, zeroes `rec+0x88..0x98` |
 | `0x491A` | `Parse_491A_EventTeamCleared` 0xF1C4A8 | 3 | team cleared: `0x35A` "The team has been disbanded."; also ends the wait after `0x36B` |
 | `0x491D` | `Parse_491D_EventTeamLeaderAbsent` 0xF1C3B0 | 4 | as 3, but `0x35F` "The team has been disbanded because the team leader is no longer present." (`EventTeamScreen_ShowDisbanded` 0x9F4DEC) |
+| `0x49B5` | `Parse_49B5_EventTeamDisbandSoon` 0xF1A698 | 22 | notice before `0x491A`: `0x35B` "Team will be disbanded shortly." |
+| `0x49B6` | `Parse_49B6_EventEndedDisbandSoon` 0xF1A5C0 | 23 | the same with the event name, `0x35C`; not sent |
 | `0x4961` | `parse_team_game_assigned` 0xF1B718 | 12 | room assigned; a Tournament client takes both team names from its entrant table here (0x9F0550) |
 | `0x4A01` | `Parse_4A01_ActiveEventUpdate` 0xF20BFC | 27 | entrant count, rounds and current round |
 | `0x4A12` | end of the entrant table | 30 | table filled |
@@ -50,6 +52,7 @@ prints all six languages. How the lookup works, and the in-game HUD notices, are
 | `0x4A21` | `Parse_4A21_EventBracketRow` 0xF22328 | 32 | Tournament bracket row (one row per record) |
 | `0x4A28` | `Parse_4A28_EventFinalStandings` 0xF21738 | 35 | Tournament final standings; also writes `rec+0x8C..0x98` |
 | `0x4A29` | `Parse_4A29_EventTeamFinished` 0xF214EC | 36 | Tournament team finished all of its matches |
+| `0x4A22` / `0x4F0A` | `Parse_4A22_EventEnded` 0xF220A0 / `Parse_4F0A_EventEnded` 0xF21F6C | 43 | "The tournament has ended.", then the client leaves the waiting room; not sent |
 | `0x43F3` / `0x43F4` / `0x43F5` | 0xF2C4FC / 0xF2C488 / 0xF2C3DC | 56 / 57 / 66 | notices, handled outside the 1..51 switch |
 
 ### 1.36 layouts the server writes
@@ -61,6 +64,9 @@ prints all six languages. How the lookup works, and the in-game HUD notices, are
   `u1 ×8` (19 B).
 - `0x4A20`: team header, `u4` event id, `u1` team state, `u1` phase, `u2`, `u2` round,
   `u4 ×8` bitmap, then one status byte per entrant.
+  The phase byte (`session+0x22DE0`, also written by `0x4A00` and `0x4A01`) is what the
+  waiting room prints its status from; see [Tournament phase](#tournament-phase).
+- `0x49B5` / `0x49B6`: team header only (6 B).
 - `0x4A21`: `u4` event id, `u2` row counted from 0 (the round of `0x4A20` counts from 1), `u4 ×8` bitmap, then the status bytes. One row per record.
 - `0x4A28`: team header, `u4` event id, `u4 ×8` standings, `u4` reward, `u4 ×3` (58 B).
 
@@ -99,6 +105,26 @@ room was never released.
 | state entry, Survival | `0x361` | Your team has been formed. Please wait until an opposing team is found. |
 | state entry, Tournament | `0x36B` | Your Tournament Entry is complete. … |
 
+## Tournament phase
+
+`EventTeamScreen_RefreshTournamentStatus` (0x9EE374) prints the status line of the waiting room
+from the phase byte. It runs when the screen opens and when the byte changes, not per packet.
+
+| Phase | Status line |
+| --- | --- |
+| 1 | Entry complete, team will be disbanded |
+| 2–4 | A round is over: "qualified for …" when the team's bit is set in that round's row, its final placing otherwise |
+| 5 | `0x3E4` "Now Battling." |
+| 7–10 | The team is done: `0x3F3` won the tournament, `0x3F2` placed second, or its rank, then "We look forward to your next entry." |
+| `0x32`–`0x34` | Inviting members / solo players |
+
+With exactly one winner in a round's block, phases 2–4 announce a win by default (`0x392`), so the
+server keeps 5 until the whole round is decided. The placing comes from the bracket rows: without
+the winner's bit in the last row, a winner is told it placed second.
+
+After `0x4A29` the client shows the result modal, then prints the line of the phase it holds, and
+stays in the waiting room until `0x491A`. It cannot enter again from there.
+
 ## Immediate lines (`EventTeamScreen_OnUiEvent` 0x9F0354)
 
 The switch is on `kind - 1 < 0x33`, jump table at 0x9F03D8 (relative words; `0x3174` is the
@@ -113,7 +139,7 @@ bytes, so treat a kind whose body branches into another kind's code as approxima
 | 22 / 23 | `0x35B` "Team will be disbanded shortly." / `0x35C` "%s has ended. Team will be disbanded shortly." |
 | 29 | `0x374` "Not enough teams have joined. The tournament has been canceled." |
 | 30 | `0x392` "Team %s has won the match by default." |
-| 31 | `0x38E` "All teams have finished entering the tournament." |
+| 31 | `0x38E` "Round %d … is complete" (`0x38D` is "All teams have finished entering the tournament.") |
 | 34 | `0x370` "The team leader has canceled entry into the tournament." (Survival: `0x365`) |
 | 35 | `0x38C`, `0x377` championship ended, then `0x3F0`/`0x3F1`/`0x3F5` |
 | 36 | `0x35E` + placing lines |
@@ -133,7 +159,9 @@ match is decided:
 1. The match is paid (`EventAssignmentService.CompleteAsync`), which moves both streaks.
 2. A Tournament bracket is advanced and pushed (`0x4A20`, one `0x4A21` per round, and `0x4A28`
    once there is a champion), because the placing in the finished-all-matches modal is worked
-   out from the bracket the client holds.
+   out from the bracket the client holds. A Tournament match outside a bracket is a final of
+   its own: both teams get one `0x4A20` for round 1. The phase is 7 for a team with no match
+   left, 3 for one that waits for its next round, and 5 while the round is still being played.
 3. `EventOutcomePushService` sends each team its standing (`0x491C`), then its outcome:
    - **Survival winner:** `0x4E22`, or `0x4E23` once the streak reaches `Events:SurvivalRunLength`
      (default 5).
@@ -144,7 +172,18 @@ match is decided:
    (`EventReturnScreen_Tick`, `0xA25644`), which clears the reward it holds, and opens the team
    screen that raises the modal only on a success. The match is closed by then, so the reply is
    that kept standing. A refusal is shown as "Unable to update team information. (1484:…)".
-4. **Survival only:**
+4. **Tournament loser and champion:** the team is disbanded (`TournamentTeamFinishService`). Its
+   places are released at once. Each member is sent `0x49B5` one phrase gap (6 s) after its
+   `0x491B`, and `0x491A` one gap later; a member who never confirms is released after two
+   minutes. `0x491A` wipes the record `0x491B` is sent from, so it must not come earlier. The
+   team row is deleted once no member is attached to it.
+5. **Tournament winner still in the bracket:** its next match is paired once both teams have rested
+   for the bot fallback (30 s). Empty places of a bracket hold bot teams (`TournamentDrawService`).
+   A fixture of two bot teams goes to one of them at random, and a team whose players are gone
+   forfeits (`TournamentUnplayedFixtureService`), so neither holds the bracket up. Once decided, the
+   event stays open and its next draw replaces the bracket. A team that arrives while a bracket is
+   being played gets a single match outside it.
+6. **Survival only:**
    - A winner whose run goes on is put back in the matchmaking queue without another "entered"
      push. The pairing sweep then sends it `0x4E20` for its next opponent.
    - A team whose run is over is set back to the joinable state, and its streak and run

@@ -46,6 +46,41 @@ public sealed partial class EventMatchService(IDbContextFactory<Mgo2DatabaseCont
         return match;
     }
 
+    /// <summary>Records a match that was decided without being played, so it never takes a room.</summary>
+    /// <param name="lobbyIdentifier">Lobby both teams belong to.</param>
+    /// <param name="matchType">Match type shared by both teams.</param>
+    /// <param name="firstTeamIdentifier">First team.</param>
+    /// <param name="secondTeamIdentifier">Second team.</param>
+    /// <param name="winnerTeamIdentifier">Team it was decided for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<EventMatch> RecordUnplayedAsync(
+        int lobbyIdentifier,
+        int matchType,
+        int firstTeamIdentifier,
+        int secondTeamIdentifier,
+        int winnerTeamIdentifier,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var match = new EventMatch
+        {
+            LobbyIdentifier = lobbyIdentifier,
+            MatchType = matchType,
+            FirstTeamIdentifier = firstTeamIdentifier,
+            SecondTeamIdentifier = secondTeamIdentifier,
+            State = EventConstants.MatchCompletedState,
+            WinnerTeamIdentifier = winnerTeamIdentifier,
+            CreatedAt = now,
+            UpdatedAt = now,
+            CompletedAt = now,
+        };
+
+        await using var context = await CreateContextAsync(cancellationToken);
+        context.EventMatches.Add(match);
+        await context.SaveChangesAsync(cancellationToken);
+        return match;
+    }
+
     /// <summary>Lists the matches of a lobby that are still live.</summary>
     /// <param name="lobbyIdentifier">Lobby to list.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -60,6 +95,17 @@ public sealed partial class EventMatchService(IDbContextFactory<Mgo2DatabaseCont
                     || match.State == EventConstants.MatchAssignedState))
             .OrderBy(match => match.Identifier)
             .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Returns a match, whether or not it is still being played.</summary>
+    /// <param name="matchIdentifier">Match to read.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<EventMatch?> FindAsync(int matchIdentifier, CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        return await context.EventMatches.FirstOrDefaultAsync(
+            match => match.Identifier == matchIdentifier,
+            cancellationToken);
     }
 
     /// <summary>Finds the live match one team is in.</summary>

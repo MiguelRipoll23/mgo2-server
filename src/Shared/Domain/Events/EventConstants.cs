@@ -181,6 +181,18 @@ public static class EventConstants
     /// </summary>
     public const int ActiveEventAssignedState = 5;
 
+    /// <summary>
+    /// Tournament phase of a team that waits for its next round. The waiting room
+    /// says which round it has qualified for.
+    /// </summary>
+    public const int TournamentQualifiedPhase = 3;
+
+    /// <summary>
+    /// Tournament phase of a team that has no match left. The waiting room shows its
+    /// placing; with <see cref="ActiveEventAssignedState"/> it says "Now Battling."
+    /// </summary>
+    public const int TournamentFinishedPhase = 7;
+
     /// <summary>Rotation selector of the assigned event game.</summary>
     public const int EventGameRotationIndex = 0;
 

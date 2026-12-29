@@ -27,6 +27,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 /// <param name="matchmakingService">Service that pairs the teams.</param>
 /// <param name="assignmentService">Service that knows which room a team holds.</param>
 /// <param name="disbandService">Service that knows the teams between entering and playing.</param>
+/// <param name="finishService">Service that knows the Tournament teams with no match left.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class LeaveEventTeamHandler(
@@ -37,6 +38,7 @@ public sealed class LeaveEventTeamHandler(
     EventMatchmakingService matchmakingService,
     EventAssignmentService assignmentService,
     TournamentTeamDisbandService disbandService,
+    TournamentTeamFinishService finishService,
     SessionHelper sessionHelper,
     ILogger<LeaveEventTeamHandler> logger) : ICommandHandler
 {
@@ -95,6 +97,21 @@ public sealed class LeaveEventTeamHandler(
         // keeps its roster: the entry is given up with a withdrawal, not a leave.
         if (disbandService.IsPending(teamIdentifier))
         {
+            await sessionHelper.SendResultAsync(
+                session,
+                CommandConstants.LeaveEventTeamResult,
+                ErrorCodeConstants.ResultNone,
+                cancellationToken);
+            return;
+        }
+
+        // A team that has played all of its matches is disbanded member by member, so a
+        // leader leaving early must not clear the ones still coming back.
+        if (finishService.IsPending(teamIdentifier))
+        {
+            session.EventTeamIdentifier = null;
+            session.SelectedEventIdentifier = null;
+            session.EventReturnStanding = null;
             await sessionHelper.SendResultAsync(
                 session,
                 CommandConstants.LeaveEventTeamResult,
