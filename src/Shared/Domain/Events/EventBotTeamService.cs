@@ -14,8 +14,8 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// … — got or created by the characters domain, the same rows the gameplay host
 /// seats its bots as. It is formed already entered and ready, with a full roster
 /// of <see cref="EventConstants.TeamMemberLimit"/> bots, and it is never put in
-/// the queue: it exists for one match only, and once that match is no longer
-/// live the team is removed.
+/// the queue: it exists for one match, or for the Tournament bracket it fills a
+/// place of, and once that is over the team is removed.
 /// </para>
 /// <para>
 /// Every bot team is filled from the same characters, <c>BOT-01</c> to
@@ -35,6 +35,20 @@ public sealed class EventBotTeamService(
 
     /// <summary>Highest number a bot team is named with.</summary>
     private const int HighestNumber = byte.MaxValue;
+
+    /// <summary>
+    /// Shortest life of a bot team. One that was just formed has no match or bracket yet,
+    /// and must not be taken for one whose match is over.
+    /// </summary>
+    private static readonly TimeSpan MinimumLife = TimeSpan.FromMinutes(1);
+
+    /// <summary>Whether a team is one this service formed.</summary>
+    /// <param name="team">Team to test.</param>
+    public static bool IsBotTeam(EventTeam team)
+    {
+        ArgumentNullException.ThrowIfNull(team);
+        return team.Name.StartsWith(TeamNamePrefix, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>The name of the numbered bot team, as <c>BOTS-01</c>.</summary>
     /// <param name="number">The team's number.</param>
@@ -108,7 +122,8 @@ public sealed class EventBotTeamService(
 
     /// <summary>
     /// Removes the lobby's bot teams that no longer hold a live match: the match
-    /// they were formed for has finished or was cancelled.
+    /// they were formed for has finished or was cancelled, and no bracket being played
+    /// names them. A knocked-out team stays until then, for the name its row shows.
     /// </summary>
     /// <param name="lobbyIdentifier">Lobby to clean.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -117,10 +132,16 @@ public sealed class EventBotTeamService(
         int lobbyIdentifier,
         CancellationToken cancellationToken = default)
     {
+        var formedBy = DateTimeOffset.UtcNow - MinimumLife;
         await using var context = await CreateContextAsync(cancellationToken);
         var candidates = await context.EventTeams
             .Where(team => team.LobbyIdentifier == lobbyIdentifier
                 && team.Name.StartsWith(TeamNamePrefix)
+                && team.CreatedAt < formedBy
+                && !context.TournamentSeeds.Any(seed => seed.TeamIdentifier == team.Identifier
+                    && context.TournamentBrackets.Any(bracket =>
+                        bracket.EventIdentifier == seed.EventIdentifier
+                        && bracket.Status == TournamentBracketStatus.Running))
                 && !context.EventMatches.Any(match =>
                     (match.State == EventConstants.MatchPairedState
                         || match.State == EventConstants.MatchAssignedState)

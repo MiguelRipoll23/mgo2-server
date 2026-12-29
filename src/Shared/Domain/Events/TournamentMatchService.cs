@@ -1,7 +1,9 @@
 using Mgo2Server.Shared.Domain;
+using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Persistence;
 using Mgo2Server.Shared.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Mgo2Server.Shared.Domain.Events;
 
@@ -28,6 +30,9 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// <param name="scheduleService">Service that states each event's field size.</param>
 /// <param name="arrivalService">Service that says which teams have come to play.</param>
 /// <param name="formationService">Service that forms teams from the players who entered alone.</param>
+/// <param name="drawService">Service that draws the field and fills it with bots.</param>
+/// <param name="teamService">Service that owns the teams.</param>
+/// <param name="options">Event configuration, which sets the break between two rounds.</param>
 /// <param name="sweepSignal">Signal that wakes this process's sweeps when a fixture becomes a match.</param>
 public sealed class TournamentMatchService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
@@ -36,6 +41,9 @@ public sealed class TournamentMatchService(
     EventScheduleService scheduleService,
     TournamentArrivalService arrivalService,
     TournamentFormationService formationService,
+    TournamentDrawService drawService,
+    EventTeamService teamService,
+    IOptions<EventOptions> options,
     EventSweepSignalService sweepSignal)
     : DomainService(contextFactory)
 {
@@ -84,7 +92,7 @@ public sealed class TournamentMatchService(
         }
 
         // A drawn bracket keeps the seed order it was drawn with.
-        if (await bracketService.FindAsync(eventIdentifier, cancellationToken) is null)
+        if (!await bracketService.IsRunningAsync(eventIdentifier, cancellationToken))
         {
             if (!await AreEntriesClosedAsync(eventIdentifier, schedule, cancellationToken))
             {
@@ -99,7 +107,7 @@ public sealed class TournamentMatchService(
                 return 0;
             }
 
-            await bracketService.FreezeAsync(eventIdentifier, seeds, cancellationToken);
+            await drawService.DrawAsync(eventIdentifier, seeds, cancellationToken);
         }
 
         var tree = await bracketService.RebuildAsync(eventIdentifier, cancellationToken);
@@ -108,9 +116,26 @@ public sealed class TournamentMatchService(
             return 0;
         }
 
+        // A team that just won is still on its way back from the room, so its next match
+        // waits as long as a Survival winner waits for bots.
+        var restedBy = DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(options.Value.BotFallbackMilliseconds);
         var paired = 0;
         foreach (var fixture in tree.ReadyFixtures())
         {
+            // A fixture nobody can play is settled by TournamentUnplayedFixtureService.
+            if (await teamService.FindAsync(fixture.FirstTeamIdentifier, cancellationToken) is not { } first
+                || await teamService.FindAsync(fixture.SecondTeamIdentifier, cancellationToken) is not { } second
+                || (EventBotTeamService.IsBotTeam(first) && EventBotTeamService.IsBotTeam(second))
+                || await bracketService.HasResultSinceAsync(
+                    eventIdentifier,
+                    first.Identifier,
+                    second.Identifier,
+                    restedBy,
+                    cancellationToken))
+            {
+                continue;
+            }
+
             if (await HasLiveMatchAsync(fixture.FirstTeamIdentifier, cancellationToken)
                 || await HasLiveMatchAsync(fixture.SecondTeamIdentifier, cancellationToken))
             {
@@ -119,11 +144,10 @@ public sealed class TournamentMatchService(
                 continue;
             }
 
-            var lobbyIdentifier = await FindTeamLobbyAsync(fixture.FirstTeamIdentifier, cancellationToken);
             try
             {
                 await matchService.CreateAsync(
-                    lobbyIdentifier,
+                    first.LobbyIdentifier,
                     EventConstants.TournamentSelector,
                     fixture.FirstTeamIdentifier,
                     fixture.SecondTeamIdentifier,
@@ -208,18 +232,4 @@ public sealed class TournamentMatchService(
 
     private async Task<bool> HasLiveMatchAsync(int teamIdentifier, CancellationToken cancellationToken) =>
         await matchService.FindActiveByTeamAsync(teamIdentifier, cancellationToken) is not null;
-
-    /// <summary>
-    /// Returns the lobby a fixture is played in, taken from its first team. The
-    /// entrant team's lobby is where it entered the event, and both teams of a
-    /// fixture are entrants of the same event.
-    /// </summary>
-    private async Task<int> FindTeamLobbyAsync(int teamIdentifier, CancellationToken cancellationToken)
-    {
-        await using var context = await CreateContextAsync(cancellationToken);
-        return await context.EventTeams
-            .Where(team => team.Identifier == teamIdentifier)
-            .Select(team => (int?)team.LobbyIdentifier)
-            .FirstOrDefaultAsync(cancellationToken) ?? 0;
-    }
 }

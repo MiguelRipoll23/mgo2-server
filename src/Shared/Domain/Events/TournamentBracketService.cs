@@ -23,7 +23,7 @@ public static class TournamentBracketStatus
 /// flag the process used to hold in memory.
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
-public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
+public sealed partial class TournamentBracketService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
     : DomainService(contextFactory)
 {
     /// <summary>Freezes the field into a bracket, with the roster each team is drawn with.</summary>
@@ -43,13 +43,25 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
         }
 
         await using var context = await CreateContextAsync(cancellationToken);
-        if (await context.TournamentBrackets
-                .AnyAsync(bracket => bracket.EventIdentifier == eventIdentifier, cancellationToken))
+        if (await IsRunningAsync(eventIdentifier, cancellationToken))
         {
             // Seeding is written once and frozen, so a second freeze is refused
             // rather than allowed to reseed a bracket that is being played.
             return false;
         }
+
+        // An event holds one bracket at a time and stays open after it, so a new
+        // field replaces the last one that was played out. The results go only when
+        // no bracket is left: another lobby may have drawn the field just now.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.TournamentBrackets
+            .Where(bracket => bracket.EventIdentifier == eventIdentifier
+                && bracket.Status == TournamentBracketStatus.Decided)
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.TournamentResults
+            .Where(result => result.EventIdentifier == eventIdentifier
+                && !context.TournamentBrackets.Any(bracket => bracket.EventIdentifier == eventIdentifier))
+            .ExecuteDeleteAsync(cancellationToken);
 
         var now = DateTimeOffset.UtcNow;
         context.TournamentBrackets.Add(new TournamentBracket
@@ -76,6 +88,7 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
@@ -139,21 +152,36 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
             return null;
         }
 
+        return await AdvanceAsync(eventId, matchIdentifier, winnerTeamIdentifier, cancellationToken);
+    }
+
+    /// <summary>Records a match of a known event and reads the bracket it leaves.</summary>
+    /// <param name="eventIdentifier">Event being played.</param>
+    /// <param name="matchIdentifier">Match that finished.</param>
+    /// <param name="winnerTeamIdentifier">Team that won.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The bracket as it stands, or null when the event has none.</returns>
+    public async Task<TournamentAdvance?> AdvanceAsync(
+        int eventIdentifier,
+        int matchIdentifier,
+        int winnerTeamIdentifier,
+        CancellationToken cancellationToken = default)
+    {
         var outcome = await ReportResultAsync(
-            eventId,
+            eventIdentifier,
             matchIdentifier,
             winnerTeamIdentifier,
             cancellationToken);
-        var tree = await RebuildAsync(eventId, cancellationToken);
+        var tree = await RebuildAsync(eventIdentifier, cancellationToken);
         if (tree is null)
         {
             return null;
         }
 
         return new TournamentAdvance(
-            eventId,
+            eventIdentifier,
             matchIdentifier,
-            await FindRecordedRoundAsync(eventId, matchIdentifier, cancellationToken),
+            await FindRecordedRoundAsync(eventIdentifier, matchIdentifier, cancellationToken),
             tree.Champion(),
             tree.RunnerUp(),
             outcome);
@@ -228,18 +256,53 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
         return seeds;
     }
 
-    /// <summary>Finds a frozen bracket.</summary>
+    /// <summary>
+    /// Whether an event's bracket is being played. While it is, no team can be added to
+    /// it; once it is decided, the event can draw a new one.
+    /// </summary>
     /// <param name="eventIdentifier">Event to look for.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    public async Task<TournamentBracket?> FindAsync(
-        int eventIdentifier,
-        CancellationToken cancellationToken = default)
+    public async Task<bool> IsRunningAsync(int eventIdentifier, CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        return await context.TournamentBrackets.AnyAsync(
+            bracket => bracket.EventIdentifier == eventIdentifier
+                && bracket.Status == TournamentBracketStatus.Running,
+            cancellationToken);
+    }
+
+    /// <summary>Lists the events whose bracket is being played.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<List<int>> ListRunningAsync(CancellationToken cancellationToken = default)
     {
         await using var context = await CreateContextAsync(cancellationToken);
         return await context.TournamentBrackets
-            .FirstOrDefaultAsync(
-                bracket => bracket.EventIdentifier == eventIdentifier,
-                cancellationToken);
+            .Where(bracket => bracket.Status == TournamentBracketStatus.Running)
+            .OrderBy(bracket => bracket.EventIdentifier)
+            .Select(bracket => bracket.EventIdentifier)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Whether either of two teams had a result in an event since a moment.</summary>
+    /// <param name="eventIdentifier">Event being played.</param>
+    /// <param name="firstTeamIdentifier">First team.</param>
+    /// <param name="secondTeamIdentifier">Second team.</param>
+    /// <param name="since">Moment to look from.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<bool> HasResultSinceAsync(
+        int eventIdentifier,
+        int firstTeamIdentifier,
+        int secondTeamIdentifier,
+        DateTimeOffset since,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        return await context.TournamentResults.AnyAsync(
+            result => result.EventIdentifier == eventIdentifier
+                && result.ReportedAt > since
+                && (result.WinnerTeamIdentifier == firstTeamIdentifier
+                    || result.WinnerTeamIdentifier == secondTeamIdentifier),
+            cancellationToken);
     }
 
     /// <summary>Reads the bracket as a tree by replaying its recorded results.</summary>
@@ -281,115 +344,5 @@ public sealed class TournamentBracketService(IDbContextFactory<Mgo2DatabaseConte
         }
 
         return tree;
-    }
-
-    /// <summary>
-    /// Records the result of the fixture two teams played and advances the
-    /// bracket. The fixture is resolved from <em>both</em> teams rather than from
-    /// the winner alone: a match that paired two teams the bracket never put
-    /// together is not this bracket's fixture, and resolving it against whoever
-    /// the winner was drawn to meet would advance a team past an opponent it
-    /// never faced.
-    /// </summary>
-    /// <param name="eventIdentifier">Event being played.</param>
-    /// <param name="matchIdentifier">Match the fixture was played as.</param>
-    /// <param name="winnerTeamIdentifier">Winning team.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>What happened to the bracket.</returns>
-    public async Task<TournamentResultOutcome> ReportResultAsync(
-        int eventIdentifier,
-        int matchIdentifier,
-        int winnerTeamIdentifier,
-        CancellationToken cancellationToken = default)
-    {
-        await using var context = await CreateContextAsync(cancellationToken);
-        var match = await context.EventMatches
-            .FirstOrDefaultAsync(
-                candidate => candidate.Identifier == matchIdentifier,
-                cancellationToken);
-        if (match is null)
-        {
-            return TournamentResultOutcome.NotAFixture;
-        }
-
-        // A match that already reported a result is answered from the ledger
-        // before the tree is consulted, because a resolved fixture is no longer
-        // a ready one: without this a repeated report would be indistinguishable
-        // from a match that was never part of the draw.
-        var recorded = await context.TournamentResults
-            .FirstOrDefaultAsync(
-                result => result.EventIdentifier == eventIdentifier
-                    && result.MatchIdentifier == matchIdentifier,
-                cancellationToken);
-        if (recorded is not null)
-        {
-            // The same claim again is the same report. A different one is not a
-            // replay of anything, and a decided fixture is not this call's to
-            // reopen, so a conflicting claim records nothing.
-            return recorded.WinnerTeamIdentifier == winnerTeamIdentifier
-                ? TournamentResultOutcome.Replayed
-                : TournamentResultOutcome.NotAFixture;
-        }
-
-        var tree = await RebuildAsync(eventIdentifier, cancellationToken);
-        if (tree is null)
-        {
-            return TournamentResultOutcome.NotAFixture;
-        }
-
-        var fixture = tree.ReadyFixtureOf(match.FirstTeamIdentifier, match.SecondTeamIdentifier);
-        if (fixture.Node == 0
-            || (winnerTeamIdentifier != fixture.FirstTeamIdentifier
-                && winnerTeamIdentifier != fixture.SecondTeamIdentifier))
-        {
-            // Either the two teams are not playing a fixture, or the winner is
-            // not one of the two that played it.
-            return TournamentResultOutcome.NotAFixture;
-        }
-
-        var outcome = tree.RecordWinner(fixture.Node, winnerTeamIdentifier);
-        if (outcome == TournamentResultOutcome.NotAFixture)
-        {
-            return outcome;
-        }
-
-        var bracket = await context.TournamentBrackets
-            .FirstOrDefaultAsync(
-                candidate => candidate.EventIdentifier == eventIdentifier,
-                cancellationToken);
-        if (bracket is null)
-        {
-            return TournamentResultOutcome.NotAFixture;
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        context.TournamentResults.Add(new TournamentResult
-        {
-            EventIdentifier = eventIdentifier,
-            MatchIdentifier = matchIdentifier,
-            RoundIndex = fixture.Round,
-            FirstTeamIdentifier = fixture.FirstTeamIdentifier,
-            SecondTeamIdentifier = fixture.SecondTeamIdentifier,
-            WinnerTeamIdentifier = winnerTeamIdentifier,
-            ReportedAt = now,
-        });
-
-        var champion = tree.Champion();
-        bracket.CurrentRound = Math.Max(1, tree.NextRound());
-        bracket.ChampionTeamIdentifier = champion == 0 ? null : champion;
-        bracket.Status = champion == 0 ? TournamentBracketStatus.Running : TournamentBracketStatus.Decided;
-        bracket.UpdatedAt = now;
-
-        await context.SaveChangesAsync(cancellationToken);
-        return outcome;
-    }
-
-    private static void Replay(TournamentBracketTree tree, TournamentResult result)
-    {
-        var fixture = tree.ReadyFixtureOf(result.FirstTeamIdentifier, result.SecondTeamIdentifier);
-        if (fixture.Node != 0)
-        {
-            tree.RecordWinner(fixture.Node, result.WinnerTeamIdentifier);
-        }
     }
 }

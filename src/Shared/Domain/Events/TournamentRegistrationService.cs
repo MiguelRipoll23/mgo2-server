@@ -174,7 +174,8 @@ public sealed class TournamentRegistrationService(
         if (existing.TeamIdentifier is not null
             && await context.TournamentBrackets
                 .AnyAsync(
-                    bracket => bracket.EventIdentifier == existing.EventIdentifier,
+                    bracket => bracket.EventIdentifier == existing.EventIdentifier
+                        && bracket.Status == TournamentBracketStatus.Running,
                     cancellationToken))
         {
             return TournamentCancelOutcome.AlreadyFrozen;
@@ -186,11 +187,12 @@ public sealed class TournamentRegistrationService(
     }
 
     /// <summary>
-    /// Releases every place an event holds, which is what a decided bracket owes
+    /// Releases the places of the teams an event drew, which is what a decided bracket owes
     /// its field: the entries have all been drawn, so holding them serves nothing
     /// and keeping them would let a finished event refuse the next one a seat.
     /// The frozen seeds and the result ledger are untouched, so the bracket can
-    /// still be read back after its places are gone.
+    /// still be read back after its places are gone. A place taken while the bracket was
+    /// played is kept: it belongs to the next field.
     /// </summary>
     /// <param name="eventIdentifier">Event whose field is finished.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -206,7 +208,9 @@ public sealed class TournamentRegistrationService(
 
         await using var context = await CreateContextAsync(cancellationToken);
         var rows = await context.TournamentRegistrations
-            .Where(registration => registration.EventIdentifier == eventIdentifier)
+            .Where(registration => registration.EventIdentifier == eventIdentifier
+                && context.TournamentSeeds.Any(seed => seed.EventIdentifier == eventIdentifier
+                    && seed.TeamIdentifier == registration.TeamIdentifier))
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
@@ -216,6 +220,20 @@ public sealed class TournamentRegistrationService(
         context.TournamentRegistrations.RemoveRange(rows);
         await context.SaveChangesAsync(cancellationToken);
         return rows.Count;
+    }
+
+    /// <summary>
+    /// Releases the places of a team that has played all of its matches, so that its
+    /// players can enter again while the rest of the bracket is played.
+    /// </summary>
+    /// <param name="teamIdentifier">Team that has finished.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task ReleaseTeamAsync(int teamIdentifier, CancellationToken cancellationToken = default)
+    {
+        await using var context = await CreateContextAsync(cancellationToken);
+        await context.TournamentRegistrations
+            .Where(registration => registration.TeamIdentifier == teamIdentifier)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <summary>

@@ -406,7 +406,7 @@ announce itself as a `No handler for command …` line once players have collect
 | `0x4A13` | parses | variable | [UNKNOWN] Unmapped reply, two named eight-word groups | unsent |
 | `0x4A20` | parses | variable | [UNKNOWN] Unmapped 0x4Axx reply, counted groups plus state-bounded blob | unsent |
 | `0x4A21` | parses | variable | [UNKNOWN] Unmapped 0x4Axx reply, counted groups plus state-bounded blob | unsent |
-| `0x4A22` | parses | 143 B | [UNKNOWN] Unmapped 0x4Axx reply, blob plus trailing word | unsent |
+| `0x4A22` | parses | 143 B | Event ended (`Parse_4A22_EventEnded`, UI event 43): the client says so and leaves the waiting room | unsent |
 | `0x4A24` | parses | variable | [UNKNOWN] Unmapped 0x4Axx full-record reply | unsent |
 | `0x4A25` | sends | empty | [UNKNOWN] Unidentified subsystem, no payload | gap |
 | `0x4A26` | parses | 4 B | [UNKNOWN] Unmapped clan/GHQ-block reply | unsent |

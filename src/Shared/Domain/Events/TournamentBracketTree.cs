@@ -259,6 +259,29 @@ public sealed class TournamentBracketTree
         }
     }
 
+    /// <summary>Whether every fixture of a round is decided.</summary>
+    /// <param name="round">Round to test, counted from one.</param>
+    public bool IsRoundComplete(int round)
+    {
+        lock (gate)
+        {
+            return Enumerable.Range(1, Size - 1).All(node => RoundOf(node) != round || resolved[node]);
+        }
+    }
+
+    /// <summary>Whether a team has no fixture left: it lost one, or it won the final.</summary>
+    /// <param name="teamIdentifier">Team to look for.</param>
+    public bool IsFinished(int teamIdentifier)
+    {
+        lock (gate)
+        {
+            return (resolved[1] && winners[1] == teamIdentifier)
+                || Enumerable.Range(1, Size - 1).Any(node => resolved[node]
+                    && winners[node] != teamIdentifier
+                    && (winners[node * 2] == teamIdentifier || winners[(node * 2) + 1] == teamIdentifier));
+        }
+    }
+
     /// <summary>Returns the winning team at one node, or zero while it is undecided.</summary>
     /// <param name="node">Node to read.</param>
     public int WinnerAt(int node)

@@ -57,6 +57,7 @@ public enum EventReportOutcome
 /// <param name="bracketService">Service that advances a Tournament bracket.</param>
 /// <param name="bracketPushService">Service that shows the advanced bracket to its entrants.</param>
 /// <param name="registrationService">Service that owns the places a field holds.</param>
+/// <param name="teamFinishService">Service that disbands a Tournament team with no match left.</param>
 /// <param name="streakAnnouncementService">Service that announces a Survival winning streak.</param>
 /// <param name="teamService">Service that owns the teams, read for the streak a loser carried in.</param>
 /// <param name="matchmakingService">Service that queues a Survival winner for its next match.</param>
@@ -70,6 +71,7 @@ public sealed partial class EventOutcomeService(
     TournamentBracketService bracketService,
     EventBracketPushService bracketPushService,
     TournamentRegistrationService registrationService,
+    TournamentTeamFinishService teamFinishService,
     SurvivalStreakAnnouncementService streakAnnouncementService,
     EventTeamService teamService,
     EventMatchmakingService matchmakingService,

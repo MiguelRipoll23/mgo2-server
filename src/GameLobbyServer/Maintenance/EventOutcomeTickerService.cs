@@ -26,6 +26,7 @@ namespace Mgo2Server.GameLobbyServer.Maintenance;
 /// <param name="matchService">Service that lists the lobby's live matches.</param>
 /// <param name="outcomeService">Service that decides, completes and reports a match.</param>
 /// <param name="tournamentMatchService">Service that pairs a bracket's ready fixtures.</param>
+/// <param name="unplayedFixtureService">Service that decides the fixtures nobody can play.</param>
 /// <param name="sweepSignal">Signal that wakes the sweep when a match is created.</param>
 /// <param name="options">Event configuration, which sets the tick interval and the sweep.</param>
 /// <param name="logger">Logger of the worker.</param>
@@ -33,6 +34,7 @@ public sealed class EventOutcomeTickerService(
     EventMatchService matchService,
     EventOutcomeService outcomeService,
     TournamentMatchService tournamentMatchService,
+    TournamentUnplayedFixtureService unplayedFixtureService,
     EventSweepSignalService sweepSignal,
     IOptions<EventOptions> options,
     ILogger<EventOutcomeTickerService> logger)
@@ -82,6 +84,10 @@ public sealed class EventOutcomeTickerService(
             return;
         }
 
+        // Fixtures nobody can play are decided first, so the round they open is paired
+        // on this same run.
+        var isBracketPlaying = await unplayedFixtureService.SettleAsync(lobbyIdentifier, cancellationToken);
+
         // The draw is paired before the sweep decides anything: a match that was
         // created on this tick is not one this tick has reports for, and one
         // played since the last tick is still decided below. Doing it in one
@@ -97,7 +103,8 @@ public sealed class EventOutcomeTickerService(
 
         // A live match is one whose reports this sweep has to answer within the
         // grace, and a fresh draw may have opened a round the next run decides.
-        if (paired > 0 || active.Count > 0)
+        // So does a bracket between two rounds.
+        if (paired > 0 || active.Count > 0 || isBracketPlaying)
         {
             StayAwake();
         }

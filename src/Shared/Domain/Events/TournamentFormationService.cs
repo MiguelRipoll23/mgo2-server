@@ -49,7 +49,10 @@ public sealed class TournamentFormationService(
     {
         await using var context = await CreateContextAsync(cancellationToken);
         if (await context.TournamentBrackets
-                .AnyAsync(bracket => bracket.EventIdentifier == eventIdentifier, cancellationToken))
+                .AnyAsync(
+                    bracket => bracket.EventIdentifier == eventIdentifier
+                        && bracket.Status == TournamentBracketStatus.Running,
+                    cancellationToken))
         {
             // The draw is made; a team formed now could not be seeded into it.
             return 0;
@@ -185,13 +188,21 @@ public sealed class TournamentFormationService(
     }
 
     /// <summary>Writes one team and gives its players' places to it, or neither.</summary>
-    private async Task<int?> FormTeamAsync(
+    /// <param name="eventIdentifier">Event the players entered.</param>
+    /// <param name="lobbyIdentifier">Lobby the players are connected to.</param>
+    /// <param name="slot">Place of the team in the field.</param>
+    /// <param name="group">Places of its players, the leader first.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The team, or <c>null</c> when a place was given up or grouped meanwhile.</returns>
+    public async Task<int?> FormTeamAsync(
         int eventIdentifier,
         int lobbyIdentifier,
         int slot,
         IReadOnlyList<TournamentRegistration> group,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(group);
+
         List<int> identifiers = [.. group.Select(registration => registration.CharacterIdentifier)];
         await using var context = await CreateContextAsync(cancellationToken);
         var characters = await context.Characters

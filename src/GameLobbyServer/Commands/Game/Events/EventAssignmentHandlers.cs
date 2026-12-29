@@ -25,6 +25,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Events;
 public sealed class ConfirmEventAssignmentHandler(
     EventAssignmentService assignmentService,
     TournamentTeamReturnService returnService,
+    TournamentTeamFinishService finishService,
     SessionHelper sessionHelper,
     ILogger<ConfirmEventAssignmentHandler> logger) : ICommandHandler
 {
@@ -86,6 +87,9 @@ public sealed class ConfirmEventAssignmentHandler(
             CommandConstants.ConfirmActiveGameAssignmentResult,
             writer.Build(),
             cancellationToken);
+
+        // The result modal opens on this answer, so a finished team counts from here.
+        finishService.MarkReturned(session);
     }
 
     private Task RefuseAsync(TcpSession session, CancellationToken cancellationToken) =>

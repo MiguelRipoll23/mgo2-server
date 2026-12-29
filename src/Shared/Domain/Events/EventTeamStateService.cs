@@ -57,6 +57,17 @@ public sealed class EventTeamStateService(
         return true;
     }
 
+    /// <summary>Deletes a team whose event is over, with its roster.</summary>
+    /// <param name="teamIdentifier">Team to delete.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task DisbandAsync(int teamIdentifier, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await context.EventTeams
+            .Where(team => team.Identifier == teamIdentifier)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
     /// <summary>Moves an entered team to the lobby its event is played in.</summary>
     /// <param name="teamIdentifier">Team to move.</param>
     /// <param name="lobbyIdentifier">Lobby the event is played in.</param>

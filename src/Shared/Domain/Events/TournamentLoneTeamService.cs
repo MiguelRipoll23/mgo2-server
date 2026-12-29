@@ -9,15 +9,17 @@ namespace Mgo2Server.Shared.Domain.Events;
 /// Gives a match to an entered team that no draw will: the only one that came, or one
 /// that came after the field was drawn.
 /// <para>
-/// It is the team's counterpart of <see cref="TournamentLoneEntryService"/>: after the
-/// bot fallback the team gives up its place in the field and joins the waiting queue,
-/// which pairs it with another waiting team or with bots. Only the lobby's pairing
+/// It is the team's counterpart of <see cref="TournamentLoneEntryService"/>. After the
+/// bot fallback the only team gets a bracket filled with bot teams. A team that came while
+/// a bracket is played gives up its place and joins the waiting queue, which pairs it with
+/// another waiting team or with bots for a single match. Only the lobby's pairing
 /// sweep calls this, one run at a time.
 /// </para>
 /// </summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 /// <param name="arrivalService">Service that says which teams have come to play.</param>
 /// <param name="bracketService">Service that owns the drawn fields.</param>
+/// <param name="drawService">Service that draws the field and fills it with bots.</param>
 /// <param name="matchmakingService">Service that owns the waiting queue.</param>
 /// <param name="sessionDirectory">Lookup of the sessions this process is serving.</param>
 /// <param name="logger">Logger of this service.</param>
@@ -25,6 +27,7 @@ public sealed class TournamentLoneTeamService(
     IDbContextFactory<Mgo2DatabaseContext> contextFactory,
     TournamentArrivalService arrivalService,
     TournamentBracketService bracketService,
+    TournamentDrawService drawService,
     EventMatchmakingService matchmakingService,
     EventSessionDirectoryService sessionDirectory,
     ILogger<TournamentLoneTeamService> logger)
@@ -58,7 +61,21 @@ public sealed class TournamentLoneTeamService(
         foreach (var team in alone)
         {
             waitingSince.TryAdd(team.Identifier, now);
-            if (now - waitingSince[team.Identifier] >= fallback)
+            if (now - waitingSince[team.Identifier] < fallback)
+            {
+                continue;
+            }
+
+            var outcome = await drawService.DrawAsync(
+                team.EventIdentifier,
+                [team.Identifier],
+                cancellationToken);
+
+            // The outcome sweep may have drawn this team since it was read as alone.
+            if (outcome == TournamentDrawOutcome.NotDrawable
+                || (outcome == TournamentDrawOutcome.AlreadyRunning
+                    && !(await bracketService.LoadFrozenSeedOrderAsync(team.EventIdentifier, cancellationToken))
+                        .Contains(team.Identifier)))
             {
                 await QueueAsync(team, cancellationToken);
             }
@@ -89,9 +106,9 @@ public sealed class TournamentLoneTeamService(
                 && entry.Team.LobbyIdentifier == lobbyIdentifier)
             .Select(entry => entry.Team)
             .ToList();
-        var drawn = await bracketService.LoadFrozenSeedOrderAsync(eventIdentifier, cancellationToken);
-        if (drawn.Count > 0)
+        if (await bracketService.IsRunningAsync(eventIdentifier, cancellationToken))
         {
+            var drawn = await bracketService.LoadFrozenSeedOrderAsync(eventIdentifier, cancellationToken);
             return [.. arrived.Where(team => !drawn.Contains(team.Identifier))];
         }
 
