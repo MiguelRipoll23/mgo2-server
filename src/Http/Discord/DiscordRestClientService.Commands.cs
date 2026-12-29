@@ -215,6 +215,46 @@ public sealed partial class DiscordRestClientService
     }
 
     /// <summary>
+    /// Registers the Patriot command, whose only option is whether every player has the weapon.
+    /// </summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Whether Discord accepted the command.</returns>
+    public async Task<bool> RegisterPatriotCommandAsync(CancellationToken cancellationToken)
+    {
+        var applicationIdentifier = DiscordApplicationIdentifierUtils.FromBotToken(options.BotToken);
+        if (applicationIdentifier is null)
+        {
+            logger.LogWarning(
+                "The {Command} command is not registered; the bot token does not carry an application identifier",
+                DiscordOptions.PatriotCommandName);
+            return false;
+        }
+
+        var command = new
+        {
+            name = DiscordOptions.PatriotCommandName,
+            description = "Enables or disables the Patriot for every player.",
+            options = new object[]
+            {
+                new
+                {
+                    type = BooleanOptionType,
+                    name = PatriotCommandService.EnabledOptionName,
+                    description = "Whether every player has the Patriot.",
+                    required = true,
+                },
+            },
+        };
+
+        return await SendAsync(
+            HttpMethod.Post,
+            CommandsPath(applicationIdentifier),
+            command,
+            "register the Patriot command",
+            cancellationToken) is not null;
+    }
+
+    /// <summary>
     /// Registers one command of the application. Discord only takes a command
     /// over its REST API, so this is the one setup call the WebSocket
     /// integration keeps.

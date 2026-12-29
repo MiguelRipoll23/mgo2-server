@@ -2096,7 +2096,7 @@ namespace Mgo2Server.Shared.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<int>("UpdatedByAccountIdentifier")
+                    b.Property<int?>("UpdatedByAccountIdentifier")
                         .HasColumnType("integer")
                         .HasColumnName("updated_by_account_id");
 

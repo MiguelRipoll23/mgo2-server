@@ -58,6 +58,7 @@ public sealed class DiscordStartupService(
             await restClient.RegisterMaintenanceCommandAsync(cancellationToken);
             await restClient.RegisterMessageCommandAsync(cancellationToken);
             await restClient.RegisterEventScheduleCommandAsync(cancellationToken);
+            await restClient.RegisterPatriotCommandAsync(cancellationToken);
 
             // After the registrations, so the set of names this build defines is
             // complete before anything is measured against it.

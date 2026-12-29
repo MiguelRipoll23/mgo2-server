@@ -25,9 +25,13 @@ namespace Mgo2Server.Http.Discord;
 /// the commands that do not write.
 /// </param>
 /// <param name="scheduleCommands">
-/// Service that runs the event scheduling command. It is last and optional
-/// because it is the only command that writes, and a deployment that has not
-/// wired it up should still answer the two that do not.
+/// Service that runs the event scheduling command. It is optional because it
+/// writes, and a deployment that has not wired it up should still answer the
+/// commands that do not.
+/// </param>
+/// <param name="patriotCommands">
+/// Service that runs the Patriot command. It writes too, so it is optional for
+/// the same reason.
 /// </param>
 public sealed class DiscordCommandService(
     IDiscordInteractionResponder responder,
@@ -36,7 +40,8 @@ public sealed class DiscordCommandService(
     IOptions<DiscordOptions> options,
     ILogger<DiscordCommandService> logger,
     MaintenanceCommandService? maintenanceCommands = null,
-    DiscordEventScheduleCommandService? scheduleCommands = null)
+    DiscordEventScheduleCommandService? scheduleCommands = null,
+    PatriotCommandService? patriotCommands = null)
 {
     /// <summary>Interaction of a command a member used.</summary>
     private const int ApplicationCommandInteractionType = 2;
@@ -92,6 +97,11 @@ public sealed class DiscordCommandService(
             && DiscordEventScheduleCommandService.IsEventCommand(interaction))
         {
             await scheduleCommands.HandleAsync(interaction, cancellationToken);
+        }
+        else if (patriotCommands is not null
+            && PatriotCommandService.IsPatriotCommand(interaction))
+        {
+            await patriotCommands.HandleAsync(interaction, cancellationToken);
         }
     }
 

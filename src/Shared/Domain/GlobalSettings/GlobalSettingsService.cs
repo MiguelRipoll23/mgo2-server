@@ -10,7 +10,7 @@ namespace Mgo2Server.Shared.Domain.GlobalSettings;
 /// <param name="UpdatedAt">When it was last changed, or null when nobody has changed it.</param>
 public sealed record GlobalSettingState(string Name, bool Enabled, bool EnabledByDefault, DateTimeOffset? UpdatedAt);
 
-/// <summary>Owns the settings of the whole game that the staff change from the web.</summary>
+/// <summary>Owns the settings of the whole game that the staff change from the web or Discord.</summary>
 /// <param name="contextFactory">Factory used to create database contexts.</param>
 public sealed class GlobalSettingsService(IDbContextFactory<Mgo2DatabaseContext> contextFactory)
     : DomainService(contextFactory)
@@ -42,11 +42,11 @@ public sealed class GlobalSettingsService(IDbContextFactory<Mgo2DatabaseContext>
 
     /// <summary>Changes the settings named, and leaves the others as they are.</summary>
     /// <param name="changes">Setting name to whether it is on; every name must be a defined one.</param>
-    /// <param name="accountIdentifier">Account of the staff member who made the change.</param>
+    /// <param name="accountIdentifier">Account of the staff member who made the change, or null when it came from Discord.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     public async Task SaveAsync(
         IReadOnlyDictionary<string, bool> changes,
-        int accountIdentifier,
+        int? accountIdentifier,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(changes);
