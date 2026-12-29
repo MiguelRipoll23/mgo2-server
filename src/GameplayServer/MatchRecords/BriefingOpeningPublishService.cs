@@ -23,7 +23,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// closes.
 ///
 /// <b>And the opening is not the round.</b> The report that arrives inside the
-/// paced opening is the client's map-loaded state, and what it is owed is the
+/// paced opening is the client's synced-table request, and what it is owed is the
 /// briefing's own run and the room's briefing time. The round behind the
 /// briefing opens when that time is out, not when this opening ends
 /// (<c>MatchStartRunService.EntryRun</c>).

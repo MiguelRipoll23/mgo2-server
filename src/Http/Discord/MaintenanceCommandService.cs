@@ -9,16 +9,18 @@ namespace Mgo2Server.Http.Discord;
 /// <summary>
 /// Runs the maintenance command. It is separate from the flash command because
 /// the maintenance notice is the one notice whose meaning is a clock: the client
-/// renders two fields as <c>%02d:%02d</c> and never displays the packet's text,
-/// so the command asks for hours and minutes and carries nothing else.
+/// shows a moment as <c>hh:mm</c> in the player's own time zone and never displays the
+/// packet's text, so the command asks how long is left and carries nothing else.
 /// </summary>
 /// <param name="responder">Service that answers the interactions.</param>
 /// <param name="flashNewsDispatcher">Service every notice is relayed through.</param>
+/// <param name="timeProvider">Clock the maintenance time is counted from.</param>
 /// <param name="options">Options of the integration.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class MaintenanceCommandService(
     IDiscordInteractionResponder responder,
     FlashNewsDispatcherService flashNewsDispatcher,
+    TimeProvider timeProvider,
     IOptions<DiscordOptions> options,
     ILogger<MaintenanceCommandService> logger)
 {
@@ -67,20 +69,22 @@ public sealed class MaintenanceCommandService(
         }
 
         var selection = FlashNewsCommandOptionsService.ReadMaintenance(interaction);
+        var maintenanceTime = timeProvider.GetUtcNow()
+            .AddHours(selection.Hours)
+            .AddMinutes(selection.Minutes);
         var recipients = flashNewsDispatcher.Dispatch(
-            FlashNewsCommandOptionsService.ToMaintenanceAnnouncement(selection));
+            FlashNewsCommandOptionsService.ToMaintenanceAnnouncement(maintenanceTime));
 
         logger.LogInformation(
-            "The {Command} command relayed a maintenance notice for {Hours:00}:{Minutes:00} to {Recipients} lobbies",
+            "The {Command} command relayed a maintenance notice for {MaintenanceTime:u} to {Recipients} lobbies",
             DiscordOptions.MaintenanceCommandName,
-            selection.Hours,
-            selection.Minutes,
+            maintenanceTime,
             recipients);
 
         await responder.RespondAsync(
             interactionIdentifier,
             interactionToken,
-            $"Maintenance notice for {selection.Hours:00}:{selection.Minutes:00} sent to {recipients} lobbies.",
+            $"Maintenance notice for <t:{maintenanceTime.ToUnixTimeSeconds()}:t> sent to {recipients} lobbies.",
             cancellationToken);
     }
 }

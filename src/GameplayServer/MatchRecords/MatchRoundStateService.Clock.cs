@@ -49,6 +49,14 @@ public sealed partial class MatchRoundStateService
                 : Rooms.RoomState.Briefing;
         }
 
+        // The host stays on the transition for the start wait and only then states that the
+        // round has started, which is what lets the players spawn
+        // (Match_HostTickStartRound, 0x7829B0).
+        if (IsStarting)
+        {
+            return Rooms.RoomState.Transition;
+        }
+
         if (IsRoundSet)
         {
             return Rooms.RoomState.RoundSet;

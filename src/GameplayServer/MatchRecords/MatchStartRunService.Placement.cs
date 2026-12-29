@@ -19,7 +19,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// (<see cref="Rooms.TeamArrayService.EnterRoomAsync"/>). The live session of
 /// 2026-11-28 00:23 asked at its join (19 records at 00:23:09, the round it
 /// spawned into) and not once at round 2's open, and it then reported its
-/// map-loaded state every second for the whole of that round without writing a
+/// synced-table request every second for the whole of that round without writing a
 /// position record: the round played under a client that never appeared in it.
 /// </para>
 /// <para>

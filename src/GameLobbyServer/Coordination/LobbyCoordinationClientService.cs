@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using Grpc.Core;
 using Grpc.Net.Client;
+using Mgo2Server.Shared.Domain.Games;
 using Mgo2Server.Shared.Domain.Lobbies;
 using Mgo2Server.Shared.Domain.News;
+using Mgo2Server.Shared.InternalGrpc;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
 using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Utils;
@@ -13,8 +15,8 @@ namespace Mgo2Server.GameLobbyServer.Coordination;
 
 /// <summary>
 /// Keeps one persistent coordination stream open from this lobby to the HTTP
-/// API, and uses it in both directions: the players this lobby holds travel up,
-/// and the flash news the API relays comes back down the same stream.
+/// API, and uses it in both directions: the players this lobby holds and the changes
+/// it makes to the rooms travel up, and the flash news the API relays comes back down the same stream.
 /// </summary>
 /// <remarks>
 /// The HTTP API is not a dependency of a gameplay lobby. A lobby whose
@@ -24,11 +26,13 @@ namespace Mgo2Server.GameLobbyServer.Coordination;
 /// </remarks>
 /// <param name="options">Options that hold the endpoint of the coordinator.</param>
 /// <param name="outgoingEvents">Queue of the messages this lobby sends up.</param>
+/// <param name="rosterChanges">Changes of the rooms that wait to be reported.</param>
 /// <param name="commands">Service that acts on what the coordinator sends down.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class LobbyCoordinationClientService(
     IOptions<CoordinationOptions> options,
     LobbyEventQueueService outgoingEvents,
+    GameRosterChangeQueueService rosterChanges,
     LobbyCommandApplyService commands,
     ILogger<LobbyCoordinationClientService> logger) : ILobbyPresencePublisher
 {
@@ -185,15 +189,26 @@ public sealed class LobbyCoordinationClientService(
             options.ServerUrl);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var sending = SendAsync(call.RequestStream, connection.Token);
+
+        // The stream takes one write at a time, and two queues are written to it.
+        using var writing = new SemaphoreSlim(1, 1);
+        var sending = SendAsync(call.RequestStream, writing, connection.Token);
+        var forwarding = rosterChanges.ForwardAsync(
+            (change, token) => WriteAsync(
+                call.RequestStream,
+                writing,
+                new LobbyEvent { GameRoster = GameRosterNoticeUtils.ToNotice(change) },
+                token),
+            connection.Token);
         var receiving = ReceiveAsync(call.ResponseStream, connection.Token);
 
         // The first direction to end ends the stream: a half-open connection
         // cannot deliver flash news or report presence, so it is replaced.
-        await Task.WhenAny(sending, receiving);
+        await Task.WhenAny(sending, forwarding, receiving);
         await connection.CancelAsync();
         await CompleteRequestStreamAsync(call.RequestStream);
         await AwaitDirectionAsync(sending);
+        await AwaitDirectionAsync(forwarding);
         await AwaitDirectionAsync(receiving);
 
         logger.LogInformation(
@@ -220,14 +235,34 @@ public sealed class LobbyCoordinationClientService(
 
     /// <summary>Writes the queued presence events to the stream.</summary>
     /// <param name="requestStream">Stream the events are written to.</param>
+    /// <param name="writing">Lets one write through at a time.</param>
     /// <param name="cancellationToken">Token that stops the direction.</param>
     private async Task SendAsync(
         IClientStreamWriter<LobbyEvent> requestStream,
+        SemaphoreSlim writing,
         CancellationToken cancellationToken)
     {
         await foreach (var message in outgoingEvents.ReadAllAsync(cancellationToken))
         {
+            await WriteAsync(requestStream, writing, message, cancellationToken);
+        }
+    }
+
+    /// <summary>Writes one event once the write before it is done.</summary>
+    private static async Task WriteAsync(
+        IClientStreamWriter<LobbyEvent> requestStream,
+        SemaphoreSlim writing,
+        LobbyEvent message,
+        CancellationToken cancellationToken)
+    {
+        await writing.WaitAsync(cancellationToken);
+        try
+        {
             await requestStream.WriteAsync(message, cancellationToken);
+        }
+        finally
+        {
+            writing.Release();
         }
     }
 

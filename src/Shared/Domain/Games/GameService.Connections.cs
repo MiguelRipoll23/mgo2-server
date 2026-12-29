@@ -77,13 +77,25 @@ public sealed partial class GameService
         await LeaveUnpublishedRoomsAsync(characterIdentifier, gameIdentifier, cancellationToken);
 
         await using var context = await CreateContextAsync(cancellationToken);
-        return await context.Database.ExecuteSqlAsync(
+        var added = await context.Database.ExecuteSqlAsync(
             $"""
              INSERT INTO game_players (game_id, character_id)
              VALUES ({gameIdentifier}, {characterIdentifier})
              ON CONFLICT (game_id, character_id) DO NOTHING
              """,
             cancellationToken) > 0;
+
+        // A lobby and a gameplay server both add the same joiner; only the one whose row was
+        // written reports it.
+        if (added)
+        {
+            rosterChanges.Report(new GameRosterChange(
+                gameIdentifier,
+                GameRosterChangeKind.PlayerJoined,
+                characterIdentifier));
+        }
+
+        return added;
     }
 
     /// <summary>
@@ -109,11 +121,19 @@ public sealed partial class GameService
 
         await CreditTrainingTimeAsync(context, [gameIdentifier], characterIdentifier, cancellationToken);
 
-        await context.GamePlayers
+        var removed = await context.GamePlayers
             .Where(player => player.GameIdentifier == gameIdentifier && player.CharacterIdentifier == characterIdentifier)
             .ExecuteDeleteAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (removed > 0)
+        {
+            rosterChanges.Report(new GameRosterChange(
+                gameIdentifier,
+                GameRosterChangeKind.PlayerLeft,
+                characterIdentifier));
+        }
     }
 
     /// <summary>

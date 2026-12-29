@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package mgo2.gameplay.v1;
 
+import "game_roster.proto";
+
 option csharp_namespace = "Mgo2Server.Shared.InternalGrpc.Contracts";
 
 // The channel between the HTTP API and the dedicated gameplay servers. It is
@@ -29,6 +31,8 @@ message GameplayEvent {
   oneof event {
     GameplayRegistration registration = 1;
     GameplayCommandResult result = 2;
+    // A room change this process wrote to the database.
+    mgo2.internal.v1.GameRosterNotice game_roster = 3;
   }
 }
 

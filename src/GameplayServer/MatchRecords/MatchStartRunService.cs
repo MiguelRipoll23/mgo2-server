@@ -42,7 +42,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// while the room waits is that same time (<see cref="BriefingCountdownService"/>):
 /// held at the room's whole briefing time for a room of one, moved once the room has
 /// a second player, and written for the screen to show — it opens nothing.
-/// **The map-loaded report is therefore not a readiness**: it says the client is on
+/// **The synced-table request is therefore not a readiness**: it asks for the room's states and says the client is on
 /// the briefing screen, and every report before the briefing's time is out is that
 /// screen still being waited on. A briefing no player has answered opens nothing: a
 /// round is still something a report asks for, and a room nothing has answered has
@@ -253,10 +253,9 @@ public sealed partial class MatchStartRunService(
             return false;
         }
 
-        // The clock a round opens on is whole and counts from the open, because a
-        // round only opens on a briefing that has closed: the report that opens it
-        // follows the briefing's closing zero (`BriefingCountdownService.HasEnded`),
-        // so there is no briefing time left for the clock to be held whole through.
+        // The clock a round opens on is whole and counts from the round's start, 8 s behind
+        // the open (`RoundSetUtils.StartDelayMilliseconds`): the captures write 2 400 at the
+        // run and 2 368 four seconds after the room states that the round has started.
         // Measured: `briefing-then-solo-game` writes its zero at t+145.098, opens at
         // t+146.007, and writes the run's clock whole, `01 60 09` = 2 400 units, at
         // t+147.650, with nothing held over before it.
@@ -264,7 +263,11 @@ public sealed partial class MatchStartRunService(
         // and no bots opens in RoundStartSolo with its clock held, and a round of
         // anybody else opens counting.
         roundState.NoteSolo(roster.IsSolo);
-        var round = roundState.Open(generation, nextRound);
+        teamArrays.ReleaseTeams();
+        var round = roundState.Open(
+            generation,
+            nextRound,
+            RoundSetUtils.StartDelayMilliseconds(solo: false));
         if (round is null)
         {
             // A client reports until it is answered, so a second report for a

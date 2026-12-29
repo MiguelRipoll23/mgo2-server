@@ -31,7 +31,7 @@ from one source.
 | game name | this instance's own, and `server-<port>` when unset | `GAMEPLAY_SERVER_GAME_NAME` |
 | rotation (rule, map and optional Drebin or Headshots flag, one per stage) | this instance's own, by the decoder's rule names and the room's map names | `GAMEPLAY_SERVER_ROTATION` — `TDM@Blood Bath:DREBIN, TDM@Ambush Alley:DREBIN, …` |
 | briefing time | this instance's own | `GAMEPLAY_SERVER_BRIEFING_MINUTES` |
-| max players | this instance's own | `GAMEPLAY_SERVER_MAX_PLAYERS` |
+| max players | this instance's own, plus one for the host's seat, which the client takes off again (`0x9B75C4`) | `GAMEPLAY_SERVER_MAX_PLAYERS` |
 | team-kill kick | this instance's own | `GAMEPLAY_SERVER_TEAM_KILL_KICK` |
 | Sneaking SNAKE defeats | this instance's own | `GAMEPLAY_SERVER_SNAKE_DEFEATS` |
 | idle kick | this instance's own | `GAMEPLAY_SERVER_IDLE_KICK_MINUTES` |

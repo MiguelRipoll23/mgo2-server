@@ -141,7 +141,7 @@ public sealed class EventHostRoomPoolService(
         Dictionary<int, CharacterHostSettings> hostSettings)
     {
         // The event screens count the host's own seat: the client takes one off this
-        // figure before it opens the rules (0xA91964), so it is added here.
+        // figure before it opens the rules (0xA91964), and the room's row counts it too.
         if (room is null || !hostSettings.TryGetValue(room.HostIdentifier, out var settings))
         {
             return new EventHostEnvironment { MaximumPlayers = EventHostEligibilityUtils.DedicatedHostPlayerSlots };
@@ -149,8 +149,7 @@ public sealed class EventHostRoomPoolService(
 
         var environment = EventHostSettingsEnvironmentUtils.ToEnvironment(settings);
         environment.MaximumPlayers =
-            Math.Min(room.MaximumPlayers, EventHostEligibilityUtils.MatchPlayerCapacity)
-            + EventHostEligibilityUtils.DedicatedHostPlayerSlots;
+            Math.Min(room.MaximumPlayers, EventHostEligibilityUtils.MatchPlayerCapacity + EventHostEligibilityUtils.DedicatedHostPlayerSlots);
         return environment;
     }
 

@@ -2,6 +2,8 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Mgo2Server.GameplayServer.Bots;
 using Mgo2Server.GameplayServer.Match;
+using Mgo2Server.Shared.Domain.Games;
+using Mgo2Server.Shared.InternalGrpc;
 using Mgo2Server.Shared.InternalGrpc.Contracts;
 using Mgo2Server.Shared.Options;
 using Mgo2Server.Shared.Utils;
@@ -13,8 +15,9 @@ namespace Mgo2Server.GameplayServer.Commands.Grpc;
 /// <summary>
 /// Keeps one stream open from this dedicated server to the HTTP API and answers
 /// what the API sends down it, which is how a settings change made from the web
-/// reaches this process. The server connects to the API and never the other way
-/// round, so the API needs no address of this server.
+/// reaches this process. The changes this server makes to its room travel up the same
+/// stream. The server connects to the API and never the other way round, so the API
+/// needs no address of this server.
 /// </summary>
 /// <remarks>
 /// <b>Each command is checked against something this process owns.</b> A
@@ -30,6 +33,7 @@ namespace Mgo2Server.GameplayServer.Commands.Grpc;
 /// <param name="dedicatedSettings">The settings this server started on.</param>
 /// <param name="pause">The room's trigger gate.</param>
 /// <param name="match">This process's room, which owns the identifier a bot pause names.</param>
+/// <param name="rosterChanges">Changes of the room that wait to be reported.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class GameplayCoordinationClientService(
     IOptions<CoordinationOptions> coordinationOptions,
@@ -37,6 +41,7 @@ public sealed class GameplayCoordinationClientService(
     DedicatedSettingsService dedicatedSettings,
     BotPauseService pause,
     MatchService match,
+    GameRosterChangeQueueService rosterChanges,
     ILogger<GameplayCoordinationClientService> logger)
 {
     private readonly CoordinationOptions coordination = coordinationOptions.Value;
@@ -72,10 +77,58 @@ public sealed class GameplayCoordinationClientService(
 
         await dedicatedSettings.RestartIfChangedAsync(cancellationToken);
 
+        using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+        // The stream takes one write at a time, and both directions below write to it.
+        using var writing = new SemaphoreSlim(1, 1);
+        var answering = AnswerCommandsAsync(call, writing, connection.Token);
+        var forwarding = rosterChanges.ForwardAsync(
+            (change, token) => WriteAsync(
+                call.RequestStream,
+                writing,
+                new GameplayEvent { GameRoster = GameRosterNoticeUtils.ToNotice(change) },
+                token),
+            connection.Token);
+
+        // The first to end ends the stream, and its failure is the one the loop reports.
+        var ended = await Task.WhenAny(answering, forwarding);
+        await connection.CancelAsync();
+        await Task.WhenAll(answering, forwarding).ContinueWith(
+            _ => { },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        await ended;
+    }
+
+    /// <summary>Answers the commands of the API until the stream ends.</summary>
+    private async Task AnswerCommandsAsync(
+        AsyncDuplexStreamingCall<GameplayEvent, GameplayCommand> call,
+        SemaphoreSlim writing,
+        CancellationToken cancellationToken)
+    {
         await foreach (var command in call.ResponseStream.ReadAllAsync(cancellationToken))
         {
             var result = await AnswerSafelyAsync(command, cancellationToken);
-            await call.RequestStream.WriteAsync(new GameplayEvent { Result = result }, cancellationToken);
+            await WriteAsync(call.RequestStream, writing, new GameplayEvent { Result = result }, cancellationToken);
+        }
+    }
+
+    /// <summary>Writes one event once the write before it is done.</summary>
+    private static async Task WriteAsync(
+        IClientStreamWriter<GameplayEvent> requestStream,
+        SemaphoreSlim writing,
+        GameplayEvent message,
+        CancellationToken cancellationToken)
+    {
+        await writing.WaitAsync(cancellationToken);
+        try
+        {
+            await requestStream.WriteAsync(message, cancellationToken);
+        }
+        finally
+        {
+            writing.Release();
         }
     }
 

@@ -314,7 +314,7 @@ a second answer of the same sequence repeats the confirmation and the group
 unchanged rather than numbering a second group.
 
 **The client's echo is also the entry the run answers, and not its report.** A
-joining client's map-loaded report arrives while it is still loading its map —
+joining client's synced-table request arrives while it is still loading its map —
 0.4 s before its echo in `mgo2-started-briefing-then-solo-game` and 0.5 s in
 `mgo2-game-started-on-briefing` — and every run those captures write follows the
 echo, 0.3 s to 4.7 s behind it; two of them in
@@ -435,7 +435,7 @@ Survival's round 1 on 2026-12-08. The dedicated capture
 round's result is written at t+65.218 and the next round's full vector at
 t+88.163, 22.9 s later and with no client report in between. A post-screen
 report shortens the wait when it lands inside it, but it cannot be the gate:
-on 2026-11-27 the live client reported its map-loaded state 2 s after the bound
+on 2026-11-27 the live client sent its synced-table request 2 s after the bound
 had opened round 2, both against the 30 s bound and the 60 s one, because a
 client reports a round only once it has been told the round exists.
 

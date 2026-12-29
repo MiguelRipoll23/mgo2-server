@@ -12,11 +12,13 @@ namespace Mgo2Server.Http.Coordination;
 /// <param name="registry">Registry the open streams are held in.</param>
 /// <param name="control">Service that sends the commands down the streams.</param>
 /// <param name="lobbies">Registry of the lobbies a payment is relayed to.</param>
+/// <param name="rosterNotifications">Service the room changes are handed to.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class GameplayCoordinationGrpcService(
     GameplayConnectionRegistryService registry,
     GameplayServerControlClientService control,
     LobbyConnectionRegistryService lobbies,
+    GameRosterNotificationService rosterNotifications,
     ILogger<GameplayCoordinationGrpcService> logger)
     : GameplayCoordination.GameplayCoordinationBase
 {
@@ -68,9 +70,14 @@ public sealed class GameplayCoordinationGrpcService(
             var writing = WriteAsync(responseStream, connection, context.CancellationToken);
             while (await requestStream.MoveNext(context.CancellationToken))
             {
-                if (requestStream.Current.EventCase == GameplayEvent.EventOneofCase.Result)
+                switch (requestStream.Current.EventCase)
                 {
-                    connection.Complete(requestStream.Current.Result);
+                    case GameplayEvent.EventOneofCase.Result:
+                        connection.Complete(requestStream.Current.Result);
+                        break;
+                    case GameplayEvent.EventOneofCase.GameRoster:
+                        rosterNotifications.Apply(requestStream.Current.GameRoster);
+                        break;
                 }
             }
 

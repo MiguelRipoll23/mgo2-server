@@ -23,11 +23,28 @@ public static class RoundSetUtils
     /// </summary>
     public const int StartWaitMilliseconds = 8_000;
 
+    /// <summary>
+    /// How long a room of one player waits before it states
+    /// <see cref="Rooms.RoomState.RoundStartSolo"/>. The recorded solo rooms take 15.0 s
+    /// (<c>briefing-then-solo-game</c>, t+146.0 to t+161.0) where every other takes 8.0 s.
+    /// </summary>
+    public const int SoloStartWaitMilliseconds = 15_000;
+
     private const int SecondsLeftWhenSet = 90;
 
     private const int SecondsPlayedWhenSet = 60;
 
     private const int UnitsPerSecond = 1_000 / MatchRecordBodiesUtils.ClockUnitMilliseconds;
+
+    /// <summary>
+    /// How long after a round opens it starts: the opening transfers, then the start wait,
+    /// which counts from the <see cref="Rooms.RoomState.Transition"/> written behind them.
+    /// </summary>
+    /// <param name="solo">Whether the room holds one player and no bots.</param>
+    public static int StartDelayMilliseconds(bool solo) =>
+        MatchScreenTimingsUtils.RoundOpenTransfersGapMilliseconds
+        + MatchScreenTimingsUtils.RoundOpenReleaseGapMilliseconds
+        + (solo ? SoloStartWaitMilliseconds : StartWaitMilliseconds);
 
     /// <summary>Whether the round is set with this much of its time left.</summary>
     /// <param name="round">The round being played.</param>

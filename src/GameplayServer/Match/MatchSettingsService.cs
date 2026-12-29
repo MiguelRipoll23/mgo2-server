@@ -1,3 +1,4 @@
+using Mgo2Server.Shared.Domain.Games;
 using Mgo2Server.Shared.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -161,7 +162,7 @@ public sealed class MatchSettingsService(
     /// with the default that reproduces the working capture.
     /// </remarks>
     public Rooms.RoomBodySettings RoomBody => new(
-        options.GameplayServerMaxPlayers,
+        GameRosterUtils.SeatsOfDedicatedRoom(options.GameplayServerMaxPlayers),
         options.GameplayServerBriefingMinutes,
         options.GameplayServerTeamKillKick,
         options.GameplayServerSnakeDefeats,
@@ -379,7 +380,7 @@ public sealed class MatchSettingsService(
             SneakingDogTags,
             Checkpoints,
             options.GameplayServerUniqueCharacters,
-            options.GameplayServerMaxPlayers,
+            GameRosterUtils.SeatsOfDedicatedRoom(options.GameplayServerMaxPlayers),
             options.GameplayServerTeamKillKick,
             options.GameplayServerSnakeDefeats)
         {

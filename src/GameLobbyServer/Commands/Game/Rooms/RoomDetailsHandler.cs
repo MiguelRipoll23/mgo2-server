@@ -29,9 +29,6 @@ public sealed class GetGameDetailsHandler(
     /// <summary>Width of the character name inside a player entry.</summary>
     private const int PlayerNameLength = 16;
 
-    /// <summary>Maximum number of player entries.</summary>
-    private const int MaximumPlayers = 16;
-
     /// <summary>Width of the weapon-restriction field at reply offset <c>0x0da</c>.</summary>
     private const int RestrictionFieldLength = 16;
 
@@ -63,7 +60,7 @@ public sealed class GetGameDetailsHandler(
         // and the join stalls. The capture confirms it: the reference dedicated
         // host's own 0x4313 carries its character id as the first roster entry.
         var roster = (await gameService.GetPlayersAsync(game.Identifier, game.HostIdentifier, cancellationToken))
-            .Take(MaximumPlayers)
+            .Take(GameRosterUtils.MaximumSeats)
             .ToList();
         var pings = await gameService.GetPlayerPingsAsync(game.Identifier, cancellationToken);
         var ratings = await gameService.GetHostRatingSummariesAsync([game.HostIdentifier], cancellationToken);
@@ -122,7 +119,10 @@ public sealed class GetGameDetailsHandler(
         hostSettings?.WeaponRestrictions?.AsSpan(0, Math.Min(hostSettings.WeaponRestrictions.Length, RestrictionFieldLength))
             .CopyTo(restrictions);
         writer.WriteBytes(restrictions);
-        writer.WriteUInt8(Math.Min(game.MaximumPlayers, MaximumPlayers));
+
+        // The size counts a dedicated host's seat: the Game Settings screen takes one
+        // off it when the dedicated byte above is set (0x9B75C4).
+        writer.WriteUInt8(GameRosterUtils.StatedSeats(game.MaximumPlayers));
         writer.WriteUInt8(roster.Count);
 
         // 0x0ec is the room's briefing, which is the minutes a client is told its

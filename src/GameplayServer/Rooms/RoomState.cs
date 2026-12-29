@@ -57,12 +57,10 @@ public enum RoomState : byte
     NotReady = 0,
 
     /// <summary>
-    /// Body value <c>1</c>: the boundary both phases pass through — written as a
-    /// briefing ends and as a round closes, each time in front of the next phase's
-    /// value. It is a transition and not a phase: no capture holds a room on it
-    /// for any stretch, and the screens that follow a round are held on the
-    /// stopped clock rather than on this value
-    /// (<c>rounded-ended-by-reaching-tickets-limit.pcapng</c>).
+    /// Body value <c>1</c>: a round is starting. The host writes it as the round opens and
+    /// stays on it for the start wait, 8 seconds with the clock whole and nobody in play,
+    /// before it writes <see cref="RoundStart"/>
+    /// (<see cref="MatchRecords.RoundSetUtils.StartWaitMilliseconds"/>).
     /// </summary>
     Transition = 1,
 

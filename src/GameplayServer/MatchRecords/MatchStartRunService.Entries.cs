@@ -12,7 +12,7 @@ namespace Mgo2Server.GameplayServer.MatchRecords;
 /// <remarks>
 /// <para>
 /// <b>The room's state answers the client's entry and not its report.</b> A
-/// joining client's map-loaded report arrives while it is still loading its map:
+/// joining client's synced-table request arrives while it is still loading its map:
 /// 0.4 s before its entry in <c>mgo2-started-briefing-then-solo-game</c> and
 /// 0.5 s in <c>mgo2-game-started-on-briefing</c>, the two captures of a working
 /// host that hold a single join. Every run those captures write follows an entry

@@ -45,8 +45,9 @@
     <!-- The internal server-to-server contract, compiled into this assembly so
          every server sees the same messages and only the two servers that
          speak the protocol reference the gRPC transport. -->
-    <Protobuf Include="InternalGrpc/Protos/lobby_coordination.proto" GrpcServices="Both" />
-    <Protobuf Include="InternalGrpc/Protos/gameplay_coordination.proto" GrpcServices="Both" />
+    <Protobuf Include="InternalGrpc/Protos/game_roster.proto" GrpcServices="None" ProtoRoot="InternalGrpc/Protos" />
+    <Protobuf Include="InternalGrpc/Protos/lobby_coordination.proto" GrpcServices="Both" ProtoRoot="InternalGrpc/Protos" />
+    <Protobuf Include="InternalGrpc/Protos/gameplay_coordination.proto" GrpcServices="Both" ProtoRoot="InternalGrpc/Protos" />
   </ItemGroup>
 
 </Project>

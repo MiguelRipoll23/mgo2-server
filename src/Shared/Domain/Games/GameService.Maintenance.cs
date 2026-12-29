@@ -67,11 +67,21 @@ public sealed partial class GameService
 
         await transaction.CommitAsync(cancellationToken);
 
+        ReportClosed(gameIdentifiers);
+
         foreach (var lobbyIdentifier in lobbyIdentifiers)
         {
             await ReportLobbyMatchesAsync(lobbyIdentifier, cancellationToken);
         }
 
         return removed;
+    }
+
+    private void ReportClosed(IEnumerable<int> gameIdentifiers)
+    {
+        foreach (var gameIdentifier in gameIdentifiers)
+        {
+            rosterChanges.Report(new GameRosterChange(gameIdentifier, GameRosterChangeKind.Closed));
+        }
     }
 }

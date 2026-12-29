@@ -138,22 +138,10 @@ public sealed partial class ServerOptions
     public string GameplayServerWeaponRestrictions { get; set; } = string.Empty;
 
     /// <summary>
-    /// Slots the gameplay server's room admits, the host's own seat among them. It is
-    /// the figure the room row and the host's settings row both state, and the one a
-    /// browsing client draws as the room's capacity.
+    /// Players the gameplay server's room admits, from 1 to 16. The host's own seat is
+    /// not among them: it is added wherever a room's size is stated
+    /// (<see cref="Domain.Games.GameRosterUtils"/>), and the client takes it off again.
     /// </summary>
-    /// <remarks>
-    /// <b>The host holds a seat the row does not count.</b> This figure is what the
-    /// room list states and what a browsing client draws, and it is the players' —
-    /// the host's seat is added on the gameplay channel's side, as one more than the
-    /// row states (`GameplayServer.Match.MatchService.RoomCapacity`). A room of
-    /// sixteen therefore seats fifteen players and the host, which is the working
-    /// room's shape: `.pcapngs/actions/actions.pcapng`'s roster lists a nameless host
-    /// entry and `BOT-01` to `BOT-15`, and its kill feeds name the human in the
-    /// sixteenth player slot — fifteen bots, one player, one host. A room advertised
-    /// at sixteen that sized the fill from the row alone seated fourteen
-    /// (2026-11-11 13:52), the one bot short.
-    /// </remarks>
     public int GameplayServerMaxPlayers { get; set; } = 16;
 
     /// <summary>

@@ -104,6 +104,7 @@ public sealed partial class TeamArrayService
     /// <param name="sequence">Sequence byte the client's request named.</param>
     public async Task EnterRoomAsync(PeerContext context, byte sequence)
     {
+        await NotePlacementAsync(context);
         var slots = await lobbySlots.ReadAsync();
         var roundIsOpen = roundState.IsOpen;
 

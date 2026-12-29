@@ -329,7 +329,7 @@ public sealed partial class MatchStartRunService
         {
             // **The room's post-screen report ends the screens; the measured 21.192 s
             // is the bound.** On 2026-11-26 the client reported its
-            // map-loaded state at 16:08:01, and opening on a clock wrote the round's
+            // synced-table request at 16:08:01, and opening on a clock wrote the round's
             // state before that report, so the client never asked for its entry and
             // never spawned. The reference opens 0.19 s after the last report
             // (`mgo2-started-on-game-round1` round 2, t+215.632). Waiting here, with

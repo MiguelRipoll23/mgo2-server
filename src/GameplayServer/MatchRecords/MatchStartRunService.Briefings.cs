@@ -61,6 +61,26 @@ public sealed partial class MatchStartRunService
     }
 
     /// <summary>
+    /// Starts the briefing's count, once per briefing, when enough of the room has reported
+    /// and the teams are out. The client's own host does not move the count while it holds
+    /// the teams (<c>Match_HostTickBriefing</c>, <c>0x782518</c>).
+    /// </summary>
+    private void StartBriefingCountWhenDue()
+    {
+        if (countStartedBriefing == briefingNumber
+            || briefingGeneration is null
+            || teamArrays.HoldsTeams
+            || briefingStates.PlayerCount < CountingSyncedTableRequestCount
+            || briefingStates.JoinedCount < Math.Min(CountingSyncedTableRequestCount, briefingStates.ClientCount))
+        {
+            return;
+        }
+
+        countStartedBriefing = briefingNumber;
+        StartBriefingCount();
+    }
+
+    /// <summary>
     /// Begins the briefing a peer entering the room is shown, unless the room is
     /// inside a game that has not ended.
     /// </summary>

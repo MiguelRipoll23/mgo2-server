@@ -62,6 +62,8 @@ namespace Mgo2Server.GameplayServer.Rooms;
 /// </param>
 /// <param name="spawnPoints">Says where each member's entry puts it.</param>
 /// <param name="lateJoiners">The players waiting for the next round, who are written no entry.</param>
+/// <param name="placement">Holds the teams until the room's players have asked for one.</param>
+/// <param name="ticks">The room's clock.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed partial class TeamArrayService(
     LobbySlotService lobbySlots,
@@ -70,6 +72,8 @@ public sealed partial class TeamArrayService(
     MatchRecords.BriefingCountdownService countdowns,
     SpawnPointService spawnPoints,
     LateJoinerService lateJoiners,
+    TeamPlacementService placement,
+    GameTickService ticks,
     ILogger<TeamArrayService> logger)
 {
     /// <summary>
@@ -345,6 +349,7 @@ public sealed partial class TeamArrayService(
         confirmationRuns.Clear();
         answeredEchoes.Clear();
         placedRounds.Clear();
+        placedPeers.Clear();
 
         ResetRepublished();
     }
@@ -365,6 +370,7 @@ public sealed partial class TeamArrayService(
     {
         answeredEchoes.RemoveWhere(key => key.StartsWith($"{remoteAddress}:", StringComparison.Ordinal));
         placedRounds.Remove(remoteAddress);
+        placedPeers.Remove(remoteAddress);
         ForgetRepublished(remoteAddress);
         if (confirmationRuns.Remove(remoteAddress))
         {

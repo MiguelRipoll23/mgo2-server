@@ -238,9 +238,8 @@ slot index is always `0`.
 
 ## 5. The Game-Lobby Content Mask (`0x4101`, `GetCharacterInfoResult`)
 
-The expansion word above only opens the lobby gate. The **create-game map and rule rows are
-gated a second time** by a field of the game-lobby reply `0x4101`, and every row that field
-leaves clear is greyed out and titled with the shipped `????` translation slot.
+The expansion word above only opens the lobby gate. The **later rules, options and music tracks are
+gated a second time** by a field of the game-lobby reply `0x4101`.
 
 ### 5.1 Stream layout the parser consumes
 
@@ -268,38 +267,49 @@ above `0x37`:
 0x00f04278: clrlwi  r0, r0, 0x1f          ;   & 1
 ```
 
-So the sixteen bytes are a little-endian bit field whose bits `0` through `55` each stand for one
-selectable map or rule, and the remaining nine bytes are never tested. The map-id table at
-`0x0099fc60` shows the indirection, e.g. map `7` → bit `0`, map `6` → bit `0xa`, map `0xd` →
-bit `8`, map `0x10` → bit `0xc`.
+So the sixteen bytes are a little-endian bit field of 56 bits, and the last nine bytes are never
+tested. A bit is one rule, option, feature or music track, or, for bit 15 alone, a map: the table at
+`0x0099fc60` goes from a **rule** id to its bit (rule `7`, Team Sneaking → bit `0`).
+
+| Bit | Content | Sent |
+|---|---|---|
+| 0 | Team Sneaking, headshots only | yes |
+| 1 | The Grade Point Ranking of the clans (`0xA9E98C`) | yes |
+| 2 | Reward points (`0xA9E9C4`): the REWARDS counter, the Reward Shop, the Reward Ranking, the longer clan card and the face paint of the appearance screen | yes |
+| 4 | "Lock On (AUTO AIM)" option of a room; without it lock on is always enabled | yes |
+| 5 | "Quick-Join a Game" in the lobby and the "Allow Quick-Join" option of a room | yes |
+| 7, 8, 10, 11, 12 | Stealth Deathmatch, Interval, Bomb, Sneaking Capture, Race | yes |
+| 13 | The Patriot: its entry in the weapon restrictions, and the weapon and badge of a player chosen as a Patriot (`0x4185`, bit 1 of the feature byte at `0x242`) | yes |
+| 14 | "Tournament Chart" in the tournament list | yes |
+| 15 | The Icebound Inferno map (map 11); without it the map lists skip it or show "????" | yes |
+| 16 | Survival prize matches | yes |
+| 17 | Old Snake | yes |
+| 18 | "MGO EYES", a column by the development staff, in the lobby menu (`0x990EFC`) | no |
+| 19 | "Tournament Chart" in the team menu of the events | yes |
+| 20 | The Patriot for every player, not only those chosen as a Patriot (`0xB197BC`) | no |
+| 21 | Closes the Reward Shop: set, the lobby menu leaves it out (`0xA01F50`) | no |
+| 27–42, 44–55 | Music tracks | all but 50 and 55 |
+
+The remaining bits (3, 6, 9, 22–26, 43) have no test that was found. The track of each music bit
+is in `UnlockedContent`; `MusicPlayer_IsTrackLocked` (`0x00b85d58`) tests them, and the titles come
+from the track table at `0x00fedb64`. Bits 50 and 55, *Peace Walker (Battle)* and *Rising (E3
+Theme)*, are locked in the reference server's own mask.
 
 ### 5.2 Effect of a clear bit
 
-`0x009b60b0` is the archetype: a map row keeps its real name only when the expansion word owns
-the pack **and** the mask bit is set, and falls back to the `????` slot otherwise:
+`0x009b60b0` is an example: the unique-character option offers Old Snake only when the expansion
+word owns the pack **and** bit 17 is set, and shows the description without them otherwise:
 
 ```assembly
-0x009b60c0: bl      0xf04238               ; FUN_00f04238(session, 0x11)
+0x009b60c0: bl      0xf04238               ; is_content_mask_bit_set(session, 0x11)
 0x009b60c8: extsb   r3, r3
 0x009b60cc: cmpwi   cr7, r3, 0
 0x009b60d0: beq     cr7, 0x9b60e4
-0x009b60d8: li      r3, 0x28b              ; real name
-0x009b60e4: li      r3, 0x28a              ; "????"
+0x009b60d8: li      r3, 0x28b              ; "... (Old Snake cannot be selected if ...)"
+0x009b60e4: li      r3, 0x28a              ; "Set whether unique MGS characters can appear in the match."
 ```
 
-### 5.3 Fix
+### 5.3 What the server sends
 
-`CharacterInfoHandlers.BuildCharacterInfoPayload` now writes the mask at its real trailer index
-instead of leaving it as padding:
-
-```csharp
-private const int ContentMaskOffset = 0x22a; // after the friend and blocked grids
-
-writer.WritePadding(ContentMaskOffset - writer.Size); // stream offset 0x229: tail byte
-writer.WriteBytes(FeatureFlags.ContentMask);          // 0x22a: sixteen bytes
-writer.WritePadding(FeatureByteOffset - writer.Size); // 0x23a: two reserved words
-writer.WriteUInt8(FeatureFlags.ExpansionByte);        // 0x242: feature byte
-```
-
-`FeatureFlags.ContentMask` sets bits `0` through `55`, so every mask-gated map, rule and
-character is offered. Narrow it to a subset when only part of the catalogue should be unlocked.
+`CharacterInfoPayloadBuilder` writes `FeatureFlags.Content`, a set of `UnlockedContent` flags, at
+`0x22a`. Its bytes are the reference server's: `B7 FD CB FC FF FF 7B` and nine zeroes.

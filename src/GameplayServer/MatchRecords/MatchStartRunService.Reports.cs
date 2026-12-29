@@ -160,13 +160,10 @@ public sealed partial class MatchStartRunService
             return false;
         }
 
-        int armed;
         bool first;
         bool stageArmed;
-        bool startsBriefing;
         lastSyncedTableRequestIdentifier = reportIdentifier;
         syncedTableRequestCount++;
-        armed = briefingNumber;
         first = briefingGeneration is null;
         stageArmed = stageBriefingArmed;
         if (first)
@@ -202,16 +199,6 @@ public sealed partial class MatchStartRunService
         // whole briefing time with the bots already seated, so the briefing never
         // wrote its zero and the round never opened (local run of 2026-11-11
         // 13:30: count armed at t+10 and never moved).
-        startsBriefing = countStartedBriefing != armed
-            && briefingStates.PlayerCount >= CountingSyncedTableRequestCount
-            && briefingStates.JoinedCount >= Math.Min(
-                CountingSyncedTableRequestCount,
-                briefingStates.ClientCount);
-        if (startsBriefing)
-        {
-            countStartedBriefing = armed;
-        }
-
         if (first)
         {
             // The count a peer is sent starts at its first report: held at the
@@ -230,10 +217,7 @@ public sealed partial class MatchStartRunService
                 reportIdentifier);
         }
 
-        if (startsBriefing)
-        {
-            StartBriefingCount(armed);
-        }
+        StartBriefingCountWhenDue();
 
         if (first)
         {
