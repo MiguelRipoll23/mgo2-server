@@ -56,7 +56,7 @@ public static class LoggingServiceCollectionExtensions
 
     /// <summary>Output template of the console sink.</summary>
     private const string OutputTemplate =
-        "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}";
+        "[{Timestamp:HH:mm:ss.fff} {Level:u3}] {Message:lj}{NewLine}{Exception}";
 
     /// <summary>
     /// Applies Serilog logging with the configured minimum level. Log events go
