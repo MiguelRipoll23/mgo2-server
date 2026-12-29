@@ -4,47 +4,48 @@ using Microsoft.Extensions.Logging;
 namespace Mgo2Server.GameplayServer.Rooms;
 
 /// <summary>
-/// Decides which copy of a peer's profile is answered: the copy the client
-/// re-sends, in the pass that received it — or the first copy once the client's
-/// own retry interval has passed without one.
+/// Decides when a peer's profile is answered: a short moment after its first copy,
+/// or in the pass that receives a re-sent one if that comes first.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The recorded host answers the re-send.</b> Measured: the joiner of
-/// `mgo2-game1` sends its profile twice, 1.934 s apart, and the host's roster run
-/// follows the second copy by 0.542 s (`docs/protocol/UDP_JOIN_FLOW.md` §7);
-/// `mgo2-started-on-solo-game` and `mgo2-game-started-on-briefing` show the same
-/// shape, their copies 2.11 s and 2.05 s apart with the roster run behind the
-/// second (`docs/analysis/join-stall-after-mode2.md`). A host that answers the
-/// first copy satisfies the client before it re-sends, which is what this host
-/// did for both of its live captures and neither of those clients re-sent at all.
+/// <b>The working host answers the first copy.</b> Six joins of `.pcapngs/` hold one
+/// profile each and no re-send, with the roster run 0.18 to 0.81 s behind it:
+/// `bomb-rule` 0.21 s, `base-enemy-won-first-round` 0.18 s,
+/// `rounded-ended-by-reaching-tickets-limit` 0.19 s, `pcapng1` 0.30 s,
+/// `friendly-fire-enabled` 0.30 s and `briefing-then-solo-game` 0.81 s. The older
+/// captures whose clients re-send (1.93 to 2.11 s apart) are of a host that was slow to
+/// answer, not of a client that has to ask twice.
 /// </para>
 /// <para>
-/// <b>A held copy is never left unanswered.</b> The hold is a deadline past the
-/// interval the captures measure (1.93 to 2.11 s): a client that re-sends is
-/// answered in the pass its re-send arrives in, and a client that does not is
-/// answered when the deadline passes, from the context of the copy that armed it.
-/// The second path is a floor rather than a measured behaviour — every captured
-/// client re-sends — and it exists so that a client which does not can still be
-/// answered.
+/// <b>The client's own host does not wait at all.</b> It takes a profile only while the
+/// player's entry is in state <c>0x211</c> (<c>P2P_ReadPlayerSettingsHeader</c>,
+/// <c>0x276E88</c>), moves the entry to <c>0x212</c> and writes the roster at the end of
+/// the same tick (<c>P2P_RoomRecord_HostPublishNodes</c>, <c>0x282F30</c>). A re-sent copy
+/// finds the entry past that state and is ignored. The delay here is this host's own
+/// allowance, not a wait the binary has.
 /// </para>
 /// </remarks>
 /// <param name="ticks">The room's tick clock its waits are counted on.</param>
+/// <param name="match">The match this host plays, which is absent until the room is published.</param>
 /// <param name="logger">Logger of this service.</param>
-public sealed class RosterAnswerService(GameTickService ticks, ILogger<RosterAnswerService> logger)
+public sealed class RosterAnswerService(
+    GameTickService ticks,
+    Match.MatchService match,
+    ILogger<RosterAnswerService> logger)
 {
     /// <summary>
-    /// The interval the captures measure between a peer's profile and the copy it
-    /// re-sends: 1.934 s in `mgo2-game1`, whose own re-dial uses the same timer.
+    /// How long a profile waits before it is answered, inside the 0.18 to 0.81 s the
+    /// working host takes.
     /// </summary>
-    public static readonly TimeSpan ClientRetryInterval = TimeSpan.FromMilliseconds(1930);
+    public static readonly TimeSpan AnswerDelay = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
-    /// How long a held profile waits before it is answered anyway: the retry
-    /// interval plus the longest latency a captured answer shows behind a re-send
-    /// (0.542 s), so the hold never fires while a copy is still in flight.
+    /// How long a profile waits when the room is not published yet: a client that waited
+    /// for a restarted server joins before the first publication, and an answer written
+    /// then names a room without its bots.
     /// </summary>
-    public static readonly TimeSpan HoldDeadline = ClientRetryInterval + TimeSpan.FromMilliseconds(570);
+    public static readonly TimeSpan UnpublishedRoomDelay = TimeSpan.FromMilliseconds(2500);
 
     private readonly Dictionary<string, CancellationTokenSource> held = [];
 
@@ -64,30 +65,28 @@ public sealed class RosterAnswerService(GameTickService ticks, ILogger<RosterAns
         CancellationTokenSource cancellation;
         if (held.Remove(key, out var previous))
         {
-            // The client's re-send, which is the copy the captures answer and
-            // the one the held deadline no longer owns.
+            // The client's re-send, which the held deadline no longer owns.
             previous.Cancel();
             previous.Dispose();
 
             logger.LogDebug(
-                "UDP {LocalPort}: {RemoteAddress} has re-sent its profile; the roster is answered in this pass, "
-                + "as the recorded host answers it",
+                "UDP {LocalPort}: {RemoteAddress} has re-sent its profile; the roster is answered in this pass",
                 context.LocalPort,
                 context.Remote);
             return true;
         }
 
+        var delay = match.MatchIdentifier == 0 ? UnpublishedRoomDelay : AnswerDelay;
         cancellation = new CancellationTokenSource();
         held[key] = cancellation;
 
         logger.LogDebug(
-            "UDP {LocalPort}: the first copy of {RemoteAddress}'s profile is held for {HoldDeadline}; the "
-            + "recorded host answers the copy the client re-sends",
+            "UDP {LocalPort}: {RemoteAddress}'s profile is answered in {AnswerDelay}",
             context.LocalPort,
             context.Remote,
-            HoldDeadline);
+            delay);
 
-        _ = AnswerWhenHeldAsync(key, context, answer, cancellation);
+        _ = AnswerWhenHeldAsync(key, context, answer, delay, cancellation);
         return false;
     }
 
@@ -127,18 +126,20 @@ public sealed class RosterAnswerService(GameTickService ticks, ILogger<RosterAns
     /// <param name="key">Endpoint the peer is filed under.</param>
     /// <param name="context">Context of the held copy.</param>
     /// <param name="answer">The answer to write.</param>
+    /// <param name="delay">How long the copy is held.</param>
     /// <param name="cancellation">Token the hold is cancelled with.</param>
     private async Task AnswerWhenHeldAsync(
         string key,
         PeerContext context,
         Func<Task> answer,
+        TimeSpan delay,
         CancellationTokenSource cancellation)
     {
         try
         {
             try
             {
-                await ticks.DelayAsync(HoldDeadline, cancellation.Token);
+                await ticks.DelayAsync(delay, cancellation.Token);
             }
             catch (OperationCanceledException)
             {
@@ -149,13 +150,6 @@ public sealed class RosterAnswerService(GameTickService ticks, ILogger<RosterAns
             {
                 return;
             }
-
-            logger.LogInformation(
-                "UDP {LocalPort}: {RemoteAddress} has not re-sent its profile in {HoldDeadline}; answering the "
-                + "copy it first sent, because a client is answered either way",
-                context.LocalPort,
-                context.Remote,
-                HoldDeadline);
 
             await answer();
         }

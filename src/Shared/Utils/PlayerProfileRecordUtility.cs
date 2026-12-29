@@ -253,6 +253,10 @@ public static class PlayerProfileRecordUtility
     /// <see cref="RosterIndexBase"/> plus a roster index nor
     /// <see cref="HostRosterField"/>. See <c>docs/BOTS.md</c>.
     /// </param>
+    /// <param name="skins">
+    /// Skins the player has on, by position in the custom client's skin table
+    /// (<see cref="PlayerProfileRecordLayout.ShortSkinTableOffset"/>).
+    /// </param>
     public static byte[] Build(
         bool isHostEntry,
         sbyte rosterIndex,
@@ -264,7 +268,8 @@ public static class PlayerProfileRecordUtility
         byte[]? addressData = null,
         byte unresolvedByte = PlayerRecordUnresolvedByte,
         bool includeEndpointPairs = true,
-        byte? rosterField = null)
+        byte? rosterField = null,
+        IReadOnlyDictionary<int, int>? skins = null)
     {
         var nameBytes = Truncate(Encoding.ASCII.GetBytes(name ?? string.Empty), MaximumNameLength);
         var clanBytes = Truncate(Encoding.ASCII.GetBytes(clanName ?? string.Empty), MaximumClanLength);
@@ -295,6 +300,17 @@ public static class PlayerProfileRecordUtility
         var clanField = clanIdentifier & 0xFFFF;
         body[clanIdentifierOffset] = (byte)(clanField & 0xFF);
         body[clanIdentifierOffset + 1] = (byte)((clanField >> 8) & 0xFF);
+
+        // The custom client reads these for every other player; the retail one ignores them.
+        var skinTableOffset = PlayerProfileRecordLayout.ShortSkinTableOffset
+            + (includeEndpointPairs ? AddressDataLength : 0);
+        foreach (var (position, value) in skins ?? new Dictionary<int, int>())
+        {
+            if (position is >= 0 and < PlayerProfileRecordLayout.SkinTableLength)
+            {
+                body[skinTableOffset + position] = (byte)value;
+            }
+        }
 
         body[EndpointPairCountOffset] = includeEndpointPairs ? EndpointPairCount : (byte)0;
         body[HostEntryBlockFlagOffset] = isHostEntry ? HostEntryBlockFlag : PlayerBlockFlag;

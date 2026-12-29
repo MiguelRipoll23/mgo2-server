@@ -147,8 +147,8 @@ public enum OperationsOpcode : byte
     UniqueCharacterEnding = 0x11,
 
     /// <summary>
-    /// One row of the per-player rating: an array of signed sixteens behind the count.
-    /// The parser maps it; this host does not write it.
+    /// How the round moved each player's experience: a slot mask and one signed sixteen per
+    /// slot (<c>P2P_PublishOpcode13</c>, <c>0x7540f8</c>).
     /// </summary>
     Rating = 0x13,
 

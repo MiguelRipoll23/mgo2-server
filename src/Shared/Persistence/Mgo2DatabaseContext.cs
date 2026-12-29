@@ -153,6 +153,9 @@ public sealed class Mgo2DatabaseContext(DbContextOptions<Mgo2DatabaseContext> op
     /// <summary>Items bought by accounts.</summary>
     public DbSet<ShopPurchase> ShopPurchases => Set<ShopPurchase>();
 
+    /// <summary>Services accounts paid for, such as gender changes.</summary>
+    public DbSet<ShopServicePayment> ShopServicePayments => Set<ShopServicePayment>();
+
     /// <summary>Weapon and cardboard box skins characters have on.</summary>
     public DbSet<CharacterShopSkin> CharacterShopSkins => Set<CharacterShopSkin>();
 

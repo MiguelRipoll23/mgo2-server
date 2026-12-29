@@ -125,14 +125,14 @@ public sealed partial class MatchStartRunService
     /// </summary>
     /// <remarks>
     /// The dwell exists to put the run behind those rows, so once they are heard it
-    /// has nothing left to wait for. `briefing-then-solo-game` writes its run 0.79 s
-    /// after the rows (t+8.993, t+9.780) and `pcapng3` 0.42 s after an entry that asked
-    /// to be acknowledged (t+46.873, t+47.291). A client whose entry carries that flag
-    /// re-sends it after about a second without an answer, and the run is that answer:
-    /// the full dwell let the re-send go out and the client faded its map out and back in
-    /// before the rules screen (live joins of 2026-12-16).
+    /// has nothing left to wait for. Four joins of the working host write it 0.13 to
+    /// 0.21 s behind them (`friendly-fire-enabled`, `rounded-ended-by-reaching-tickets-limit`,
+    /// `base-enemy-won-first-round`, `bomb-rule`) and `briefing-then-solo-game` 0.79 s.
+    /// The client's own host has no wait here: it places the player and writes the team and
+    /// role arrays in one call (ELF <c>0x7A2658</c>). The run goes out at the short end of
+    /// what the captures hold.
     /// </remarks>
-    public const int OperationsRowsRunDwellMilliseconds = 500;
+    public const int OperationsRowsRunDwellMilliseconds = 150;
 
     /// <summary>
     /// When each peer's own operations rows were first heard in the current briefing.

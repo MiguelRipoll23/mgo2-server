@@ -187,6 +187,10 @@ public static class MatchScoreCounterUtils
     /// <returns><c>true</c> when the table states the rule's row.</returns>
     public static bool HasRow(int rule) => RowOf(rule) is not null;
 
+    /// <summary>What a round won pays each player of the side under a rule.</summary>
+    /// <param name="rule">Rule id from the round's rotation.</param>
+    public static int WinScore(int rule) => RowOf(rule)?[TeamWinsColumn] ?? 0;
+
     /// <summary>
     /// What a kill adds to the killer's combo: the kills that came before it in the run,
     /// up to the rule's cap (<c>Match_GetComboCap</c>, ELF <c>0x75FFA0</c>, read by the

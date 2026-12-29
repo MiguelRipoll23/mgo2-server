@@ -144,7 +144,7 @@ One further difference was measured and is now written:
   `P2P_CONNECT_FSM.md` §7.1e describes for an answer that lands early. **The
   first copy is held now and the re-send is answered in the pass that receives
   it** (`RosterAnswerService`), with the first copy answered anyway if the
-  client never re-sends.
+  client never re-sends. **Superseded: §96.** The first copy is answered after 0.2 s.
 
 ## 5. What was changed
 
@@ -161,9 +161,8 @@ One further difference was measured and is now written:
   *"carries no profile; not answered"*).
 * `MatchStartRunService` opens a round on the reports of the room's own clients,
   with no minimum population.
-* `RosterAnswerService` holds the first copy of a peer's profile and answers its
-  re-send in the pass that receives it, falling back to the first copy once the
-  captures' 1.93–2.11 s retry interval has passed.
+* `RosterAnswerService` held the first copy of a peer's profile for its re-send. It
+  answers the first copy after 0.2 s since §96.
 * `MatchRecordBodiesUtils`, `MatchStartRunFramesUtils` and
   `BriefingCountdownService` write the room-state records the captures carry:
   `docs/analysis/briefing-room-state.md`.
@@ -6470,3 +6469,35 @@ client loses no datagram, which is why local runs never showed it.
 (`+0x34`, the queue `P2P_FlushChannelQueues` `0x285b58` drains) at capacity `0x4000`, and
 the received-record queue (`+0x3c`) at `0x2000`. The window is measured against
 `0x4000`, so the drain fires at 8 192 bytes and a whole settings burst stays re-sendable.
+
+## 96. The map faded in, out and in again before the rules screen
+
+Some joins showed the map after the loading screen, faded it out, and faded in a second
+time on the game rules. Two recordings of 29 December hold a good join and a bad one.
+
+**What the binary's host does.** `P2P_ReadPlayerSettingsHeader` (`0x276E88`) takes a profile
+only while the player's entry is in state `0x211`. It applies it, moves the entry to `0x212`
+and marks a roster node (`P2P_RoomRecord_AllocateNode`, `0x282C88`).
+`P2P_RoomRecord_HostPublishNodes` (`0x282F30`) writes the node at the end of the same tick. The
+first copy is therefore answered at once, and a re-sent one is ignored. The placement request
+is the same: `0x7A2658` seats the player and writes the team and role arrays in one call.
+
+**What this host did.** It held a peer's first profile 2.5 s for a re-send, and the opening run
+0.5 s behind the operations rows. The binary has neither wait.
+
+**The captures agree.** Six joins hold one profile each and no re-send, with the roster 0.18 to
+0.81 s behind it: `bomb-rule` 0.21 s, `base-enemy-won-first-round` 0.18 s,
+`rounded-ended-by-reaching-tickets-limit` 0.19 s, `pcapng1` 0.30 s, `friendly-fire-enabled`
+0.30 s and `briefing-then-solo-game` 0.81 s. Four of them write the run 0.13 to 0.21 s behind
+the rows.
+
+**Changed.** `RosterAnswerService.AnswerDelay` is 0.2 s, and stays 2.5 s only while the room is
+not published yet. `MatchStartRunService.OperationsRowsRunDwellMilliseconds` is 150. Both are
+short allowances of this host, where the binary has none.
+
+**The cause of the fade is open.** The first reading blamed the client's own limit: `Hud_Tick`
+(`0xB2DEF0`) fades the map in by itself after 18 000 time units, 6 s. The recordings do not
+support it. The loading screen lasts about 3 s in both, the bad join's fade-out starts 0.06 s
+after it closes and before this host's opening run, and the good join was answered no faster
+than the bad one. The two joins also differ in map and in host. A join on the deployed host has
+to show whether the shorter waits remove it.

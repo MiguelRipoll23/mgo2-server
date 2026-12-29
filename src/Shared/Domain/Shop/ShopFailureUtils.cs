@@ -36,6 +36,14 @@ internal static class ShopFailureUtils
     public static ServerException CharacterNotFound() =>
         new("character_not_found", "The account has no such character", 404);
 
+    /// <summary>The character is in a lobby, whose client holds the old appearance.</summary>
+    public static ServerException CharacterOnline() =>
+        new("character_online", "The character is in the game", 409);
+
+    /// <summary>The character has the gender asked for.</summary>
+    public static ServerException AlreadyGender() =>
+        new("already_gender", "The character already has this gender", 409);
+
     /// <summary>The item is for the other gender.</summary>
     /// <param name="requiredGender">Gender index the item is for.</param>
     public static ServerException WrongGender(int requiredGender) =>

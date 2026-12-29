@@ -18,6 +18,10 @@ service GameplayCoordination {
   // request to the gameplay servers it is connected to, and the one that hosts
   // the room answers: the lobby knows the room, the API knows the servers.
   rpc SetBotsPaused(SetBotsPausedRequest) returns (SetBotsPausedResponse);
+
+  // Called by a gameplay server when a round has paid its players. The API relays
+  // each payment to the lobbies, and the one the player is connected to shows it.
+  rpc AnnounceRewards(AnnounceRewardsRequest) returns (AnnounceRewardsResponse);
 }
 
 // Everything a gameplay server reports to the API.
@@ -65,6 +69,20 @@ message SetBotsPausedResponse {
   bool applied = 1;
   bool paused = 2;
   string detail = 3;
+}
+
+// The payments of one round, which are already in the players' balances.
+message AnnounceRewardsRequest {
+  repeated PlayerReward rewards = 1;
+}
+
+// One player's payment, in reward points.
+message PlayerReward {
+  int32 character_identifier = 1;
+  int32 amount = 2;
+}
+
+message AnnounceRewardsResponse {
 }
 
 // A changed settings revision for the server that plays as character_name.

@@ -22,6 +22,7 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Rooms;
 /// <param name="Score">Score the character reported.</param>
 /// <param name="Kills">Kills the character reported.</param>
 /// <param name="Deaths">Deaths the character reported.</param>
+/// <param name="Completed">Whether the character saw the round end.</param>
 public sealed record RoundStatisticsOutcome(
     int TargetIdentifier,
     int GameIdentifier,
@@ -29,7 +30,8 @@ public sealed record RoundStatisticsOutcome(
     bool Aborted,
     int Score,
     int Kills,
-    int Deaths)
+    int Deaths,
+    bool Completed = false)
 {
     /// <summary>The report applied to nobody.</summary>
     public static readonly RoundStatisticsOutcome None = new(0, 0, 0, false, 0, 0, 0);
@@ -41,12 +43,15 @@ public sealed record RoundStatisticsOutcome(
 /// <summary>Stores the statistics the host reports for one player.</summary>
 /// <param name="roundStatisticsProcessor">Processor that applies the round.</param>
 /// <param name="instructorService">Service that awards a pending instructor graduation.</param>
+/// <param name="eventOutcomeService">Service that owns the results of event matches.</param>
+/// <param name="roundRewards">Service that pays the round when no event does.</param>
 /// <param name="sessionHelper">Helper used to write the replies.</param>
 /// <param name="logger">Logger of this handler.</param>
 public sealed class HostUpdateStatsHandler(
     RoundStatisticsProcessor roundStatisticsProcessor,
     InstructorService instructorService,
     EventOutcomeService eventOutcomeService,
+    HostedRoundRewardService roundRewards,
     SessionHelper sessionHelper,
     ILogger<HostUpdateStatsHandler> logger) : ICommandHandler
 {
@@ -70,7 +75,10 @@ public sealed class HostUpdateStatsHandler(
                 targetIdentifier);
         }
 
-        await RecordEventReportAsync(applied, cancellationToken);
+        if (!await RecordEventReportAsync(applied, cancellationToken))
+        {
+            await roundRewards.PayAsync(session, applied, cancellationToken);
+        }
 
         await sessionHelper.SendResultAsync(session, CommandConstants.HostUpdateStatsResult, ErrorCodeConstants.ResultNone, cancellationToken);
     }
@@ -82,13 +90,14 @@ public sealed class HostUpdateStatsHandler(
     /// </summary>
     /// <param name="applied">Report that was applied.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    private async Task RecordEventReportAsync(
+    /// <returns>Whether the room plays an event match.</returns>
+    private async Task<bool> RecordEventReportAsync(
         RoundStatisticsOutcome applied,
         CancellationToken cancellationToken)
     {
         if (!applied.Applied || applied.GameIdentifier <= 0)
         {
-            return;
+            return false;
         }
 
         // Nothing to do for an ordinary room: only a leased event game has a
@@ -98,7 +107,7 @@ public sealed class HostUpdateStatsHandler(
             cancellationToken);
         if (matchIdentifier <= 0)
         {
-            return;
+            return false;
         }
 
         var outcome = await eventOutcomeService.RecordAsync(
@@ -121,6 +130,8 @@ public sealed class HostUpdateStatsHandler(
                 matchIdentifier,
                 applied.TargetIdentifier);
         }
+
+        return true;
     }
 }
 
@@ -283,7 +294,8 @@ public sealed class RoundStatisticsProcessor(
             round.Aborted,
             round.Score,
             round.Kills,
-            round.Deaths);
+            round.Deaths,
+            ReadInt16(CompletedOffset) != 0);
     }
 
     private async Task<int> ResolveLobbySubtypeAsync(

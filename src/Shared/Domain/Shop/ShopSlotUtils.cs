@@ -28,6 +28,9 @@ public static class ShopSlotUtils
     /// <summary>Female faces: the slot is this plus the face index.</summary>
     public const int FemaleFaceBase = 2010;
 
+    /// <summary>Change to a male character: the slot is this plus the gender index.</summary>
+    public const int GenderChangeBase = 3000;
+
     /// <summary>One more character on the account.</summary>
     public const int CharacterSlot = 4000;
 
@@ -50,8 +53,8 @@ public static class ShopSlotUtils
     private const int LastVoice = 1024;
     private const int LastMaleVoice = 15;
     private const int LastFace = 2017;
-    private const int FirstGenderChange = 3000;
-    private const int LastGenderChange = 3001;
+    private const int LastGenderChange = GenderChangeBase + FemaleGender;
+    private const int VoicesPerGender = 9;
     private const int FirstAccessory = 245;
     private const int LastAccessory = 250;
     private const int FemaleFacePaint = 32;
@@ -85,13 +88,38 @@ public static class ShopSlotUtils
     public static bool IsAccessory(int gearSlot) => gearSlot is >= FirstAccessory and <= LastAccessory;
 
     /// <summary>
-    /// Whether an item can be bought. A gender change is listed but refused: it is a
-    /// service done to one character, and a purchase does not say which.
+    /// Whether an item can be bought and owned. A gender change cannot: it is a service
+    /// done to one character, sold by its own request
+    /// (<see cref="ShopPurchaseService.ChangeGenderAsync"/>).
     /// </summary>
     /// <param name="item">Item to test.</param>
     public static bool IsForSale(ShopItem item) =>
-        item.Cost is > 0 and < NotForSaleCost
-        && item.GearSlot is not (>= FirstGenderChange and <= LastGenderChange);
+        HasPrice(item) && item.GearSlot is not (>= GenderChangeBase and <= LastGenderChange);
+
+    /// <summary>Whether an item has a price somebody can pay.</summary>
+    /// <param name="item">Item to test.</param>
+    public static bool HasPrice(ShopItem item) => item.Cost is > 0 and < NotForSaleCost;
+
+    /// <summary>
+    /// The voice of the other gender that matches one: types A to H answer each other,
+    /// and Kojima answers Yumi Kikuchi.
+    /// </summary>
+    /// <param name="voice">Voice index the character has.</param>
+    /// <param name="gender">Gender index the voice is for.</param>
+    public static int FindMatchingVoice(int voice, int gender)
+    {
+        const int firstVoice = FirstVoice - VoiceBase;
+        var type = voice is >= firstVoice and <= LastVoice - VoiceBase ? (voice - firstVoice) % VoicesPerGender : 0;
+        return firstVoice + gender * VoicesPerGender + type;
+    }
+
+    /// <summary>Whether a voice is one of the two that only the shop hands out.</summary>
+    /// <param name="voice">Voice index to test.</param>
+    public static bool IsNamedVoice(int voice) => voice is LastMaleVoice or LastVoice - VoiceBase;
+
+    /// <summary>The first voice of a gender, which every character may use.</summary>
+    /// <param name="gender">Gender index.</param>
+    public static int GetFirstVoice(int gender) => FirstVoice - VoiceBase + gender * VoicesPerGender;
 
     /// <summary>Position of a slot in the client's skin table, or null when it is not a skin.</summary>
     /// <param name="gearSlot">Slot to look up.</param>

@@ -121,9 +121,8 @@ public sealed partial class MatchPersistenceService
     /// The counters this host does not count are zero: headshot deaths, the
     /// headshot and lock-on stun pairs and the lock-on kill pair. A detail counter it
     /// does not count is stored as unknown. The experience is
-    /// zero too. In a player-hosted room it is the host's rating pass
-    /// (<c>0x75EE70</c> in the 1.36 build) over every player's state field
-    /// <c>0x12c</c>, and this host does not run that pass yet.
+    /// zero too: the rating pass that moves it runs after this report is taken, and saves
+    /// the character's total itself (<see cref="MatchRatingService"/>).
     /// </para>
     /// </remarks>
     private RoundReportInput BuildReport(

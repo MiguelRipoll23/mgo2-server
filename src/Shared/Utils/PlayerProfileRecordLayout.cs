@@ -52,7 +52,8 @@ namespace Mgo2Server.Shared.Utils;
 ///                   that port's low byte and 0x18 its high byte
 /// [0x19..0x1e]    the second pair, the same shape: octets at 0x19..0x1c, and
 ///                   so its port's low byte is 0x1d and its high byte 0x1e
-/// [0x1f..0x42]    zero in every captured record
+/// [0x1f] u32  clan id
+/// [0x23..0x42]    the skin table of the custom PC builds, zero without one
 /// [0x43] u8        0x03 when a clan name follows, 0x00 when none does
 /// [0x44] char[]  NUL-terminated character name
 ///          char[]  clan name, running to the end of the record
@@ -195,15 +196,6 @@ namespace Mgo2Server.Shared.Utils;
 /// recoverable and its entries cannot be read. They are left unnamed rather than
 /// guessed at.
 /// </para>
-    /// <para>
-    /// <b>No bit of this region is an image.</b> The only entry that fills any of it
-    /// writes nine lone <c>0x01</c> flags, not a drawn shape, and the peer-to-peer
-    /// channel carries no emblem at all: over some 470,000 decrypted datagrams the
-    /// longest record body is 161 bytes, against the 565 an emblem block is read from,
-    /// and not one holds the <c>EMBD</c> magic. A row's emblems arrive over TCP, by the
-    /// clan id the entry carries (<see cref="ClanIdentifierOffset"/>), so the region is
-    /// not where they hide.
-    /// </para>
 /// <para>
 /// Two offsets are easy to misread. The host sits at roster index
 /// <see cref="HostRosterIndex"/>, signed because the index is, but it carries
@@ -290,37 +282,20 @@ public static class PlayerProfileRecordLayout
     public const int ClanIdentifierLength = 2;
 
     /// <summary>
-    /// Offset of the region of the short layout that no capture decodes: thirty-two
-    /// bytes from here to <c>0x36</c>, straight behind the clan id.
+    /// Offset of the character's skin table in the short layout, four bytes behind the
+    /// clan id. The long layout holds it twelve bytes later.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <b>Measured, and not an image.</b> Across the decryptable captures the entries
-    /// of <c>fargraven2</c>, <c>pink_panty</c>, <c>QirtyDan</c> and the rest leave the
-    /// whole region at zero, and the one entry that puts anything there --
-    /// <c>OFF_PAKO</c>'s, in <c>pcapng1</c> -- writes nine <c>0x01</c> bytes, at
-    /// <c>0x17</c>, <c>0x1e</c>, <c>0x20</c> to <c>0x23</c>, <c>0x25</c>, <c>0x2b</c>
-    /// and <c>0x2d</c>, and nothing else. That is a handful of flags, not a bitmap: a
-    /// drawn symbol fills dozens of bits in runs a row wide, and these line up with no
-    /// row of any square.
-    /// </para>
-    /// <para>
-    /// <b>It cannot be an emblem block, because the channel cannot carry one.</b> The
-    /// client's emblem reader wants 565 bytes (<see cref="ClanEmblemBlockUtils"/>), but
-    /// no peer-to-peer record in any capture is longer than 161 bytes -- the longest
-    /// body measured over some 470,000 decrypted datagrams, none of which holds the
-    /// <c>EMBD</c> magic. The ceiling is the channel's rather than a sample's: every
-    /// datagram on the port decrypts (40,178 of 40,178 in <c>pcapng1</c>, 63,626 of
-    /// 63,626 in <c>pcapng2</c>) and the largest is 512 bytes, before the twelve bytes
-    /// of header and tail a frame spends. An emblem reaches a player list over TCP
-    /// alone -- <c>working-server-log</c> holds three <c>0x4b4a</c> fetches answered by
-    /// 569-byte <c>EMBD</c> replies about eight seconds after the <c>0x4320</c> join,
-    /// with the match already running -- by the clan id this record carries
-    /// (<see cref="ClanIdentifierOffset"/>); what sits here stays unresolved.
-    /// </para>
+    /// The PC build's <c>savemgo.dll</c> reads thirty-two bytes here from every roster
+    /// entry (<c>0x103fb1cd</c>–<c>0x103fb21c</c>, behind the endpoint pairs and four
+    /// bytes of clan) into the table it keeps per slot, and draws that player's weapons
+    /// and cardboard box with it (<c>0x101a4100</c>). One byte per position, zero for no
+    /// skin; the positions are the shop's (<c>ShopSlotUtils</c>). <c>OFF_PAKO</c>'s entry
+    /// in <c>pcapng1</c> is one: its nine <c>0x01</c> bytes are positions 0, 7, 9 to 12,
+    /// 14, 20 and 22, all of them weapons.
     /// </remarks>
-    public const int UnresolvedRegionOffset = 0x17;
+    public const int ShortSkinTableOffset = 0x17;
 
-    /// <summary>Length of the unresolved region: thirty-two bytes, up to the name marker.</summary>
-    public const int UnresolvedRegionLength = 0x20;
+    /// <summary>Length of the skin table: thirty-two bytes, up to the name marker.</summary>
+    public const int SkinTableLength = 0x20;
 }

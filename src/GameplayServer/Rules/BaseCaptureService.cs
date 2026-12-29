@@ -32,8 +32,16 @@ namespace Mgo2Server.GameplayServer.Rules;
 /// the value at which all 24 replays' bases change hands and the round ends. **[V]**
 /// </para>
 /// <para>
+/// <b>The pace is the players'.</b> Nothing scales the step: two players of one side make
+/// two steps every 0.5 s, a base nobody stands on keeps its value, and on a contested base
+/// each side's step undoes the other's, so it never fills. All three are on the wire of
+/// `base-enemy-won-first-round`: one step per 0.5 s from t+29.08, two from t+37.08, and an
+/// owned base going <c>39, −1, 39, −1</c> from t+233.0. **[V]**
+/// </para>
+/// <para>
 /// A bot has no client to ask for it, so this host steps for a bot standing within
-/// <see cref="BaseRadius"/> of a base at the client's pace **[I]**.
+/// <see cref="BaseRadius"/> of a base at the client's pace **[I]**. A bot that is stunned,
+/// asleep or held makes no step, as a client in that state sends none.
 /// </para>
 /// <para>
 /// <b>Who stands on a base.</b> The game tests a box turned with the base's prop, 2000
@@ -60,8 +68,11 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     /// </summary>
     private const int CaptureTimeMilliseconds = 4_000;
 
-    /// <summary>Radius of a base for a bot's steps, in stage units **[I]**.</summary>
-    public const int BaseRadius = 3_000;
+    /// <summary>
+    /// Radius of a base for a bot's steps, in stage units: the circle inside the client's
+    /// box (<c>BaseArea_ContainsPoint</c>), so a bot never steps from outside it.
+    /// </summary>
+    public const int BaseRadius = 2_000;
 
     /// <summary>Side a base no one owns is kept under.</summary>
     private const short Neutral = -1;
@@ -332,7 +343,7 @@ public sealed class BaseCaptureService(ILogger<BaseCaptureService> logger)
     {
         foreach (var bot in participants)
         {
-            if (bot is not { IsBot: true, Alive: true, Team: 0 or 1, Position: { } position })
+            if (bot is not { IsBot: true, CanFight: true, Team: 0 or 1, Position: { } position })
             {
                 botNextStepAt.Remove(bot.Slot);
                 continue;

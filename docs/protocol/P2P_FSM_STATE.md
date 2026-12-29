@@ -42,8 +42,8 @@ served, the recorded match records ran, every client record was answered — and
 transport still never reported the data phase, so the wait expired into the
 polite `0B09` failure**. The answer has since been corrected against the
 captures in two ways: its body length (`PeerAcknowledgementUtils`) and the
-profile copy the roster answers, which is now the re-sent one
-(`RoomRecordHandler`). A 300 ms pause off the dispatch
+profile copy the roster answers, which was then the re-sent one and is the first
+copy again since `analysis/join-stall-after-mode2.md` §96 (`RosterAnswerService`). A 300 ms pause off the dispatch
 (`PeerAnswerSchedulerService`) was tried for the timing half and removed — it
 held the roster back past the copy the peer was waiting on — so the next live
 join is the measurement that closes this run's reading.

@@ -11,10 +11,12 @@ namespace Mgo2Server.Http.Coordination;
 /// </summary>
 /// <param name="registry">Registry the open streams are held in.</param>
 /// <param name="control">Service that sends the commands down the streams.</param>
+/// <param name="lobbies">Registry of the lobbies a payment is relayed to.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class GameplayCoordinationGrpcService(
     GameplayConnectionRegistryService registry,
     GameplayServerControlClientService control,
+    LobbyConnectionRegistryService lobbies,
     ILogger<GameplayCoordinationGrpcService> logger)
     : GameplayCoordination.GameplayCoordinationBase
 {
@@ -23,6 +25,26 @@ public sealed class GameplayCoordinationGrpcService(
         SetBotsPausedRequest request,
         ServerCallContext context) =>
         control.SetBotsPausedAsync(request, context.CancellationToken);
+
+    /// <inheritdoc />
+    public override Task<AnnounceRewardsResponse> AnnounceRewards(
+        AnnounceRewardsRequest request,
+        ServerCallContext context)
+    {
+        foreach (var reward in request.Rewards)
+        {
+            lobbies.Broadcast(new HttpEvent
+            {
+                Reward = new RewardAnnouncement
+                {
+                    CharacterIdentifier = reward.CharacterIdentifier,
+                    Amount = reward.Amount,
+                },
+            });
+        }
+
+        return Task.FromResult(new AnnounceRewardsResponse());
+    }
 
     /// <inheritdoc />
     public override async Task Connect(

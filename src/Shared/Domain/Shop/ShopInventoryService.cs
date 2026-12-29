@@ -68,7 +68,10 @@ public sealed class ShopInventoryService(
         var spent = await context.ShopPurchases
             .Where(purchase => purchase.AccountIdentifier == accountIdentifier)
             .SumAsync(purchase => (long)purchase.Cost, cancellationToken);
-        return (int)Math.Clamp(earned - spent, 0, int.MaxValue);
+        var services = await context.ShopServicePayments
+            .Where(payment => payment.AccountIdentifier == accountIdentifier)
+            .SumAsync(payment => (long)payment.Cost, cancellationToken);
+        return (int)Math.Clamp(earned - spent - services, 0, int.MaxValue);
     }
 
     /// <summary>Whether an account has bought an item.</summary>
@@ -93,6 +96,19 @@ public sealed class ShopInventoryService(
     public async Task<ShopGearUnlocks> GetGearUnlocksAsync(
         int accountIdentifier,
         int characterIdentifier,
+        CancellationToken cancellationToken = default) =>
+        new(
+            await GetOwnedAsync(accountIdentifier, cancellationToken),
+            await GetSkinValuesAsync(characterIdentifier, cancellationToken));
+
+    /// <summary>
+    /// Returns the weapon and cardboard box skins a character has on, by position in the
+    /// client's skin table.
+    /// </summary>
+    /// <param name="characterIdentifier">Identifier of the character.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    public async Task<Dictionary<int, int>> GetSkinValuesAsync(
+        int characterIdentifier,
         CancellationToken cancellationToken = default)
     {
         await using var context = await CreateContextAsync(cancellationToken);
@@ -102,11 +118,9 @@ public sealed class ShopInventoryService(
             .Select(skin => new { skin.SkinIndex, skin.Item!.GearSlot, skin.Item.Color })
             .ToListAsync(cancellationToken);
 
-        return new ShopGearUnlocks(
-            await GetOwnedAsync(accountIdentifier, cancellationToken),
-            skins.ToDictionary(
-                skin => skin.SkinIndex,
-                skin => ShopSlotUtils.GetSkinValue(new ShopGear(skin.GearSlot, skin.Color))));
+        return skins.ToDictionary(
+            skin => skin.SkinIndex,
+            skin => ShopSlotUtils.GetSkinValue(new ShopGear(skin.GearSlot, skin.Color)));
     }
 
     private async Task<List<ShopGear>> GetOwnedAsync(int accountIdentifier, CancellationToken cancellationToken)

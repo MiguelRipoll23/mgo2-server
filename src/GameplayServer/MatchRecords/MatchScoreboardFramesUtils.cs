@@ -141,6 +141,12 @@ public static class MatchScoreboardFramesUtils
     public const int StreakBit = 153;
 
     /// <summary>
+    /// Bit carrying the player's experience (state field <c>0x12c</c>), which the client
+    /// derives the level it shows from. Written for every rated player as a round closes.
+    /// </summary>
+    public const int ExperienceBit = 158;
+
+    /// <summary>
     /// The record type a scoreboard delta travels under: the roster identifier's
     /// low stream <c>0x001</c>, which is this server's player-profile type.
     /// </summary>

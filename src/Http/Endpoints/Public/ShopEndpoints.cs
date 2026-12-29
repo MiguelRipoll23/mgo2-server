@@ -2,6 +2,7 @@ using Mgo2Server.Http.Contracts;
 using Mgo2Server.Http.Errors;
 using Mgo2Server.Http.Services;
 using Mgo2Server.Shared.Domain.Shop;
+using Mgo2Server.Shared.Errors;
 
 namespace Mgo2Server.Http.Endpoints.Public;
 
@@ -66,6 +67,21 @@ internal static class ShopEndpoints
             .Produces<FailureResponse>(StatusCodes.Status401Unauthorized)
             .Produces<FailureResponse>(StatusCodes.Status404NotFound)
             .Produces<FailureResponse>(StatusCodes.Status409Conflict);
+
+        shop.MapPost("/gender", ChangeGenderAsync)
+            .DisableAntiforgery()
+            .WithSummary("Change a character's gender (unofficial)")
+            .WithDescription(
+                Notice + "Changes a character's gender for the listed price, paid every time, and answers with " +
+                "the new inventory. Clothing, accessories and saved gear sets go back to the plain ones and the " +
+                "voice to the matching one. The game's own shop does not offer it. Refusals carry a `code`: " +
+                "`invalid_gender`, `not_for_sale`, `character_not_found`, `character_online`, `already_gender` " +
+                "or `insufficient_rp`.")
+            .Produces<ShopInventoryContract>()
+            .Produces<FailureResponse>(StatusCodes.Status400BadRequest)
+            .Produces<FailureResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<FailureResponse>(StatusCodes.Status404NotFound)
+            .Produces<FailureResponse>(StatusCodes.Status409Conflict);
     }
 
     private static async Task<IResult> GetCatalogueAsync(
@@ -121,6 +137,29 @@ internal static class ShopEndpoints
             accountIdentifier,
             body.ItemIdentifier,
             body.CharacterIdentifier,
+            cancellationToken);
+        return await DescribeInventoryAsync(inventoryService, accountIdentifier, cancellationToken);
+    }
+
+    private static async Task<IResult> ChangeGenderAsync(
+        HttpRequest request,
+        ShopGenderRequest body,
+        GameRequestAuthenticationService authentication,
+        ShopPurchaseService purchaseService,
+        ShopInventoryService inventoryService,
+        CancellationToken cancellationToken)
+    {
+        var accountIdentifier = await authentication.AuthenticateAsync(request, cancellationToken);
+        var gender = body.Gender switch
+        {
+            "male" => ShopSlotUtils.MaleGender,
+            "female" => ShopSlotUtils.FemaleGender,
+            _ => throw new ServerException("invalid_gender", "The gender is male or female", 400),
+        };
+        await purchaseService.ChangeGenderAsync(
+            accountIdentifier,
+            body.CharacterIdentifier,
+            gender,
             cancellationToken);
         return await DescribeInventoryAsync(inventoryService, accountIdentifier, cancellationToken);
     }

@@ -266,6 +266,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton<CharacterTitleService>();
         services.AddSingleton<InstructorService>();
         services.AddShopServices();
+        services.AddSingleton<Mgo2Server.Shared.Domain.Rewards.RoundRewardService>();
         services.AddSingleton<GameService>();
         services.AddSingleton<Mgo2Server.Shared.Domain.GameplayServers.GameplayServerSettingsService>();
         services.AddSingleton<RoundReportService>();

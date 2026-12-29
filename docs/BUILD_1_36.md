@@ -876,6 +876,22 @@ a `u32` slot mask, then one `u16` per set bit), which a client only stores for d
 (`P2P_HandleQueuedOpcode13` → `0x75DEB8`). A joiner's `0x12c` starts as byte 0 of its own
 player record (`P2P_PublishPlayerRecord`).
 
+`MatchRatingService` runs this pass here as a round closes, sends operation `0x13` ahead of the
+result and the new experience as scoreboard bit 158, which is what the level in the next
+briefing is drawn from. Checked against one captured round (`round-set-when-joined`): the
+thirteen changes come out equal or one point off.
+
+**Event rooms are rated.** The "flagged event game" of the gate is an event record whose byte
+`+0x08`, the lobby subtype (`0x43F1` payload `0x08`), is 1, free battle. Survival and Tournament
+records carry 4 and 3 (or 5), so their rounds are rated, here too.
+
+**`0x12e` is the grade points.** It starts from the last fields of `0x4101`/`0x4129` (session
+`+0x15934`, the experience is `+0x15930`), moves by the same sums from its own levels, and goes
+back to the server as the `u32` at `0x4390` + `0xB3`. Its entry in the player block's field table
+(`0x122A3DC`) has no publish flag, where `0x12c` has `0x25`, so no client is sent it; the captures
+write bit 158 and never 159. The HUD reads it and drops it (`P2P_GetSlotLevel`, `0xB175A0`). This
+server's grade points are the experience, so both ratings are one number and it keeps one.
+
 ### Skill experience is the host's too
 
 `0x75CFB8(skill, slot)` adds one use to the slot's skill experience (state `0x152`, 128

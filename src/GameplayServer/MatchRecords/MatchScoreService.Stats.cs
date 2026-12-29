@@ -85,6 +85,20 @@ public sealed partial class MatchScoreService
         return report;
     }
 
+    /// <summary>
+    /// What a player has scored since the round opened, or since it took its slot; the
+    /// rating pass ranks the round's players by it.
+    /// </summary>
+    /// <param name="slot">Key in the room's 24-entry player table.</param>
+    public int RoundScoreOf(byte slot) =>
+        rows.TryGetValue(slot, out var row) ? row.Score - (roundStarts.GetValueOrDefault(slot)?.Score ?? 0) : 0;
+
+    /// <summary>Queues a player's new experience for the scoreboard.</summary>
+    /// <param name="slot">Key in the room's 24-entry player table.</param>
+    /// <param name="experience">Experience the round leaves it with.</param>
+    public void NoteExperience(byte slot, int experience) =>
+        Queue(slot, MatchScoreboardFramesUtils.ExperienceBit, experience);
+
     /// <summary>The report of a player the round has no counters for.</summary>
     /// <returns>Zero for every counter this host counts under the round's rule.</returns>
     public PlayerRoundStats EmptyReport() => Absolute(new Row());

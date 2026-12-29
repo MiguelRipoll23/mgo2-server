@@ -103,13 +103,15 @@ public sealed partial class RoomRosterService(
     /// character id; zero when it is in no clan. It is what the client fetches the
     /// clan emblem with, so a zero draws no emblem on the row.
     /// </param>
+    /// <param name="skins">Skins the character has on, by position in the client's skin table.</param>
     /// <returns>The roster entry the peer is now filed under.</returns>
     public RosterMember Register(
         IPEndPoint remote,
         PlayerProfileRecord? profile,
         uint characterId,
         byte[] peerAddressData,
-        int clanIdentifier = 0)
+        int clanIdentifier = 0,
+        IReadOnlyDictionary<int, int>? skins = null)
     {
         var key = remote.ToString();
 
@@ -147,6 +149,7 @@ public sealed partial class RoomRosterService(
             existing.Name = profile is { Name.Length: > 0 } ? profile.Name : existing.Name;
             existing.ClanName = profile?.ClanName ?? existing.ClanName;
             existing.ClanIdentifier = clanIdentifier;
+            existing.Skins = skins ?? existing.Skins;
             if (profile is { AnnouncedAppearance.Length: > 0 })
             {
                 existing.AnnouncedAppearance = profile.AnnouncedAppearance;
@@ -177,6 +180,7 @@ public sealed partial class RoomRosterService(
             Name = profile?.Name ?? string.Empty,
             ClanName = profile?.ClanName ?? string.Empty,
             ClanIdentifier = clanIdentifier,
+            Skins = skins ?? new Dictionary<int, int>(),
             AnnouncedAppearance = profile?.AnnouncedAppearance ?? [],
             AnnouncedExperience = profile?.AnnouncedExperience,
             AddressData = peerAddressData.ToArray(),
