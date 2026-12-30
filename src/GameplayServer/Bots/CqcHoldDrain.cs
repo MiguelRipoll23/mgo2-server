@@ -9,20 +9,6 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </summary>
 public sealed class CqcHoldDrain
 {
-    /// <summary>
-    /// Seconds to minutes. <see cref="CqcStrength.ChokePerSecond"/> is a rate a second, but
-    /// the stamina credit counts client points a minute over milliseconds
-    /// (<see cref="ActorStaminaUtils.CreditPerPoint"/>), so the rate is scaled by this.
-    /// </summary>
-    private const int SecondsPerMinute = 60;
-
-    /// <summary>
-    /// Speed tenths in one whole factor. The host's choke tick takes the table's rate times
-    /// the grabber's speed, so CQC EX (<c>14</c>) takes 1.4 times the table
-    /// (<c>PlayerCaptured_TickChokeStamina</c>, <c>0x85D2C8</c>).
-    /// </summary>
-    private const int SpeedTenthsPerUnit = 10;
-
     private ActorMotion? motion;
     private long stepStartedMilliseconds;
     private long tickedMilliseconds;
@@ -100,7 +86,7 @@ public sealed class CqcHoldDrain
 
         if (CqcGrabUtils.Chokes(grab) || (shocks && ElectricKnifeUtils.IsCurrentOn(SinceStep(now), strength)))
         {
-            credit += elapsed * strength.ChokePerSecond * SecondsPerMinute * strength.SpeedTenths / SpeedTenthsPerUnit;
+            credit += elapsed * strength.ChokePerSecond;
             points += (int)(credit / ActorStaminaUtils.CreditPerPoint);
             credit %= ActorStaminaUtils.CreditPerPoint;
         }
