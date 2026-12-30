@@ -36,6 +36,8 @@ public static class ActorMotionUtils
             or ActorMotion.BackToProne or ActorMotion.BlastProne
             or ActorMotion.FlinchProne
             or ActorMotion.OutageStaggerProne or ActorMotion.OutageStaggerProne + 1
+            or ActorKnockOutMotionUtils.StunFallProne or ActorKnockOutMotionUtils.FallAsleepProne
+            or ActorKnockOutMotionUtils.StunHitProne
             => ActorPosture.Prone,
         ActorMotion.ProneRollOntoBack or ActorMotion.RollOntoBack or ActorMotion.LieOnBack
             or ActorMotion.BackCrawlStart or ActorMotion.BackCrawl
@@ -45,6 +47,7 @@ public static class ActorMotionUtils
             or ActorMotion.StunRecoverProne or ActorMotion.StunRecoverOnBack
             or ActorMotion.Asleep or ActorMotion.WakeUp
             or ActorMotion.OutageStaggerOnBack or ActorMotion.OutageStaggerOnBack + 1
+            or ActorKnockOutMotionUtils.FallAsleepOnBack or ActorKnockOutMotionUtils.StunHitOnBack
             => ActorPosture.Lying,
         _ => ActorPosture.Standing,
     };

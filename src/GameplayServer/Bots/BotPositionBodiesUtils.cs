@@ -101,6 +101,12 @@ public static class BotPositionBodiesUtils
             return new(cut, Life: ActorLifeState.Dead);
         }
 
+        // A knocked-out body first plays its fall out of the stance it held.
+        if (BotKnockOutMotionUtils.FallingMotionOf(body, GameClockUtils.NowMilliseconds) is { } fall)
+        {
+            return new(fall);
+        }
+
         if (body.Sleeping)
         {
             return new(ActorMotion.Asleep);
@@ -118,7 +124,11 @@ public static class BotPositionBodiesUtils
 
         if (body.StunAnimation)
         {
-            return new(body.ThrownDown ? ActorMotion.StunnedOnBack : ActorMotion.StunThrown);
+            // A throw lies on its back; a knock-out that fell lies on its stomach
+            // (`stun-by-knife`, `cqc`); a stun that began lying keeps the client's `C1 1A`.
+            return new(body.ThrownDown ? ActorMotion.StunnedOnBack
+                : body.KnockOutStance == ActorPosture.Lying ? ActorMotion.StunThrown
+                : ActorMotion.StunnedProne);
         }
 
         if (body.Tactics.Outage.Motion is { } stagger)
@@ -188,8 +198,8 @@ public static class BotPositionBodiesUtils
     /// <param name="motion">The motion.</param>
     /// <returns><c>true</c> when the body is written below the floor's height.</returns>
     private static bool IsOnFloor(ActorMotion motion) =>
-        motion is ActorMotion.StunThrown or ActorMotion.StunnedOnBack or ActorMotion.Asleep
-            or ActorMotion.ThrowLanding or ActorMotion.BackToProne or ActorMotion.Crawl;
+        motion is ActorMotion.StunThrown or ActorMotion.StunnedOnBack or ActorMotion.StunnedProne
+            or ActorMotion.Asleep or ActorMotion.ThrowLanding or ActorMotion.BackToProne or ActorMotion.Crawl;
 
     /// <summary>
     /// The thirty-two-byte body a corpse writes.
