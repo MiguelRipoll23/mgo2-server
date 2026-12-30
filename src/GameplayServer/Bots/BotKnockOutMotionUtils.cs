@@ -9,23 +9,31 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <remarks>
 /// <b>The flinch is a frame count in the client.</b> The standing and crouched stab states
 /// (<c>FUN_003C4B10</c> and <c>FUN_003C4720</c> in <c>MGO2.ELF</c>) wait for frame 100 of
-/// the motion before they fall. The client runs its frames at 300 a second, which puts the
-/// flinch at 333 ms. The 300 rate comes from the protocol notes, not the ELF.
+/// the motion before they fall. The client runs its frames at 300 a second, which is ten
+/// server ticks at 30 a second (333 ms).
 /// <b>The falls have no frame count in the ELF.</b> A fall ends when the animation's own
-/// data ends, so the lengths below are the observed ones, not read from the binary.
+/// data ends, so their tick counts are the observed ones, not read from the binary.
 /// A thrown body keeps its throw's landing and does not fall. The prone and lying variants
 /// come from the client's stance branch; their lengths reuse the standing ones.
 /// </remarks>
 public static class BotKnockOutMotionUtils
 {
-    /// <summary>How long a stab's flinch plays before the fall, in milliseconds: frame 100 at 300 a second.</summary>
-    public const int FlinchMilliseconds = 333;
+    /// <summary>How many server ticks a stab's flinch plays: frame 100 at 300 frames a second.</summary>
+    public const int FlinchTicks = 10;
 
-    /// <summary>How long a stun's fall plays before the body lies down, in milliseconds.</summary>
-    public const int StunFallMilliseconds = 1970;
+    /// <summary>How many server ticks a stun's fall plays before the body lies down.</summary>
+    public const int StunFallTicks = 60;
 
-    /// <summary>How long a sleep's fall plays before the body lies asleep, in milliseconds.</summary>
-    public const int SleepFallMilliseconds = 3070;
+    /// <summary>How many server ticks a sleep's fall plays before the body lies asleep.</summary>
+    public const int SleepFallTicks = 93;
+
+    /// <summary>The server's reference rate for these durations: 30 ticks a second, one position record a beat.</summary>
+    public const int TicksPerSecond = 30;
+
+    /// <summary>Converts a count of 30-a-second server ticks into milliseconds of game time.</summary>
+    /// <param name="ticks">Server ticks at <see cref="TicksPerSecond"/>.</param>
+    /// <returns>The length in milliseconds.</returns>
+    public static long MillisecondsOf(int ticks) => ticks * 1000L / TicksPerSecond;
 
     /// <summary>
     /// The posture a body holds right now, from the motion its position record would write.
