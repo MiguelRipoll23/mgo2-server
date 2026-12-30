@@ -20,8 +20,8 @@ public enum GameChange
 }
 
 /// <summary>
-/// Draws a room as a Discord card titled with its lobby, with what the games page of the
-/// website shows: its map, rule, host, players, level, ping, comment and teams.
+/// Draws a room as a Discord card, with what the games page of the website shows: its map,
+/// rule, host, players, level, ping, comment and teams.
 /// </summary>
 public static partial class DiscordGameCardUtils
 {
@@ -84,7 +84,7 @@ public static partial class DiscordGameCardUtils
         fields.AddRange(TeamFieldsOf(rule, members, maximumPlayers));
 
         return new DiscordEmbed(
-            TextOf(game.LobbyName),
+            TextOf(game.Name),
             DescriptionOf(game, change, joined, left),
             change switch
             {
@@ -92,7 +92,8 @@ public static partial class DiscordGameCardUtils
                 GameChange.Closed => ClosedColor,
                 _ => ChangedColor,
             },
-            fields);
+            fields,
+            new DiscordEmbedFooter(string.IsNullOrWhiteSpace(game.LobbyName) ? NoValue : game.LobbyName));
     }
 
     private static string DescriptionOf(
