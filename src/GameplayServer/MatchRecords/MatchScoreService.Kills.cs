@@ -62,13 +62,18 @@ public sealed partial class MatchScoreService
     /// </param>
     /// <param name="headshot">Whether the blow that ended the victim was a headshot.</param>
     /// <param name="lockOn">Whether that blow was landed with lock-on, which a headshot never is.</param>
-    /// <returns><c>true</c> when the round's score changed.</returns>
+    /// <param name="isScored">
+    /// Whether the round's options let the kill count. One that does not still
+    /// happened, so later reports of it are ignored like those of any other.
+    /// </param>
+    /// <returns><c>true</c> when this is the first report of the kill.</returns>
     public bool NoteKill(
         byte killerSlot,
         byte victimSlot,
         bool countDeath = true,
         bool headshot = false,
-        bool lockOn = false)
+        bool lockOn = false,
+        bool isScored = true)
     {
         if (IsPractice)
         {
@@ -93,6 +98,12 @@ public sealed partial class MatchScoreService
         }
 
         recentKills[(killerSlot, victimSlot)] = now;
+
+        if (!isScored)
+        {
+            NoteUnscoredKill(killerSlot, victimSlot, now);
+            return true;
+        }
 
         // The vitals path and a kill feed can both report one death;
         // count it once and let the other report only credit the killer.
@@ -126,10 +137,7 @@ public sealed partial class MatchScoreService
         // (`MatchScoreService.Sides.cs`); Rescue and Base charge for it.
         if (AreTeammates(killerSlot, victimSlot))
         {
-            var traitor = RowOf(killerSlot);
-            traitor.FriendlyKills++;
-            Queue(killerSlot, MatchScoreboardFramesUtils.FriendlyKillsBit, traitor.FriendlyKills);
-            QueueScore(killerSlot, traitor);
+            NoteFriendlyKill(killerSlot);
             logger.LogDebug(
                 "Player in slot {KillerSlot} killed its teammate in slot {VictimSlot}; the death is counted "
                 + "and the kill is not",
@@ -187,6 +195,39 @@ public sealed partial class MatchScoreService
             killer.Kills,
             victim.Deaths);
         return true;
+    }
+
+    /// <summary>
+    /// Records a kill the round's options do not count: no counter moves, except that a
+    /// team kill is still held against the killer
+    /// (<c>Supervisor_HostScoreKill</c>, ELF <c>0x74CF80</c>).
+    /// </summary>
+    /// <param name="killerSlot">Slot of the killer.</param>
+    /// <param name="victimSlot">Slot of the victim.</param>
+    /// <param name="now">Monotonic milliseconds.</param>
+    private void NoteUnscoredKill(byte killerSlot, byte victimSlot, long now)
+    {
+        // The victim's own vitals reach zero as well, and must not count the death.
+        recentDeaths[victimSlot] = now;
+        if (AreTeammates(killerSlot, victimSlot))
+        {
+            NoteFriendlyKill(killerSlot);
+        }
+
+        logger.LogDebug(
+            "The kill of slot {VictimSlot} by slot {KillerSlot} missed the head and is not counted",
+            victimSlot,
+            killerSlot);
+    }
+
+    /// <summary>Counts a team kill against the player who made it.</summary>
+    /// <param name="killerSlot">Slot of the killer.</param>
+    private void NoteFriendlyKill(byte killerSlot)
+    {
+        var killer = RowOf(killerSlot);
+        killer.FriendlyKills++;
+        Queue(killerSlot, MatchScoreboardFramesUtils.FriendlyKillsBit, killer.FriendlyKills);
+        QueueScore(killerSlot, killer);
     }
 
     /// <summary>

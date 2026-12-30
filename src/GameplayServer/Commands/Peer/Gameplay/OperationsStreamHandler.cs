@@ -121,6 +121,11 @@ public sealed class OperationsStreamHandler(
             // The simulation can have counted this death already. A repeated
             // report is not a second kill, and relaying it would make every
             // client's own kill counter advance again for one death.
+            //
+            // The feed does not say whether the kill was a headshot, so a Headshots
+            // Only round counts it rather than lose a real one. The game itself never
+            // sends this: only a host writes the feed (`Supervisor_HostScoreKill`,
+            // ELF `0x74CF80`).
             if (!score.NoteKill(killer, victim))
             {
                 logger.LogDebug(
