@@ -278,6 +278,7 @@ public sealed partial class GameplayServerService
         {
             botSimulation.ReleaseGrabsBy(holder);
             botActors.ReleasePlayersHeldBy(holder);
+            rules.NoteHoldReleased(holder);
             return;
         }
 

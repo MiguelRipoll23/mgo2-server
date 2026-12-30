@@ -24,6 +24,10 @@ public sealed partial class BotActorPublishService
         {
             ApplyGrab(bot.SessionSlot, grab, records, generation, now);
         }
+        else
+        {
+            rules.NoteHoldReleased(bot.SessionSlot);
+        }
 
         if (advance.Trap is { } trap)
         {

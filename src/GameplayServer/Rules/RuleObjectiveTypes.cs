@@ -56,6 +56,12 @@ public sealed record RuleParticipant(byte Slot, short? Team, bool Alive, RuleSta
     /// </summary>
     public bool KnockedOut { get; init; }
 
+    /// <summary>
+    /// Whether the player lies stunned, asleep or knocked over
+    /// (<see cref="Gameplay.ActorMotionUtils.IsDown"/>).
+    /// </summary>
+    public bool IsDown { get; init; }
+
     /// <summary>What a bot does with its hands for the rule; a player's client asks instead.</summary>
     public RuleBotAction Action { get; init; }
 

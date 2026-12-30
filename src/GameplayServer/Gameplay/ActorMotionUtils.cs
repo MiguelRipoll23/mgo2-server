@@ -62,12 +62,21 @@ public static class ActorMotionUtils
     /// </remarks>
     /// <param name="motion">The motion.</param>
     /// <returns><c>true</c> while the body cannot fight.</returns>
-    public static bool IsOutOfAction(ActorMotion motion) => (int)motion switch
-    {
-        // Stunned, asleep and carried, each a run of motions some of which have no name.
-        >= 0x0d3 and <= 0x0d8 => true,
-        >= 0x0dc and <= 0x0e1 => true,
-        >= 0x1cd and <= 0x1d3 => true,
-        _ => motion is ActorMotion.HandsUp or ActorMotion.HandsUpLow,
-    };
+    public static bool IsOutOfAction(ActorMotion motion) =>
+        IsKnockedOut(motion) || motion is ActorMotion.HandsUp or ActorMotion.HandsUpLow;
+
+    /// <summary>
+    /// Whether a living body playing a motion is stunned, asleep or knocked over: the state
+    /// bits <c>0xa1</c>, <c>0xa2</c> and <c>0x1e</c>, during which a knock-out still pays its
+    /// attacker an assist (<c>Assist_Tick</c>, ELF <c>0x75D860</c>).
+    /// </summary>
+    /// <param name="motion">The motion.</param>
+    /// <returns><c>true</c> while the body is down.</returns>
+    public static bool IsDown(ActorMotion motion) =>
+        IsKnockedOut(motion)
+        || motion is ActorMotion.KnockedOver or ActorMotion.KnockedOverSecond or ActorMotion.KnockedOverSecond + 1;
+
+    /// <summary>Stunned, asleep and carried, each a run of motions some of which have no name.</summary>
+    private static bool IsKnockedOut(ActorMotion motion) => (int)motion is
+        (>= 0x0d3 and <= 0x0d8) or (>= 0x0dc and <= 0x0e1) or (>= 0x1cd and <= 0x1d3);
 }
