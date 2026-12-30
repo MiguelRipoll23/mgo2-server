@@ -68,8 +68,7 @@ public sealed partial class RuleEngineService
 
     /// <summary>
     /// Credits the wakes that have just succeeded: of a team mate, and only when an enemy had
-    /// knocked it out (<c>Supervisor_HostScoreWake</c>, ELF <c>0x74B670</c>). It has to run
-    /// before the assists forget a knock-out its victim has recovered from.
+    /// knocked it out (<c>Supervisor_HostScoreWake</c>, ELF <c>0x74B670</c>).
     /// </summary>
     /// <returns><c>true</c> when a score moved.</returns>
     private bool CreditWakes(IReadOnlyList<RuleParticipant> players, long now)
@@ -103,15 +102,23 @@ public sealed partial class RuleEngineService
             return;
         }
 
-        // Supervisor_HostScoreKill (ELF 0x74CF80) scores no body kill of a Headshots Only
-        // round; a knock-out counts wherever it lands.
-        if (!knockout && !headshot && (matchSettings.CurrentRoundOptions & RoundOption.HeadshotsOnly) != 0)
+        // A knock-out counts wherever it lands.
+        if (!knockout && IsUnscoredBodyKill(victim, headshot))
         {
             return;
         }
 
         drebinPoints.NoteDefeat(attacker, rule, RankOf(victim), headshot, knockout);
     }
+
+    /// <summary>
+    /// Whether a kill missed the head in a Headshots Only round, where it scores nothing unless
+    /// it destroyed the Mk. II (<c>Supervisor_HostScoreKill</c>, ELF <c>0x74CF80</c>).
+    /// </summary>
+    private bool IsUnscoredBodyKill(byte victim, bool headshot) =>
+        !headshot
+        && (matchSettings.CurrentRoundOptions & RoundOption.HeadshotsOnly) != 0
+        && victim != sneaking.MarkTwo;
 
     /// <summary>A player's place on its side by score, or among everyone when it has no side.</summary>
     /// <remarks>

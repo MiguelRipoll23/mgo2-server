@@ -184,6 +184,8 @@ public enum ActorMotion : ushort
     KnockedOver = 0x0c2,
     /// <summary>Thrown by a blast: <c>A1 18</c>.</summary>
     BlastThrown = 0x0c5,
+    /// <summary>Knocked over by a blow, another way; the motion after it is a third.</summary>
+    KnockedOverSecond = 0x0c8,
     /// <summary>On the floor after a blow, still conscious.</summary>
     KnockedOverDown = 0x0ca,
     /// <summary>Dead: <c>22 1A</c>.</summary>

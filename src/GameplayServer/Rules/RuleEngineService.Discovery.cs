@@ -71,6 +71,10 @@ public sealed partial class RuleEngineService
         return held == sneaking.Snake && NoteDiscovery(holder, held);
     }
 
+    /// <summary>A player let go of whom it held, which earns it no assist any more.</summary>
+    /// <param name="holder">The holder's slot.</param>
+    public void NoteHoldReleased(byte holder) => assists.ReleaseHolds(holder);
+
     /// <summary>Counts the discoveries down.</summary>
     /// <param name="players">The round's players.</param>
     /// <param name="now">The beat's time.</param>

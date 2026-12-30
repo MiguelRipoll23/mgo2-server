@@ -151,7 +151,11 @@ public sealed partial class RuleEngineService
         }
 
         AwardPoints(killer, victim, headshot, knockout: false);
-        CreditAssists(killer, victim);
+        if (!IsUnscoredBodyKill(victim, headshot))
+        {
+            CreditAssists(killer, victim);
+        }
+
         NoteStreaks(killer, victim, headshot, knockout: false);
     }
 
