@@ -8,14 +8,17 @@ namespace Mgo2Server.GameplayServer.Bots;
 
 /// <summary>
 /// Chooses what a bot carries for a life, from what a player in its place could
-/// choose: the rule's weapon menu for its side less what the room locks.
+/// choose: the rule's weapon menu for its side less what the room locks and the game's
+/// settings hold back.
 /// </summary>
 /// <param name="roundState">The room's round, which names the rule and options played.</param>
 /// <param name="matchSettings">The room's settings, which hold its restrictions and sides.</param>
+/// <param name="unlocks">The weapons the game's settings open to a bot.</param>
 /// <param name="logger">Logger of this service.</param>
 public sealed class BotWeaponSelectionService(
     MatchRoundStateService roundState,
     MatchSettingsService matchSettings,
+    BotWeaponUnlockService unlocks,
     ILogger<BotWeaponSelectionService> logger)
 {
     /// <summary>Chooses a bot's loadout for the round the room is on.</summary>
@@ -33,7 +36,8 @@ public sealed class BotWeaponSelectionService(
             bot.Role,
             WeaponMenuUtils.For(rule, options, isAttacker),
             matchSettings.RoomBody.WeaponRestrictions,
-            life);
+            life,
+            unlocks.IsPatriotOpen);
         logger.LogDebug(
             "Bot {BotName} carries {Loadout} on side {Side} of rule {Rule} with options {Options}",
             bot.Name,

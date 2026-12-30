@@ -155,6 +155,10 @@ shoot. Each bot's profile is drawn at random when it is seated, one in five each
 | Recon | P90, MP5SD2, VZ.83, PATRIOT, OPERATOR, MK.23, GSR, DESERT EAGLE, G18C |
 | Infiltrator | one stun weapon a life, in turn: Mk. 2, MOSIN-NAGANT, ST KNIFE. Nothing else |
 
+A bot carries the PATRIOT only while the global setting `patriotForEveryone` is on, since a bot
+is never one of the players chosen as a Patriot. The gameplay server reads the setting every ten
+seconds, and a change applies from the next weapon a bot is given.
+
 On Team Sneaking's sneaking side every profile uses the infiltrator's weapons, and never one
 that kills. That side's shotguns and VSS are left to the players, whose stun rounds no bot loads.
 So are the shield, the doll and grenades on any side.
