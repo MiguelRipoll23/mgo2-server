@@ -21,7 +21,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <para>
 /// <b>A weapon outside the round's menu is never carried.</b> The menu states the rule's,
 /// the side's and the Drebin Points' limits (<see cref="WeaponMenuUtils"/>) and the room's
-/// field its own locks.
+/// field its own locks. The Patriot is carried only while every player has it.
 /// </para>
 /// <para>
 /// <b>Every weapon a bot can use belongs to one profile, and no profile borrows another's.</b>
@@ -103,14 +103,23 @@ public static class BotWeaponLoadoutUtils
     /// <param name="menu">The menu its side has in the round.</param>
     /// <param name="restrictions">The room's restriction field.</param>
     /// <param name="life">Which life of the bot this is, which an infiltrator's change of weapon and trap counts.</param>
+    /// <param name="isPatriotOpen">Whether every player has the Patriot.</param>
     /// <returns>The loadout; its weapon is <see cref="WeaponIdentifier.None"/> where none of its role's is open.</returns>
-    public static BotLoadout Choose(BotRole role, WeaponMenu menu, byte[]? restrictions, int life)
+    public static BotLoadout Choose(
+        BotRole role,
+        WeaponMenu menu,
+        byte[]? restrictions,
+        int life,
+        bool isPatriotOpen)
     {
         ArgumentNullException.ThrowIfNull(menu);
 
         // The stun knife is on no menu: every soldier has it unless the room locks it.
         var carried = menu.Primary.Concat(menu.Secondary).Concat(menu.Support).Append(WeaponIdentifier.Knife);
-        var offered = carried.Where(weapon => !WeaponRestrictionUtils.IsLocked(restrictions, weapon)).ToHashSet();
+        var offered = carried
+            .Where(weapon => isPatriotOpen || weapon != WeaponIdentifier.Patriot)
+            .Where(weapon => !WeaponRestrictionUtils.IsLocked(restrictions, weapon))
+            .ToHashSet();
         var carriesKnife = offered.Contains(WeaponIdentifier.Knife);
         if (role == BotRole.Infiltrator)
         {

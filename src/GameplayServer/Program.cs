@@ -100,6 +100,7 @@ builder.Services.AddSingleton<BotObjectiveService>();
 builder.Services.AddSingleton<BotPerceptionService>();
 builder.Services.AddSingleton<BotDecisionService>();
 builder.Services.AddSingleton<BotWeaponCatalogService>();
+builder.Services.AddSingleton<BotWeaponUnlockService>();
 builder.Services.AddSingleton<BotWeaponSelectionService>();
 builder.Services.AddSingleton<BotTargetSelectorService>();
 builder.Services.AddSingleton<BotCombatService>();

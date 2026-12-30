@@ -61,6 +61,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
     private readonly Rules.RuleEngineService rules;
     private readonly Rooms.RosterAnswerService rosterAnswers;
     private readonly Rooms.RoomSideCacheService roomSides;
+    private readonly Bots.BotWeaponUnlockService botWeaponUnlocks;
     private readonly HostIdentityService hostIdentity;
     private readonly PeerCommandRegistry registry;
     private readonly ILogger<GameplayServerService> logger;
@@ -134,6 +135,7 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         rules = serviceProvider.GetRequiredService<Rules.RuleEngineService>();
         rosterAnswers = serviceProvider.GetRequiredService<Rooms.RosterAnswerService>();
         roomSides = serviceProvider.GetRequiredService<Rooms.RoomSideCacheService>();
+        botWeaponUnlocks = serviceProvider.GetRequiredService<Bots.BotWeaponUnlockService>();
         hostIdentity = serviceProvider.GetRequiredService<HostIdentityService>();
         registry = serviceProvider.GetRequiredService<PeerCommandRegistry>();
 
@@ -189,8 +191,10 @@ public sealed partial class GameplayServerService : IAsyncDisposable
         // Everything a join and a beat read about the room is kept in memory and
         // read in the background, so no datagram waits on the database for it: the
         // room's sides, refreshed while it has players, and the bots' characters,
-        // made before the first player arrives.
+        // made before the first player arrives. The settings that hold weapons back from
+        // the bots are read the same way.
         _ = roomSides.RunAsync(receiveLifetime.Token);
+        _ = botWeaponUnlocks.RunAsync(receiveLifetime.Token);
         _ = bots.WarmCharactersAsync(receiveLifetime.Token);
         bots.Start();
         logger.LogDebug(
