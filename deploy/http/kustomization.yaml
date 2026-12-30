@@ -9,4 +9,4 @@ resources:
 # deploy/README.md for the seed value and why it must not survive a sync.
 images:
   - name: ghcr.io/miguelripoll23/mgo2-server/mgo2-http
-    newTag: 9de2a19a394ba658fdb5f0cc2db90d7454af5272
+    newTag: 9e38d5f9f8f97d4729b87e9bd26be50fef0c64d4
