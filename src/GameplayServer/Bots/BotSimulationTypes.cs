@@ -56,7 +56,9 @@ public sealed record BotActorView(byte SessionSlot, short Side, float X, float Y
     /// <summary>Whether it lies knocked out, stunned or asleep.</summary>
     public bool IsKnockedOut => Motion is ActorMotion.StunFall or ActorMotion.StunFallFromHold or ActorMotion.StunThrown
         or ActorMotion.StunnedProne or ActorMotion.StunnedOnBack or ActorMotion.FallAsleep
-        or ActorMotion.FallAsleepCrouched or ActorMotion.Asleep;
+        or ActorMotion.FallAsleepCrouched or ActorMotion.Asleep
+        or ActorKnockOutMotionUtils.StunFallProne or ActorKnockOutMotionUtils.FallAsleepProne
+        or ActorKnockOutMotionUtils.FallAsleepOnBack;
 
     /// <summary>Whether it is a bot sitting still in a cardboard box.</summary>
     public bool IsHidden => IsBot && Motion == ActorMotion.BoxStill;

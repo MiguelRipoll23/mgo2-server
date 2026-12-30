@@ -289,7 +289,7 @@ public sealed partial class BotSimulationService
             return false;
         }
 
-        Stun(body, 0, now, sleeps: false, stunPose: true, deviceSleep: false);
+        Stun(body, 0, now, sleeps: false, stunPose: true, deviceSleep: false, fromHold: true);
         return true;
     }
 

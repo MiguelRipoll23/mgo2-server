@@ -80,7 +80,7 @@ public sealed partial class BotSimulationService
             var sleeps = hit.SleepsWhenEmpty;
             var stunPose = hit.ShowsStunPose;
             var deviceSleep = hit.IsSleepingDevice;
-            Stun(body, hit.Damage, now, sleeps, stunPose, deviceSleep);
+            Stun(body, hit.Damage, now, sleeps, stunPose, deviceSleep, fromHold: hit.Kind == DamageKind.Cqc);
             return true;
         }
 
@@ -160,13 +160,15 @@ public sealed partial class BotSimulationService
     /// Whether the sleep is the device's measured 26 s rather than the time the
     /// tranquilliser's stamina takes to refill.
     /// </param>
+    /// <param name="fromHold">Whether the blow is a CQC hold or impact, which falls as <c>0x0D4</c>.</param>
     public void Stun(
         BotBodyState body,
         int points,
         long now,
         bool sleeps,
         bool stunPose,
-        bool deviceSleep)
+        bool deviceSleep,
+        bool fromHold = false)
     {
         ArgumentNullException.ThrowIfNull(body);
 
@@ -182,6 +184,18 @@ public sealed partial class BotSimulationService
         {
             BotLocomotionService.NoteHit(body, now);
             return;
+        }
+
+        // A body that was up when the blow landed falls out of its stance first. A body
+        // already down keeps the stance it fell from.
+        if (!body.Sleeping && !body.StunAnimation)
+        {
+            body.KnockOutStance = BotKnockOutMotionUtils.StanceOf(body);
+            body.KnockOutFromHold = fromHold;
+            // A sleep has no flinch; a stun flinches, then falls.
+            body.KnockOutHitUntilMilliseconds = sleeps ? now : now + BotKnockOutMotionUtils.FlinchMilliseconds;
+            body.KnockOutFallUntilMilliseconds = body.KnockOutHitUntilMilliseconds
+                + (sleeps ? BotKnockOutMotionUtils.SleepFallMilliseconds : BotKnockOutMotionUtils.StunFallMilliseconds);
         }
 
         // The blow that empties the bar decides what the body is; the shared rule

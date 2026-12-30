@@ -22,7 +22,7 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// record. Nothing is kept that no record carries.
 /// </para>
 /// </remarks>
-public sealed class BotBodyState
+public sealed partial class BotBodyState
 {
     /// <summary>Slot the bot holds in the room's player table.</summary>
     public required byte SessionSlot { get; init; }
