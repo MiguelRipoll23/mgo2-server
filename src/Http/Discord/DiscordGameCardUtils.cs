@@ -20,8 +20,8 @@ public enum GameChange
 }
 
 /// <summary>
-/// Draws a room as a Discord card, with what the games page of the website shows: its map,
-/// rule, host, players, level, ping, comment and teams.
+/// Draws a room as a Discord card titled with its lobby, with what the games page of the
+/// website shows: its map, rule, host, players, level, ping, comment and teams.
 /// </summary>
 public static partial class DiscordGameCardUtils
 {
@@ -31,6 +31,12 @@ public static partial class DiscordGameCardUtils
 
     /// <summary>What a value without content is written as.</summary>
     private const string NoValue = "—";
+
+    /// <summary>
+    /// A field that shows nothing. Discord spreads the fields of a row over its width, so a
+    /// row of two needs a third for its columns to line up with the rows of three.
+    /// </summary>
+    private static readonly DiscordEmbedField EmptyField = new("\u200B", "\u200B");
 
     /// <summary>The sides in the order they are drawn, as the roster stores them.</summary>
     private static readonly (int Team, string Label)[] Teams =
@@ -46,14 +52,12 @@ public static partial class DiscordGameCardUtils
     /// <param name="change">What happened to it.</param>
     /// <param name="joined">Names of the players that joined.</param>
     /// <param name="left">Names of the players that left.</param>
-    /// <param name="moment">When it happened.</param>
     public static DiscordEmbed Build(
         GameListing game,
         bool isDedicated,
         GameChange change,
         IReadOnlyList<string> joined,
-        IReadOnlyList<string> left,
-        DateTimeOffset moment)
+        IReadOnlyList<string> left)
     {
         var (rule, map) = CurrentRoundOf(game);
         var members = game.Members
@@ -74,12 +78,13 @@ public static partial class DiscordGameCardUtils
             new("Ping", $"{game.Ping} ms"),
             new("Dedicated", isDedicated ? "Yes" : "No"),
             new("Password", game.HasPassword ? "🔒 Yes" : "No"),
+            EmptyField,
             new("Comment", TextOf(game.Comment), Inline: false),
         };
         fields.AddRange(TeamFieldsOf(rule, members, maximumPlayers));
 
         return new DiscordEmbed(
-            TextOf(game.Name),
+            TextOf(game.LobbyName),
             DescriptionOf(game, change, joined, left),
             change switch
             {
@@ -87,9 +92,7 @@ public static partial class DiscordGameCardUtils
                 GameChange.Closed => ClosedColor,
                 _ => ChangedColor,
             },
-            fields,
-            new DiscordEmbedFooter(string.IsNullOrWhiteSpace(game.LobbyName) ? NoValue : game.LobbyName),
-            moment);
+            fields);
     }
 
     private static string DescriptionOf(
