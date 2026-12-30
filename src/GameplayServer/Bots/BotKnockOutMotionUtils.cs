@@ -10,10 +10,11 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// <b>Measured in captures</b>, the span from a body's first record of a motion to its
 /// last (one record a beat, about 33 ms):
 /// <list type="bullet">
-/// <item>A knife stun falls as <c>0x0D3</c> for 1.97 s, after a <c>0x0F0</c> flinch of 0.34 s
-/// on a crouched victim, and lies as <c>0x0D7</c> (<c>stun-by-knife.pcapng</c>, slot 1).</item>
-/// <item>A CQC hold or impact falls as <c>0x0D4</c> for 1.96 to 1.99 s, then lies as
-/// <c>0x0D7</c> (<c>stun-by-hitting-and-kicking.pcapng</c>, <c>cqc.pcapng</c>).</item>
+/// <item>A knife stab flinches (<c>0x0EF</c> standing for 0.37 s, <c>0x0F0</c> crouched for
+/// 0.34 s), then falls as <c>0x0D3</c> for 1.97 s, and lies as <c>0x0D7</c>
+/// (<c>auto-aim-enabled.pcapng</c> slot 2, <c>stun-by-knife.pcapng</c> slot 1).</item>
+/// <item>A CQC hold or impact has no flinch and falls as <c>0x0D4</c> for 1.96 to 1.99 s, then
+/// lies as <c>0x0D7</c> (<c>stun-by-hitting-and-kicking.pcapng</c>, <c>cqc.pcapng</c>).</item>
 /// <item>A sleep falls as <c>0x0DC</c> for 3.07 s standing (<c>sleep-by-sgmines.pcapng</c>) and
 /// <c>0x0DD</c> for 3.06 to 3.10 s crouched (<c>pcapng1.pcapng</c>, <c>different-explosives</c>).</item>
 /// <item>A throw lands as <c>0x0D6</c> for 0.82 s, then lies as <c>0x0D8</c>; the throw
@@ -26,8 +27,22 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// </remarks>
 public static class BotKnockOutMotionUtils
 {
-    /// <summary>How long a stun's flinch plays before the fall, in milliseconds.</summary>
-    public const int FlinchMilliseconds = 340;
+    /// <summary>How long a standing knife stab's flinch (<c>0x0EF</c>) plays, in milliseconds.</summary>
+    public const int StandingFlinchMilliseconds = 370;
+
+    /// <summary>
+    /// How long a crouched knife stab's flinch (<c>0x0F0</c>) plays, in milliseconds. Prone
+    /// and lying flinches reuse it: no capture plays them.
+    /// </summary>
+    public const int CrouchedFlinchMilliseconds = 340;
+
+    /// <summary>
+    /// The flinch a knife stab plays for a stance, in milliseconds.
+    /// </summary>
+    /// <param name="stance">The stance the body held.</param>
+    /// <returns>The flinch's length.</returns>
+    public static int FlinchOf(ActorPosture stance) =>
+        stance == ActorPosture.Standing ? StandingFlinchMilliseconds : CrouchedFlinchMilliseconds;
 
     /// <summary>How long a stun's fall plays before the body lies down, in milliseconds.</summary>
     public const int StunFallMilliseconds = 1970;
