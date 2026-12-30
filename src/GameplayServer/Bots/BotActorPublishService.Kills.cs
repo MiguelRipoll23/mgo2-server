@@ -154,7 +154,14 @@ public sealed partial class BotActorPublishService
             // A client's feed can have counted this death already. If it did,
             // this simulation entry is the same kill: no second credit and no
             // second feed, or the room's streak advances once per copy.
-            if (!score.NoteKill(kill.Killer, kill.Victim, headshot: kill.Headshot, lockOn: kill.LockOn))
+            // A kill the round's options do not count is still announced: the host
+            // writes the feed before it looks at them.
+            if (!score.NoteKill(
+                    kill.Killer,
+                    kill.Victim,
+                    headshot: kill.Headshot,
+                    lockOn: kill.LockOn,
+                    isScored: !rules.IsUnscoredBodyKill(kill.Killer, kill.Victim, kill.Headshot)))
             {
                 continue;
             }

@@ -103,7 +103,7 @@ public sealed partial class RuleEngineService
         }
 
         // A knock-out counts wherever it lands.
-        if (!knockout && IsUnscoredBodyKill(victim, headshot))
+        if (!knockout && IsUnscoredBodyKill(attacker, victim, headshot))
         {
             return;
         }
@@ -113,12 +113,22 @@ public sealed partial class RuleEngineService
 
     /// <summary>
     /// Whether a kill missed the head in a Headshots Only round, where it scores nothing unless
-    /// it destroyed the Mk. II (<c>Supervisor_HostScoreKill</c>, ELF <c>0x74CF80</c>).
+    /// an enemy destroyed the Mk. II (<c>Supervisor_HostScoreKill</c>, ELF <c>0x74CF80</c>).
     /// </summary>
-    private bool IsUnscoredBodyKill(byte victim, bool headshot) =>
+    /// <remarks>
+    /// The option leaves suicides and deaths nobody caused alone. The Mk. II is no exception
+    /// for its own team mates.
+    /// </remarks>
+    /// <param name="killer">The killer's slot, or zero for nobody.</param>
+    /// <param name="victim">The victim's slot.</param>
+    /// <param name="headshot">Whether the kill was a headshot.</param>
+    /// <returns><c>true</c> when the kill does not count.</returns>
+    public bool IsUnscoredBodyKill(byte killer, byte victim, bool headshot) =>
         !headshot
+        && killer != 0
+        && killer != victim
         && (matchSettings.CurrentRoundOptions & RoundOption.HeadshotsOnly) != 0
-        && victim != sneaking.MarkTwo;
+        && (victim != sneaking.MarkTwo || score.AreTeammates(killer, victim));
 
     /// <summary>A player's place on its side by score, or among everyone when it has no side.</summary>
     /// <remarks>
