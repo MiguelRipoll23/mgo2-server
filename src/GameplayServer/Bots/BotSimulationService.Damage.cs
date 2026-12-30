@@ -193,7 +193,7 @@ public sealed partial class BotSimulationService
             body.KnockOutStance = BotKnockOutMotionUtils.StanceOf(body);
             body.KnockOutFromHold = fromHold;
             // A sleep and a CQC hold have no flinch; a knife stab flinches, then falls.
-            var flinch = sleeps || fromHold ? 0 : BotKnockOutMotionUtils.FlinchOf(body.KnockOutStance);
+            var flinch = sleeps || fromHold ? 0 : BotKnockOutMotionUtils.FlinchMilliseconds;
             body.KnockOutHitUntilMilliseconds = now + flinch;
             body.KnockOutFallUntilMilliseconds = body.KnockOutHitUntilMilliseconds
                 + (sleeps ? BotKnockOutMotionUtils.SleepFallMilliseconds : BotKnockOutMotionUtils.StunFallMilliseconds);

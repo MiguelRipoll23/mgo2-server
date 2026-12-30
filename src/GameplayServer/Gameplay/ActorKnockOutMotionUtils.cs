@@ -7,10 +7,10 @@ namespace Mgo2Server.GameplayServer.Gameplay;
 /// </summary>
 /// <remarks>
 /// Read from the client's <c>PlayerHealth_ReactToDamage</c> (ELF <c>0x8278E8</c>): the
-/// stun family keys on the stance word at body <c>+0x1320</c>, one through three for a
-/// crouch, a prone and a lying body, and the sleep family the same way. No capture plays
-/// the prone and lying falls or the prone and lying flinches, so their durations are
-/// estimates (see <see cref="Bots.BotKnockOutMotionUtils"/>).
+/// stun and sleep families key on the stance word at body <c>+0x1320</c>, one through
+/// three for a crouched, a prone and a lying body. The prone and lying variants have no
+/// observed lengths; the durations in <see cref="Bots.BotKnockOutMotionUtils"/> reuse the
+/// standing ones.
 /// </remarks>
 public static class ActorKnockOutMotionUtils
 {

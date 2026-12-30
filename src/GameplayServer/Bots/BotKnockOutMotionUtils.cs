@@ -7,42 +7,19 @@ namespace Mgo2Server.GameplayServer.Bots;
 /// it held when the blow landed.
 /// </summary>
 /// <remarks>
-/// <b>Measured in captures</b>, the span from a body's first record of a motion to its
-/// last (one record a beat, about 33 ms):
-/// <list type="bullet">
-/// <item>A knife stab flinches (<c>0x0EF</c> standing for 0.37 s, <c>0x0F0</c> crouched for
-/// 0.34 s), then falls as <c>0x0D3</c> for 1.97 s, and lies as <c>0x0D7</c>
-/// (<c>auto-aim-enabled.pcapng</c> slot 2, <c>stun-by-knife.pcapng</c> slot 1).</item>
-/// <item>A CQC hold or impact has no flinch and falls as <c>0x0D4</c> for 1.96 to 1.99 s, then
-/// lies as <c>0x0D7</c> (<c>stun-by-hitting-and-kicking.pcapng</c>, <c>cqc.pcapng</c>).</item>
-/// <item>A sleep falls as <c>0x0DC</c> for 3.07 s standing (<c>sleep-by-sgmines.pcapng</c>) and
-/// <c>0x0DD</c> for 3.06 to 3.10 s crouched (<c>pcapng1.pcapng</c>, <c>different-explosives</c>).</item>
-/// <item>A throw lands as <c>0x0D6</c> for 0.82 s, then lies as <c>0x0D8</c>; the throw
-/// bypasses the fall (<c>stun-by-throwing-to-ground.pcapng</c>).</item>
-/// </list>
-/// <b>Read from the client, not measured</b>: the prone and lying variants. A prone body
-/// flinches <c>0xF1</c> and falls <c>0xD5</c>, or sleeps as <c>0xDE</c>; a lying body
-/// flinches <c>0xF2</c> and sleeps as <c>0xDF</c>. Their durations reuse the standing
-/// ones until a capture measures them. A lying stun has no fall: it lies as <c>0xD6</c>.
+/// <b>The flinch is a frame count in the client.</b> The standing and crouched stab states
+/// (<c>FUN_003C4B10</c> and <c>FUN_003C4720</c> in <c>MGO2.ELF</c>) wait for frame 100 of
+/// the motion before they fall. The client runs its frames at 300 a second, which puts the
+/// flinch at 333 ms. The 300 rate comes from the protocol notes, not the ELF.
+/// <b>The falls have no frame count in the ELF.</b> A fall ends when the animation's own
+/// data ends, so the lengths below are the observed ones, not read from the binary.
+/// A thrown body keeps its throw's landing and does not fall. The prone and lying variants
+/// come from the client's stance branch; their lengths reuse the standing ones.
 /// </remarks>
 public static class BotKnockOutMotionUtils
 {
-    /// <summary>How long a standing knife stab's flinch (<c>0x0EF</c>) plays, in milliseconds.</summary>
-    public const int StandingFlinchMilliseconds = 370;
-
-    /// <summary>
-    /// How long a crouched knife stab's flinch (<c>0x0F0</c>) plays, in milliseconds. Prone
-    /// and lying flinches reuse it: no capture plays them.
-    /// </summary>
-    public const int CrouchedFlinchMilliseconds = 340;
-
-    /// <summary>
-    /// The flinch a knife stab plays for a stance, in milliseconds.
-    /// </summary>
-    /// <param name="stance">The stance the body held.</param>
-    /// <returns>The flinch's length.</returns>
-    public static int FlinchOf(ActorPosture stance) =>
-        stance == ActorPosture.Standing ? StandingFlinchMilliseconds : CrouchedFlinchMilliseconds;
+    /// <summary>How long a stab's flinch plays before the fall, in milliseconds: frame 100 at 300 a second.</summary>
+    public const int FlinchMilliseconds = 333;
 
     /// <summary>How long a stun's fall plays before the body lies down, in milliseconds.</summary>
     public const int StunFallMilliseconds = 1970;
