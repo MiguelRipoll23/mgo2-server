@@ -157,8 +157,7 @@ public sealed partial class MatchStartRunService(
     /// Identifier the room's briefing last heard a synced-table request on, or <c>null</c>
     /// while the briefing current has heard from nobody. It is the set the ready set
     /// is repeated under while the room waits
-    /// (<see cref="BriefingReadyPublishService"/>), and the set a briefing that runs
-    /// out opens its round under.
+    /// (<see cref="BriefingReadyPublishService"/>).
     /// </summary>
     public ushort? LastSyncedTableRequestIdentifier
     {
@@ -175,8 +174,7 @@ public sealed partial class MatchStartRunService(
     /// <remarks>
     /// <b>The briefing has its own generation and the round has the next one.</b>
     /// The reference writes the run the first report asks for under that report's
-    /// own set, and only opens the round — under the set the next report arrives
-    /// on — once the briefing's time is out
+    /// own set and opens the round on the sibling set once the briefing ends
     /// (<c>docs/protocol/BRIEFING_FLOW.md</c> §1–§2). The run worker reads this to
     /// write the briefing's run (<see cref="MatchStartRunService.Runs"/>).
     /// </remarks>
@@ -231,7 +229,7 @@ public sealed partial class MatchStartRunService(
     }
 
     /// <summary>
-    /// Opens the room's round, under the identifier set a report arrived on.
+    /// Opens the room's round under the identifier set selected for the transition.
     /// </summary>
     /// <param name="generation">The set the round plays under.</param>
     /// <param name="openedBy">
@@ -307,8 +305,9 @@ public sealed partial class MatchStartRunService(
         botSimulation.BeginRound();
 
         logger.LogInformation(
-            "Opening round {RoundNumber} for the room: {OpenedBy}, so the round plays under that set",
+            "Opening round {RoundNumber} for the room on 0x{Identifier:x4}: {OpenedBy}",
             round,
+            generation.MatchStartPayload,
             openedBy);
 
         // The reports that belonged to the boundary just crossed are not the next

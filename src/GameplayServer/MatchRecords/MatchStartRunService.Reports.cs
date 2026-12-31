@@ -66,8 +66,8 @@ public sealed partial class MatchStartRunService
     private readonly HashSet<string> roundDeparted = [];
 
     /// <summary>
-    /// Takes a client's synced-table request and, when it is the one the room's round waits
-    /// for, opens the round under the set that report arrived on. It is also where
+    /// Takes a client's synced-table request and, when it completes the briefing,
+    /// opens the round on the briefing's sibling set. It is also where
     /// a briefing's clock is armed with the room it was given.
     /// </summary>
     /// <remarks>
@@ -301,9 +301,12 @@ public sealed partial class MatchStartRunService
             return false;
         }
 
+        // A departure can still use the briefing's channel. The round-open
+        // transfer advances the client to the sibling set before it reads the run.
+        var roundGeneration = (briefingGeneration ?? generation).Sibling;
         return OpenRound(
-            generation,
-            $"the report that followed the room's briefing arrived on 0x{reportIdentifier:x4}");
+            roundGeneration,
+            $"all clients reported after briefing; the last report arrived on 0x{reportIdentifier:x4}");
     }
 
     /// <summary>

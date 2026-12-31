@@ -217,8 +217,7 @@ public sealed record MatchRecordGenerationUtils(
     ];
 
     /// <summary>
-    /// The identifier set a round plays under when its synced-table request arrived
-    /// on this identifier: the generation the reporting client is on.
+    /// The identifier set a client's synced-table request arrived on.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -239,16 +238,13 @@ public sealed record MatchRecordGenerationUtils(
     /// without a break — game1's five are <c>0x1a54</c>, <c>0x1254</c>,
     /// <c>0x1a54</c>, <c>0x1254</c>, <c>0x1a54</c> (t+46.4 s to t+765.8 s) and
     /// game2's three are <c>0x1254</c>, <c>0x1a54</c>, <c>0x1254</c> — so the
-    /// parity is carried from the rounds the client has already played rather
-    /// than reset with the match. That is the reading **[I]**; the measurement
-/// is that the set a round plays under is the one its own report arrived
-/// under, which is what <see cref="OfSyncedTableRequest"/> reads:
-/// <see cref="MatchStartRunService"/> takes each round's set from the report that
-/// asked for it.
+    /// parity is carried across round boundaries. A report that arrives before the
+    /// channel switch still names the briefing's generation. When the round opens,
+    /// state-0 field 51 selects the generation for its newly opened channels.
     /// </para>
     /// </remarks>
     /// <param name="identifier">Identifier the report arrived on, class bit included.</param>
-    /// <returns>The generation the round the report opens plays under.</returns>
+    /// <returns>The generation carried by the report.</returns>
     public static MatchRecordGenerationUtils OfSyncedTableRequest(ushort identifier) =>
         (identifier & ~PeerAcknowledgementUtils.PayloadClassBit) == First.MatchStartPayload
             ? First
