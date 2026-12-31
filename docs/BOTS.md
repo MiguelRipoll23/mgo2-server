@@ -54,6 +54,22 @@ opponent — a bot perceives, decides and changes state, and sends nothing.
 | Weapon ids, and some classes | `docs/WEAPONS.md`: 141 rows at `0x1035834`, stride `0x2c`; the per-id category bitmask is in the table. The **ELF image** is not in this repository; the table and its layout are documented here. |
 | The five roles | the task's design, not the game's — the port's families are evidence for roles existing, not for these five |
 
+On 2026-12-31, the client crashed in Blood Bath round placement when a bot
+combined Ballistic Helmet (Type A, part `0x22`, model `0x7eeab6`) with the
+Psycho Mantis Gas Mask (part `0xf2`, model `0x6ae8ad`). Both models are present
+in the SaveMGO slot files. The bot's head colour `0xff` skips loading the
+helmet, but the client still matches both model hashes in its fit table.
+`RoomPlacement_LoadGearAndApplyMeshFitRules` calls `Model_ShowMeshGroup` from
+`0x8cf49c` with a null helmet pointer and group `0xb3bfae`. The first read
+in that function is at offset `0xa4`. The two-part table also targets the
+Snake-style Bandana (`0x4cc4e0`) when paired with Face 1 (`0x284b44`), another
+captured bot look. Both genders have three-part rules that target suppressed
+head models. When creating or reusing a bot appearance
+row, the server selects the game's None entries for head (`0x1c`) and chest
+(`0x44`) and retains the `0xff` colours. Both IDs resolve to model hash zero
+in the male and female model tables, so the two- and three-part rules skip
+the missing model. The other equipped pieces still load.
+
 ## Settings
 
 | variable | default | values |
