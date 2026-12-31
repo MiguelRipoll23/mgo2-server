@@ -92,29 +92,32 @@ public static class BotAppearanceUtils
     /// either way.
     /// </para>
     /// </remarks>
-    public const int UnresolvedHeadChestColor = 0xff;
+    private const int UnresolvedHeadChestColor = 0xff;
+    private const int NoHead = 0x1c;
+    private const int NoChest = 0x44;
 
-    /// <summary>
-    /// Whether an appearance row carries the head and chest colour a bot must have.
-    /// </summary>
+    /// <summary>Whether the appearance avoids the known room placement crashes.</summary>
     /// <param name="appearance">The appearance row to check.</param>
-    /// <returns><c>true</c> when both colours are <see cref="UnresolvedHeadChestColor"/>.</returns>
-    public static bool HasUnresolvedHeadChestColors(CharacterAppearance appearance)
+    public static bool IsSafeForRoomPlacement(CharacterAppearance appearance)
     {
         ArgumentNullException.ThrowIfNull(appearance);
 
-        return appearance.HeadColor == UnresolvedHeadChestColor
+        return appearance.Head == NoHead
+            && appearance.Chest == NoChest
+            && appearance.HeadColor == UnresolvedHeadChestColor
             && appearance.ChestColor == UnresolvedHeadChestColor;
     }
 
-    /// <summary>Writes the head and chest colour a bot must have into an appearance row.</summary>
+    /// <summary>Omits the head and chest parts whose model loads are suppressed for bots.</summary>
     /// <param name="appearance">The appearance row to write.</param>
-    public static void ApplyUnresolvedHeadChestColors(CharacterAppearance appearance)
+    public static void MakeSafeForRoomPlacement(CharacterAppearance appearance)
     {
         ArgumentNullException.ThrowIfNull(appearance);
 
-        appearance.HeadColor = UnresolvedHeadChestColor;
-        appearance.ChestColor = UnresolvedHeadChestColor;
+        // The fit rules match model hashes before dereferencing the target model.
+        // Both None entries resolve to zero for both genders and skip those matches.
+        (appearance.Head, appearance.HeadColor) = (NoHead, UnresolvedHeadChestColor);
+        (appearance.Chest, appearance.ChestColor) = (NoChest, UnresolvedHeadChestColor);
     }
 
     /// <summary>
@@ -124,8 +127,7 @@ public static class BotAppearanceUtils
     /// The bot's number chooses the block, counting from one: the first bot of the
     /// process plays as the first captured look, and the population cycles through
     /// them in order. The number is the bot's identity number and not its room
-    /// slot, so a bot keeps its face when the room gives it another slot. The head
-    /// and chest colours are not the block's (<see cref="UnresolvedHeadChestColor"/>).
+    /// slot, so a bot keeps its face when the room gives it another slot.
     /// </remarks>
     /// <param name="appearance">The appearance row to write.</param>
     /// <param name="number">The bot's identity number, counting from one.</param>
@@ -134,14 +136,11 @@ public static class BotAppearanceUtils
         ArgumentNullException.ThrowIfNull(appearance);
 
         var block = BlockFor(number);
-        appearance.Head = block[0];
-        appearance.Chest = block[1];
         appearance.Hands = block[2];
         appearance.Waist = block[3];
         appearance.Feet = block[4];
         appearance.Accessory1 = block[5];
         appearance.Accessory2 = block[6];
-        ApplyUnresolvedHeadChestColors(appearance);
         appearance.HandsColor = block[9];
         appearance.WaistColor = block[10];
         appearance.FeetColor = block[11];
@@ -156,6 +155,7 @@ public static class BotAppearanceUtils
         appearance.Pitch = block[20];
         appearance.Accessory1Color = block[21];
         appearance.Accessory2Color = block[22];
+        MakeSafeForRoomPlacement(appearance);
     }
 
     /// <summary>The block a bot's number is written with.</summary>
