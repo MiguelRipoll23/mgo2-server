@@ -5,8 +5,8 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Characters;
 
 /// <summary>
 /// The item catalogue a character may use: what every character has, and what its
-/// account bought in the shop. The read payload and the reply to an outfit commit
-/// share it, because the client applies both to one table.
+/// account bought in the shop. The connect and outfit-commit replies populate the
+/// same table but have different headers.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,14 +32,9 @@ namespace Mgo2Server.GameLobbyServer.Commands.Game.Characters;
 /// absent from it, and a client shown that table offers exactly the rest.
 /// </para>
 /// <para>
-/// <b>Every id below 128 is served, and the tail above it is the measured
-/// one.</b> The client's parser refuses a record whose id exceeds 128
-/// (<c>0xD3CF00</c>, <c>cmplwi r9,128; bgt</c>), so <c>0</c>–<c>127</c> is the
-/// whole space a record can hold and serving all of it offers every weapon,
-/// attachment, grenade and placeable the item table names. The ids above 128
-/// are the reference's own tail — the wardrobe's faces and the <c>0xf0</c> rows
-/// — and are carried as measured even though the parser drops them, because
-/// they cost nothing and a build that reads them would need them.
+/// <b>Every id below 128 is served, followed by the measured tail.</b> The PS3
+/// parsers at <c>0xF09854</c> and <c>0xF09140</c> index a 256-entry table by
+/// the item byte. The tail includes the reference's higher wardrobe ids.
 /// </para>
 /// <para>
 /// <b>Every mask is <c>0xffffffff</c>, which is what "all unlocked" means
@@ -64,14 +59,9 @@ public static class GearCatalogue
     /// Bytes the payload opens with, before the count: the skins the character has
     /// on, one byte per position of the custom client's skin table
     /// (<c>savemgo.dll</c>, <c>0x101a0d00</c>). Zero is no skin, which is all the
-    /// retail game was ever sent.
-    /// <para>
-    /// The client's parser reaches the count thirty-two bytes into the payload,
-    /// not at its first byte, which the measurement above shows directly: the
-    /// count of the reference's 750-byte reply sits at offset 32. A payload with
-    /// the count at +0 is read as a count taken from the middle of a record, so
-    /// the wardrobe comes up broken.
-    /// </para>
+    /// retail game was ever sent. The custom PS3 plugin hooks the count read of
+    /// the connect reply at <c>0xF098DC</c>; the retail outfit-commit parser has
+    /// no such prefix and reads its count at the start of the payload.
     /// </summary>
     private const int SkinTableLength = 32;
 
@@ -85,13 +75,11 @@ public static class GearCatalogue
     private const int HighlightSlots = 16;
 
     /// <summary>
-    /// Bytes the reference payload carries past the highlight pairs and the
-    /// parser never reads — it stops at the count's records and the sixteen
-    /// pairs. Zero is written rather than the reference's leftover bytes.
+    /// Bytes carried after the highlight pairs of the custom connect reply.
     /// </summary>
     private const int UnreadPadding = 32;
 
-    /// <summary>Highest item id a record can carry: the parser refuses one above it.</summary>
+    /// <summary>Highest item id in the continuous portion of the catalogue.</summary>
     private const int HighestRecordedIdentifier = 127;
 
     /// <summary>
@@ -130,9 +118,17 @@ public static class GearCatalogue
     /// <summary>Builds the catalogue payload of a character.</summary>
     /// <param name="unlocks">What the shop adds for the character.</param>
     public static byte[] BuildPayload(ShopGearUnlocks unlocks)
+        => BuildPayload(unlocks, includeSkinTable: true);
+
+    /// <summary>Builds the count-first reply the client reads after an outfit commit.</summary>
+    /// <param name="unlocks">What the shop adds for the character.</param>
+    public static byte[] BuildCommitPayload(ShopGearUnlocks unlocks)
+        => BuildPayload(unlocks, includeSkinTable: false);
+
+    private static byte[] BuildPayload(ShopGearUnlocks unlocks, bool includeSkinTable)
     {
         var writer = new PacketWriter();
-        for (var index = 0; index < SkinTableLength; index++)
+        for (var index = 0; includeSkinTable && index < SkinTableLength; index++)
         {
             writer.WriteUInt8((byte)unlocks.SkinValues.GetValueOrDefault(index));
         }
@@ -159,7 +155,8 @@ public static class GearCatalogue
             writer.WriteUInt8(0xff);
         }
 
-        writer.WritePadding(UnreadPadding);
+        // 0x4133 reads one more u32 after the pairs; 0x4124 does not.
+        writer.WritePadding(includeSkinTable ? UnreadPadding : sizeof(uint));
         return writer.Build();
     }
 
