@@ -31,7 +31,7 @@ public sealed class CommitOutfitHandler(
         await sessionHelper.SendPacketAsync(
             session,
             CommandConstants.CommitOutfitResult,
-            GearCatalogue.BuildPayload(unlocks),
+            GearCatalogue.BuildCommitPayload(unlocks),
             cancellationToken);
     }
 }

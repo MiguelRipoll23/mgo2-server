@@ -1,5 +1,13 @@
 # Gear: items, colours, and the two gates
 
+> **PS3 parser correction:** The outfit-commit reply `0x4133` starts with its
+> item count, then the five-byte records, sixteen highlight pairs and a final
+> four-byte value. `0xF09140` reads that layout directly; it does not skip the
+> custom connect reply's 32-byte skin prefix. The server now builds the two
+> replies separately. The PS3 parsers index a 256-entry table by item byte;
+> statements below that they discard IDs above 128 are not supported by these
+> parsers. The custom PS3 plugin hooks the `0x4124` count read at `0xF098DC`.
+
 Everything the server controls about Personal Data -> Appearance Settings. Written down because the
 derivation was expensive and none of it is recoverable from the code alone: the item names are on
 the disc, the colour vocabulary is in a client table, and the mapping between a mask bit and a
@@ -60,9 +68,9 @@ the sixteen-pair tail, then thirty-two bytes it never reads — captured 2026-11
 the count at +0 instead (which this project briefly served) is read as a count taken from the middle
 of a record, so the wardrobe came up broken.
 
-`0x4124` (connect burst) and `0x4133` (reply to `0x4132`) carry the identical structure into the
-**same** client table at `charTable + 9888 + id*12`, so **they must agree** — whichever arrives last
-wins. Both are written by `GearCatalogue.Payload`.
+`0x4124` (connect burst) and `0x4133` (reply to `0x4132`) populate the **same** client table,
+so their item records must agree — whichever arrives last wins. Their wire headers differ as
+described above. Both are built by `GearCatalogue`.
 
 ### There is no weapon list anywhere else
 

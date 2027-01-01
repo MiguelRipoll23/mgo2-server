@@ -176,7 +176,7 @@ Disassembly reveals the full extent of features activated by this bitmask:
 | **Game Rules / Modes** | `0x009b0458`, `0x009b0480` | `0x01`, `0x06` | • GENE (`0x01`): Team Sneaking (`TSNE`), Capture (`CAP`)<br>• MEME/SCENE (`0x06`): Base (`BASE`), Bomb (`BOMB`), Race (`RACE`) |
 | **Expansion Maps** | `0x009b6088`–`0x009b60b0` | `0x01`, `0x02`, `0x04` | • GENE: *Coppertown Conflict*, *Tomb of Tubes*, *Virtuous Vista*<br>• MEME: *Silhouetted Stream*, *Forest Firefight*, *Midtown Maelstrom*<br>• SCENE: *Hazard House*, *Outer Haven*, *Ravaged Riverfront* |
 | **Special Characters** | `0x00ba8ce0`, `0x00ba98e8`, `0x00baa888` | `0x04` (Bit 2) | IDs `443`–`445`: Meryl Silverburgh, Johnny (Akiba), Mei Ling, Liquid Ocelot |
-| **Expansion Gear & Camo** | `0x00ba8cb0` | `0x04` (Bit 2) | Expansion-exclusive clothing items, headgear, and camo patterns |
+| **HUD text entries 443–445** | `0x00ba8cb0` | `0x04` (Bit 2), plus content-mask bit 17 | `0xBA8A38` filters these text entries on both conditions. This check alone does not establish a gate for expansion clothing. |
 | **UI Emblems / Badges** | `0x009855cc`, `0x009867a8` | `0x07` | Displays GENE / MEME / SCENE badges (`name_on`, `midasiB_st`) on nameplates |
 | **Codec Voice Packs** | `0x00bc6144`, `0x00bc7b00` | `trailer[3]` (`0x1e7`) bits `0x01`, `0x02` | Additional radio voice presets and lines |
 
